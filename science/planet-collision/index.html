@@ -576,7 +576,7 @@
         <div class="brand-title">CATACLYSM</div>
         <div class="brand-sub">Planetary Collision Physics &amp; Shader Engine</div>
       </div>
-      <div id="phaseBadge" class="phase-badge">APPROACH</div>
+      <div id="phaseBadge" class="phase-badge">PAUSED</div>
     </div>
 
     <div class="telemetry-card glass">
@@ -786,7 +786,7 @@
 
   <div class="bottom-dock">
     <div class="transport-bar glass">
-      <button id="playPauseBtn" class="dock-btn primary">❚❚ Pause</button>
+      <button id="playPauseBtn" class="dock-btn primary">▶ Play</button>
       <button id="resetBtn" class="dock-btn">↺ Reset</button>
       <div class="dock-sep"></div>
       <button class="dock-btn speed-btn" data-speed="0.25">0.25×</button>
@@ -798,7 +798,7 @@
       <button id="hideHudBtn" class="dock-btn" title="Hide HUD (H)">◉ Cinema</button>
     </div>
     <div class="hint-bar">
-      Left-Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · Space: Pause · M: Mute · O: Auto-Orbit · R: View · H: Cinema
+      Left-Drag: Orbit · Right-Drag: Pan · Scroll: Zoom · Space: Play/Pause · M: Mute · O: Auto-Orbit · R: View · H: Cinema
     </div>
   </div>
 </div>
@@ -3620,7 +3620,7 @@
 
   const sim = {
     time: 0,
-    paused: false,
+    paused: true,
     phase: 'APPROACH',
     hasCollided: false,
     collisionCount: 0,
@@ -5932,14 +5932,19 @@
     });
   });
 
-  function togglePlayPause() {
-    sim.paused = !sim.paused;
+  function setPausedState(p) {
+    sim.paused = !!p;
     $('playPauseBtn').textContent = sim.paused ? '▶ Play' : '❚❚ Pause';
+    updateHUD();
+  }
+
+  function togglePlayPause() {
+    setPausedState(!sim.paused);
   }
 
   $('playPauseBtn').addEventListener('click', togglePlayPause);
-  $('resetBtn').addEventListener('click', () => { resetSimulation(); });
-  $('relaunchBtn').addEventListener('click', () => { resetSimulation(); sim.paused = false; $('playPauseBtn').textContent = '❚❚ Pause'; });
+  $('resetBtn').addEventListener('click', () => { resetSimulation(); setPausedState(true); });
+  $('relaunchBtn').addEventListener('click', () => { resetSimulation(); setPausedState(false); });
   $('resetCamBtn').addEventListener('click', () => { camera.reset(); });
 
   function updateAudioButton() {
@@ -6010,8 +6015,8 @@
   let hudTimer = 0;
 
   function updateHUD() {
-    elPhase.textContent = sim.phase;
-    elPhase.classList.toggle('impact', sim.phase === 'IMPACT' || sim.phase === 'MERGER' || sim.phase === 'ROCHE');
+    elPhase.textContent = sim.paused ? 'PAUSED' : sim.phase;
+    elPhase.classList.toggle('impact', !sim.paused && (sim.phase === 'IMPACT' || sim.phase === 'MERGER' || sim.phase === 'ROCHE'));
     elTime.textContent = `${(sim.time * TIME_UNIT_MIN).toFixed(1)} min`;
 
     let relSpeedKms = 0;
@@ -6083,6 +6088,7 @@
   updateSunDirFromAngle(config.sunAngleDeg);
   syncUIFromConfig();
   resetSimulation();
+  setPausedState(true);
   camera.reset();
   camera.yaw = camera.targetYaw;
   camera.pitch = camera.targetPitch;
@@ -6179,8 +6185,7 @@
       applyPreset(name);
     },
     setPaused(p) {
-      sim.paused = !!p;
-      $('playPauseBtn').textContent = sim.paused ? '▶ Play' : '❚❚ Pause';
+      setPausedState(p);
     },
     setHudVisible(v) {
       setHudVisible(!!v);
