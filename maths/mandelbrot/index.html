@@ -32,6 +32,9 @@
       background: rgba(163, 190, 140, 0.15); color: #a3be8c;
       font-size: 11px; font-weight: 600; margin-bottom: 14px;
     }
+    .badge.deep {
+      background: rgba(136, 192, 208, 0.18); color: #88c0d0;
+    }
 
     details {
       background: rgba(255, 255, 255, 0.04);
@@ -86,7 +89,7 @@
     <input id="shift" type="range" min="0" max="1" step="0.01" value="0.00">
   </div>
 
-  <div class="badge">64-Bit Emulated Precision &bull; 2,500 Iterations</div>
+  <div class="badge" id="render-badge">32-Bit Float &bull; 200 Iterations</div>
 
   <details open>
     <summary>About the Fractal</summary>
@@ -105,7 +108,7 @@
       </ul>
 
       <div class="scale-box">
-        <strong>A Sense of Scale:</strong> Zooming in by <strong>10<sup>14</sup>&times;</strong> is like shrinking a human being down to the size of an atomic nucleus. This explorer calculates with full double precision, letting you reach that exact subatomic scale seamlessly.
+        <strong>A Sense of Scale:</strong> Zooming in by <strong>10<sup>11</sup>&times;</strong> is like shrinking a human being down to smaller than a single atom. This explorer starts in fast 32-bit GPU precision and switches seamlessly to emulated 64-bit precision as you zoom deeper.
       </div>
     </div>
   </details>
@@ -115,70 +118,184 @@
 
 <script>
 const canvas = document.getElementById('glcanvas');
-const gl = canvas.getContext('webgl2');
+const gl = canvas.getContext('webgl2', {
+  antialias: false,
+  depth: false,
+  stencil: false,
+  preserveDrawingBuffer: false
+});
 if (!gl) alert('WebGL 2 required!');
 
 const vsSource = `#version 300 es
-in vec2 position;
+layout(location = 0) in vec2 position;
 void main() {
     gl_Position = vec4(position, 0.0, 1.0);
 }`;
 
-// Compliant GLSL ES 3.00 Double-Single Engine (Bailey / Thasler Algorithms)
-const fsSource = `#version 300 es
+// Fast native 32-bit float shader for shallow and modest zooms
+const fsSourceF32 = `#version 300 es
 precision highp float;
+precision highp int;
 out vec4 fragColor;
 
 uniform vec2 u_res;
-uniform vec2 u_offset_hi;
-uniform vec2 u_offset_lo;
-uniform vec2 u_zoom;
+uniform float u_aspect;
+uniform vec2 u_offset;
+uniform float u_zoom;
+uniform int u_max_iter;
 uniform float u_freq;
 uniform float u_shift;
 
-// Double-single addition with carry-over
-vec2 ds_add(vec2 dsa, vec2 dsb) {
-    vec2 dsc;
-    float t1 = dsa.x + dsb.x;
-    float e = t1 - dsa.x;
-    float t2 = ((dsb.x - e) + (dsa.x - (t1 - e))) + dsa.y + dsb.y;
-    dsc.x = t1 + t2;
-    dsc.y = t2 - (dsc.x - t1);
-    return dsc;
+vec3 palette(float t) {
+    vec3 a = vec3(0.5);
+    vec3 b = vec3(0.5);
+    vec3 c = vec3(1.0);
+    vec3 d = vec3(0.0, 0.33, 0.67);
+    return a + b * cos(6.28318 * (c * t + d + u_shift));
 }
 
-// Double-single subtraction
-vec2 ds_sub(vec2 dsa, vec2 dsb) {
-    vec2 dsc;
-    float t1 = dsa.x - dsb.x;
-    float e = t1 - dsa.x;
-    float t2 = ((-dsb.x - e) + (dsa.x - (t1 - e))) + dsa.y - dsb.y;
-    dsc.x = t1 + t2;
-    dsc.y = t2 - (dsc.x - t1);
-    return dsc;
+void main() {
+    vec2 uv = gl_FragCoord.xy / u_res - 0.5;
+    vec2 st = vec2(uv.x * u_aspect, uv.y);
+    vec2 c = st * u_zoom + u_offset;
+
+    // Early-out for the main cardioid and period-2 bulb (with conservative margin)
+    float y2 = c.y * c.y;
+    float xp1 = c.x + 1.0;
+    if (xp1 * xp1 + y2 < 0.0625 - 2e-6) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    float xm = c.x - 0.25;
+    float q = xm * xm + y2;
+    if (q * (q + xm) < 0.25 * y2 - 2e-6) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
+    float zx = 0.0;
+    float zy = 0.0;
+    float ox = 0.0;
+    float oy = 0.0;
+    int period = 0;
+    int stepLimit = 8;
+    bool escaped = false;
+    float n = 0.0;
+
+    for (int i = 0; i < u_max_iter; i++) {
+        float zx2 = zx * zx;
+        float zy2 = zy * zy;
+        if (zx2 + zy2 > 256.0) {
+            n = float(i);
+            escaped = true;
+            break;
+        }
+
+        zy = 2.0 * zx * zy + c.y;
+        zx = zx2 - zy2 + c.x;
+
+        // Exact Brent cycle detection guarantees early exit for periodic interiors
+        if (zx == ox && zy == oy) {
+            break;
+        }
+        period++;
+        if (period >= stepLimit) {
+            period = 0;
+            stepLimit = min(stepLimit * 2, 128);
+            ox = zx;
+            oy = zy;
+        }
+    }
+
+    if (!escaped) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+    } else {
+        float log_zn = log(zx * zx + zy * zy) * 0.5;
+        float nu = log(log_zn / log(2.0)) / log(2.0);
+        float iter = n + 1.0 - nu;
+
+        fragColor = vec4(palette(iter * u_freq), 1.0);
+    }
+}`;
+
+// Compliant GLSL ES 3.00 Double-Single Engine (Knuth TwoSum / Dekker-Veltkamp TwoProd)
+// Used automatically only once zoom exceeds native 32-bit float precision
+const fsSourceDS = `#version 300 es
+precision highp float;
+precision highp int;
+out vec4 fragColor;
+
+uniform vec2 u_res;
+uniform float u_aspect;
+uniform vec2 u_offset_hi;
+uniform vec2 u_offset_lo;
+uniform vec2 u_zoom;
+uniform int u_max_iter;
+uniform float u_freq;
+uniform float u_shift;
+uniform float u_zero;
+
+// Runtime uniform barrier (u_zero = 0.0) prevents GLSL/NIR/SPIR-V algebraic
+// optimisers and FMA contraction from collapsing double-single error terms.
+float noopt(float x) {
+    return x + u_zero;
 }
 
-// Double-single multiplication (Veltkamp splitting + Dekker TwoProd)
-vec2 ds_mul(vec2 dsa, vec2 dsb) {
-    vec2 dsc;
-    float cona = dsa.x * 4097.0;
-    float conb = dsb.x * 4097.0;
-    float a1 = cona - (cona - dsa.x);
-    float b1 = conb - (conb - dsb.x);
-    float a2 = dsa.x - a1;
-    float b2 = dsb.x - b1;
+vec2 twoSum(float a, float b) {
+    float s = noopt(a + b);
+    float v = noopt(s - a);
+    float e = noopt(a - noopt(s - v)) + noopt(b - v);
+    return vec2(s, e);
+}
 
-    float c11 = dsa.x * dsb.x;
-    float c21 = a2 * b2 + (a1 * b2 + (a2 * b1 + (a1 * b1 - c11)));
-    float c2 = dsa.x * dsb.y + dsa.y * dsb.x;
+vec2 quickTwoSum(float a, float b) {
+    float s = noopt(a + b);
+    float e = b - noopt(s - a);
+    return vec2(s, e);
+}
 
-    float t1 = c11 + c2;
-    float e = t1 - c11;
-    float t2 = dsa.y * dsb.y + ((c2 - e) + (c11 - (t1 - e))) + c21;
+vec2 splitF32(float a) {
+    float c = noopt(4097.0 * a);
+    float aBig = noopt(c - a);
+    float aHi = noopt(c - aBig);
+    float aLo = noopt(a - aHi);
+    return vec2(aHi, aLo);
+}
 
-    dsc.x = t1 + t2;
-    dsc.y = t2 - (dsc.x - t1);
-    return dsc;
+vec2 twoProdSplit(float a, vec2 sa, float b, vec2 sb) {
+    float p = noopt(a * b);
+    float err = noopt(noopt(sa.x * sb.x) - p);
+    err = noopt(err + noopt(sa.x * sb.y));
+    err = noopt(err + noopt(sa.y * sb.x));
+    err = noopt(err + noopt(sa.y * sb.y));
+    return vec2(p, err);
+}
+
+vec2 twoSqrSplit(float a, vec2 sa) {
+    float p = noopt(a * a);
+    float err = noopt(noopt(sa.x * sa.x) - p);
+    err = noopt(err + noopt(2.0 * noopt(sa.x * sa.y)));
+    err = noopt(err + noopt(sa.y * sa.y));
+    return vec2(p, err);
+}
+
+vec2 ds_add(vec2 a, vec2 b) {
+    vec2 s = twoSum(a.x, b.x);
+    vec2 t = twoSum(a.y, b.y);
+    s.y += t.x;
+    s = quickTwoSum(s.x, s.y);
+    s.y += t.y;
+    return quickTwoSum(s.x, s.y);
+}
+
+vec2 ds_sub(vec2 a, vec2 b) {
+    return ds_add(a, -b);
+}
+
+vec2 ds_mul(vec2 a, vec2 b) {
+    vec2 p = twoProdSplit(a.x, splitF32(a.x), b.x, splitF32(b.x));
+    p.y += noopt(a.x * b.y) + noopt(a.y * b.x);
+    return quickTwoSum(p.x, p.y);
 }
 
 vec3 palette(float t) {
@@ -190,32 +307,76 @@ vec3 palette(float t) {
 }
 
 void main() {
-    vec2 st = (gl_FragCoord.xy - 0.5 * u_res) / u_res.y;
+    vec2 uv = gl_FragCoord.xy / u_res - 0.5;
+    vec2 st = vec2(uv.x * u_aspect, uv.y);
 
-    // Full 64-bit coordinate generation
+    // Emulated 64-bit coordinate generation
     vec2 cx = ds_add(ds_mul(vec2(st.x, 0.0), u_zoom), vec2(u_offset_hi.x, u_offset_lo.x));
     vec2 cy = ds_add(ds_mul(vec2(st.y, 0.0), u_zoom), vec2(u_offset_hi.y, u_offset_lo.y));
 
+    // Conservative early-out for main cardioid and period-2 bulb
+    float y2 = cy.x * cy.x;
+    float xp1 = cx.x + 1.0;
+    if (xp1 * xp1 + y2 < 0.0625 - 2e-6) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+    float xm = cx.x - 0.25;
+    float q = xm * xm + y2;
+    if (q * (q + xm) < 0.25 * y2 - 2e-6) {
+        fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        return;
+    }
+
     vec2 zx = vec2(0.0);
     vec2 zy = vec2(0.0);
+    vec2 ox = vec2(0.0);
+    vec2 oy = vec2(0.0);
+    int period = 0;
+    int stepLimit = 8;
+    bool escaped = false;
     float n = 0.0;
-    
-    for (int i = 0; i < 2500; i++) {
-        if (zx.x * zx.x + zy.x * zy.x > 4.0) {
+
+    for (int i = 0; i < u_max_iter; i++) {
+        if (zx.x * zx.x + zy.x * zy.x > 256.0) {
             n = float(i);
+            escaped = true;
             break;
         }
 
-        // z = z^2 + c
-        vec2 zx2 = ds_mul(zx, zx);
-        vec2 zy2 = ds_mul(zy, zy);
-        vec2 zxy = ds_mul(zx, zy);
+        // z = z^2 + c, sharing Veltkamp splits of zx and zy across zx^2, zy^2, and 2*zx*zy
+        vec2 sx = splitF32(zx.x);
+        vec2 sy = splitF32(zy.x);
+
+        vec2 zx2 = twoSqrSplit(zx.x, sx);
+        zx2.y += noopt(2.0 * noopt(zx.x * zx.y));
+        zx2 = quickTwoSum(zx2.x, zx2.y);
+
+        vec2 zy2 = twoSqrSplit(zy.x, sy);
+        zy2.y += noopt(2.0 * noopt(zy.x * zy.y));
+        zy2 = quickTwoSum(zy2.x, zy2.y);
+
+        vec2 zxy = twoProdSplit(zx.x, sx, zy.x, sy);
+        zxy.y += noopt(zx.x * zy.y) + noopt(zx.y * zy.x);
+        vec2 twoZxy = quickTwoSum(zxy.x, zxy.y) * 2.0;
 
         zx = ds_add(ds_sub(zx2, zy2), cx);
-        zy = ds_add(ds_add(zxy, zxy), cy);
+        zy = ds_add(twoZxy, cy);
+
+        // Exact Brent cycle detection
+        if (zx == ox && zy == oy) {
+            break;
+        }
+        period++;
+        if (period >= stepLimit) {
+            period = 0;
+            stepLimit = min(stepLimit * 2, 128);
+            ox = zx;
+            oy = zy;
+        }
     }
 
-    if (zx.x * zx.x + zy.x * zy.x <= 4.0) {
+    if (!escaped) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
     } else {
         float log_zn = log(zx.x * zx.x + zy.x * zy.x) * 0.5;
@@ -226,54 +387,164 @@ void main() {
     }
 }`;
 
-function createShader(gl, type, source) {
+const INITIAL_ZOOM = 2.5;
+const MAX_ZOOM = 6.0;         // Prevents zooming out infinitely (~0.42x)
+const MIN_ZOOM = 2.5e-11;     // Clamps cleanly at 10^11x (within double-single precision across the whole set)
+const MAX_OFFSET = 4.0;
+const DS_PIXEL_THRESHOLD = 2e-6; // Switch from native float32 to double-single once pixel spacing drops below 2e-6
+const MAX_ITER_CAP = 2500;
+const MAX_WORK_PER_DRAW = 2.0e9; // Effective float32 pixel-iterations per GPU draw call (keeps every draw well under watchdog limits)
+const SETTLE_DELAY_MS = 160;
+
+const zoomDepthEl = document.getElementById('zoom-depth');
+const renderBadgeEl = document.getElementById('render-badge');
+const freqValEl = document.getElementById('freq-val');
+const shiftValEl = document.getElementById('shift-val');
+
+let offset = [-0.7436438870371587, 0.1318259042053119];
+let zoom = INITIAL_ZOOM;
+let freq = 0.035;
+let shift = 0.0;
+
+let isDragging = false;
+let didDragMove = false;
+let lastMouse = [0, 0];
+
+let contextLost = false;
+let isInteracting = false;
+let dirty = true;
+let previewStateMatches = false;
+let rafId = null;
+let settleTimer = null;
+let activeSync = null;
+let syncSubmittedAt = 0;
+let refineState = null;
+
+// GL resources (recreated cleanly on context restore)
+let progF32 = null;
+let progDS = null;
+let locF32 = null;
+let locDS = null;
+let vao = null;
+let previewFbo = null;
+let previewRb = null;
+let previewW = 0;
+let previewH = 0;
+let fullFbo = null;
+let fullRb = null;
+let fullFboW = 0;
+let fullFboH = 0;
+
+function createShader(type, source) {
   const s = gl.createShader(type);
   gl.shaderSource(s, source);
   gl.compileShader(s);
   if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
     const info = gl.getShaderInfoLog(s);
+    console.error('Shader compile error:', info);
     alert('Shader compile error:\n' + info);
-    console.error(info);
   }
   return s;
 }
 
-const program = gl.createProgram();
-gl.attachShader(program, createShader(gl, gl.VERTEX_SHADER, vsSource));
-gl.attachShader(program, createShader(gl, gl.FRAGMENT_SHADER, fsSource));
-gl.linkProgram(program);
-
-if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-  alert('Program link error:\n' + gl.getProgramInfoLog(program));
+function buildProgram(vs, fsSource) {
+  const fs = createShader(gl.FRAGMENT_SHADER, fsSource);
+  const p = gl.createProgram();
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const info = gl.getProgramInfoLog(p);
+    console.error('Program link error:', info);
+    alert('Program link error:\n' + info);
+  }
+  gl.deleteShader(fs);
+  return p;
 }
 
-gl.useProgram(program);
+function initGL() {
+  const vs = createShader(gl.VERTEX_SHADER, vsSource);
+  progF32 = buildProgram(vs, fsSourceF32);
+  progDS = buildProgram(vs, fsSourceDS);
+  gl.deleteShader(vs);
 
-const buf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
-const posLoc = gl.getAttribLocation(program, "position");
-gl.enableVertexAttribArray(posLoc);
-gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+  locF32 = {
+    res: gl.getUniformLocation(progF32, 'u_res'),
+    aspect: gl.getUniformLocation(progF32, 'u_aspect'),
+    offset: gl.getUniformLocation(progF32, 'u_offset'),
+    zoom: gl.getUniformLocation(progF32, 'u_zoom'),
+    maxIter: gl.getUniformLocation(progF32, 'u_max_iter'),
+    freq: gl.getUniformLocation(progF32, 'u_freq'),
+    shift: gl.getUniformLocation(progF32, 'u_shift')
+  };
 
-const uRes = gl.getUniformLocation(program, "u_res");
-const uOffsetHi = gl.getUniformLocation(program, "u_offset_hi");
-const uOffsetLo = gl.getUniformLocation(program, "u_offset_lo");
-const uZoom = gl.getUniformLocation(program, "u_zoom");
-const uFreq = gl.getUniformLocation(program, "u_freq");
-const uShift = gl.getUniformLocation(program, "u_shift");
+  locDS = {
+    res: gl.getUniformLocation(progDS, 'u_res'),
+    aspect: gl.getUniformLocation(progDS, 'u_aspect'),
+    offsetHi: gl.getUniformLocation(progDS, 'u_offset_hi'),
+    offsetLo: gl.getUniformLocation(progDS, 'u_offset_lo'),
+    zoom: gl.getUniformLocation(progDS, 'u_zoom'),
+    maxIter: gl.getUniformLocation(progDS, 'u_max_iter'),
+    freq: gl.getUniformLocation(progDS, 'u_freq'),
+    shift: gl.getUniformLocation(progDS, 'u_shift'),
+    zero: gl.getUniformLocation(progDS, 'u_zero')
+  };
 
-let offset = [-0.7436438870371587, 0.1318259042053119];
-let zoom = 2.5;
-let freq = 0.035;
-let shift = 0.0;
-let isDragging = false;
-let lastMouse = [0, 0];
+  vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+  previewFbo = gl.createFramebuffer();
+  previewRb = gl.createRenderbuffer();
+  previewW = 0;
+  previewH = 0;
+
+  fullFbo = gl.createFramebuffer();
+  fullRb = gl.createRenderbuffer();
+  fullFboW = 0;
+  fullFboH = 0;
+}
+
+function ensureRenderTarget(fbo, rb, w, h) {
+  gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.RGBA8, w, h);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, rb);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return ok;
+}
 
 function splitDouble(val) {
   const hi = Math.fround(val);
   const lo = val - hi;
   return [hi, lo];
+}
+
+function computeMaxIter(currentZoom) {
+  const mag = Math.max(1, INITIAL_ZOOM / currentZoom);
+  return Math.min(MAX_ITER_CAP, Math.round(200 + 210 * Math.log10(mag)));
+}
+
+function shouldUseDS(currentZoom, cssHeight) {
+  return (currentZoom / Math.max(1, cssHeight)) < DS_PIXEL_THRESHOLD;
+}
+
+function computeInteractiveScale(w, h, maxIter, useDS) {
+  if (!useDS) return 0.5;
+  const fullWork = w * h * maxIter * 10;
+  const ideal = Math.sqrt(2.5e9 / Math.max(1, fullWork));
+  return Math.max(0.25, Math.min(0.5, ideal));
+}
+
+function computeStripCount(w, h, maxIter, useDS) {
+  const work = w * h * maxIter * (useDS ? 10 : 1);
+  if (work <= MAX_WORK_PER_DRAW) return 1;
+  return Math.min(64, Math.ceil(work / MAX_WORK_PER_DRAW));
 }
 
 function formatZoom(mag) {
@@ -282,77 +553,406 @@ function formatZoom(mag) {
   return (mag / 1e9).toFixed(2) + ' billion×';
 }
 
-function render() {
-  if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-    gl.viewport(0, 0, canvas.width, canvas.height);
-  }
+function updateHUD(currentZoom, cssHeight) {
+  const mag = INITIAL_ZOOM / currentZoom;
+  const atMax = currentZoom <= MIN_ZOOM * 1.0001;
+  zoomDepthEl.textContent = formatZoom(mag) + (atMax ? ' (max)' : '');
 
-  const [oxHi, oxLo] = splitDouble(offset[0]);
-  const [oyHi, oyLo] = splitDouble(offset[1]);
-  const [zHi, zLo] = splitDouble(zoom);
-
-  gl.uniform2f(uRes, canvas.width, canvas.height);
-  gl.uniform2f(uOffsetHi, oxHi, oyHi);
-  gl.uniform2f(uOffsetLo, oxLo, oyLo);
-  gl.uniform2f(uZoom, zHi, zLo);
-  gl.uniform1f(uFreq, freq);
-  gl.uniform1f(uShift, shift);
-
-  gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-  const mag = 2.5 / zoom;
-  document.getElementById('zoom-depth').innerText = formatZoom(mag);
+  const useDS = shouldUseDS(currentZoom, cssHeight);
+  const maxIter = computeMaxIter(currentZoom);
+  renderBadgeEl.textContent =
+    (useDS ? '64-Bit Emulated' : '32-Bit Float') +
+    ' \u2022 ' +
+    maxIter.toLocaleString('en-GB') +
+    ' Iterations';
+  renderBadgeEl.classList.toggle('deep', useDS);
 }
 
-window.addEventListener('mousedown', e => {
-  if (e.target.closest('#ui')) return;
+function drawFractalPass(targetW, targetH, aspect, useDS, maxIter, curOffset, curZoom, curFreq, curShift) {
+  gl.bindVertexArray(vao);
+  if (useDS) {
+    gl.useProgram(progDS);
+    const [oxHi, oxLo] = splitDouble(curOffset[0]);
+    const [oyHi, oyLo] = splitDouble(curOffset[1]);
+    const [zHi, zLo] = splitDouble(curZoom);
+    gl.uniform2f(locDS.res, targetW, targetH);
+    gl.uniform1f(locDS.aspect, aspect);
+    gl.uniform2f(locDS.offsetHi, oxHi, oyHi);
+    gl.uniform2f(locDS.offsetLo, oxLo, oyLo);
+    gl.uniform2f(locDS.zoom, zHi, zLo);
+    gl.uniform1i(locDS.maxIter, maxIter);
+    gl.uniform1f(locDS.freq, curFreq);
+    gl.uniform1f(locDS.shift, curShift);
+    gl.uniform1f(locDS.zero, 0.0);
+  } else {
+    gl.useProgram(progF32);
+    gl.uniform2f(locF32.res, targetW, targetH);
+    gl.uniform1f(locF32.aspect, aspect);
+    gl.uniform2f(locF32.offset, curOffset[0], curOffset[1]);
+    gl.uniform1f(locF32.zoom, curZoom);
+    gl.uniform1i(locF32.maxIter, maxIter);
+    gl.uniform1f(locF32.freq, curFreq);
+    gl.uniform1f(locF32.shift, curShift);
+  }
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+}
+
+function blitFramebufferRect(srcFbo, srcW, srcH, dstFbo, dstW, dstH, filter) {
+  gl.disable(gl.SCISSOR_TEST);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, srcFbo);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, dstFbo);
+  gl.blitFramebuffer(0, 0, srcW, srcH, 0, 0, dstW, dstH, gl.COLOR_BUFFER_BIT, filter);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+}
+
+function submitFence() {
+  if (activeSync) {
+    gl.deleteSync(activeSync);
+    activeSync = null;
+  }
+  activeSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  syncSubmittedAt = performance.now();
+  gl.flush();
+}
+
+function isGpuBusy() {
+  if (!activeSync) return false;
+  const status = gl.getSyncParameter(activeSync, gl.SYNC_STATUS);
+  if (status === gl.SIGNALED || status === null) {
+    gl.deleteSync(activeSync);
+    activeSync = null;
+    return false;
+  }
+  if (performance.now() - syncSubmittedAt > 2000) {
+    gl.deleteSync(activeSync);
+    activeSync = null;
+    return false;
+  }
+  return true;
+}
+
+function syncCanvasSize() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+    fullFboW = 0;
+    fullFboH = 0;
+    previewStateMatches = false;
+    refineState = null;
+    dirty = true;
+  }
+  return [w, h];
+}
+
+function renderPreviewToScreen(fullW, fullH, aspect, useDS, maxIter) {
+  const scale = computeInteractiveScale(fullW, fullH, maxIter, useDS);
+  const pw = Math.max(1, Math.round(fullW * scale));
+  const ph = Math.max(1, Math.round(fullH * scale));
+
+  let fboReady = (previewW === pw && previewH === ph);
+  if (!fboReady) {
+    fboReady = ensureRenderTarget(previewFbo, previewRb, pw, ph);
+    if (fboReady) {
+      previewW = pw;
+      previewH = ph;
+    } else {
+      previewW = 0;
+      previewH = 0;
+    }
+  }
+
+  if (fboReady) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, previewFbo);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, pw, ph);
+    drawFractalPass(pw, ph, aspect, useDS, maxIter, offset, zoom, freq, shift);
+    blitFramebufferRect(previewFbo, pw, ph, null, fullW, fullH, gl.LINEAR);
+    previewStateMatches = true;
+  } else {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.viewport(0, 0, fullW, fullH);
+    drawFractalPass(fullW, fullH, aspect, useDS, maxIter, offset, zoom, freq, shift);
+    previewStateMatches = false;
+  }
+}
+
+function renderNextRefineStrip() {
+  const r = refineState;
+  if (!r) return;
+
+  const y0 = Math.floor((r.strip * r.fullH) / r.total);
+  const y1 = Math.floor(((r.strip + 1) * r.fullH) / r.total);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fullFbo);
+  gl.viewport(0, 0, r.fullW, r.fullH);
+  gl.enable(gl.SCISSOR_TEST);
+  gl.scissor(0, y0, r.fullW, Math.max(1, y1 - y0));
+  drawFractalPass(r.fullW, r.fullH, r.aspect, r.useDS, r.maxIter, r.offset, r.zoom, r.freq, r.shift);
+  gl.disable(gl.SCISSOR_TEST);
+
+  blitFramebufferRect(fullFbo, r.fullW, r.fullH, null, r.fullW, r.fullH, gl.NEAREST);
+  submitFence();
+
+  r.strip++;
+  if (r.strip < r.total) {
+    scheduleFrame();
+  } else {
+    refineState = null;
+  }
+}
+
+function tick() {
+  rafId = null;
+  if (contextLost || !gl) return;
+
+  // Backpressure: wait for the previous GPU submission before queuing another
+  if (isGpuBusy()) {
+    scheduleFrame();
+    return;
+  }
+
+  const [fullW, fullH] = syncCanvasSize();
+  const aspect = fullW / fullH;
+
+  if (dirty) {
+    dirty = false;
+    refineState = null;
+
+    const useDS = shouldUseDS(zoom, fullH);
+    const maxIter = computeMaxIter(zoom);
+    updateHUD(zoom, fullH);
+
+    if (isInteracting) {
+      renderPreviewToScreen(fullW, fullH, aspect, useDS, maxIter);
+      submitFence();
+      return;
+    }
+
+    const numStrips = computeStripCount(fullW, fullH, maxIter, useDS);
+    if (numStrips === 1) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(0, 0, fullW, fullH);
+      drawFractalPass(fullW, fullH, aspect, useDS, maxIter, offset, zoom, freq, shift);
+      previewStateMatches = false;
+      submitFence();
+      return;
+    }
+
+    // Heavy deep-zoom frame: seed fullFbo with a fast preview, then refine strip-by-strip
+    let fullReady = (fullFboW === fullW && fullFboH === fullH);
+    if (!fullReady) {
+      fullReady = ensureRenderTarget(fullFbo, fullRb, fullW, fullH);
+      if (fullReady) {
+        fullFboW = fullW;
+        fullFboH = fullH;
+      } else {
+        fullFboW = 0;
+        fullFboH = 0;
+      }
+    }
+
+    if (!fullReady) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.disable(gl.SCISSOR_TEST);
+      gl.viewport(0, 0, fullW, fullH);
+      drawFractalPass(fullW, fullH, aspect, useDS, maxIter, offset, zoom, freq, shift);
+      submitFence();
+      return;
+    }
+
+    if (!previewStateMatches) {
+      renderPreviewToScreen(fullW, fullH, aspect, useDS, maxIter);
+      if (previewStateMatches) {
+        blitFramebufferRect(previewFbo, previewW, previewH, fullFbo, fullW, fullH, gl.LINEAR);
+      }
+      refineState = {
+        strip: 0,
+        total: numStrips,
+        useDS,
+        maxIter,
+        offset: [offset[0], offset[1]],
+        zoom,
+        freq,
+        shift,
+        fullW,
+        fullH,
+        aspect
+      };
+      submitFence();
+      scheduleFrame();
+      return;
+    }
+
+    blitFramebufferRect(previewFbo, previewW, previewH, fullFbo, fullW, fullH, gl.LINEAR);
+    refineState = {
+      strip: 0,
+      total: numStrips,
+      useDS,
+      maxIter,
+      offset: [offset[0], offset[1]],
+      zoom,
+      freq,
+      shift,
+      fullW,
+      fullH,
+      aspect
+    };
+    renderNextRefineStrip();
+    return;
+  }
+
+  if (refineState) {
+    renderNextRefineStrip();
+  }
+}
+
+function scheduleFrame() {
+  if (rafId === null && !contextLost) {
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+function scheduleSettle() {
+  if (settleTimer !== null) clearTimeout(settleTimer);
+  settleTimer = setTimeout(() => {
+    settleTimer = null;
+    if (!isDragging) {
+      isInteracting = false;
+      dirty = true;
+      scheduleFrame();
+    }
+  }, SETTLE_DELAY_MS);
+}
+
+function markInteractiveChange(autoSettle) {
+  isInteracting = true;
+  dirty = true;
+  previewStateMatches = false;
+  refineState = null;
+  updateHUD(zoom, Math.max(1, window.innerHeight));
+  scheduleFrame();
+  if (autoSettle) scheduleSettle();
+}
+
+function clampOffset() {
+  offset[0] = Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset[0]));
+  offset[1] = Math.min(MAX_OFFSET, Math.max(-MAX_OFFSET, offset[1]));
+}
+
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
   isDragging = true;
+  didDragMove = false;
   lastMouse = [e.clientX, e.clientY];
+  if (settleTimer !== null) {
+    clearTimeout(settleTimer);
+    settleTimer = null;
+  }
 });
 
-window.addEventListener('mouseup', () => isDragging = false);
+function endDrag() {
+  if (!isDragging) return;
+  isDragging = false;
+  if (didDragMove || isInteracting) {
+    isInteracting = false;
+    dirty = true;
+    scheduleFrame();
+  }
+}
+
+window.addEventListener('mouseup', endDrag);
+window.addEventListener('blur', endDrag);
 
 window.addEventListener('mousemove', e => {
   if (!isDragging) return;
-  const dx = (e.clientX - lastMouse[0]) / canvas.height * zoom;
-  const dy = (e.clientY - lastMouse[1]) / canvas.height * zoom;
-  offset[0] -= dx;
-  offset[1] += dy;
+  const h = Math.max(1, window.innerHeight);
+  const dxPx = e.clientX - lastMouse[0];
+  const dyPx = e.clientY - lastMouse[1];
+  if (dxPx === 0 && dyPx === 0) return;
+  didDragMove = true;
+  offset[0] -= (dxPx / h) * zoom;
+  offset[1] += (dyPx / h) * zoom;
+  clampOffset();
   lastMouse = [e.clientX, e.clientY];
-  render();
+  markInteractiveChange(false);
 });
 
-window.addEventListener('wheel', e => {
-  const zoomFactor = e.deltaY < 0 ? 0.8 : 1.25;
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  let delta = e.deltaY;
+  if (e.deltaMode === 1) delta *= 32;
+  else if (e.deltaMode === 2) delta *= 400;
+  delta = Math.max(-240, Math.min(240, delta));
+  if (delta === 0) return;
 
-  const mouseComplexX = ((e.clientX - 0.5 * canvas.width) / canvas.height) * zoom + offset[0];
-  const mouseComplexY = ((-e.clientY + 0.5 * canvas.height) / canvas.height) * zoom + offset[1];
+  const zoomFactor = Math.exp(delta * 0.0022);
+  const nextZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * zoomFactor));
+  if (nextZoom === zoom) return;
 
-  zoom *= zoomFactor;
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  const mouseComplexX = ((e.clientX - 0.5 * w) / h) * zoom + offset[0];
+  const mouseComplexY = ((-e.clientY + 0.5 * h) / h) * zoom + offset[1];
 
-  offset[0] = mouseComplexX - ((e.clientX - 0.5 * canvas.width) / canvas.height) * zoom;
-  offset[1] = mouseComplexY - ((-e.clientY + 0.5 * canvas.height) / canvas.height) * zoom;
+  zoom = nextZoom;
+  offset[0] = mouseComplexX - ((e.clientX - 0.5 * w) / h) * zoom;
+  offset[1] = mouseComplexY - ((-e.clientY + 0.5 * h) / h) * zoom;
+  clampOffset();
 
-  render();
-}, { passive: true });
+  markInteractiveChange(true);
+}, { passive: false });
 
 document.getElementById('freq').addEventListener('input', e => {
   freq = parseFloat(e.target.value);
-  document.getElementById('freq-val').innerText = freq.toFixed(3);
-  render();
+  freqValEl.textContent = freq.toFixed(3);
+  markInteractiveChange(true);
 });
 
 document.getElementById('shift').addEventListener('input', e => {
   shift = parseFloat(e.target.value);
-  document.getElementById('shift-val').innerText = shift.toFixed(2);
-  render();
+  shiftValEl.textContent = shift.toFixed(2);
+  markInteractiveChange(true);
 });
 
-window.addEventListener('resize', render);
+window.addEventListener('resize', () => {
+  markInteractiveChange(true);
+});
 
-render();
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  contextLost = true;
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  if (settleTimer !== null) {
+    clearTimeout(settleTimer);
+    settleTimer = null;
+  }
+  activeSync = null;
+  refineState = null;
+  renderBadgeEl.textContent = 'WebGL context lost \u2014 restoring\u2026';
+});
+
+canvas.addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  initGL();
+  dirty = true;
+  previewStateMatches = false;
+  isInteracting = false;
+  scheduleFrame();
+});
+
+if (gl) {
+  initGL();
+  updateHUD(zoom, Math.max(1, window.innerHeight));
+  scheduleFrame();
+}
 </script>
 <div id="cabinet-tools" role="group" aria-label="Exhibit controls"><button type="button" id="cabinet-fullscreen" aria-label="Toggle fullscreen">⛶ Fullscreen</button><button type="button" id="cabinet-info-toggle" aria-expanded="false" aria-controls="cabinet-info">ⓘ About</button></div><aside id="cabinet-info" hidden aria-label="Exhibit information"><strong>Mandelbrot Explorer</strong><p>Explore a mathematical fractal by zooming and adjusting its rendering. Colour indicates iteration behaviour and is a visual choice rather than a physical property.</p><a href="https://en.wikipedia.org/wiki/Mandelbrot_set" target="_blank" rel="noopener noreferrer">Background and references ↗</a><button type="button" id="cabinet-info-close">Close</button></aside><style>
 #cabinet-tools{position:fixed;z-index:9998;right:12px;top:56px;display:flex;gap:6px;font:12px system-ui,sans-serif}
