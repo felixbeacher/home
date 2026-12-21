@@ -31,6 +31,7 @@
       const defaults = {
         invertY: true,
         invertUserSet: false,
+        epScaleV3: true,
         mouseSteer: true,
         speed: 1.0,
         enlightenment: 0,
@@ -45,11 +46,14 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const hasExplicitInvert = parsed.invertUserSet === true;
+          const migratedEP = parsed.epScaleV3 === true ? (Number(parsed.enlightenment) || 0) : 0;
           return {
             ...defaults,
             ...parsed,
             invertY: hasExplicitInvert ? Boolean(parsed.invertY) : true,
             invertUserSet: hasExplicitInvert,
+            epScaleV3: true,
+            enlightenment: migratedEP,
             speed: clamp(Number(parsed.speed) || 1.0, 0.5, 2.0),
             insights: Array.isArray(parsed.insights) ? parsed.insights : [],
             riddleCounts: Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6 ? parsed.riddleCounts : [0, 0, 0, 0, 0, 0],
@@ -278,16 +282,15 @@
 
       levelCompleteScreen: document.getElementById('level-complete-screen'),
       buddhaPortraitRing: document.getElementById('buddha-portrait-ring'),
-      completeHeading: document.getElementById('complete-heading'),
       completeRealmDone: document.getElementById('complete-realm-done'),
       conundrumQuestion: document.getElementById('conundrum-question'),
       conundrumChoices: document.getElementById('conundrum-choices'),
       conundrumOutcome: document.getElementById('conundrum-outcome'),
-      outcomeInsight: document.getElementById('outcome-insight'),
+      outcomeScoreRow: document.getElementById('outcome-score-row'),
+      outcomePips: document.getElementById('outcome-pips'),
       outcomeEpBadge: document.getElementById('outcome-ep-badge'),
       outcomeReflection: document.getElementById('outcome-reflection'),
       outcomeRankLine: document.getElementById('outcome-rank-line'),
-      completeEvoPreview: document.getElementById('complete-evo-preview'),
       completeNextBtn: document.getElementById('complete-next-btn'),
       completeStayBtn: document.getElementById('complete-stay-btn'),
 
@@ -648,12 +651,18 @@
       const hasNext = state.levelIndex < LEVELS.length - 1;
       const next = hasNext ? LEVELS[state.levelIndex + 1] : LEVELS[0];
 
-      // Rotate between each realm's Zen riddles across visits!
+      // Rotate between each realm's Zen riddles across visits and shuffle choice order
       const visitIdx = saveData.riddleCounts[state.levelIndex] || 0;
       const con = cur.conundrums[visitIdx % cur.conundrums.length];
+      const shuffledChoices = con.choices.slice();
+      for (let i = shuffledChoices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = shuffledChoices[i];
+        shuffledChoices[i] = shuffledChoices[j];
+        shuffledChoices[j] = tmp;
+      }
 
-      dom.completeRealmDone.textContent = `Realm ${cur.numeral} · ${cur.name}`;
-      dom.completeHeading.textContent = con.title;
+      dom.completeRealmDone.textContent = `${cur.numeral} · ${cur.name}`;
       dom.conundrumQuestion.textContent = `“${con.question}”`;
       if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.remove('answered');
 
@@ -661,7 +670,7 @@
       dom.conundrumChoices.innerHTML = '';
 
       const letters = ['I', 'II', 'III'];
-      con.choices.forEach((choice, idx) => {
+      shuffledChoices.forEach((choice, idx) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'choice-btn';
@@ -676,35 +685,36 @@
             else b.classList.add('hidden-choice');
           });
 
-          const alreadySolved = saveData.solvedTitles.includes(con.title);
-          if (!alreadySolved) saveData.solvedTitles.push(con.title);
+          if (!saveData.solvedTitles.includes(con.title)) saveData.solvedTitles.push(con.title);
           if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
           saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
 
-          const earnedEP = alreadySolved ? Math.round(choice.ep * 0.35) : choice.ep;
+          const earnedEP = choice.ep; // 2 (most Zen), 1 (moderate), or 0 (least Zen)
           addEnlightenment(earnedEP);
           if (hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
           persistSave();
-          sound.playWisdomChime(choice.deepest);
+          if (earnedEP > 0) sound.playWisdomChime(earnedEP === 2);
 
-          const accentCol = new THREE.Color(cur.accentHex);
-          effects.spawnShockRing(state.pos, state.scale * 2.5, state.scale * 24, 0.9, accentCol, 0.95);
-          effects.emitDroplets(state.pos, 42, accentCol, 16, 48, 1.35);
-
-          dom.outcomeInsight.textContent = choice.insight;
-          dom.outcomeEpBadge.textContent = `+${earnedEP} ✦`;
-          dom.outcomeReflection.textContent = choice.reflection;
-          dom.outcomeRankLine.textContent = `✦ ${state.enlightenment.toLocaleString()} · ${getWisdomRank(state.enlightenment)}`;
-
-          if (hasNext) {
-            dom.completeEvoPreview.textContent = `Next: ${next.numeral} · ${next.name}  ·  ${next.evolution.formName}`;
-            dom.completeNextBtn.textContent = 'Ascend →';
-          } else {
-            dom.completeEvoPreview.textContent = `Peak Form · ${cur.evolution.formName}`;
-            dom.completeNextBtn.textContent = 'Realm I →';
+          if (earnedEP > 0) {
+            const accentCol = new THREE.Color(cur.accentHex);
+            effects.spawnShockRing(state.pos, state.scale * 2.5, state.scale * 24, 0.9, accentCol, 0.95);
+            effects.emitDroplets(state.pos, earnedEP === 2 ? 42 : 24, accentCol, 16, 48, 1.35);
           }
 
-          if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.add('answered');
+          dom.outcomeScoreRow.className = `outcome-score-row ep-${earnedEP}`;
+          dom.outcomePips.textContent = earnedEP === 2 ? '✦ ✦' : earnedEP === 1 ? '✦ ◇' : '◇ ◇';
+          dom.outcomeEpBadge.textContent =
+            earnedEP === 2
+              ? '+2 Enlightenment Points'
+              : earnedEP === 1
+                ? '+1 Enlightenment Point'
+                : '0 Enlightenment Points';
+          dom.outcomeReflection.textContent = choice.reflection;
+          dom.outcomeRankLine.textContent = `Total: ${state.enlightenment} ✦ · ${getWisdomRank(state.enlightenment)}`;
+
+          dom.completeNextBtn.textContent = `${next.numeral} · ${next.name} →`;
+
+          if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.toggle('answered', earnedEP > 0);
           dom.conundrumOutcome.classList.remove('hidden');
         });
 
@@ -1129,7 +1139,7 @@
       }
     }
 
-    function addGrowthAndScore(basePoints, growthAmount, isCrystal = false, epGain = 1) {
+    function addGrowthAndScore(basePoints, growthAmount, isCrystal = false) {
       state.combo = Math.min(state.combo + 1, 99);
       state.comboTimer = state.comboWindow;
       state.levelPops++;
@@ -1137,7 +1147,6 @@
 
       state.score += Math.round(basePoints * state.combo);
       state.growth += growthAmount;
-      addEnlightenment(epGain);
       if (state.score > saveData.bestScore) saveData.bestScore = state.score;
 
       const info = computeScaleForGrowth(state.growth);
@@ -1148,10 +1157,9 @@
         bubbles.setPlayerTier(state.tierIndex);
         const newTier = TIERS[state.tierIndex];
 
-        addEnlightenment(25);
         persistSave();
         sound.playTierUpChime(state.tierIndex);
-        showBannerToast(newTier.name.toUpperCase(), `${newTier.subtitle} · +25 ✦`);
+        showBannerToast(newTier.name.toUpperCase(), newTier.subtitle);
 
         effects.spawnShockRing(state.pos, state.scale * 3, state.scale * 24, 0.95, newTier.glowColor, 0.95);
         effects.spawnShockRing(state.pos, state.scale * 2, state.scale * 16, 0.72, new THREE.Color(0xffffff), 0.8);
@@ -1213,12 +1221,12 @@
       const birdVel = getForwardVector(state.yaw, state.pitch).multiplyScalar(state.speed);
 
       if (b.type === 0) {
-        addGrowthAndScore(b.isBonus ? 40 : 25, b.isBonus ? 8 : 10, false, 1);
+        addGrowthAndScore(b.isBonus ? 40 : 25, b.isBonus ? 8 : 10, false);
         sound.playBubblePop(state.combo, 0);
         effects.emitDroplets(pos, b.isBonus ? 18 : 14, b.color, 10, 26, 0.9, birdVel);
         effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.4, 0.42, b.color, 0.78);
       } else if (b.type === 1) {
-        addGrowthAndScore(80, 28, false, 3);
+        addGrowthAndScore(80, 28, false);
         sound.playBubblePop(state.combo, 1);
         effects.emitDroplets(pos, 28, b.color, 14, 38, 1.25, birdVel);
         effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.8, 0.52, b.color, 0.88);
@@ -1229,7 +1237,7 @@
           triggerWindGust(pos, getCurrentTier().gustRadius * 0.9, 0.8);
         }
       } else {
-        addGrowthAndScore(300, 75, true, 10);
+        addGrowthAndScore(300, 75, true);
         sound.playCrystalShatter(state.combo);
 
         effects.emitCrystalShards(pos, 28, b.color, b.radius);
@@ -1885,7 +1893,8 @@
             arch.glowBoost = 1.0;
             state.speed = Math.min(state.speed + 18 * state.speedMultiplier, tier.maxSpeed * 1.15 * state.speedMultiplier);
             state.boostFov = Math.max(state.boostFov, 5.5);
-            addEnlightenment(4);
+            state.score += 50;
+            updateHUD(true, false);
             sound.playArchChime();
             effects.emitDroplets(state.pos, 16, new THREE.Color(LEVELS[state.levelIndex].accentHex), 10, 26, 0.95);
           }

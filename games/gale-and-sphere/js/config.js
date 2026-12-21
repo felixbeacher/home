@@ -114,13 +114,13 @@
   }
 
   const WISDOM_RANKS = [
-    { minEP: 0,    name: 'Seeker' },
-    { minEP: 90,   name: 'Listener' },
-    { minEP: 220,  name: 'Contemplative' },
-    { minEP: 400,  name: 'Illuminant' },
-    { minEP: 640,  name: 'Sage' },
-    { minEP: 920,  name: 'Luminary' },
-    { minEP: 1250, name: 'Awakened' }
+    { minEP: 0,  name: 'Seeker' },
+    { minEP: 2,  name: 'Listener' },
+    { minEP: 4,  name: 'Contemplative' },
+    { minEP: 6,  name: 'Illuminant' },
+    { minEP: 8,  name: 'Sage' },
+    { minEP: 10, name: 'Luminary' },
+    { minEP: 12, name: 'Awakened' }
   ];
 
   function getWisdomRank(ep) {

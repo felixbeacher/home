@@ -36,21 +36,21 @@
             label: 'The joy of flight and stronger wings.',
             insight: 'Way of the Gale',
             reflection: 'The journey shapes the wing, not what you hold.',
-            ep: 100,
+            ep: 2,
             deepest: true
           },
           {
             label: 'The memory of each sunlit sky.',
             insight: 'Remembrance',
             reflection: 'Memory warms the path; open wings greet the next.',
-            ep: 75,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Only the score.',
             insight: 'Pursuit',
             reflection: 'Numbers fade; the feeling of flight endures.',
-            ep: 50,
+            ep: 0,
             deepest: false
           }
         ]
@@ -63,21 +63,21 @@
             label: 'The one who glides with open eyes.',
             insight: 'Unhurried Gaze',
             reflection: 'Presence turns an ordinary breeze into wonder.',
-            ep: 100,
+            ep: 2,
             deepest: true
           },
           {
             label: 'The one who flies highest.',
             insight: 'Vantage',
             reflection: 'Height gives view; stillness gives sight.',
-            ep: 75,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Whichever reaches the end first.',
             insight: 'Urgency',
             reflection: 'Rushing past beauty leaves the sky unseen.',
-            ep: 50,
+            ep: 0,
             deepest: false
           }
         ]
@@ -188,21 +188,21 @@
             label: 'A calm center within.',
             insight: 'The Still Eye',
             reflection: 'Stillness inside lets you enjoy a changing world.',
-            ep: 110,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Following the brightest hue.',
             insight: 'Wonder',
             reflection: 'Curiosity delights; calm guides it home.',
-            ep: 80,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Closing my eyes and rushing on.',
             insight: 'Haste',
             reflection: 'Slowing down reveals the beauty in the sky.',
-            ep: 55,
+            ep: 0,
             deepest: false
           }
         ]
@@ -215,21 +215,21 @@
             label: 'All of them together — each belongs to the light.',
             insight: 'Wholeness',
             reflection: 'Difference is simply one light dancing in many ways.',
-            ep: 110,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Whichever shines brightest to me.',
             insight: 'Perspective',
             reflection: 'Every eye favors a hue, yet all come from one sun.',
-            ep: 80,
+            ep: 1,
             deepest: false
           },
           {
             label: 'None — color is only a trick.',
             insight: 'Skepticism',
             reflection: 'Even play and shimmer carry real joy.',
-            ep: 55,
+            ep: 0,
             deepest: false
           }
         ]
@@ -340,21 +340,21 @@
             label: 'Angle my wings and use it to climb.',
             insight: 'Tempered Flight',
             reflection: 'Resistance is the secret ally of every ascent.',
-            ep: 120,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Wait patiently for clear skies.',
             insight: 'Patience',
             reflection: 'Patience rests the wing; courage lifts it.',
-            ep: 85,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Fight hard against every gust.',
             insight: 'Grit',
             reflection: 'Yielding slightly turns struggle into grace.',
-            ep: 60,
+            ep: 0,
             deepest: false
           }
         ]
@@ -367,21 +367,21 @@
             label: 'Nowhere — it still shines calmly above the clouds.',
             insight: 'Unbroken Light',
             reflection: 'Storms pass; clear radiance never truly leaves.',
-            ep: 120,
+            ep: 2,
             deepest: true
           },
           {
             label: 'It is resting until tomorrow.',
             insight: 'Rhythm',
             reflection: 'Seasons turn, and light always returns.',
-            ep: 85,
+            ep: 1,
             deepest: false
           },
           {
             label: 'It is gone for good.',
             insight: 'Shadow',
             reflection: 'Climb above the mist and dawn still waits.',
-            ep: 60,
+            ep: 0,
             deepest: false
           }
         ]
@@ -492,21 +492,21 @@
             label: 'Because small eyes can still marvel at the whole sky.',
             insight: 'Eye of the Cosmos',
             reflection: 'Through wonder, the quiet universe beholds itself.',
-            ep: 130,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Because every star begins as dust.',
             insight: 'Starlight',
             reflection: 'Even a single spark brightens endless night.',
-            ep: 95,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Only giants truly matter.',
             insight: 'Scale',
             reflection: 'No planet can feel the wind or choose its flight.',
-            ep: 65,
+            ep: 0,
             deepest: false
           }
         ]
@@ -519,21 +519,21 @@
             label: 'A quiet purpose chosen from within.',
             insight: 'Inner Compass',
             reflection: 'Freedom shines brightest when guided by clarity.',
-            ep: 130,
+            ep: 2,
             deepest: true
           },
           {
             label: 'The pull of the nearest bright world.',
             insight: 'Gravity',
             reflection: 'Orbits steady us until we chart our own course.',
-            ep: 95,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Drifting wherever inertia carries me.',
             insight: 'Drift',
             reflection: 'Drifting is peaceful; choosing adds grace.',
-            ep: 70,
+            ep: 0,
             deepest: false
           }
         ]
@@ -647,21 +647,21 @@
             label: 'Heaviness and fear — trust the updraft.',
             insight: 'Phoenix Mind',
             reflection: 'Letting go makes you weightless in the light.',
-            ep: 140,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Rushing instead of gliding.',
             insight: 'Ease',
             reflection: 'Ease lifts what hurried wings cannot.',
-            ep: 100,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Nothing — never change.',
             insight: 'Habit',
             reflection: 'Opening your feathers invites a brighter form.',
-            ep: 70,
+            ep: 0,
             deepest: false
           }
         ]
@@ -674,21 +674,21 @@
             label: 'How calmly and wisely we meet its heat.',
             insight: 'Tempered Flame',
             reflection: 'Steadiness turns fierce energy into gentle lift.',
-            ep: 140,
+            ep: 2,
             deepest: true
           },
           {
             label: 'Keeping safely far away from it.',
             insight: 'Caution',
             reflection: 'Caution protects; understanding transforms.',
-            ep: 100,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Fire only destroys.',
             insight: 'Ash',
             reflection: 'Even ash makes room for fresh growth.',
-            ep: 70,
+            ep: 0,
             deepest: false
           }
         ]
@@ -799,21 +799,21 @@
             label: 'Staying humble, curious, and at home in every sky.',
             insight: 'Open Sky',
             reflection: 'Wing, wind, and sky move as one quiet breath.',
-            ep: 160,
+            ep: 2,
             deepest: true
           },
           {
-            label: 'Returning to the first valley with beginner’s eyes.',
+            label: 'Returning to the first valley to remember where I began.',
             insight: 'Gentle Return',
-            reflection: 'A wise traveler greets the simplest breeze with awe.',
-            ep: 160,
-            deepest: true
+            reflection: 'Remembering your beginning is good; staying open is deeper still.',
+            ep: 1,
+            deepest: false
           },
           {
             label: 'Knowing there is nothing left to learn.',
             insight: 'Beginner’s Mind',
             reflection: 'The sky is always wider than our wings.',
-            ep: 90,
+            ep: 0,
             deepest: false
           }
         ]
@@ -826,21 +826,21 @@
             label: 'The peace that lets every note be heard.',
             insight: 'Clear Silence',
             reflection: 'Without stillness, music would have nowhere to shine.',
-            ep: 160,
+            ep: 2,
             deepest: true
           },
           {
             label: 'A brief pause before the next sound.',
             insight: 'Breath',
             reflection: 'Every breath rests before lifting the wing again.',
-            ep: 120,
+            ep: 1,
             deepest: false
           },
           {
             label: 'Nothing at all.',
             insight: 'Emptiness',
             reflection: 'Open space is what lets a bird fly free.',
-            ep: 90,
+            ep: 0,
             deepest: false
           }
         ]

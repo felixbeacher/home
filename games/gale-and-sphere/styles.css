@@ -1385,19 +1385,66 @@ kbd {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
-.buddha-intro .modal-title {
-  font-size: clamp(1.22rem, 2.3vw, 1.56rem);
+.buddha-intro .conundrum-question {
+  text-align: left;
   margin: 0;
+  padding: 0;
+  font-size: clamp(0.98rem, 1.55vw, 1.12rem);
+  line-height: 1.48;
+  color: #fffbf2;
 }
 
-.buddha-speaker {
-  font-size: 0.76rem;
-  font-style: italic;
+.outcome-score-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0 auto 2px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 152, 0.42);
+  background: rgba(255, 234, 180, 0.14);
+}
+
+.outcome-pips {
+  font-size: 1rem;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.outcome-score-row .outcome-ep-badge {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #fff8e2;
+}
+
+.outcome-score-row.ep-2 {
+  border-color: var(--accent);
+  background: rgba(255, 224, 148, 0.2);
+  box-shadow: 0 0 22px var(--accent-glow);
+}
+
+.outcome-score-row.ep-1 {
+  border-color: rgba(255, 232, 188, 0.36);
+  background: rgba(255, 240, 206, 0.1);
+}
+
+.outcome-score-row.ep-0 {
+  border-color: rgba(200, 212, 228, 0.24);
+  background: rgba(180, 195, 216, 0.08);
+}
+
+.outcome-score-row.ep-0 .outcome-pips,
+.outcome-score-row.ep-0 .outcome-ep-badge {
   color: var(--text-muted);
-  letter-spacing: 0.04em;
 }
 
 @media (max-width: 500px) {
@@ -1405,6 +1452,9 @@ kbd {
     flex-direction: column;
     text-align: center;
     gap: 10px;
+  }
+  .buddha-intro .conundrum-question {
+    text-align: center;
   }
   .buddha-portrait-ring {
     width: 78px;

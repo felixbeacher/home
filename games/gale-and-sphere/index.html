@@ -122,7 +122,7 @@
           <ul class="rules-list">
             <li><strong>Grow to Unlock:</strong> Start as a <span class="tier-tag">Fledgling</span> (small spheres) → <span class="tier-tag">Soarer</span> (medium spheres &amp; wind gusts) → <span class="tier-tag">Gale Wing · Titan</span> (shatter armoured crystals into bonus swarms).</li>
             <li><strong>Clear Each Realm:</strong> Reach the sphere count shown at the top of the screen (plus crystal targets in later realms) to meet the Buddha.</li>
-            <li><strong>Quest for Wisdom:</strong> Answer the Buddha’s riddles and fly through ancient arches to earn <strong>✦ Wisdom</strong> and unlock new bird forms.</li>
+            <li><strong>Quest for Wisdom:</strong> Answer the Buddha’s riddle at the end of each realm to earn <strong>0–2 ✦ Enlightenment Points</strong> and evolve your bird.</li>
             <li><strong>Flow &amp; Speed:</strong> Chain pops quickly for score multipliers; soar through wind rings and rising updrafts to surge ahead.</li>
           </ul>
         </div>
@@ -152,7 +152,7 @@
         </div>
         <div class="metric-divider"></div>
         <div class="metric-block">
-          <div class="score-label">Wisdom</div>
+          <div class="score-label">Enlightenment</div>
           <div id="ep-value"><span class="ep-star">✦</span> <span id="ep-number">0</span></div>
         </div>
       </div>
@@ -298,7 +298,7 @@
     </div>
   </section>
 
-  <!-- 6. END-OF-LEVEL CONUNDRUM OVERLAY (BUDDHA ORACLE, ZERO SCROLL) -->
+  <!-- 6. END-OF-LEVEL BUDDHA RIDDLE OVERLAY (ZERO REDUNDANCY, ZERO SCROLL) -->
   <section id="level-complete-screen" class="overlay hidden">
     <div class="modal-shell conundrum-shell">
       <header class="buddha-header">
@@ -306,24 +306,20 @@
           <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="92" height="92" />
         </div>
         <div class="buddha-intro">
-          <div id="complete-realm-done" class="modal-eyebrow">Realm I · The Buddha</div>
-          <h2 id="complete-heading" class="modal-title">Riddle of the Breeze</h2>
-          <div class="buddha-speaker">The Buddha poses a riddle</div>
+          <div id="complete-realm-done" class="modal-eyebrow">I · Sunlit Sanctuary</div>
+          <p id="conundrum-question" class="conundrum-question"></p>
         </div>
       </header>
-
-      <p id="conundrum-question" class="conundrum-question"></p>
 
       <div id="conundrum-choices" class="conundrum-choices"></div>
 
       <div id="conundrum-outcome" class="conundrum-outcome hidden">
-        <div class="outcome-top">
-          <span id="outcome-insight" class="outcome-insight">Way of the Gale</span>
-          <span id="outcome-ep-badge" class="outcome-ep-badge">+100 ✦</span>
+        <div id="outcome-score-row" class="outcome-score-row">
+          <span id="outcome-pips" class="outcome-pips" aria-hidden="true">✦ ✦</span>
+          <span id="outcome-ep-badge" class="outcome-ep-badge">+2 Enlightenment Points</span>
         </div>
         <p id="outcome-reflection" class="outcome-reflection"></p>
         <div id="outcome-rank-line" class="outcome-rank-line"></div>
-        <div id="complete-evo-preview" class="evo-preview-pill"></div>
 
         <div class="modal-actions">
           <button id="complete-stay-btn" class="btn-ghost" type="button">Stay</button>
