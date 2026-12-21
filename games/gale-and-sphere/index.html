@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gale &amp; Sphere — The Curiosity Cabinet</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
+  <div id="canvas-container"></div>
+  <div id="sun-glare"></div>
+  <div id="speed-vignette"></div>
+  <div id="realm-transition"></div>
+  <div id="flight-reticle" aria-hidden="true"></div>
+  <div id="aim-cursor"></div>
+
+  <!-- Subtle edge-of-screen starlight wayfinder for Giant Crystal Spheres -->
+  <div id="wayfinder" aria-hidden="true">
+    <svg viewBox="0 0 24 24">
+      <polygon points="12,2 20,12 12,22 4,12" />
+    </svg>
+  </div>
+
+  <!-- 1. LIVE-RENDERED TITLE SCREEN -->
+  <section id="title-screen" class="overlay">
+    <div class="title-header">
+      <svg class="title-emblem" viewBox="0 0 120 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M60 22 C44 10, 22 6, 4 12 C22 14, 38 19, 54 27 L60 31 L66 27 C82 19, 98 14, 116 12 C98 6, 76 10, 60 22 Z" fill="url(#wingGrad)" />
+        <circle cx="60" cy="9" r="4" fill="#fff5d6" fill-opacity="0.92" />
+        <defs>
+          <linearGradient id="wingGrad" x1="4" y1="18" x2="116" y2="18" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#ffe09c" stop-opacity="0.4" />
+            <stop offset="50%" stop-color="#fff7e2" stop-opacity="0.95" />
+            <stop offset="100%" stop-color="#ffe09c" stop-opacity="0.4" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <h1 class="game-title">GALE <span class="amp">&amp;</span> SPHERE</h1>
+      <p class="title-tagline">Six Realms · Quest for Wisdom</p>
+    </div>
+
+    <div class="title-action">
+      <div class="title-buttons">
+        <button id="play-btn" class="btn-primary" type="button">Play</button>
+        <button id="title-rules-btn" class="btn-ghost" type="button">Controls &amp; Rules</button>
+        <button id="title-codex-btn" class="btn-ghost" type="button">Codex</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. BEGINNING CONTROLS & RULES SCREEN -->
+  <section id="briefing-screen" class="overlay hidden">
+    <div class="modal-shell">
+      <header class="modal-header">
+        <div class="modal-eyebrow">Quest for Wisdom</div>
+        <h2 class="modal-title">Controls &amp; Rules</h2>
+      </header>
+
+      <div class="briefing-grid">
+        <div class="info-card">
+          <h3>Controls</h3>
+          <ul class="control-list">
+            <li>
+              <span class="control-keys"><kbd>Mouse</kbd> / <kbd>WASD</kbd> / <kbd>↑↓←→</kbd></span>
+              <span class="control-desc">Steer · Gamepad</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>Space</kbd> / <kbd>Click</kbd></span>
+              <span class="control-desc">Flap &amp; Gust</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>Shift</kbd> · <kbd>Q</kbd>/<kbd>E</kbd></span>
+              <span class="control-desc">Dive · Barrel Roll</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>[</kbd> / <kbd>]</kbd> · <kbd>P</kbd> · <kbd>M</kbd></span>
+              <span class="control-desc">Speed · Pause · Mute</span>
+            </li>
+          </ul>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Invert Up / Down</strong>
+              <span id="briefing-invert-hint">Standard</span>
+            </div>
+            <button id="briefing-invert-btn" class="toggle-pill" type="button" aria-pressed="false">
+              <span class="toggle-knob"></span>
+              <span class="toggle-state">Off</span>
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Mouse Steer</strong>
+              <span id="briefing-mouse-hint">Enabled</span>
+            </div>
+            <button id="briefing-mouse-btn" class="toggle-pill on" type="button" aria-pressed="true">
+              <span class="toggle-knob"></span>
+              <span class="toggle-state">On</span>
+            </button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Speed</strong>
+              <span id="briefing-speed-label">1.00× · Standard</span>
+            </div>
+            <input id="briefing-speed-slider" class="speed-slider" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Flight Speed" />
+          </div>
+        </div>
+
+        <div class="info-card">
+          <h3>Rules</h3>
+          <ul class="rules-list">
+            <li><strong>Pop spheres</strong> to grow and earn <strong>✦ Wisdom</strong>.</li>
+            <li><span class="tier-tag">Fledgling</span> — Tiny spheres.</li>
+            <li><span class="tier-tag">Soarer</span> — Medium spheres &amp; Wind Gusts.</li>
+            <li><span class="tier-tag">Gale Wing · Titan</span> — Shatter Crystals &amp; Sonic Trail.</li>
+            <li>Each realm brings unique skies, physics, a <strong>riddle</strong> &amp; <strong>evolution</strong>.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div>
+        <div class="realm-strip-header">
+          <span>Realms</span>
+        </div>
+        <div id="briefing-realm-grid" class="realm-grid"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="briefing-back-btn" class="btn-ghost" type="button">Back</button>
+        <button id="briefing-start-btn" class="btn-primary" type="button">Fly</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. MINIMALIST IN-GAME HUD -->
+  <div id="hud">
+    <div class="hud-score-cluster">
+      <div class="hud-metrics-row">
+        <div class="metric-block">
+          <div class="score-label">Score</div>
+          <div id="score-value">0</div>
+        </div>
+        <div class="metric-divider"></div>
+        <div class="metric-block">
+          <div class="score-label">Wisdom</div>
+          <div id="ep-value"><span class="ep-star">✦</span> <span id="ep-number">0</span></div>
+        </div>
+      </div>
+      <div id="combo-wrap">
+        <div id="combo-badge">
+          <span id="combo-mult">×1</span>
+          <span class="combo-text">Combo</span>
+        </div>
+        <div class="combo-timer-track">
+          <div id="combo-timer-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-level-pill">
+      <span id="level-pill-name">I · Sunlit Sanctuary</span>
+      <span class="level-pill-sep"></span>
+      <span id="level-pill-goal">0/22</span>
+    </div>
+
+    <button id="pause-btn" type="button" aria-label="Pause Game">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <rect x="3" y="2" width="3.5" height="12" rx="1" />
+        <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+      </svg>
+      <span>Pause</span>
+    </button>
+
+    <div class="hud-growth-cluster">
+      <div class="tier-header">
+        <span id="tier-label">Fledgling</span>
+        <span id="tier-next">→ Soarer</span>
+      </div>
+      <div class="growth-bar-frame">
+        <div id="growth-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. PAUSE MENU OVERLAY -->
+  <section id="pause-screen" class="overlay hidden">
+    <div class="modal-shell pause-shell">
+      <header class="modal-header">
+        <h2 class="modal-title">Paused</h2>
+      </header>
+
+      <div class="pause-realm-summary">
+        <div id="pause-realm-title">I · Sunlit Sanctuary</div>
+        <div class="pause-stats-strip">
+          <span id="pause-goal-status">0/22</span>
+          <span class="stat-dot">·</span>
+          <span id="pause-wisdom-status">✦ 0 · Seeker</span>
+          <span class="stat-dot">·</span>
+          <span id="pause-evo-status">Wild Sea-Raptor</span>
+        </div>
+      </div>
+
+      <div class="pause-settings-grid three-col">
+        <div class="setting-row pause-setting">
+          <div class="setting-label">
+            <strong>Invert Up / Down</strong>
+            <span id="pause-invert-hint">Standard</span>
+          </div>
+          <button id="pause-invert-btn" class="toggle-pill" type="button" aria-pressed="false">
+            <span class="toggle-knob"></span>
+            <span class="toggle-state">Off</span>
+          </button>
+        </div>
+
+        <div class="setting-row pause-setting">
+          <div class="setting-label">
+            <strong>Mouse Steer</strong>
+            <span id="pause-mouse-hint">Enabled</span>
+          </div>
+          <button id="pause-mouse-btn" class="toggle-pill on" type="button" aria-pressed="true">
+            <span class="toggle-knob"></span>
+            <span class="toggle-state">On</span>
+          </button>
+        </div>
+
+        <div class="setting-row pause-setting">
+          <div class="setting-label">
+            <strong>Speed</strong>
+            <span id="pause-speed-label">1.00× · Standard</span>
+          </div>
+          <input id="pause-speed-slider" class="speed-slider" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Flight Speed" />
+        </div>
+      </div>
+
+      <div>
+        <div class="realm-strip-header">
+          <span>Realms</span>
+        </div>
+        <div id="pause-realm-grid" class="realm-grid"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="pause-resume-btn" class="btn-primary" type="button">Resume</button>
+        <button id="pause-inspect-btn" class="btn-ghost" type="button">Inspect Bird</button>
+        <button id="pause-codex-btn" class="btn-ghost" type="button">Codex</button>
+        <button id="pause-rules-btn" class="btn-ghost" type="button">Controls</button>
+        <button id="pause-restart-btn" class="btn-ghost" type="button">Restart</button>
+        <button id="pause-mute-btn" class="btn-ghost" type="button">Mute</button>
+        <button id="pause-title-btn" class="btn-ghost" type="button">Title</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4B. FULLSCREEN 360° PHOTO / INSPECT BIRD BAR -->
+  <div id="inspect-bar" class="hidden">
+    <span class="inspect-hint">Drag to orbit · Scroll to zoom</span>
+    <button id="inspect-done-btn" class="btn-ghost" type="button">Back</button>
+  </div>
+
+  <!-- 5. WISDOM CODEX & 3D BIRD EVOLUTION GALLERY -->
+  <section id="codex-screen" class="overlay codex-overlay hidden">
+    <div class="codex-panel">
+      <header class="modal-header" style="text-align:left">
+        <div class="modal-eyebrow">Wisdom Codex</div>
+        <h2 id="codex-rank" class="modal-title">Seeker</h2>
+      </header>
+
+      <div class="codex-stats-row">
+        <div><small>Enlightenment</small><strong id="codex-ep">✦ 0</strong></div>
+        <div><small>Best Score</small><strong id="codex-best">0</strong></div>
+        <div><small>Insights</small><strong id="codex-count">0</strong></div>
+      </div>
+
+      <div class="codex-section">
+        <div class="codex-subhead">Bird Evolutions <small>Click to preview · Drag sky to spin</small></div>
+        <div id="codex-evo-list" class="codex-evo-list"></div>
+      </div>
+
+      <div class="codex-section">
+        <div class="codex-subhead">Collected Insights</div>
+        <div id="codex-insights" class="codex-insights"></div>
+      </div>
+
+      <div class="codex-footer">
+        <button id="codex-reset-btn" class="btn-text-subtle" type="button">Reset Save</button>
+        <button id="codex-close-btn" class="btn-primary" type="button">Close</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. END-OF-LEVEL CONUNDRUM OVERLAY (MINIMAL, ZERO SCROLL) -->
+  <section id="level-complete-screen" class="overlay hidden">
+    <div class="modal-shell conundrum-shell">
+      <header class="modal-header">
+        <div id="complete-realm-done" class="modal-eyebrow">Realm I</div>
+        <h2 id="complete-heading" class="modal-title">Riddle of the Breeze</h2>
+      </header>
+
+      <p id="conundrum-question" class="conundrum-question"></p>
+
+      <div id="conundrum-choices" class="conundrum-choices"></div>
+
+      <div id="conundrum-outcome" class="conundrum-outcome hidden">
+        <div class="outcome-top">
+          <span id="outcome-insight" class="outcome-insight">Way of the Gale</span>
+          <span id="outcome-ep-badge" class="outcome-ep-badge">+100 ✦</span>
+        </div>
+        <p id="outcome-reflection" class="outcome-reflection"></p>
+        <div id="outcome-rank-line" class="outcome-rank-line"></div>
+        <div id="complete-evo-preview" class="evo-preview-pill"></div>
+
+        <div class="modal-actions">
+          <button id="complete-stay-btn" class="btn-ghost" type="button">Stay</button>
+          <button id="complete-next-btn" class="btn-primary" type="button">Ascend →</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLEETING TIER / REALM BANNER -->
+  <div id="tier-banner">
+    <div id="tier-banner-title">SOARER</div>
+    <div id="tier-banner-sub">Wind Gusts Unlocked</div>
+  </div>
+
+  <!-- Classic script tags load cleanly over both file:// and http:// with zero CORS errors -->
+  <script src="./js/config.js"></script>
+  <script src="./js/levels.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/bird.js"></script>
+  <script src="./js/effects.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/bubbles.js"></script>
+  <script src="./js/main.js"></script>
+
+  <!-- Inline module imports Three.js over HTTPS (works directly on file://!) and boots the game -->
+  <script type="module">
+    async function launch() {
+      let THREE;
+      try {
+        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+      } catch {
+        THREE = await import('https://unpkg.com/three@0.170.0/build/three.module.js');
+      }
+      window.THREE = THREE;
+      window.GaleGame.boot(THREE);
+    }
+    launch().catch((err) => {
+      console.error('Failed to load Three.js:', err);
+      const note = document.createElement('div');
+      note.style.cssText = 'position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:99;background:rgba(16,20,34,0.92);color:#fff6df;border:1px solid rgba(255,224,148,0.45);padding:12px 20px;border-radius:12px;font:13px/1.5 sans-serif;text-align:center;max-width:90vw;';
+      note.textContent = 'Could not load Three.js from CDN. Check internet connection and reload.';
+      document.body.appendChild(note);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1987 @@
+(function (G) {
+  G.boot = function (THREE) {
+    const {
+      clamp,
+      lerp,
+      smoothstep,
+      damp,
+      angleDelta,
+      createTiers,
+      createLevels,
+      getWisdomRank,
+      SoundEngine,
+      createRealisticBird,
+      RibbonTrail,
+      LevelWorld,
+      BubbleManager,
+      EffectsManager
+    } = G;
+
+    const TIERS = createTiers(THREE);
+    const LEVELS = createLevels(THREE);
+
+    window.__GALE_BOOTED = true;
+
+    /* ========================================================================
+       1. PERSISTENT PROGRESS & SETTINGS (localStorage)
+       ======================================================================== */
+    const SAVE_KEY = 'gale_sphere_save_v2';
+
+    function loadSave() {
+      const defaults = {
+        invertY: false,
+        mouseSteer: true,
+        speed: 1.0,
+        enlightenment: 0,
+        bestScore: 0,
+        unlockedStage: 0,
+        insights: [],
+        riddleCounts: [0, 0, 0, 0, 0, 0],
+        solvedTitles: []
+      };
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            ...defaults,
+            ...parsed,
+            speed: clamp(Number(parsed.speed) || 1.0, 0.5, 2.0),
+            insights: Array.isArray(parsed.insights) ? parsed.insights : [],
+            riddleCounts: Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6 ? parsed.riddleCounts : [0, 0, 0, 0, 0, 0],
+            solvedTitles: Array.isArray(parsed.solvedTitles) ? parsed.solvedTitles : []
+          };
+        }
+        // Migrate earlier simple settings keys if present
+        const oldInv = localStorage.getItem('gale_sphere_invert_y');
+        const oldSpd = parseFloat(localStorage.getItem('gale_sphere_speed'));
+        if (oldInv === '1') defaults.invertY = true;
+        if (!Number.isNaN(oldSpd)) defaults.speed = clamp(oldSpd, 0.5, 2.0);
+      } catch {
+        // Safe fallback when storage is unavailable
+      }
+      return defaults;
+    }
+
+    const saveData = loadSave();
+
+    function persistSave() {
+      try {
+        saveData.invertY = state.invertKeyboardY;
+        saveData.mouseSteer = state.mouseSteerEnabled;
+        saveData.speed = state.speedMultiplier;
+        saveData.enlightenment = state.enlightenment;
+        saveData.bestScore = Math.max(saveData.bestScore, state.score);
+        saveData.unlockedStage = Math.max(saveData.unlockedStage, state.unlockedStage);
+        localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
+      } catch {
+        // Ignore restricted storage errors
+      }
+    }
+
+    /* ========================================================================
+       2. RENDERER, SCENE, CAMERA & LIGHTING RIG
+       ======================================================================== */
+    const container = document.getElementById('canvas-container');
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 2900);
+
+    const lights = {
+      hemi: new THREE.HemisphereLight(0x9ad3f5, 0xe89962, 0.86),
+      sun: new THREE.DirectionalLight(0xfff0cc, 2.35),
+      rim: new THREE.DirectionalLight(0x7ac7ea, 0.58),
+      bounce: new THREE.DirectionalLight(0xff9e5e, 0.42)
+    };
+    lights.sun.castShadow = true;
+    lights.sun.shadow.mapSize.set(2048, 2048);
+    lights.sun.shadow.camera.near = 60;
+    lights.sun.shadow.camera.far = 1100;
+    const shadowSpan = 340;
+    lights.sun.shadow.camera.left = -shadowSpan;
+    lights.sun.shadow.camera.right = shadowSpan;
+    lights.sun.shadow.camera.top = shadowSpan;
+    lights.sun.shadow.camera.bottom = -shadowSpan;
+    lights.sun.shadow.bias = -0.0005;
+    lights.sun.shadow.normalBias = 0.04;
+    lights.bounce.position.set(0, -180, 0);
+    scene.add(lights.hemi, lights.sun, lights.sun.target, lights.rim, lights.bounce);
+
+    /* ========================================================================
+       3. CORE ENGINE MODULES
+       ======================================================================== */
+    const sound = new SoundEngine();
+    const bird = createRealisticBird(scene);
+    const leftTrail = new RibbonTrail(scene, 46);
+    const rightTrail = new RibbonTrail(scene, 46);
+    const world = new LevelWorld(scene);
+    const bubbles = new BubbleManager(scene, bird.auraTex);
+    const effects = new EffectsManager(scene);
+
+    /* ========================================================================
+       4. GAME STATE & DOM REFERENCES
+       ======================================================================== */
+    const state = {
+      mode: 'title', // 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete'
+      briefingReturnMode: 'title',
+      codexReturnMode: 'title',
+      codexPreviewStage: 0,
+      seenBriefing: false,
+      hasPlayedOnce: false,
+
+      invertKeyboardY: saveData.invertY,
+      mouseSteerEnabled: saveData.mouseSteer,
+      speedMultiplier: saveData.speed,
+
+      levelIndex: 0,
+      unlockedStage: saveData.unlockedStage,
+      levelPops: 0,
+      levelCrystals: 0,
+      levelCompleted: false,
+
+      score: 0,
+      enlightenment: saveData.enlightenment,
+      combo: 0,
+      comboTimer: 0,
+      comboWindow: 6.2,
+      growth: 0,
+      tierIndex: 0,
+
+      pos: new THREE.Vector3(86, 52, 0),
+      yaw: 0,
+      pitch: 0,
+      roll: 0,
+      yawVel: 0,
+      pitchVel: 0,
+      pitchHoldTimer: 0,
+      targetAligned: false,
+      speed: 32,
+      scale: 1.0,
+      targetScale: 1.0,
+
+      flapTimer: 0,
+      flapCooldown: 0,
+      barrelTimer: 0,
+      barrelDir: 1,
+      barrelCooldown: 0,
+      glideCycle: 0,
+      diveBlend: 0,
+      boostFov: 0,
+      sonicTimer: 0,
+      skimTimer: 0,
+      evoShowcaseTimer: 0,
+      shakeTrauma: 0,
+      titleAngle: 0.4,
+      playTransition: 0,
+      bannerTimer: 0
+    };
+
+    const camState = {
+      pos: new THREE.Vector3(105, 66, 36),
+      lookAt: new THREE.Vector3(74, 52, 0),
+      up: new THREE.Vector3(0, 1, 0),
+      fov: 58
+    };
+
+    // 360° Orbital Inspection / Codex Camera State
+    const orbitCam = {
+      dragging: false,
+      lastX: 0,
+      lastY: 0,
+      yaw: 0.65,
+      pitch: 0.18,
+      dist: 11.5
+    };
+
+    const dom = {
+      sunGlare: document.getElementById('sun-glare'),
+      speedVignette: document.getElementById('speed-vignette'),
+      realmTransition: document.getElementById('realm-transition'),
+      flightReticle: document.getElementById('flight-reticle'),
+      aimCursor: document.getElementById('aim-cursor'),
+      wayfinder: document.getElementById('wayfinder'),
+
+      titleScreen: document.getElementById('title-screen'),
+      titlePlayBtn: document.getElementById('play-btn'),
+      titleRulesBtn: document.getElementById('title-rules-btn'),
+      titleCodexBtn: document.getElementById('title-codex-btn'),
+
+      briefingScreen: document.getElementById('briefing-screen'),
+      briefingStartBtn: document.getElementById('briefing-start-btn'),
+      briefingBackBtn: document.getElementById('briefing-back-btn'),
+      briefingRealmGrid: document.getElementById('briefing-realm-grid'),
+      briefingInvertBtn: document.getElementById('briefing-invert-btn'),
+      briefingInvertHint: document.getElementById('briefing-invert-hint'),
+      briefingMouseBtn: document.getElementById('briefing-mouse-btn'),
+      briefingMouseHint: document.getElementById('briefing-mouse-hint'),
+      briefingSpeedSlider: document.getElementById('briefing-speed-slider'),
+      briefingSpeedLabel: document.getElementById('briefing-speed-label'),
+
+      hud: document.getElementById('hud'),
+      scoreValue: document.getElementById('score-value'),
+      epValue: document.getElementById('ep-value'),
+      epNumber: document.getElementById('ep-number'),
+      comboWrap: document.getElementById('combo-wrap'),
+      comboBadge: document.getElementById('combo-badge'),
+      comboMult: document.getElementById('combo-mult'),
+      comboTimerFill: document.getElementById('combo-timer-fill'),
+      levelPillName: document.getElementById('level-pill-name'),
+      levelPillGoal: document.getElementById('level-pill-goal'),
+      pauseBtn: document.getElementById('pause-btn'),
+      tierLabel: document.getElementById('tier-label'),
+      tierNext: document.getElementById('tier-next'),
+      growthFill: document.getElementById('growth-fill'),
+
+      pauseScreen: document.getElementById('pause-screen'),
+      pauseRealmTitle: document.getElementById('pause-realm-title'),
+      pauseGoalStatus: document.getElementById('pause-goal-status'),
+      pauseWisdomStatus: document.getElementById('pause-wisdom-status'),
+      pauseEvoStatus: document.getElementById('pause-evo-status'),
+      pauseInvertBtn: document.getElementById('pause-invert-btn'),
+      pauseInvertHint: document.getElementById('pause-invert-hint'),
+      pauseMouseBtn: document.getElementById('pause-mouse-btn'),
+      pauseMouseHint: document.getElementById('pause-mouse-hint'),
+      pauseSpeedSlider: document.getElementById('pause-speed-slider'),
+      pauseSpeedLabel: document.getElementById('pause-speed-label'),
+      pauseResumeBtn: document.getElementById('pause-resume-btn'),
+      pauseInspectBtn: document.getElementById('pause-inspect-btn'),
+      pauseCodexBtn: document.getElementById('pause-codex-btn'),
+      pauseRulesBtn: document.getElementById('pause-rules-btn'),
+      pauseRestartBtn: document.getElementById('pause-restart-btn'),
+      pauseMuteBtn: document.getElementById('pause-mute-btn'),
+      pauseTitleBtn: document.getElementById('pause-title-btn'),
+      pauseRealmGrid: document.getElementById('pause-realm-grid'),
+
+      inspectBar: document.getElementById('inspect-bar'),
+      inspectDoneBtn: document.getElementById('inspect-done-btn'),
+
+      codexScreen: document.getElementById('codex-screen'),
+      codexRank: document.getElementById('codex-rank'),
+      codexEp: document.getElementById('codex-ep'),
+      codexBest: document.getElementById('codex-best'),
+      codexCount: document.getElementById('codex-count'),
+      codexEvoList: document.getElementById('codex-evo-list'),
+      codexInsights: document.getElementById('codex-insights'),
+      codexResetBtn: document.getElementById('codex-reset-btn'),
+      codexCloseBtn: document.getElementById('codex-close-btn'),
+
+      levelCompleteScreen: document.getElementById('level-complete-screen'),
+      completeHeading: document.getElementById('complete-heading'),
+      completeRealmDone: document.getElementById('complete-realm-done'),
+      conundrumQuestion: document.getElementById('conundrum-question'),
+      conundrumChoices: document.getElementById('conundrum-choices'),
+      conundrumOutcome: document.getElementById('conundrum-outcome'),
+      outcomeInsight: document.getElementById('outcome-insight'),
+      outcomeEpBadge: document.getElementById('outcome-ep-badge'),
+      outcomeReflection: document.getElementById('outcome-reflection'),
+      outcomeRankLine: document.getElementById('outcome-rank-line'),
+      completeEvoPreview: document.getElementById('complete-evo-preview'),
+      completeNextBtn: document.getElementById('complete-next-btn'),
+      completeStayBtn: document.getElementById('complete-stay-btn'),
+
+      tierBanner: document.getElementById('tier-banner'),
+      tierBannerTitle: document.getElementById('tier-banner-title'),
+      tierBannerSub: document.getElementById('tier-banner-sub')
+    };
+
+    /* ========================================================================
+       5. LEVEL LOADING, REALM SELECTORS & EVOLUTION SWOOP
+       ======================================================================== */
+    function getTitleOrbitPos(a, out = new THREE.Vector3()) {
+      const rx = 86 + Math.sin(a * 2) * 20;
+      const rz = 84 + Math.cos(a * 1.5) * 18;
+      return out.set(Math.cos(a) * rx, 50 + Math.sin(a * 2.2) * 14, Math.sin(a) * rz);
+    }
+
+    function getForwardVector(yaw, pitch, out = new THREE.Vector3()) {
+      const cp = Math.cos(pitch);
+      out.set(-Math.sin(yaw) * cp, Math.sin(pitch), -Math.cos(yaw) * cp);
+      return out.normalize();
+    }
+
+    function placeBirdOnOpenOrbit() {
+      const p0 = getTitleOrbitPos(state.titleAngle);
+      const p1 = getTitleOrbitPos(state.titleAngle + 0.02);
+      const dir = p1.clone().sub(p0).normalize();
+
+      state.pos.copy(p0);
+      state.yaw = Math.atan2(-dir.x, -dir.z);
+      state.pitch = Math.atan2(dir.y, Math.hypot(dir.x, dir.z));
+      state.roll = 0;
+      state.yawVel = 0;
+      state.pitchVel = 0;
+      state.speed = getCurrentTier().cruiseSpeed * state.speedMultiplier;
+
+      bird.root.position.copy(state.pos);
+      bird.root.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
+      bird.root.scale.setScalar(state.scale);
+      bird.root.updateMatrixWorld(true);
+
+      const tmpL = new THREE.Vector3();
+      const tmpR = new THREE.Vector3();
+      bird.leftWing.tipAnchor.getWorldPosition(tmpL);
+      bird.rightWing.tipAnchor.getWorldPosition(tmpR);
+      leftTrail.reset(tmpL);
+      rightTrail.reset(tmpR);
+
+      const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+      const scaleFactor = Math.pow(state.scale, 0.85);
+      camState.pos.copy(p0).addScaledVector(dir, -19 * scaleFactor).addScaledVector(side, 5).add(new THREE.Vector3(0, 6 * scaleFactor, 0));
+      camState.lookAt.copy(p0).addScaledVector(dir, 14 * scaleFactor);
+      camera.position.copy(camState.pos);
+      camera.lookAt(camState.lookAt);
+    }
+
+    function applyLevelAccentTheme(cfg) {
+      document.documentElement.style.setProperty('--accent', cfg.accentHex);
+      document.documentElement.style.setProperty('--accent-glow', cfg.accentGlow);
+    }
+
+    function renderRealmButtons(containerEl, onSelect) {
+      containerEl.innerHTML = '';
+      LEVELS.forEach((lvl, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'realm-chip' + (idx === state.levelIndex ? ' active' : '');
+        btn.style.setProperty('--chip-accent', lvl.accentHex);
+        btn.innerHTML = `<span class="chip-num">${lvl.numeral}</span><span class="chip-meta"><strong>${lvl.name}</strong><em>${lvl.themeTag}</em></span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          onSelect(idx);
+        });
+        containerEl.appendChild(btn);
+      });
+    }
+
+    function refreshRealmSelectors() {
+      renderRealmButtons(dom.briefingRealmGrid, (idx) => {
+        loadLevel(idx, { keepGrowth: false, flash: true, showBanner: false, evoSwoop: false });
+        refreshRealmSelectors();
+      });
+
+      renderRealmButtons(dom.pauseRealmGrid, (idx) => {
+        loadLevel(idx, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: idx > 0 });
+        resumeFromPause();
+      });
+    }
+
+    function loadLevel(idx, options = {}) {
+      const { keepGrowth = true, flash = true, showBanner = true, evoSwoop = false } = options;
+      const clampedIdx = clamp(idx, 0, LEVELS.length - 1);
+      const cfg = LEVELS[clampedIdx];
+      state.levelIndex = clampedIdx;
+      state.levelPops = 0;
+      state.levelCrystals = 0;
+      state.levelCompleted = false;
+
+      if (clampedIdx > state.unlockedStage) {
+        state.unlockedStage = clampedIdx;
+        persistSave();
+      }
+
+      if (!keepGrowth) {
+        state.score = 0;
+        state.combo = 0;
+        state.comboTimer = 0;
+        state.growth = 0;
+        state.tierIndex = 0;
+        state.scale = 1.0;
+        state.targetScale = 1.0;
+        bubbles.setPlayerTier(0);
+      }
+
+      const doLoad = () => {
+        effects.clearAll();
+        world.loadLevel(cfg, lights, renderer);
+        bubbles.resetForLevel(cfg, world);
+        bubbles.setPlayerTier(state.tierIndex);
+        bird.setEvolutionStage(cfg.evolution.stage);
+        sound.setLevelAudio(cfg.audio);
+        applyLevelAccentTheme(cfg);
+        placeBirdOnOpenOrbit();
+        updateHUD(false, false);
+
+        if (evoSwoop) {
+          // Live 2.3s cinematic front-orbit metamorphosis burst showing off your newly evolved bird!
+          state.evoShowcaseTimer = 2.3;
+          const accentCol = new THREE.Color(cfg.accentHex);
+          effects.spawnShockRing(state.pos, state.scale * 2.2, state.scale * 22, 0.9, accentCol, 0.95);
+          effects.emitDroplets(state.pos, 48, accentCol, 14, 42, 1.25 * Math.sqrt(state.scale));
+        }
+
+        if (showBanner) {
+          showBannerToast(
+            `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
+            `${cfg.evolution.formName} · ${cfg.mechanics.label}`
+          );
+        }
+      };
+
+      if (flash) {
+        dom.realmTransition.classList.add('active');
+        setTimeout(() => {
+          doLoad();
+          requestAnimationFrame(() => dom.realmTransition.classList.remove('active'));
+        }, 230);
+      } else {
+        doLoad();
+      }
+    }
+
+    /* ========================================================================
+       6. SCREEN NAVIGATION, PAUSE, INSPECT MODE & WISDOM CODEX
+       ======================================================================== */
+    function hideAllOverlays() {
+      dom.titleScreen.classList.add('hidden');
+      dom.briefingScreen.classList.add('hidden');
+      dom.pauseScreen.classList.add('hidden');
+      dom.codexScreen.classList.add('hidden');
+      dom.levelCompleteScreen.classList.add('hidden');
+      dom.inspectBar.classList.add('hidden');
+      dom.wayfinder.style.opacity = '0';
+      dom.flightReticle.style.opacity = '0';
+    }
+
+    function openBriefing(returnMode = 'title') {
+      state.briefingReturnMode = returnMode;
+      state.mode = 'briefing';
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      dom.aimCursor.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+      dom.briefingScreen.classList.remove('hidden');
+
+      dom.briefingStartBtn.textContent = returnMode === 'paused' || state.hasPlayedOnce ? 'Resume' : 'Fly';
+      dom.briefingBackBtn.textContent = 'Back';
+      syncInvertToggleUI();
+      syncMouseToggleUI();
+      syncSpeedUI();
+      refreshRealmSelectors();
+    }
+
+    function beginPlaying() {
+      sound.init();
+      sound.setPaused(false);
+      const firstLaunch = !state.hasPlayedOnce;
+      state.hasPlayedOnce = true;
+      state.seenBriefing = true;
+      state.mode = 'playing';
+      state.playTransition = 0.25;
+
+      // Reset mouse steering cleanly on launch so clicking Play/Fly never jerks the bird off-course
+      mouse.active = false;
+      mouse.blend = 0;
+      dom.aimCursor.style.opacity = '0';
+
+      hideAllOverlays();
+      dom.hud.classList.add('visible');
+      updateHUD(false, false);
+
+      // Smooth calm launch at cruising speed with a gentle visual wingbeat (no sudden speed spike or nose jerk)
+      state.speed = getCurrentTier().cruiseSpeed * state.speedMultiplier;
+      state.flapTimer = 0.72;
+      state.flapCooldown = 0.25;
+      sound.playWingFlap(state.tierIndex);
+
+      if (firstLaunch) {
+        sound.playArchChime();
+        const cfg = LEVELS[state.levelIndex];
+        showBannerToast(`${cfg.numeral} · ${cfg.name.toUpperCase()}`, `${cfg.mechanics.label} · ${cfg.objective.summary}`);
+      }
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      sound.setPaused(true);
+      keys.clear();
+      mouse.active = false;
+      mouse.blend = 0;
+      dom.aimCursor.style.opacity = '0';
+      dom.flightReticle.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+      dom.wayfinder.style.opacity = '0';
+
+      const cfg = LEVELS[state.levelIndex];
+      dom.pauseRealmTitle.textContent = `${cfg.numeral} · ${cfg.name}`;
+      dom.pauseGoalStatus.textContent = formatObjectiveProgress(cfg);
+      dom.pauseWisdomStatus.textContent = `✦ ${state.enlightenment.toLocaleString()} · ${getWisdomRank(state.enlightenment)}`;
+      dom.pauseEvoStatus.textContent = cfg.evolution.formName;
+      dom.pauseMuteBtn.textContent = sound.muted ? 'Unmute' : 'Mute';
+
+      syncInvertToggleUI();
+      syncMouseToggleUI();
+      syncSpeedUI();
+      refreshRealmSelectors();
+      dom.pauseScreen.classList.remove('hidden');
+    }
+
+    function resumeFromPause() {
+      if (!['paused', 'briefing', 'inspect', 'codex'].includes(state.mode)) return;
+      // Restore bird's active level evolution stage if previewed another in Codex
+      bird.setEvolutionStage(LEVELS[state.levelIndex].evolution.stage);
+      state.mode = 'playing';
+      mouse.active = false;
+      mouse.blend = 0;
+      dom.aimCursor.style.opacity = '0';
+      sound.init();
+      sound.setPaused(false);
+      hideAllOverlays();
+      dom.hud.classList.add('visible');
+      clock.getDelta();
+    }
+
+    function openInspectMode() {
+      state.mode = 'inspect';
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      dom.inspectBar.classList.remove('hidden');
+      orbitCam.yaw = state.yaw + Math.PI - 0.55;
+      orbitCam.pitch = 0.16;
+      orbitCam.dist = 11.5 * Math.pow(state.scale, 0.85);
+    }
+
+    function openCodex(returnMode) {
+      state.codexReturnMode = returnMode;
+      state.codexPreviewStage = LEVELS[state.levelIndex].evolution.stage;
+      state.mode = 'codex';
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      dom.aimCursor.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+
+      orbitCam.yaw = state.yaw + Math.PI - 0.52;
+      orbitCam.pitch = 0.14;
+      orbitCam.dist = 10.5 * Math.pow(state.scale, 0.85);
+
+      renderCodex();
+      dom.codexScreen.classList.remove('hidden');
+    }
+
+    function renderCodex() {
+      dom.codexRank.textContent = getWisdomRank(state.enlightenment);
+      dom.codexEp.textContent = `✦ ${state.enlightenment.toLocaleString()}`;
+      dom.codexBest.textContent = Math.max(saveData.bestScore, state.score).toLocaleString();
+      dom.codexCount.textContent = `${saveData.insights.length}`;
+
+      dom.codexEvoList.innerHTML = '';
+      LEVELS.forEach((lvl) => {
+        const s = lvl.evolution.stage;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'codex-evo-btn' + (s === state.codexPreviewStage ? ' active' : '');
+        const tag = s <= state.unlockedStage ? lvl.themeTag : 'Preview';
+        btn.innerHTML = `<strong>${lvl.numeral} · ${lvl.evolution.formName}</strong><span>${tag}</span>`;
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          state.codexPreviewStage = s;
+          bird.setEvolutionStage(s);
+          effects.spawnShockRing(state.pos, state.scale * 1.5, state.scale * 10, 0.5, new THREE.Color(lvl.accentHex), 0.75);
+          renderCodex();
+        });
+        dom.codexEvoList.appendChild(btn);
+      });
+
+      dom.codexInsights.innerHTML = '';
+      if (saveData.insights.length === 0) {
+        dom.codexInsights.innerHTML = '<span class="insight-empty">Complete a realm to gather your first insight.</span>';
+      } else {
+        saveData.insights.forEach((name) => {
+          const pill = document.createElement('span');
+          pill.className = 'insight-tag';
+          pill.textContent = `✦ ${name}`;
+          dom.codexInsights.appendChild(pill);
+        });
+      }
+    }
+
+    function closeCodex() {
+      bird.setEvolutionStage(LEVELS[state.levelIndex].evolution.stage);
+      if (state.codexReturnMode === 'paused') {
+        state.mode = 'paused';
+        hideAllOverlays();
+        dom.pauseScreen.classList.remove('hidden');
+      } else {
+        returnToTitle();
+      }
+    }
+
+    function returnToTitle() {
+      bird.setEvolutionStage(LEVELS[state.levelIndex].evolution.stage);
+      state.mode = 'title';
+      sound.setPaused(false);
+      keys.clear();
+      mouse.active = false;
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      dom.aimCursor.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+      dom.titlePlayBtn.textContent = state.hasPlayedOnce ? 'Resume' : 'Play';
+      dom.titleScreen.classList.remove('hidden');
+    }
+
+    function openLevelCompleteOverlay() {
+      state.mode = 'levelComplete';
+      state.levelCompleted = true;
+      keys.clear();
+      mouse.active = false;
+      mouse.blend = 0;
+      dom.aimCursor.style.opacity = '0';
+      dom.flightReticle.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+      dom.wayfinder.style.opacity = '0';
+      sound.playLevelComplete();
+
+      const cur = LEVELS[state.levelIndex];
+      const hasNext = state.levelIndex < LEVELS.length - 1;
+      const next = hasNext ? LEVELS[state.levelIndex + 1] : LEVELS[0];
+
+      // Rotate between each realm's Zen riddles across visits!
+      const visitIdx = saveData.riddleCounts[state.levelIndex] || 0;
+      const con = cur.conundrums[visitIdx % cur.conundrums.length];
+
+      dom.completeRealmDone.textContent = `Realm ${cur.numeral} · ${cur.name}`;
+      dom.completeHeading.textContent = con.title;
+      dom.conundrumQuestion.textContent = `“${con.question}”`;
+
+      dom.conundrumOutcome.classList.add('hidden');
+      dom.conundrumChoices.innerHTML = '';
+
+      const letters = ['I', 'II', 'III'];
+      con.choices.forEach((choice, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.innerHTML = `<span class="choice-letter">${letters[idx]}</span><span>${choice.label}</span>`;
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const allBtns = dom.conundrumChoices.querySelectorAll('.choice-btn');
+          allBtns.forEach((b, bIdx) => {
+            b.disabled = true;
+            if (bIdx === idx) b.classList.add('selected');
+            else b.classList.add('hidden-choice');
+          });
+
+          const alreadySolved = saveData.solvedTitles.includes(con.title);
+          if (!alreadySolved) saveData.solvedTitles.push(con.title);
+          if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
+          saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
+
+          const earnedEP = alreadySolved ? Math.round(choice.ep * 0.35) : choice.ep;
+          addEnlightenment(earnedEP);
+          if (hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
+          persistSave();
+          sound.playWisdomChime(choice.deepest);
+
+          const accentCol = new THREE.Color(cur.accentHex);
+          effects.spawnShockRing(state.pos, state.scale * 2.5, state.scale * 24, 0.9, accentCol, 0.95);
+          effects.emitDroplets(state.pos, 42, accentCol, 16, 48, 1.35);
+
+          dom.outcomeInsight.textContent = choice.insight;
+          dom.outcomeEpBadge.textContent = `+${earnedEP} ✦`;
+          dom.outcomeReflection.textContent = choice.reflection;
+          dom.outcomeRankLine.textContent = `✦ ${state.enlightenment.toLocaleString()} · ${getWisdomRank(state.enlightenment)}`;
+
+          if (hasNext) {
+            dom.completeEvoPreview.textContent = `Next: ${next.numeral} · ${next.name}  ·  ${next.evolution.formName}`;
+            dom.completeNextBtn.textContent = 'Ascend →';
+          } else {
+            dom.completeEvoPreview.textContent = `Peak Form · ${cur.evolution.formName}`;
+            dom.completeNextBtn.textContent = 'Realm I →';
+          }
+
+          dom.conundrumOutcome.classList.remove('hidden');
+        });
+
+        dom.conundrumChoices.appendChild(btn);
+      });
+
+      dom.levelCompleteScreen.classList.remove('hidden');
+    }
+
+    /* ========================================================================
+       7. SETTINGS SYNC & BUTTON HANDLERS
+       ======================================================================== */
+    function getSpeedDescriptor(mult) {
+      if (mult <= 0.65) return 'Calm Drift';
+      if (mult <= 0.88) return 'Gentle';
+      if (mult <= 1.12) return 'Standard';
+      if (mult <= 1.45) return 'Swift';
+      return 'Gale Rush';
+    }
+
+    function syncSpeedUI() {
+      const m = state.speedMultiplier;
+      const label = `${m.toFixed(2)}× · ${getSpeedDescriptor(m)}`;
+      const valStr = m.toFixed(2);
+      dom.briefingSpeedSlider.value = valStr;
+      dom.pauseSpeedSlider.value = valStr;
+      dom.briefingSpeedLabel.textContent = label;
+      dom.pauseSpeedLabel.textContent = label;
+    }
+
+    function setSpeedMultiplier(nextVal, showToast = false) {
+      state.speedMultiplier = Math.round(clamp(nextVal, 0.5, 2.0) * 20) / 20;
+      persistSave();
+      syncSpeedUI();
+      if (showToast) {
+        showBannerToast('FLIGHT SPEED', `${state.speedMultiplier.toFixed(2)}× · ${getSpeedDescriptor(state.speedMultiplier)}`);
+        state.bannerTimer = 1.4;
+      }
+    }
+
+    function syncInvertToggleUI() {
+      const on = state.invertKeyboardY;
+      const hint = on ? 'Inverted (W / ↑ dives)' : 'Standard (W / ↑ climbs)';
+      [
+        [dom.briefingInvertBtn, dom.briefingInvertHint],
+        [dom.pauseInvertBtn, dom.pauseInvertHint]
+      ].forEach(([btn, hintEl]) => {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const st = btn.querySelector('.toggle-state');
+        if (st) st.textContent = on ? 'On' : 'Off';
+        if (hintEl) hintEl.textContent = hint;
+      });
+    }
+
+    function syncMouseToggleUI() {
+      const on = state.mouseSteerEnabled;
+      const hint = on ? 'Enabled' : 'Keyboard Only';
+      [
+        [dom.briefingMouseBtn, dom.briefingMouseHint],
+        [dom.pauseMouseBtn, dom.pauseMouseHint]
+      ].forEach(([btn, hintEl]) => {
+        btn.classList.toggle('on', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const st = btn.querySelector('.toggle-state');
+        if (st) st.textContent = on ? 'On' : 'Off';
+        if (hintEl) hintEl.textContent = hint;
+      });
+      if (!on) {
+        mouse.active = false;
+        dom.aimCursor.style.opacity = '0';
+      }
+    }
+
+    dom.briefingSpeedSlider.addEventListener('input', (e) => { e.stopPropagation(); setSpeedMultiplier(parseFloat(e.target.value), false); });
+    dom.pauseSpeedSlider.addEventListener('input', (e) => { e.stopPropagation(); setSpeedMultiplier(parseFloat(e.target.value), false); });
+
+    dom.briefingInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; persistSave(); syncInvertToggleUI(); });
+    dom.pauseInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; persistSave(); syncInvertToggleUI(); });
+
+    dom.briefingMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
+    dom.pauseMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
+
+    dom.titlePlayBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.init(); if (!state.seenBriefing) openBriefing('title'); else beginPlaying(); });
+    dom.titleRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); openBriefing('title'); });
+    dom.titleCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); openCodex('title'); });
+
+    dom.briefingStartBtn.addEventListener('click', (e) => { e.stopPropagation(); if (state.briefingReturnMode === 'paused') resumeFromPause(); else beginPlaying(); });
+    dom.briefingBackBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (state.briefingReturnMode === 'paused') {
+        state.mode = 'paused';
+        dom.briefingScreen.classList.add('hidden');
+        dom.pauseScreen.classList.remove('hidden');
+      } else {
+        returnToTitle();
+      }
+    });
+
+    dom.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); pauseGame(); });
+    dom.pauseResumeBtn.addEventListener('click', (e) => { e.stopPropagation(); resumeFromPause(); });
+    dom.pauseInspectBtn.addEventListener('click', (e) => { e.stopPropagation(); openInspectMode(); });
+    dom.pauseCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); openCodex('paused'); });
+    dom.pauseRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); openBriefing('paused'); });
+    dom.pauseRestartBtn.addEventListener('click', (e) => { e.stopPropagation(); loadLevel(state.levelIndex, { keepGrowth: true, flash: true, showBanner: true }); resumeFromPause(); });
+    dom.pauseMuteBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.init(); dom.pauseMuteBtn.textContent = sound.toggleMute() ? 'Unmute' : 'Mute'; });
+    dom.pauseTitleBtn.addEventListener('click', (e) => { e.stopPropagation(); returnToTitle(); });
+
+    dom.inspectDoneBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.mode = 'paused';
+      dom.inspectBar.classList.add('hidden');
+      dom.pauseScreen.classList.remove('hidden');
+    });
+
+    dom.codexCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); closeCodex(); });
+    dom.codexResetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      state.enlightenment = 0;
+      state.unlockedStage = 0;
+      saveData.enlightenment = 0;
+      saveData.bestScore = 0;
+      saveData.unlockedStage = 0;
+      saveData.insights = [];
+      saveData.solvedTitles = [];
+      saveData.riddleCounts = [0, 0, 0, 0, 0, 0];
+      persistSave();
+      updateHUD(false, false);
+      renderCodex();
+    });
+
+    dom.completeNextBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const nextIdx = state.levelIndex < LEVELS.length - 1 ? state.levelIndex + 1 : 0;
+      hideAllOverlays();
+      dom.hud.classList.add('visible');
+      state.mode = 'playing';
+      state.playTransition = 0;
+      loadLevel(nextIdx, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: true });
+    });
+
+    dom.completeStayBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideAllOverlays();
+      dom.hud.classList.add('visible');
+      state.mode = 'playing';
+      state.playTransition = 0;
+    });
+
+    /* ========================================================================
+       8. INPUT HANDLING (KEYBOARD, MOUSE, BARREL ROLL, ORBIT DRAG & GAMEPAD)
+       ======================================================================== */
+    const keys = new Set();
+    const mouse = { nx: 0, ny: 0, lastX: 0, lastY: 0, active: false, blend: 0 };
+
+    function triggerBarrelRoll(dir) {
+      if (state.barrelCooldown > 0 || state.barrelTimer > 0) return;
+      state.barrelDir = dir; // +1 left spin, -1 right spin
+      state.barrelTimer = 1.0;
+      state.barrelCooldown = 0.78;
+      state.speed = Math.min(state.speed + 14 * state.speedMultiplier, getCurrentTier().maxSpeed * 1.18 * state.speedMultiplier);
+      state.boostFov = Math.max(state.boostFov, 6.0);
+      sound.playBarrelRoll();
+
+      const fwd = getForwardVector(state.yaw, state.pitch);
+      effects.spawnShockRing(state.pos, state.scale * 1.6, state.scale * 10, 0.48, getCurrentTier().trailColor, 0.72, fwd);
+
+      // Barrel roll sweeps nearby Tiny spheres cleanly into your wings!
+      const sweepR = 12.5 * state.scale;
+      for (let i = 0; i < bubbles.bubbles.length; i++) {
+        const b = bubbles.bubbles[i];
+        if (!b.alive) continue;
+        const dist = b.group.position.distanceTo(state.pos);
+        if (dist < sweepR + b.radius && b.type <= getCurrentTier().maxPopTier && b.type < 2) {
+          popBubble(b, true);
+        }
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+        e.preventDefault();
+      }
+      const wasHeld = keys.has(e.code);
+      keys.add(e.code);
+
+      if (e.code === 'KeyM') {
+        sound.init();
+        dom.pauseMuteBtn.textContent = sound.toggleMute() ? 'Unmute' : 'Mute';
+      }
+
+      if (e.code === 'BracketLeft' || e.code === 'Minus') {
+        setSpeedMultiplier(state.speedMultiplier - 0.1, state.mode === 'playing');
+      } else if (e.code === 'BracketRight' || e.code === 'Equal') {
+        setSpeedMultiplier(state.speedMultiplier + 0.1, state.mode === 'playing');
+      }
+
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (state.mode === 'playing') { pauseGame(); return; }
+        if (state.mode === 'paused') { resumeFromPause(); return; }
+        if (state.mode === 'inspect') {
+          state.mode = 'paused';
+          dom.inspectBar.classList.add('hidden');
+          dom.pauseScreen.classList.remove('hidden');
+          return;
+        }
+        if (state.mode === 'codex') { closeCodex(); return; }
+        if (state.mode === 'briefing' && state.briefingReturnMode === 'paused') {
+          state.mode = 'paused';
+          dom.briefingScreen.classList.add('hidden');
+          dom.pauseScreen.classList.remove('hidden');
+          return;
+        }
+      }
+
+      if (state.mode === 'playing') {
+        if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+          mouse.active = false;
+          mouse.blend = 0;
+          dom.aimCursor.style.opacity = '0';
+        }
+        if (e.code === 'Space' && !e.repeat) {
+          triggerWingFlap();
+        }
+        if (!wasHeld) {
+          if (e.code === 'KeyQ') triggerBarrelRoll(1);
+          else if (e.code === 'KeyE') triggerBarrelRoll(-1);
+        }
+      } else if (state.mode === 'briefing' && (e.code === 'Space' || e.code === 'Enter')) {
+        if (state.briefingReturnMode === 'paused') resumeFromPause();
+        else beginPlaying();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => keys.delete(e.code));
+
+    window.addEventListener('mousemove', (e) => {
+      if (orbitCam.dragging && (state.mode === 'inspect' || state.mode === 'codex')) {
+        const dx = e.clientX - orbitCam.lastX;
+        const dy = e.clientY - orbitCam.lastY;
+        orbitCam.lastX = e.clientX;
+        orbitCam.lastY = e.clientY;
+        orbitCam.yaw -= dx * 0.0085;
+        orbitCam.pitch = clamp(orbitCam.pitch + dy * 0.007, -1.05, 1.15);
+        return;
+      }
+
+      const moveDist = Math.hypot(e.clientX - mouse.lastX, e.clientY - mouse.lastY);
+      mouse.nx = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.ny = (e.clientY / window.innerHeight) * 2 - 1;
+
+      if (state.mode === 'playing' && state.mouseSteerEnabled) {
+        // Require deliberate mouse motion (>16px) to wake mouse steering after keyboard / buttons
+        if (mouse.active || moveDist > 16) {
+          mouse.active = true;
+          mouse.lastX = e.clientX;
+          mouse.lastY = e.clientY;
+          const inNeutral = Math.hypot(mouse.nx, mouse.ny) <= 0.13;
+          dom.aimCursor.classList.toggle('neutral', inNeutral);
+          dom.aimCursor.style.opacity = inNeutral ? '0.45' : '0.78';
+          dom.aimCursor.style.transform = `translate(${e.clientX - window.innerWidth * 0.5}px, ${e.clientY - window.innerHeight * 0.5}px)`;
+        }
+      } else {
+        mouse.lastX = e.clientX;
+        mouse.lastY = e.clientY;
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      if ((state.mode === 'inspect' || state.mode === 'codex') && e.button === 0) {
+        if (e.target === renderer.domElement || e.target === dom.codexScreen) {
+          orbitCam.dragging = true;
+          orbitCam.lastX = e.clientX;
+          orbitCam.lastY = e.clientY;
+        }
+      }
+    });
+
+    window.addEventListener('mouseup', () => { orbitCam.dragging = false; });
+
+    window.addEventListener('wheel', (e) => {
+      if (state.mode === 'inspect' || state.mode === 'codex') {
+        orbitCam.dist = clamp(orbitCam.dist + e.deltaY * 0.012, 5.5 * state.scale, 28 * state.scale);
+      }
+    }, { passive: true });
+
+    window.addEventListener('mouseleave', () => {
+      orbitCam.dragging = false;
+      mouse.active = false;
+      mouse.blend = 0;
+      dom.aimCursor.style.opacity = '0';
+    });
+
+    renderer.domElement.addEventListener('mousedown', (e) => {
+      if (state.mode === 'playing' && e.button === 0) {
+        triggerWingFlap();
+      }
+    });
+
+    // Native Browser Gamepad API polling
+    const gpPrev = { flap: false, pause: false, lb: false, rb: false };
+    function pollGamepad() {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const gp = pads && pads[0];
+      if (!gp) return null;
+
+      const dead = (v) => (Math.abs(v) < 0.14 ? 0 : (v - Math.sign(v) * 0.14) / 0.86);
+      const lx = dead(gp.axes[0] || 0);
+      const ly = dead(gp.axes[1] || 0);
+      const flapBtn = Boolean(gp.buttons[0] && gp.buttons[0].pressed);
+      const lbBtn = Boolean(gp.buttons[4] && gp.buttons[4].pressed);
+      const rbBtn = Boolean(gp.buttons[5] && gp.buttons[5].pressed);
+      const diveBtn = Boolean((gp.buttons[6] && gp.buttons[6].value > 0.25) || (gp.buttons[7] && gp.buttons[7].value > 0.25));
+      const pauseBtn = Boolean(gp.buttons[9] && gp.buttons[9].pressed);
+
+      if (pauseBtn && !gpPrev.pause) {
+        if (state.mode === 'playing') pauseGame();
+        else if (state.mode === 'paused') resumeFromPause();
+      }
+      if (state.mode === 'playing') {
+        if (flapBtn && !gpPrev.flap) triggerWingFlap();
+        if (lbBtn && !gpPrev.lb) triggerBarrelRoll(1);
+        if (rbBtn && !gpPrev.rb) triggerBarrelRoll(-1);
+      }
+
+      gpPrev.flap = flapBtn;
+      gpPrev.pause = pauseBtn;
+      gpPrev.lb = lbBtn;
+      gpPrev.rb = rbBtn;
+
+      return { yaw: -lx, pitch: (state.invertKeyboardY ? 1 : -1) * ly, dive: diveBtn };
+    }
+
+    /* ========================================================================
+       9. GROWTH, ENLIGHTENMENT, WIND GUSTS & SPHERE POP MECHANICS
+       ======================================================================== */
+    function getCurrentTier() {
+      return TIERS[state.tierIndex];
+    }
+
+    function computeScaleForGrowth(g) {
+      let idx = 0;
+      for (let i = TIERS.length - 1; i >= 0; i--) {
+        if (g >= TIERS[i].minGrowth) { idx = i; break; }
+      }
+      const tier = TIERS[idx];
+      const frac = clamp((g - tier.minGrowth) / (tier.maxGrowth - tier.minGrowth), 0, 1);
+      return { tierIdx: idx, frac, scale: lerp(tier.minScale, tier.maxScale, frac) };
+    }
+
+    function formatObjectiveProgress(cfg) {
+      const obj = cfg.objective;
+      const p = Math.min(state.levelPops, obj.pops);
+      if (obj.crystals > 0) {
+        const c = Math.min(state.levelCrystals, obj.crystals);
+        return `${p}/${obj.pops} · ${c}/${obj.crystals} Crystals`;
+      }
+      return `${p}/${obj.pops}`;
+    }
+
+    let scoreBumpTimeout = null;
+    let epBumpTimeout = null;
+    let comboPulseTimeout = null;
+
+    function addEnlightenment(amount) {
+      if (amount <= 0) return;
+      state.enlightenment += amount;
+      dom.epNumber.textContent = state.enlightenment.toLocaleString();
+      dom.epValue.classList.add('bump');
+      clearTimeout(epBumpTimeout);
+      epBumpTimeout = setTimeout(() => dom.epValue.classList.remove('bump'), 160);
+    }
+
+    function updateHUD(bumpScore = false, pulseCombo = false) {
+      dom.scoreValue.textContent = state.score.toLocaleString();
+      dom.epNumber.textContent = state.enlightenment.toLocaleString();
+      if (bumpScore) {
+        dom.scoreValue.classList.add('bump');
+        clearTimeout(scoreBumpTimeout);
+        scoreBumpTimeout = setTimeout(() => dom.scoreValue.classList.remove('bump'), 140);
+      }
+
+      if (state.combo > 1) {
+        dom.comboWrap.classList.add('active');
+        dom.comboMult.textContent = `×${state.combo}`;
+        if (pulseCombo) {
+          dom.comboBadge.classList.add('pulse');
+          clearTimeout(comboPulseTimeout);
+          comboPulseTimeout = setTimeout(() => dom.comboBadge.classList.remove('pulse'), 140);
+        }
+      } else {
+        dom.comboWrap.classList.remove('active');
+      }
+
+      const cfg = LEVELS[state.levelIndex];
+      dom.levelPillName.textContent = `${cfg.numeral} · ${cfg.name}`;
+      dom.levelPillGoal.textContent = state.levelCompleted ? 'Ascended' : formatObjectiveProgress(cfg);
+
+      const info = computeScaleForGrowth(state.growth);
+      const tier = TIERS[state.tierIndex];
+      dom.tierLabel.textContent = tier.name;
+      dom.tierNext.textContent = state.tierIndex < TIERS.length - 1 ? `→ ${tier.nextName}` : 'Peak Form';
+
+      const pct = state.tierIndex < TIERS.length - 1 ? clamp(info.frac * 100, 0, 100) : 100;
+      dom.growthFill.style.width = `${pct.toFixed(1)}%`;
+      dom.growthFill.classList.toggle('titan-glow', state.tierIndex === TIERS.length - 1);
+    }
+
+    function showBannerToast(title, subtitle) {
+      dom.tierBannerTitle.textContent = title;
+      dom.tierBannerSub.textContent = subtitle;
+      dom.tierBanner.classList.add('show');
+      state.bannerTimer = 2.8;
+    }
+
+    function checkLevelObjective() {
+      if (state.levelCompleted || state.mode !== 'playing') return;
+      const obj = LEVELS[state.levelIndex].objective;
+      if (state.levelPops >= obj.pops && state.levelCrystals >= obj.crystals) {
+        persistSave();
+        effects.spawnShockRing(state.pos, state.scale * 3, state.scale * 28, 1.0, new THREE.Color(LEVELS[state.levelIndex].accentHex), 0.95);
+        effects.emitDroplets(state.pos, 52, new THREE.Color(LEVELS[state.levelIndex].accentHex), 18, 56, 1.4);
+        openLevelCompleteOverlay();
+      }
+    }
+
+    function addGrowthAndScore(basePoints, growthAmount, isCrystal = false, epGain = 1) {
+      state.combo = Math.min(state.combo + 1, 99);
+      state.comboTimer = state.comboWindow;
+      state.levelPops++;
+      if (isCrystal) state.levelCrystals++;
+
+      state.score += Math.round(basePoints * state.combo);
+      state.growth += growthAmount;
+      addEnlightenment(epGain);
+      if (state.score > saveData.bestScore) saveData.bestScore = state.score;
+
+      const info = computeScaleForGrowth(state.growth);
+      state.targetScale = info.scale;
+
+      if (info.tierIdx > state.tierIndex) {
+        state.tierIndex = info.tierIdx;
+        bubbles.setPlayerTier(state.tierIndex);
+        const newTier = TIERS[state.tierIndex];
+
+        addEnlightenment(25);
+        persistSave();
+        sound.playTierUpChime(state.tierIndex);
+        showBannerToast(newTier.name.toUpperCase(), `${newTier.subtitle} · +25 ✦`);
+
+        effects.spawnShockRing(state.pos, state.scale * 3, state.scale * 24, 0.95, newTier.glowColor, 0.95);
+        effects.spawnShockRing(state.pos, state.scale * 2, state.scale * 16, 0.72, new THREE.Color(0xffffff), 0.8);
+        effects.emitDroplets(state.pos, 48, newTier.glowColor, 18, 52, 1.35 * Math.sqrt(state.scale));
+        state.boostFov = Math.max(state.boostFov, 11);
+        state.shakeTrauma = Math.max(state.shakeTrauma, 0.42);
+      }
+
+      updateHUD(true, true);
+      checkLevelObjective();
+    }
+
+    const _worldUp = new THREE.Vector3(0, 1, 0);
+
+    function triggerWindGust(origin, radius, strength = 1.0) {
+      if (radius <= 0) return;
+      const gustColor = state.tierIndex >= 2 ? new THREE.Color(0xb8faf4) : new THREE.Color(0xffe9b5);
+      effects.spawnShockRing(origin, state.scale * 2.2, radius * 1.18, 0.56, gustColor, 0.72, _worldUp);
+      effects.spawnShockRing(origin, state.scale * 1.8, radius * 0.92, 0.44, new THREE.Color(0xfff6dc), 0.55);
+      effects.emitDroplets(origin, 16, gustColor, 16, 38, 0.9 * Math.sqrt(state.scale));
+
+      for (let i = 0; i < bubbles.bubbles.length; i++) {
+        const b = bubbles.bubbles[i];
+        if (!b.alive) continue;
+        const dist = b.group.position.distanceTo(origin);
+        if (dist < radius + b.radius) {
+          if (b.type === 0) {
+            popBubble(b, true);
+          } else if (b.type === 1 && state.tierIndex >= 2 && dist < radius * 0.72 + b.radius) {
+            popBubble(b, true);
+          } else if (b.type === 1 && state.tierIndex >= 1) {
+            const toBird = origin.clone().sub(b.group.position).normalize();
+            b.vel.addScaledVector(toBird, 14 * strength);
+          }
+        }
+      }
+    }
+
+    function findNearestPoppableBubble(origin, maxRange, exclude) {
+      const maxTier = getCurrentTier().maxPopTier;
+      let best = null;
+      let bestD2 = maxRange * maxRange;
+      for (let i = 0; i < bubbles.bubbles.length; i++) {
+        const b = bubbles.bubbles[i];
+        if (!b.alive || b === exclude || b.type > maxTier) continue;
+        const d2 = b.group.position.distanceToSquared(origin);
+        if (d2 < bestD2 && d2 > 9) {
+          bestD2 = d2;
+          best = b;
+        }
+      }
+      return best;
+    }
+
+    function popBubble(b, fromGust = false) {
+      if (!b.alive) return;
+      b.alive = false;
+      const pos = b.group.position.clone();
+      scene.remove(b.group);
+
+      const birdVel = getForwardVector(state.yaw, state.pitch).multiplyScalar(state.speed);
+
+      if (b.type === 0) {
+        addGrowthAndScore(b.isBonus ? 40 : 25, b.isBonus ? 8 : 10, false, 1);
+        sound.playBubblePop(state.combo, 0);
+        effects.emitDroplets(pos, b.isBonus ? 18 : 14, b.color, 10, 26, 0.9, birdVel);
+        effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.4, 0.42, b.color, 0.78);
+      } else if (b.type === 1) {
+        addGrowthAndScore(80, 28, false, 3);
+        sound.playBubblePop(state.combo, 1);
+        effects.emitDroplets(pos, 28, b.color, 14, 38, 1.25, birdVel);
+        effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.8, 0.52, b.color, 0.88);
+        effects.spawnShockRing(pos, b.radius * 0.4, b.radius * 2.4, 0.36, new THREE.Color(0xffffff), 0.75);
+        state.shakeTrauma = Math.max(state.shakeTrauma, 0.22);
+        state.boostFov = Math.max(state.boostFov, 4.5);
+        if (!fromGust && state.tierIndex >= 1) {
+          triggerWindGust(pos, getCurrentTier().gustRadius * 0.9, 0.8);
+        }
+      } else {
+        addGrowthAndScore(300, 75, true, 10);
+        sound.playCrystalShatter(state.combo);
+
+        effects.emitCrystalShards(pos, 28, b.color, b.radius);
+        effects.emitDroplets(pos, 56, b.color, 20, 56, 1.55, birdVel);
+        effects.spawnShockRing(pos, b.radius * 0.65, b.radius * 4.6, 0.76, b.color, 0.95);
+        effects.spawnShockRing(pos, b.radius * 0.4, b.radius * 3.2, 0.55, new THREE.Color(0xfff6d6), 0.9);
+
+        state.shakeTrauma = Math.max(state.shakeTrauma, state.tierIndex >= 3 ? 0.95 : 0.72);
+        state.boostFov = Math.max(state.boostFov, 11.5);
+
+        const swarmCount = state.tierIndex >= 3 ? 20 : 16;
+        for (let i = 0; i < swarmCount; i++) {
+          const u = Math.random() * 2 - 1;
+          const phi = Math.random() * Math.PI * 2;
+          const s = Math.sqrt(1 - u * u);
+          const dir = new THREE.Vector3(s * Math.cos(phi), u * 0.78, s * Math.sin(phi));
+          const dist = b.radius * (0.45 + Math.random() * 0.6);
+          bubbles.spawnBubble(0, pos.x + dir.x * dist, pos.y + dir.y * dist, pos.z + dir.z * dist, {
+            isBonus: true,
+            instant: true,
+            radius: 2.8 + Math.random() * 0.9,
+            vel: dir.multiplyScalar(22 + Math.random() * 26)
+          });
+        }
+      }
+
+      // Realm-specific Special Pop Mechanics!
+      const mech = LEVELS[state.levelIndex].mechanics;
+      if (mech && (mech.type === 'chromaticEcho' || mech.type === 'resonance')) {
+        const nearest = findNearestPoppableBubble(pos, mech.type === 'resonance' ? 115 : 95, b);
+        if (nearest) {
+          effects.spawnLightArc(pos, nearest.group.position, b.color, 1.15);
+          if (mech.type === 'resonance') {
+            // Harmonic resonance gently draws the next sphere closer for fluid chain pops!
+            const pull = state.pos.clone().sub(nearest.group.position).normalize();
+            nearest.vel.addScaledVector(pull, 20);
+          }
+        }
+      }
+    }
+
+    function triggerWingFlap(silentGust = false) {
+      if (state.flapCooldown > 0) return;
+      const tier = getCurrentTier();
+      const spdMult = state.speedMultiplier;
+
+      state.flapTimer = 1.0;
+      state.flapCooldown = 0.42;
+      state.speed = Math.min(state.speed + tier.boostBonus * 0.72 * spdMult, (tier.maxSpeed + 14) * spdMult);
+      state.pitchVel += 0.08;
+      state.boostFov = Math.max(state.boostFov, 6.5 + state.tierIndex * 1.2);
+
+      sound.playWingFlap(state.tierIndex);
+      effects.emitDroplets(state.pos, 8 + state.tierIndex * 3, tier.trailColor, 6, 18, 0.65 * Math.sqrt(state.scale));
+
+      if (!silentGust && state.tierIndex >= 1) {
+        triggerWindGust(state.pos, tier.gustRadius, 1.0);
+      }
+      if (!silentGust && state.tierIndex >= 2) {
+        const fwd = getForwardVector(state.yaw, state.pitch);
+        effects.spawnShockRing(
+          state.pos.clone().addScaledVector(fwd, -state.scale * 1.5),
+          state.scale * 1.6,
+          state.scale * 10.5,
+          0.52,
+          new THREE.Color(0xfff4d4),
+          0.78,
+          fwd
+        );
+        if (state.tierIndex >= 3) sound.playSonicPulse();
+      }
+    }
+
+    /* ========================================================================
+       10. FLIGHT SIMULATION, REALM PHYSICS, WAYFINDER, SUN GLARE & CAMERA
+       ======================================================================== */
+    const _fwd = new THREE.Vector3();
+    const _right = new THREE.Vector3();
+    const _tmpL = new THREE.Vector3();
+    const _tmpR = new THREE.Vector3();
+    const _projVec = new THREE.Vector3();
+
+    function updateFlightReticle() {
+      if (state.mode !== 'playing' || state.evoShowcaseTimer > 0) {
+        dom.flightReticle.style.opacity = '0';
+        return;
+      }
+      const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
+      _projVec.copy(state.pos).addScaledVector(fwd, 72).project(camera);
+      if (_projVec.z >= 1.0) {
+        dom.flightReticle.style.opacity = '0';
+        return;
+      }
+      const rx = (_projVec.x * 0.5 + 0.5) * window.innerWidth;
+      const ry = (-_projVec.y * 0.5 + 0.5) * window.innerHeight;
+      const aligned = state.targetAligned;
+      dom.flightReticle.classList.toggle('aligned', aligned);
+      dom.flightReticle.style.opacity = aligned ? '0.82' : '0.38';
+      dom.flightReticle.style.transform = `translate(${rx.toFixed(1)}px, ${ry.toFixed(1)}px) scale(${aligned ? 1.32 : 1})`;
+    }
+
+    function updateSunGlare() {
+      const cfg = LEVELS[state.levelIndex];
+      if (!cfg) return;
+      const camFwd = new THREE.Vector3();
+      camera.getWorldDirection(camFwd);
+      const sunDot = camFwd.dot(cfg.sunDir);
+      const glare = smoothstep(0.58, 0.98, sunDot) * (cfg.skyType === 'bleak' ? 0.35 : 0.92);
+
+      if (glare > 0.01) {
+        _projVec.copy(camera.position).addScaledVector(cfg.sunDir, 1000).project(camera);
+        const sx = clamp((_projVec.x * 0.5 + 0.5) * 100, -10, 110);
+        const sy = clamp((-_projVec.y * 0.5 + 0.5) * 100, -10, 110);
+        dom.sunGlare.style.setProperty('--sun-x', `${sx.toFixed(1)}%`);
+        dom.sunGlare.style.setProperty('--sun-y', `${sy.toFixed(1)}%`);
+        dom.sunGlare.style.opacity = glare.toFixed(3);
+      } else {
+        dom.sunGlare.style.opacity = '0';
+      }
+    }
+
+    function updateWayfinder() {
+      if (state.mode !== 'playing' || state.levelCompleted) {
+        dom.wayfinder.style.opacity = '0';
+        return;
+      }
+
+      const cfg = LEVELS[state.levelIndex];
+      const needCrystals = cfg.objective.crystals > state.levelCrystals && state.tierIndex >= 2;
+      const almostDone = cfg.objective.pops - state.levelPops <= 5 && state.levelPops < cfg.objective.pops;
+
+      if (!needCrystals && !almostDone) {
+        dom.wayfinder.style.opacity = '0';
+        return;
+      }
+
+      const wantType = needCrystals ? 2 : -1;
+      const maxTier = getCurrentTier().maxPopTier;
+      let target = null;
+      let bestD2 = Infinity;
+
+      for (let i = 0; i < bubbles.bubbles.length; i++) {
+        const b = bubbles.bubbles[i];
+        if (!b.alive) continue;
+        if (wantType === 2 && b.type !== 2) continue;
+        if (wantType === -1 && b.type > maxTier) continue;
+        const d2 = b.group.position.distanceToSquared(state.pos);
+        if (d2 < bestD2) {
+          bestD2 = d2;
+          target = b;
+        }
+      }
+
+      if (!target) {
+        dom.wayfinder.style.opacity = '0';
+        return;
+      }
+
+      _projVec.copy(target.group.position).project(camera);
+      const inFront = _projVec.z < 1.0;
+      const onScreen = inFront && Math.abs(_projVec.x) < 0.82 && Math.abs(_projVec.y) < 0.78;
+      if (onScreen) {
+        dom.wayfinder.style.opacity = '0';
+        return;
+      }
+
+      let nx = _projVec.x;
+      let ny = -_projVec.y;
+      if (!inFront) { nx = -nx; ny = -ny; }
+      const len = Math.max(0.0001, Math.hypot(nx, ny));
+      nx /= len;
+      ny /= len;
+
+      const pad = 42;
+      const halfW = window.innerWidth * 0.5 - pad;
+      const halfH = window.innerHeight * 0.5 - pad;
+      const tX = Math.abs(nx) > 0.001 ? halfW / Math.abs(nx) : 9999;
+      const tY = Math.abs(ny) > 0.001 ? halfH / Math.abs(ny) : 9999;
+      const distEdge = Math.min(tX, tY);
+
+      const px = window.innerWidth * 0.5 + nx * distEdge;
+      const py = window.innerHeight * 0.5 + ny * distEdge;
+      const angleDeg = (Math.atan2(ny, nx) * 180) / Math.PI + 90;
+
+      dom.wayfinder.style.opacity = '0.88';
+      dom.wayfinder.style.transform = `translate(${px.toFixed(1)}px, ${py.toFixed(1)}px) rotate(${angleDeg.toFixed(1)}deg)`;
+    }
+
+    function updateOrbitInspectCamera(dt, offsetRight = false) {
+      const dist = orbitCam.dist;
+      const cp = Math.cos(orbitCam.pitch);
+      const offX = Math.sin(orbitCam.yaw) * cp * dist;
+      const offY = Math.sin(orbitCam.pitch) * dist;
+      const offZ = Math.cos(orbitCam.yaw) * cp * dist;
+
+      const desiredPos = state.pos.clone().add(new THREE.Vector3(offX, offY, offZ));
+      const lookTarget = state.pos.clone();
+      if (offsetRight) {
+        // Shift bird smoothly to the right half of screen in Codex mode!
+        const camRight = new THREE.Vector3().subVectors(lookTarget, desiredPos).cross(_worldUp).normalize();
+        lookTarget.addScaledVector(camRight, -dist * 0.22);
+      }
+
+      camState.pos.lerp(desiredPos, 1 - Math.exp(-8 * dt));
+      camState.lookAt.lerp(lookTarget, 1 - Math.exp(-10 * dt));
+      camState.up.lerp(_worldUp, 1 - Math.exp(-8 * dt)).normalize();
+      camState.fov = damp(camState.fov, 50, 6, dt);
+
+      camera.position.copy(camState.pos);
+      camera.up.copy(camState.up);
+      camera.lookAt(camState.lookAt);
+      if (Math.abs(camera.fov - camState.fov) > 0.02) {
+        camera.fov = camState.fov;
+        camera.updateProjectionMatrix();
+      }
+      camera.updateMatrixWorld();
+    }
+
+    function updateFlight(dt, elapsed, gp) {
+      const tier = getCurrentTier();
+      const cfg = LEVELS[state.levelIndex];
+      const mech = cfg.mechanics || { type: 'none', dragScale: 1, gravityScale: 1 };
+
+      state.scale = damp(state.scale, state.targetScale, 3.6, dt);
+      bird.root.scale.setScalar(state.scale);
+
+      if (state.flapTimer > 0) state.flapTimer = Math.max(0, state.flapTimer - dt * 2.15);
+      if (state.barrelCooldown > 0) state.barrelCooldown = Math.max(0, state.barrelCooldown - dt);
+      let barrelSpin = 0;
+      if (state.barrelTimer > 0) {
+        state.barrelTimer = Math.max(0, state.barrelTimer - dt * 1.75);
+        const bt = 1 - state.barrelTimer;
+        barrelSpin = state.barrelDir * smoothstep(0, 1, bt) * Math.PI * 2;
+      }
+
+      state.glideCycle += dt * (2.6 + clamp(state.speed / tier.cruiseSpeed, 0.5, 2.2) * 1.1);
+
+      if (state.mode === 'codex') {
+        // Gentle hovering display animation in Codex while user orbits 360° around bird!
+        bird.root.position.copy(state.pos);
+        bird.root.rotation.set(0.06, state.yaw, 0, 'YXZ');
+        bird.updateAnimation(dt, elapsed, {
+          tier,
+          tierIndex: state.tierIndex,
+          speed: tier.cruiseSpeed,
+          flapTimer: 0,
+          glideCycle: state.glideCycle,
+          diveBlend: 0,
+          yawVel: 0,
+          pitchVel: 0,
+          roll: 0,
+          barrelSpin: 0
+        });
+        updateOrbitInspectCamera(dt, true);
+        return;
+      }
+
+      if (state.mode !== 'playing') {
+        // Autonomous graceful cinematic orbit on Title, Controls & Rules, and Conundrum screens
+        state.titleAngle += dt * 0.22;
+        const nextPos = getTitleOrbitPos(state.titleAngle);
+        const moveDir = nextPos.clone().sub(state.pos);
+        if (moveDir.lengthSq() > 0.0001) {
+          const targetYaw = Math.atan2(-moveDir.x, -moveDir.z);
+          const targetPitch = Math.atan2(moveDir.y, Math.max(0.001, Math.hypot(moveDir.x, moveDir.z)));
+          const dy = angleDelta(state.yaw, targetYaw);
+          state.yaw += dy * clamp(dt * 4.5, 0, 1);
+          state.pitch = damp(state.pitch, targetPitch, 4.5, dt);
+          state.roll = damp(state.roll, clamp(dy * 6.5, -0.5, 0.5), 4.0, dt);
+          state.yawVel = dy * 2.2;
+          state.pitchVel = 0;
+        }
+        state.pos.copy(nextPos);
+        state.speed = tier.cruiseSpeed * state.speedMultiplier;
+        state.diveBlend = damp(state.diveBlend, 0, 5, dt);
+        state.boostFov = damp(state.boostFov, 0, 4, dt);
+
+        bird.root.position.copy(state.pos);
+        bird.root.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
+        bird.updateAnimation(dt, elapsed, {
+          tier,
+          tierIndex: state.tierIndex,
+          speed: state.speed,
+          flapTimer: state.flapTimer,
+          glideCycle: state.glideCycle,
+          diveBlend: state.diveBlend,
+          yawVel: state.yawVel,
+          pitchVel: state.pitchVel,
+          roll: state.roll,
+          barrelSpin: 0
+        });
+
+        const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
+        const side = new THREE.Vector3(-fwd.z, 0, fwd.x).normalize();
+        const camDist = 19 * Math.pow(state.scale, 0.85);
+        const camDesired = state.pos
+          .clone()
+          .addScaledVector(fwd, -camDist)
+          .addScaledVector(side, Math.sin(elapsed * 0.25) * 8 + 5.5)
+          .add(new THREE.Vector3(0, 6.0 * Math.pow(state.scale, 0.78), 0));
+        const lookDesired = state.pos.clone().addScaledVector(fwd, 13 * Math.pow(state.scale, 0.78));
+
+        camState.pos.lerp(camDesired, 1 - Math.exp(-3.2 * dt));
+        camState.lookAt.lerp(lookDesired, 1 - Math.exp(-4.5 * dt));
+        camState.up.lerp(_worldUp, 1 - Math.exp(-4 * dt)).normalize();
+        camState.fov = damp(camState.fov, 56, 4, dt);
+      } else {
+        // Active Arcade Flight Controls (Keyboard + Mouse + Gamepad)
+        state.playTransition = Math.min(1, state.playTransition + dt * 1.65);
+        state.flapCooldown = Math.max(0, state.flapCooldown - dt);
+
+        const isDiving = keys.has('ShiftLeft') || keys.has('ShiftRight') || Boolean(gp && gp.dive);
+        state.diveBlend = damp(state.diveBlend, isDiving ? 1 : 0, 7.0, dt);
+
+        let yawInput = 0;
+        let pitchInput = 0;
+        const pitchDir = state.invertKeyboardY ? -1 : 1;
+        if (keys.has('KeyA') || keys.has('ArrowLeft')) yawInput += 1;
+        if (keys.has('KeyD') || keys.has('ArrowRight')) yawInput -= 1;
+        if (keys.has('KeyW') || keys.has('ArrowUp')) pitchInput += pitchDir;
+        if (keys.has('KeyS') || keys.has('ArrowDown')) pitchInput -= pitchDir;
+
+        if (yawInput === 0 && pitchInput === 0 && gp && (gp.yaw !== 0 || gp.pitch !== 0)) {
+          yawInput = gp.yaw;
+          pitchInput = gp.pitch;
+          mouse.active = false;
+          mouse.blend = 0;
+          dom.aimCursor.style.opacity = '0';
+        } else if (yawInput === 0 && pitchInput === 0 && mouse.active && state.mouseSteerEnabled) {
+          mouse.blend = Math.min(1, mouse.blend + dt * 3.6);
+          const dist = Math.hypot(mouse.nx, mouse.ny);
+          const deadzone = 0.13;
+          if (dist > deadzone) {
+            const mag = clamp((dist - deadzone) / (0.86 - deadzone), 0, 1);
+            const curved = Math.pow(mag, 1.85) * mouse.blend;
+            yawInput = -(mouse.nx / dist) * curved;
+            pitchInput = -(mouse.ny / dist) * curved * 0.76;
+          }
+        } else {
+          mouse.blend = Math.max(0, mouse.blend - dt * 5.0);
+        }
+
+        const targetYawRate = yawInput * tier.turnSpeed;
+        const divePitchBias = isDiving ? -0.42 : 0;
+        const targetPitchRate = (pitchInput + divePitchBias * 0.55) * tier.pitchSpeed;
+
+        // Asymmetric damping: organic turn-in, snappy crisp lock-on when releasing controls (zero overshoot!)
+        const yawLambda = Math.abs(yawInput) > 0.04 ? 7.2 : 13.5;
+        const pitchLambda = Math.abs(pitchInput) > 0.04 || isDiving ? 7.5 : 14.0;
+        state.yawVel = damp(state.yawVel, targetYawRate, yawLambda, dt);
+        state.pitchVel = damp(state.pitchVel, targetPitchRate, pitchLambda, dt);
+
+        state.yaw += state.yawVel * dt;
+        state.pitch = clamp(state.pitch + state.pitchVel * dt, -1.04, 0.98);
+
+        // Hold chosen climb/descent angle briefly while lining up spheres before gently leveling
+        if (Math.abs(pitchInput) > 0.05 || isDiving) {
+          state.pitchHoldTimer = 0.55;
+        } else if (state.pitchHoldTimer > 0) {
+          state.pitchHoldTimer = Math.max(0, state.pitchHoldTimer - dt);
+        } else {
+          state.pitch = damp(state.pitch, 0.01, 0.38 * mech.gravityScale, dt);
+        }
+
+        const targetRoll = clamp(state.yawVel * 0.42, -0.86, 0.86);
+        state.roll = damp(state.roll, targetRoll, 6.4, dt);
+
+        const spdMult = state.speedMultiplier;
+        const effCruise = tier.cruiseSpeed * spdMult;
+        const effMax = tier.maxSpeed * spdMult;
+        const sinPitch = Math.sin(state.pitch);
+
+        if (isDiving) {
+          state.speed += (24 + Math.max(0, -sinPitch) * 48) * spdMult * dt;
+          state.speed = Math.min(state.speed, effMax * 1.2);
+        } else {
+          state.speed += -sinPitch * 22 * mech.gravityScale * spdMult * dt;
+          const dragRate = (state.speed > effCruise ? 0.62 : 1.7) * mech.dragScale;
+          state.speed = damp(state.speed, effCruise, dragRate, dt);
+          state.speed = clamp(state.speed, effCruise * 0.72, effMax * 1.22);
+        }
+
+        const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
+        state.pos.addScaledVector(fwd, state.speed * dt);
+
+        // REALM-SPECIFIC MECHANIC 1: Thermal Updraft Columns (Sunlit Sanctuary & Crimson Caldera)
+        for (let i = 0; i < world.thermals.length; i++) {
+          const th = world.thermals[i];
+          if (state.pos.y >= th.yMin && state.pos.y <= th.yMax) {
+            const hd = Math.hypot(state.pos.x - th.x, state.pos.z - th.z);
+            if (hd < th.radius + state.scale * 2.5) {
+              const strength = 1 - smoothstep(0, th.radius + state.scale * 2.5, hd);
+              state.pos.y += th.lift * (0.42 + strength * 0.68) * dt;
+              state.pitch = damp(state.pitch, Math.max(state.pitch, 0.2), 2.2, dt);
+              state.speed = Math.min(state.speed + 12 * dt, effMax * 1.15);
+              sound.playThermalLift();
+              if (Math.random() < dt * 16) {
+                const col = new THREE.Color(mech.type === 'magmaThermals' ? 0xff9238 : 0xfff3b8);
+                effects.emitDroplets(state.pos, 2, col, 4, 14, 0.7);
+              }
+            }
+          }
+        }
+
+        // REALM-SPECIFIC MECHANIC 2: Living Storm Headwinds & Crosswinds (Ashen Bastion)
+        if (mech.type === 'stormWinds' && world.stormGustStrength > 0.15) {
+          const gustDot = fwd.dot(world.stormGustDir); // < 0 means flying INTO the headwind!
+          state.pos.addScaledVector(world.stormGustDir, world.stormGustStrength * 7.5 * dt);
+          if (gustDot < -0.25) {
+            // Leaning into the headwind generates authentic upward lift & surge (echoing the riddle!)
+            const headLift = (-gustDot) * world.stormGustStrength;
+            state.pos.y += headLift * 14 * dt;
+            state.speed = Math.min(state.speed + headLift * 18 * dt, effMax * 1.16);
+          }
+        }
+
+        // REALM-SPECIFIC MECHANIC 3: Low-G Orbital Slingshot near Asteroids (Saturnine Drift)
+        if (mech.type === 'lowGravity') {
+          for (let i = 0; i < world.islandColliders.length; i++) {
+            const c = world.islandColliders[i];
+            const d = Math.hypot(state.pos.x - c.x, state.pos.y - c.y, state.pos.z - c.z);
+            if (d > c.rx + 4 && d < c.rx + 26) {
+              state.speed = Math.min(state.speed + 14 * dt, effMax * 1.22);
+            }
+          }
+        }
+
+        // Gentle thermal updraft near bottom & sky ceiling
+        if (state.pos.y < -20) {
+          state.pos.y += (-20 - state.pos.y) * 2.2 * dt;
+          if (state.pitch < 0.15) state.pitch = damp(state.pitch, 0.22, 3.2, dt);
+        }
+        if (state.pos.y > 235) {
+          state.pos.y = damp(state.pos.y, 232, 3.5, dt);
+          if (state.pitch > -0.05) state.pitch = damp(state.pitch, -0.15, 2.8, dt);
+        }
+
+        // Gentle inward valley current far near perimeter
+        const horizDist = Math.hypot(state.pos.x, state.pos.z);
+        if (horizDist > 425) {
+          const toCenterYaw = Math.atan2(state.pos.x, state.pos.z);
+          const turnBack = angleDelta(state.yaw, toCenterYaw);
+          const pull = smoothstep(425, 495, horizDist) * 2.4;
+          state.yaw += turnBack * pull * dt;
+          state.roll = damp(state.roll, clamp(turnBack * 0.65, -0.7, 0.7), 3.0, dt);
+        }
+
+        // Soft deflection around floating islands / asteroids
+        const bodyPad = 2.6 * state.scale;
+        for (let i = 0; i < world.islandColliders.length; i++) {
+          const c = world.islandColliders[i];
+          const nx = (state.pos.x - c.x) / (c.rx + bodyPad);
+          const ny = (state.pos.y - c.y) / (c.ry + bodyPad);
+          const nz = (state.pos.z - c.z) / (c.rz + bodyPad);
+          const d2 = nx * nx + ny * ny + nz * nz;
+          if (d2 < 1.0 && d2 > 0.00001) {
+            const invD = 1.0 / Math.sqrt(d2);
+            state.pos.x = c.x + nx * invD * (c.rx + bodyPad);
+            state.pos.y = c.y + ny * invD * (c.ry + bodyPad);
+            state.pos.z = c.z + nz * invD * (c.rz + bodyPad);
+
+            const surfN = new THREE.Vector3(nx / c.rx, ny / c.ry, nz / c.rz).normalize();
+            if (surfN.y > 0.35 && state.pitch < 0.25) {
+              state.pitch = damp(state.pitch, 0.35, 9, dt);
+            } else {
+              const awayYaw = Math.atan2(-surfN.x, -surfN.z);
+              state.yaw += angleDelta(state.yaw, awayYaw) * Math.min(1, dt * 6);
+            }
+          }
+        }
+
+        bird.root.position.copy(state.pos);
+        bird.root.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
+        bird.updateAnimation(dt, elapsed, {
+          tier,
+          tierIndex: state.tierIndex,
+          speed: state.speed,
+          flapTimer: state.flapTimer,
+          glideCycle: state.glideCycle,
+          diveBlend: state.diveBlend,
+          yawVel: state.yawVel,
+          pitchVel: state.pitchVel,
+          roll: state.roll,
+          barrelSpin
+        });
+
+        // Large / Sky Titan Sonic Boom Trail
+        if (state.tierIndex >= 2) {
+          const sonicThreshold = (state.tierIndex >= 3 ? tier.cruiseSpeed * 1.04 : tier.cruiseSpeed * 1.18) * spdMult;
+          if (state.speed >= sonicThreshold) {
+            state.sonicTimer -= dt;
+            if (state.sonicTimer <= 0) {
+              state.sonicTimer = state.tierIndex >= 3 ? 0.16 : 0.26;
+              const ringPos = state.pos.clone().addScaledVector(fwd, -state.scale * 1.8);
+              const ringColor = state.tierIndex >= 3 ? new THREE.Color(0xfff5d4) : new THREE.Color(0xbef8f5);
+              effects.spawnShockRing(
+                ringPos,
+                state.scale * 1.35,
+                state.scale * (state.tierIndex >= 3 ? 7.8 : 5.4),
+                0.55,
+                ringColor,
+                state.tierIndex >= 3 ? 0.62 : 0.42,
+                fwd
+              );
+            }
+          }
+        }
+
+        // Dynamic Third-Person Camera (or brief cinematic Front-Arc Evolution Showcase!)
+        const scaleCamFactor = Math.pow(state.scale, 0.88);
+        let camDesired, lookDesired;
+
+        if (state.evoShowcaseTimer > 0) {
+          state.evoShowcaseTimer = Math.max(0, state.evoShowcaseTimer - dt);
+          const p = 1 - state.evoShowcaseTimer / 2.3;
+          const swoopAngle = lerp(-0.55, Math.PI, smoothstep(0, 1, p)); // sweeps from front-side gracefully to rear chase!
+          const sideVec = new THREE.Vector3(-fwd.z, 0, fwd.x).normalize();
+          const dist = 14.5 * scaleCamFactor;
+          camDesired = state.pos
+            .clone()
+            .addScaledVector(fwd, Math.cos(swoopAngle) * dist)
+            .addScaledVector(sideVec, Math.sin(swoopAngle) * dist * 0.88)
+            .add(new THREE.Vector3(0, 3.8 * scaleCamFactor, 0));
+          lookDesired = state.pos.clone();
+        } else {
+          // Low-parallax chase camera aligned closely with the bird's true flight vector
+          const speedExtraDist = clamp((state.speed - effCruise) * 0.08, -1.5, 8);
+          const camDist = 14.8 * scaleCamFactor + speedExtraDist;
+          const camHeight = 3.3 * scaleCamFactor;
+          const lookAhead = 30.0 * scaleCamFactor;
+          camDesired = state.pos.clone().addScaledVector(fwd, -camDist).add(new THREE.Vector3(0, camHeight, 0));
+          lookDesired = state.pos.clone().addScaledVector(fwd, lookAhead).add(new THREE.Vector3(0, 1.5 * scaleCamFactor, 0));
+        }
+
+        const followRate = lerp(4.8, 9.2, smoothstep(0, 1, state.playTransition));
+        camState.pos.lerp(camDesired, 1 - Math.exp(-followRate * dt));
+        camState.lookAt.lerp(lookDesired, 1 - Math.exp(-followRate * 1.45 * dt));
+
+        const birdUp = new THREE.Vector3(0, 1, 0).applyEuler(bird.root.rotation);
+        const desiredUp = _worldUp.clone().lerp(birdUp, 0.14).normalize();
+        camState.up.lerp(desiredUp, 1 - Math.exp(-5.0 * dt)).normalize();
+
+        state.boostFov = damp(state.boostFov, 0, 3.2, dt);
+        const speedFov = clamp((state.speed - effCruise) / Math.max(1, effCruise), 0, 1.0) * 11.0;
+        const targetFov = 58 + speedFov + state.boostFov + state.diveBlend * 5.0;
+        camState.fov = damp(camState.fov, clamp(targetFov, 56, 76), 5.5, dt);
+
+        const speedVignetteOpacity = clamp(
+          (state.speed - effCruise * 1.1) / Math.max(1, effCruise * 0.78) + state.diveBlend * 0.35,
+          0,
+          1
+        );
+        dom.speedVignette.style.opacity = (speedVignetteOpacity * 0.85).toFixed(3);
+
+        sound.updateWind(state.speed / 54, state.diveBlend, state.tierIndex);
+        sound.updateFlightAudioState(clamp((state.pos.y + 20) / 220, 0, 1), state.combo);
+
+        if (state.combo > 0) {
+          state.comboTimer -= dt;
+          if (state.comboTimer <= 0) {
+            state.combo = 0;
+            state.comboTimer = 0;
+            updateHUD(false, false);
+          } else if (state.combo > 1) {
+            dom.comboTimerFill.style.transform = `scaleX(${clamp(state.comboTimer / state.comboWindow, 0, 1)})`;
+          }
+        }
+      }
+
+      // Apply Gentle Procedural Screen Shake
+      camera.position.copy(camState.pos);
+      if (state.shakeTrauma > 0.001) {
+        state.shakeTrauma = Math.max(0, state.shakeTrauma - dt * 1.85);
+        const shakeAmt = state.shakeTrauma * state.shakeTrauma * 1.45 * Math.pow(state.scale, 0.45);
+        camera.position.x += (Math.sin(elapsed * 53.1) * 0.7 + (Math.random() - 0.5) * 0.6) * shakeAmt;
+        camera.position.y += (Math.cos(elapsed * 47.3) * 0.7 + (Math.random() - 0.5) * 0.6) * shakeAmt;
+      }
+
+      camera.up.copy(camState.up);
+      camera.lookAt(camState.lookAt);
+      if (Math.abs(camera.fov - camState.fov) > 0.02) {
+        camera.fov = camState.fov;
+        camera.updateProjectionMatrix();
+      }
+      camera.updateMatrixWorld();
+
+      lights.sun.position.copy(state.pos).addScaledVector(cfg.sunDir, 420);
+      lights.sun.target.position.copy(state.pos);
+      lights.sun.target.updateMatrixWorld();
+
+      // Wingtip Ribbon Trails & Low-Altitude Sea-Skimming Mist/Ember Wake
+      bird.root.updateMatrixWorld(true);
+      bird.leftWing.tipAnchor.getWorldPosition(_tmpL);
+      bird.rightWing.tipAnchor.getWorldPosition(_tmpR);
+
+      if (state.mode === 'playing' && state.pos.y < -2) {
+        state.skimTimer -= dt;
+        if (state.skimTimer <= 0) {
+          state.skimTimer = 0.055;
+          const wakeCol = new THREE.Color(cfg.seaColors[1]);
+          effects.emitDroplets(_tmpL, 2, wakeCol, 4, 14, 0.72 * Math.sqrt(state.scale));
+          effects.emitDroplets(_tmpR, 2, wakeCol, 4, 14, 0.72 * Math.sqrt(state.scale));
+        }
+      }
+
+      const birdRight = _right.set(1, 0, 0).applyEuler(bird.root.rotation).normalize();
+      const speedTrailBoost = clamp((state.speed - 24) / 52, 0.25, 1.35);
+      const trailWidth = (0.24 + state.tierIndex * 0.14 + state.flapTimer * 0.16 + (state.barrelTimer > 0 ? 0.2 : 0)) * state.scale;
+      const trailOpacity = clamp(0.28 + state.tierIndex * 0.12 + speedTrailBoost * 0.25 + state.flapTimer * 0.2, 0.25, 0.85);
+      leftTrail.update(_tmpL, birdRight, trailWidth, trailOpacity, tier.trailColor);
+      rightTrail.update(_tmpR, birdRight, trailWidth, trailOpacity, tier.trailColor);
+    }
+
+    function updateInteractions(dt, elapsed) {
+      const tier = getCurrentTier();
+      const isPlaying = state.mode === 'playing';
+      const birdHitRadius = 4.2 * state.scale;
+      const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
+
+      state.targetAligned = bubbles.update(
+        dt,
+        elapsed,
+        isPlaying,
+        state.pos,
+        birdHitRadius,
+        tier,
+        {
+          onPop: (b, fromGust) => popBubble(b, fromGust),
+          onDeflect: (b) => {
+            sound.playDeflect();
+            const push = state.pos.clone().sub(b.group.position).normalize();
+            state.pos.addScaledVector(push, 3.2);
+            effects.spawnShockRing(
+              b.group.position.clone().addScaledVector(push, b.radius),
+              1.5,
+              b.radius * 1.45,
+              0.45,
+              new THREE.Color(0xcff4ff),
+              0.65,
+              push
+            );
+          }
+        },
+        fwd
+      );
+
+      for (let i = 0; i < world.windRings.length; i++) {
+        const wr = world.windRings[i];
+        wr.wisps.rotation.z += dt * 1.85;
+        wr.uniforms.uTime.value = elapsed;
+        wr.uniforms.uBoostGlow.value = damp(wr.uniforms.uBoostGlow.value, 0, 2.8, dt);
+
+        if (wr.cooldown > 0) {
+          wr.cooldown -= dt;
+          wr.group.scale.setScalar(0.86 + clamp(1 - wr.cooldown / 3.8, 0.25, 1) * 0.14);
+        } else if (isPlaying) {
+          if (state.pos.distanceTo(wr.position) < wr.radius + birdHitRadius * 0.55) {
+            wr.cooldown = 3.8;
+            wr.uniforms.uBoostGlow.value = 1.6;
+            state.speed = Math.max(state.speed + 34 * state.speedMultiplier, tier.maxSpeed * 1.16 * state.speedMultiplier);
+            state.boostFov = Math.max(state.boostFov, 11.5);
+            state.comboTimer = Math.max(state.comboTimer, state.comboWindow);
+            sound.playWindRingBoost();
+
+            const fwd = getForwardVector(state.yaw, state.pitch);
+            const ringTint = new THREE.Color(LEVELS[state.levelIndex].accentHex);
+            effects.spawnShockRing(wr.position, wr.radius * 0.7, wr.radius * 2.8, 0.65, ringTint, 0.92, fwd);
+            effects.emitDroplets(wr.position, 28, ringTint, 18, 48, 1.2, fwd.clone().multiplyScalar(state.speed));
+          }
+        }
+      }
+
+      for (let i = 0; i < world.ancientArches.length; i++) {
+        const arch = world.ancientArches[i];
+        if (arch.cooldown > 0) arch.cooldown -= dt;
+        arch.glowBoost = damp(arch.glowBoost, 0, 2.0, dt);
+        arch.runeMat.emissiveIntensity = 0.72 + Math.sin(elapsed * 2 + i) * 0.16 + arch.glowBoost * 2.4;
+
+        if (isPlaying && arch.cooldown <= 0) {
+          const rel = state.pos.clone().sub(arch.center);
+          const planeDist = Math.abs(rel.dot(arch.normal));
+          const radialDist = rel.clone().addScaledVector(arch.normal, -rel.dot(arch.normal)).length();
+          if (planeDist < 6.8 && radialDist < arch.radius * 0.96) {
+            arch.cooldown = 4.0;
+            arch.glowBoost = 1.0;
+            state.speed = Math.min(state.speed + 18 * state.speedMultiplier, tier.maxSpeed * 1.15 * state.speedMultiplier);
+            state.boostFov = Math.max(state.boostFov, 5.5);
+            addEnlightenment(4);
+            sound.playArchChime();
+            effects.emitDroplets(state.pos, 16, new THREE.Color(LEVELS[state.levelIndex].accentHex), 10, 26, 0.95);
+          }
+        }
+      }
+
+      if (Math.random() < dt * 2.5) {
+        bubbles.replenish(world, state.pos);
+      }
+    }
+
+    /* ========================================================================
+       11. INITIALIZATION & MAIN 60FPS ANIMATION LOOP
+       ======================================================================== */
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    loadLevel(0, { keepGrowth: false, flash: false, showBanner: false, evoSwoop: false });
+    syncInvertToggleUI();
+    syncMouseToggleUI();
+    syncSpeedUI();
+    refreshRealmSelectors();
+
+    const clock = new THREE.Clock();
+    let elapsed = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const gp = pollGamepad();
+
+      if (state.mode === 'inspect') {
+        // Frozen 3D world while freely orbiting 360° around the paused bird!
+        updateOrbitInspectCamera(dt, false);
+        updateSunGlare();
+        renderer.render(scene, camera);
+        return;
+      }
+
+      const isPaused = state.mode === 'paused' || (state.mode === 'briefing' && state.briefingReturnMode === 'paused');
+      if (!isPaused) {
+        elapsed += dt;
+        updateFlight(dt, elapsed, gp);
+        if (state.mode !== 'codex') {
+          updateInteractions(dt, elapsed);
+        }
+        world.update(dt, elapsed, state.pos, lights.sun, sound, camera);
+        effects.update(dt, elapsed, camera);
+        updateSunGlare();
+        updateWayfinder();
+        updateFlightReticle();
+
+        if (state.bannerTimer > 0) {
+          state.bannerTimer -= dt;
+          if (state.bannerTimer <= 0) dom.tierBanner.classList.remove('show');
+        }
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  };
+})(window.GaleGame = window.GaleGame || {});
