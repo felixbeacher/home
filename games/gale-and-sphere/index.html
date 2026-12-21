@@ -15,6 +15,7 @@
   <div id="canvas-container"></div>
   <div id="sun-glare"></div>
   <div id="speed-vignette"></div>
+  <div id="enlightenment-glow" aria-hidden="true"></div>
   <div id="realm-transition"></div>
   <div id="flight-reticle" aria-hidden="true"></div>
   <div id="aim-cursor"></div>
@@ -195,7 +196,9 @@
 
     <div class="hud-growth-cluster">
       <div class="target-hud-row">
-        <div id="target-sphere-pic" class="target-sphere-pic" aria-hidden="true"></div>
+        <div class="hud-icon-slot">
+          <div id="target-sphere-pic" class="target-sphere-pic" aria-hidden="true"></div>
+        </div>
         <div class="target-hud-bar-col">
           <div class="tier-header">
             <span id="tier-label">Sunlit Pearls</span>
@@ -203,6 +206,40 @@
           </div>
           <div class="growth-bar-frame">
             <div id="growth-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="target-hud-row ep-hud-row">
+        <div class="hud-icon-slot">
+          <div id="ep-medallion" class="ep-medallion" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <radialGradient id="ep-lotus-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.9"/>
+                  <stop offset="100%" stop-color="#f2b84b" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <circle cx="20" cy="20" r="18" fill="url(#ep-lotus-glow)" opacity="0.55"/>
+              <path d="M20 7 C23.6 13 24.4 19 20 26 C15.6 19 16.4 13 20 7 Z" fill="#fff7d8"/>
+              <path d="M20 26 C14.8 21 9.8 18 6.8 20 C9.4 25 14.5 28 20 27.5 Z" fill="#ffd982" opacity="0.9"/>
+              <path d="M20 26 C25.2 21 30.2 18 33.2 20 C30.6 25 25.5 28 20 27.5 Z" fill="#ffd982" opacity="0.9"/>
+              <path d="M20 26.5 C13 26.5 8.5 27.6 6 30.2 C11 31.9 15.8 31.2 20 29 Z" fill="#f3bd5c" opacity="0.74"/>
+              <path d="M20 26.5 C27 26.5 31.5 27.6 34 30.2 C29 31.9 24.2 31.2 20 29 Z" fill="#f3bd5c" opacity="0.74"/>
+              <circle cx="20" cy="17.5" r="2.1" fill="#ffffff"/>
+            </svg>
+          </div>
+        </div>
+        <div class="target-hud-bar-col">
+          <div class="tier-header ep-tier-header">
+            <span id="ep-bar-label">Enlightenment · Seeker</span>
+            <span id="ep-bar-count">0 / 12 ✦</span>
+          </div>
+          <div class="growth-bar-frame ep-bar-frame">
+            <div id="ep-bar-fill"></div>
+            <div class="ep-bar-ticks" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
           </div>
         </div>
       </div>
@@ -344,6 +381,79 @@
           <button id="complete-stay-btn" class="btn-ghost" type="button">Stay</button>
           <button id="complete-next-btn" class="btn-primary" type="button">Ascend →</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7. GRAND ENLIGHTENMENT FINALE FANFARE OVERLAY -->
+  <section id="enlightenment-screen" class="overlay hidden">
+    <div id="enlightenment-petals" class="enlightenment-petals" aria-hidden="true"></div>
+    <div class="modal-shell enlightenment-shell">
+      <div class="enlightenment-aureole">
+        <svg class="enlightenment-mandala" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+          <defs>
+            <radialGradient id="mandala-rad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.75"/>
+              <stop offset="55%" stop-color="#ffd56e" stop-opacity="0.32"/>
+              <stop offset="100%" stop-color="#ffd56e" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <circle cx="110" cy="110" r="106" fill="url(#mandala-rad)"/>
+          <circle cx="110" cy="110" r="92" stroke="#ffe59c" stroke-opacity="0.48" stroke-width="1.2" stroke-dasharray="4 6"/>
+          <circle cx="110" cy="110" r="76" stroke="#fff3c4" stroke-opacity="0.62" stroke-width="1.4"/>
+          <g stroke="#ffe7a3" stroke-width="1.3" stroke-opacity="0.72">
+            <polygon points="110,12 122,42 98,42"/>
+            <polygon points="110,208 122,178 98,178"/>
+            <polygon points="12,110 42,98 42,122"/>
+            <polygon points="208,110 178,98 178,122"/>
+            <polygon points="41,41 68,54 54,68"/>
+            <polygon points="179,179 152,166 166,152"/>
+            <polygon points="179,41 166,68 152,54"/>
+            <polygon points="41,179 54,152 68,166"/>
+          </g>
+        </svg>
+        <div class="buddha-portrait-ring answered enlightenment-portrait">
+          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="108" height="108" />
+        </div>
+      </div>
+
+      <div class="enlightenment-heading">
+        <div class="modal-eyebrow enlightenment-eyebrow">✦ Six Realms Complete · Awakening ✦</div>
+        <h2 id="enlightenment-title" class="enlightenment-title">Enlightenment Attained</h2>
+      </div>
+
+      <div id="enlightenment-riddle-pill" class="outcome-score-row ep-2">
+        <span id="enlightenment-pips" class="outcome-pips" aria-hidden="true">✦ ✦</span>
+        <span id="enlightenment-ep-delta" class="outcome-ep-badge">+2 Enlightenment Points</span>
+      </div>
+
+      <p id="enlightenment-blessing" class="enlightenment-blessing">
+        All six skies open into one boundless radiance. Wing, wind, and stillness move as one.
+      </p>
+
+      <div class="enlightenment-final-bar-wrap">
+        <div class="tier-header ep-tier-header">
+          <span id="enlightenment-final-rank">Wisdom · Awakened</span>
+          <span id="enlightenment-final-count">12 / 12 ✦</span>
+        </div>
+        <div class="growth-bar-frame ep-bar-frame">
+          <div id="enlightenment-final-fill"></div>
+          <div class="ep-bar-ticks" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="enlightenment-stats">
+        <div><small>Realms</small><strong>6 / 6</strong></div>
+        <div><small>Enlightenment</small><strong id="enlightenment-stat-ep">✦ 12</strong></div>
+        <div><small>Score</small><strong id="enlightenment-stat-score">0</strong></div>
+      </div>
+
+      <div class="modal-actions">
+        <button id="enlightenment-soar-btn" class="btn-primary" type="button">Celebration Flight</button>
+        <button id="enlightenment-codex-btn" class="btn-ghost" type="button">Wisdom Codex</button>
+        <button id="enlightenment-new-btn" class="btn-ghost" type="button">Journey Anew</button>
       </div>
     </div>
   </section>

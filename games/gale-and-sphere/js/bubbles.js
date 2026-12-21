@@ -54,6 +54,7 @@
         metalness: 0.2,
         transparent: true,
         opacity: 0.38,
+        depthWrite: false,
         flatShading: true,
         side: THREE.DoubleSide
       });
@@ -61,7 +62,8 @@
       this.crystalEdgeMat = new THREE.LineBasicMaterial({
         color: 0xfff4cf,
         transparent: true,
-        opacity: 0.94
+        opacity: 0.94,
+        depthWrite: false
       });
 
       this.ornamentGemMat = new THREE.MeshStandardMaterial({

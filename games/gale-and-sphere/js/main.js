@@ -136,8 +136,10 @@
     /* ========================================================================
        4. GAME STATE & DOM REFERENCES
        ======================================================================== */
+    const ENLIGHTENMENT_MAX = 12;
+
     const state = {
-      mode: 'title', // 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete'
+      mode: 'title', // 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete' | 'enlightenment'
       briefingReturnMode: 'title',
       codexReturnMode: 'title',
       codexPreviewStage: 0,
@@ -186,6 +188,9 @@
       sonicTimer: 0,
       skimTimer: 0,
       evoShowcaseTimer: 0,
+      enlightenmentFanfareTimer: 0,
+      fanfareWaveTimer: 0,
+      fanfareFlapTimer: 0,
       shakeTrauma: 0,
       titleAngle: 0.4,
       playTransition: 0,
@@ -212,6 +217,7 @@
     const dom = {
       sunGlare: document.getElementById('sun-glare'),
       speedVignette: document.getElementById('speed-vignette'),
+      enlightenmentGlow: document.getElementById('enlightenment-glow'),
       realmTransition: document.getElementById('realm-transition'),
       flightReticle: document.getElementById('flight-reticle'),
       aimCursor: document.getElementById('aim-cursor'),
@@ -248,6 +254,10 @@
       tierLabel: document.getElementById('tier-label'),
       tierNext: document.getElementById('tier-next'),
       growthFill: document.getElementById('growth-fill'),
+      epMedallion: document.getElementById('ep-medallion'),
+      epBarLabel: document.getElementById('ep-bar-label'),
+      epBarCount: document.getElementById('ep-bar-count'),
+      epBarFill: document.getElementById('ep-bar-fill'),
 
       pauseScreen: document.getElementById('pause-screen'),
       pauseRealmTitle: document.getElementById('pause-realm-title'),
@@ -297,6 +307,22 @@
       outcomeRankLine: document.getElementById('outcome-rank-line'),
       completeNextBtn: document.getElementById('complete-next-btn'),
       completeStayBtn: document.getElementById('complete-stay-btn'),
+
+      enlightenmentScreen: document.getElementById('enlightenment-screen'),
+      enlightenmentPetals: document.getElementById('enlightenment-petals'),
+      enlightenmentTitle: document.getElementById('enlightenment-title'),
+      enlightenmentRiddlePill: document.getElementById('enlightenment-riddle-pill'),
+      enlightenmentPips: document.getElementById('enlightenment-pips'),
+      enlightenmentEpDelta: document.getElementById('enlightenment-ep-delta'),
+      enlightenmentBlessing: document.getElementById('enlightenment-blessing'),
+      enlightenmentFinalRank: document.getElementById('enlightenment-final-rank'),
+      enlightenmentFinalCount: document.getElementById('enlightenment-final-count'),
+      enlightenmentFinalFill: document.getElementById('enlightenment-final-fill'),
+      enlightenmentStatEp: document.getElementById('enlightenment-stat-ep'),
+      enlightenmentStatScore: document.getElementById('enlightenment-stat-score'),
+      enlightenmentSoarBtn: document.getElementById('enlightenment-soar-btn'),
+      enlightenmentCodexBtn: document.getElementById('enlightenment-codex-btn'),
+      enlightenmentNewBtn: document.getElementById('enlightenment-new-btn'),
 
       tierBanner: document.getElementById('tier-banner'),
       tierBannerTitle: document.getElementById('tier-banner-title'),
@@ -559,6 +585,7 @@
       dom.pauseScreen.classList.add('hidden');
       dom.codexScreen.classList.add('hidden');
       dom.levelCompleteScreen.classList.add('hidden');
+      if (dom.enlightenmentScreen) dom.enlightenmentScreen.classList.add('hidden');
       dom.inspectBar.classList.add('hidden');
       dom.wayfinder.style.opacity = '0';
       dom.flightReticle.style.opacity = '0';
@@ -726,6 +753,10 @@
         state.mode = 'paused';
         hideAllOverlays();
         dom.pauseScreen.classList.remove('hidden');
+      } else if (state.codexReturnMode === 'enlightenment') {
+        state.mode = 'enlightenment';
+        hideAllOverlays();
+        if (dom.enlightenmentScreen) dom.enlightenmentScreen.classList.remove('hidden');
       } else {
         returnToTitle();
       }
@@ -734,6 +765,8 @@
     function returnToTitle() {
       bird.setEvolutionStage(LEVELS[state.levelIndex].evolution.stage);
       state.mode = 'title';
+      state.enlightenmentFanfareTimer = 0;
+      if (dom.enlightenmentGlow) dom.enlightenmentGlow.classList.remove('active');
       sound.setPaused(false);
       keys.clear();
       mouse.active = false;
@@ -799,12 +832,27 @@
           const passed = earnedEP >= 1;
           state.riddlePassed = passed;
 
+          const prevEP = state.enlightenment;
           addEnlightenment(earnedEP);
           if (passed && hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
           persistSave();
-          if (passed) sound.playWisdomChime(earnedEP === 2);
+
+          // GRAND ENLIGHTENMENT FINALE FANFARE when Realm VI's final Buddha riddle is passed!
+          if (passed && !hasNext) {
+            openEnlightenmentFinale(earnedEP);
+            return;
+          }
 
           if (passed) {
+            const reachedFullEP = prevEP < ENLIGHTENMENT_MAX && state.enlightenment >= ENLIGHTENMENT_MAX;
+            if (reachedFullEP) {
+              sound.playEnlightenmentFanfare();
+              state.enlightenmentFanfareTimer = Math.max(state.enlightenmentFanfareTimer, 7.5);
+              state.fanfareWaveTimer = 0.1;
+              showBannerToast('ENLIGHTENMENT AWAKENED', `${state.enlightenment} / ${ENLIGHTENMENT_MAX} ✦ · Peak Wisdom Reached`);
+            } else {
+              sound.playWisdomChime(earnedEP === 2);
+            }
             const accentCol = new THREE.Color(cur.accentHex);
             effects.spawnShockRing(state.pos, state.scale * 2.5, state.scale * 24, 0.9, accentCol, 0.95);
             effects.emitDroplets(state.pos, earnedEP === 2 ? 42 : 24, accentCol, 16, 48, 1.35);
@@ -851,6 +899,93 @@
       });
 
       dom.levelCompleteScreen.classList.remove('hidden');
+    }
+
+    const FANFARE_COLORS = [
+      new THREE.Color(0xffe285),
+      new THREE.Color(0x9ff6ff),
+      new THREE.Color(0xffb0e6),
+      new THREE.Color(0xffffff),
+      new THREE.Color(0xffc864)
+    ];
+
+    function spawnFanfareFirework(center, isGrand = false) {
+      const colA = FANFARE_COLORS[Math.floor(Math.random() * FANFARE_COLORS.length)];
+      const colB = FANFARE_COLORS[Math.floor(Math.random() * FANFARE_COLORS.length)];
+      const sc = state.scale;
+      effects.spawnShockRing(center, sc * 2.2, sc * (isGrand ? 36 : 24), isGrand ? 1.25 : 0.88, colA, 0.96);
+      effects.spawnShockRing(center, sc * 1.4, sc * (isGrand ? 24 : 16), isGrand ? 0.95 : 0.65, colB, 0.88);
+      effects.emitDroplets(center, isGrand ? 78 : 44, colA, 16, isGrand ? 64 : 46, (isGrand ? 1.55 : 1.2) * Math.sqrt(sc));
+      effects.emitCrystalShards(center, isGrand ? 26 : 12, colB, sc * 3.2);
+    }
+
+    function populateEnlightenmentPetals() {
+      if (!dom.enlightenmentPetals) return;
+      dom.enlightenmentPetals.innerHTML = '';
+      const palette = ['#ffe494', '#fff8dc', '#a8f6ff', '#ffd0ec', '#ffcb6b'];
+      for (let i = 0; i < 34; i++) {
+        const el = document.createElement('span');
+        el.className = 'light-petal';
+        const size = 6 + (i % 5) * 2.5;
+        el.style.width = `${size}px`;
+        el.style.height = `${size * 1.35}px`;
+        el.style.left = `${(i / 34) * 98 + (Math.sin(i * 4.1) * 2)}%`;
+        el.style.background = palette[i % palette.length];
+        el.style.setProperty('--dur', `${5.2 + (i % 6) * 1.15}s`);
+        el.style.setProperty('--delay', `${-(i * 0.37).toFixed(2)}s`);
+        el.style.setProperty('--drift', `${((i % 2 === 0 ? 1 : -1) * (24 + (i % 5) * 14))}px`);
+        dom.enlightenmentPetals.appendChild(el);
+      }
+    }
+
+    function openEnlightenmentFinale(earnedEP) {
+      state.mode = 'enlightenment';
+      state.enlightenmentFanfareTimer = 12.0;
+      state.fanfareWaveTimer = 0.55;
+      state.fanfareFlapTimer = 0.2;
+      state.shakeTrauma = Math.max(state.shakeTrauma, 0.35);
+
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      if (dom.enlightenmentGlow) dom.enlightenmentGlow.classList.add('active');
+
+      // Majestic celestial fanfare symphony + triple grand opening sky burst!
+      sound.playEnlightenmentFanfare();
+      spawnFanfareFirework(state.pos, true);
+      effects.spawnShockRing(state.pos, state.scale * 1.0, state.scale * 44, 1.5, new THREE.Color(0xfff5cf), 0.98);
+      state.flapTimer = 1.0;
+
+      const isSupreme = state.enlightenment >= ENLIGHTENMENT_MAX;
+      const rank = getWisdomRank(state.enlightenment);
+      const pct = clamp((state.enlightenment / ENLIGHTENMENT_MAX) * 100, 0, 100);
+
+      dom.enlightenmentTitle.textContent = isSupreme ? 'Supreme Enlightenment' : 'Enlightenment Attained';
+      dom.enlightenmentRiddlePill.className = `outcome-score-row ep-${earnedEP}`;
+      dom.enlightenmentPips.textContent = earnedEP === 2 ? '✦ ✦' : '✦ ◇';
+      dom.enlightenmentEpDelta.textContent =
+        earnedEP === 2 ? '+2 Enlightenment Points' : '+1 Enlightenment Point';
+      dom.enlightenmentBlessing.textContent = isSupreme
+        ? 'You have cleared all six realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
+        : 'You have crossed all six realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
+      dom.enlightenmentFinalRank.textContent = `Wisdom · ${rank}`;
+      dom.enlightenmentFinalCount.textContent =
+        state.enlightenment >= ENLIGHTENMENT_MAX
+          ? `✦ ${state.enlightenment} · ${rank}`
+          : `${state.enlightenment} / ${ENLIGHTENMENT_MAX} ✦`;
+      dom.enlightenmentStatEp.textContent = `✦ ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
+      dom.enlightenmentStatScore.textContent = state.score.toLocaleString();
+
+      populateEnlightenmentPetals();
+      dom.enlightenmentFinalFill.classList.toggle('awakened-glow', isSupreme);
+      dom.enlightenmentFinalFill.style.width = '0%';
+      dom.enlightenmentScreen.classList.remove('hidden');
+
+      // Smooth celebratory fill sweep of the final Enlightenment bar
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          dom.enlightenmentFinalFill.style.width = `${pct.toFixed(1)}%`;
+        });
+      });
     }
 
     /* ========================================================================
@@ -1003,6 +1138,40 @@
         loadLevel(state.levelIndex, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: false });
       }
     });
+
+    if (dom.enlightenmentSoarBtn) {
+      dom.enlightenmentSoarBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        hideAllOverlays();
+        dom.hud.classList.add('visible');
+        state.mode = 'playing';
+        state.playTransition = 0.2;
+        state.enlightenmentFanfareTimer = Math.max(state.enlightenmentFanfareTimer, 8.0);
+        state.fanfareWaveTimer = 0.25;
+        spawnFanfareFirework(state.pos, true);
+        updateHUD(false, false);
+      });
+    }
+
+    if (dom.enlightenmentCodexBtn) {
+      dom.enlightenmentCodexBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openCodex('enlightenment');
+      });
+    }
+
+    if (dom.enlightenmentNewBtn) {
+      dom.enlightenmentNewBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.enlightenmentFanfareTimer = 0;
+        if (dom.enlightenmentGlow) dom.enlightenmentGlow.classList.remove('active');
+        hideAllOverlays();
+        dom.hud.classList.add('visible');
+        state.mode = 'playing';
+        state.playTransition = 0;
+        loadLevel(0, { keepGrowth: false, flash: true, showBanner: true, evoSwoop: false });
+      });
+    }
 
     /* ========================================================================
        8. INPUT HANDLING (KEYBOARD, MOUSE, BARREL ROLL, ORBIT DRAG & GAMEPAD)
@@ -1218,8 +1387,13 @@
       state.enlightenment += amount;
       dom.epNumber.textContent = state.enlightenment.toLocaleString();
       dom.epValue.classList.add('bump');
+      if (dom.epMedallion) dom.epMedallion.classList.add('pulse');
+      updateHUD(false, false);
       clearTimeout(epBumpTimeout);
-      epBumpTimeout = setTimeout(() => dom.epValue.classList.remove('bump'), 160);
+      epBumpTimeout = setTimeout(() => {
+        dom.epValue.classList.remove('bump');
+        if (dom.epMedallion) dom.epMedallion.classList.remove('pulse');
+      }, 240);
     }
 
     function updateHUD(bumpScore = false, pulseCombo = false) {
@@ -1253,13 +1427,26 @@
       dom.levelPillName.textContent = `${cfg.numeral} · ${cfg.name}`;
       dom.levelPillGoal.textContent = state.levelCompleted ? 'Cleared' : `${obj.targetIcon} ${cleared}/${obj.count}`;
 
-      // Bottom progress bar + picture clearly track completion of this realm's special Target Spheres
+      // Bar 1: Current realm's special Target Spheres completion
       dom.tierLabel.textContent = obj.targetLabel;
       dom.tierNext.textContent = state.levelCompleted ? 'All Cleared' : `${cleared} / ${obj.count} Cleared`;
 
       const pct = clamp((cleared / Math.max(1, obj.count)) * 100, 0, 100);
       dom.growthFill.style.width = `${pct.toFixed(1)}%`;
       dom.growthFill.classList.toggle('titan-glow', cleared >= obj.count);
+
+      // Bar 2: Overarching Enlightenment Points progress (0..12 ✦ across the 6 realms)
+      if (dom.epBarFill) {
+        const ep = state.enlightenment;
+        const rank = getWisdomRank(ep);
+        const epPct = clamp((ep / ENLIGHTENMENT_MAX) * 100, 0, 100);
+        const isAwakened = ep >= ENLIGHTENMENT_MAX;
+        dom.epBarLabel.textContent = `Enlightenment · ${rank}`;
+        dom.epBarCount.textContent = isAwakened ? `✦ ${ep} · ${rank}` : `${ep} / ${ENLIGHTENMENT_MAX} ✦`;
+        dom.epBarFill.style.width = `${epPct.toFixed(1)}%`;
+        dom.epBarFill.classList.toggle('awakened-glow', isAwakened);
+        if (dom.epMedallion) dom.epMedallion.classList.toggle('awakened', isAwakened);
+      }
     }
 
     function showBannerToast(title, subtitle) {
@@ -1644,18 +1831,34 @@
 
         const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
         const side = new THREE.Vector3(-fwd.z, 0, fwd.x).normalize();
-        const camDist = 19 * Math.pow(state.scale, 0.85);
-        const camDesired = state.pos
-          .clone()
-          .addScaledVector(fwd, -camDist)
-          .addScaledVector(side, Math.sin(elapsed * 0.25) * 8 + 5.5)
-          .add(new THREE.Vector3(0, 6.0 * Math.pow(state.scale, 0.78), 0));
-        const lookDesired = state.pos.clone().addScaledVector(fwd, 13 * Math.pow(state.scale, 0.78));
+        const isCelebration = state.mode === 'enlightenment';
+        if (isCelebration) {
+          state.fanfareFlapTimer -= dt;
+          if (state.fanfareFlapTimer <= 0) {
+            state.fanfareFlapTimer = 2.1;
+            state.flapTimer = 0.95;
+          }
+        }
+        const camDist = (isCelebration ? 15.5 : 19) * Math.pow(state.scale, 0.85);
+        const camDesired = isCelebration
+          ? state.pos
+              .clone()
+              .addScaledVector(fwd, Math.sin(elapsed * 0.55) * camDist * 0.72 - camDist * 0.52)
+              .addScaledVector(side, Math.cos(elapsed * 0.55) * camDist * 0.92)
+              .add(new THREE.Vector3(0, 4.6 * Math.pow(state.scale, 0.78), 0))
+          : state.pos
+              .clone()
+              .addScaledVector(fwd, -camDist)
+              .addScaledVector(side, Math.sin(elapsed * 0.25) * 8 + 5.5)
+              .add(new THREE.Vector3(0, 6.0 * Math.pow(state.scale, 0.78), 0));
+        const lookDesired = isCelebration
+          ? state.pos.clone().add(new THREE.Vector3(0, 1.4 * state.scale, 0))
+          : state.pos.clone().addScaledVector(fwd, 13 * Math.pow(state.scale, 0.78));
 
         camState.pos.lerp(camDesired, 1 - Math.exp(-3.2 * dt));
         camState.lookAt.lerp(lookDesired, 1 - Math.exp(-4.5 * dt));
         camState.up.lerp(_worldUp, 1 - Math.exp(-4 * dt)).normalize();
-        camState.fov = damp(camState.fov, 56, 4, dt);
+        camState.fov = damp(camState.fov, isCelebration ? 60 : 56, 4, dt);
       } else {
         // Active Arcade Flight Controls (Keyboard + Mouse + Gamepad)
         state.playTransition = Math.min(1, state.playTransition + dt * 1.65);
@@ -2072,6 +2275,23 @@
         updateSunGlare();
         updateWayfinder();
         updateFlightReticle();
+
+        if (state.enlightenmentFanfareTimer > 0) {
+          state.enlightenmentFanfareTimer = Math.max(0, state.enlightenmentFanfareTimer - dt);
+          state.fanfareWaveTimer -= dt;
+          if (state.fanfareWaveTimer <= 0) {
+            state.fanfareWaveTimer = 0.62 + Math.random() * 0.34;
+            const ang = Math.random() * Math.PI * 2;
+            const rad = (14 + Math.random() * 24) * Math.sqrt(state.scale);
+            const burstPos = state.pos.clone().add(
+              new THREE.Vector3(Math.cos(ang) * rad, 4 + Math.random() * 18, Math.sin(ang) * rad)
+            );
+            spawnFanfareFirework(burstPos, Math.random() < 0.35);
+          }
+          if (state.enlightenmentFanfareTimer <= 0 && state.mode !== 'enlightenment' && dom.enlightenmentGlow) {
+            dom.enlightenmentGlow.classList.remove('active');
+          }
+        }
 
         if (state.bannerTimer > 0) {
           state.bannerTimer -= dt;

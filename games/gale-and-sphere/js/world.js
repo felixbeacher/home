@@ -757,6 +757,7 @@ class LevelWorld {
     // 1. Custom Sky Dome
     this.skyMat = createSkyShaderMaterial(levelCfg);
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(2200, 48, 32), this.skyMat);
+    skyDome.renderOrder = -100;
     this.root.add(skyDome);
 
     // 2. Horizon Sea / Lava / Nebula Abyss
@@ -818,6 +819,7 @@ class LevelWorld {
       new THREE.PlaneGeometry(3600, 3600, 64, 64),
       new THREE.ShaderMaterial({
         transparent: isVoid,
+        depthWrite: !isVoid,
         uniforms: this.seaUniforms,
         vertexShader: /* glsl */ `
           uniform float uTime;
@@ -873,6 +875,7 @@ class LevelWorld {
     );
     sea.rotation.x = -Math.PI / 2;
     sea.position.y = -114;
+    if (isVoid) sea.renderOrder = -5;
     this.root.add(sea);
   }
 
@@ -1023,6 +1026,7 @@ class LevelWorld {
 
     const ringMesh = new THREE.Mesh(new THREE.RingGeometry(cel.ringInner, cel.ringOuter, 96), ringMat);
     ringMesh.rotation.set(Math.PI * 0.42, 0.25, -0.35);
+    ringMesh.renderOrder = -2;
     planetGroup.add(ringMesh);
     this.root.add(planetGroup);
     this.rotatingProps.push({ obj: planet, speedY: 0.016 });
@@ -3189,20 +3193,8 @@ class LevelWorld {
       if (c.group.position.x > 720) c.group.position.x = -720;
     }
 
-    // Back-to-front cloud draw-order sorting every few frames for smooth cloud fly-throughs
-    this._cloudSortTick++;
-    if (camera && this.clouds.length > 0 && this._cloudSortTick % 6 === 0) {
-      const cp = camera.position;
-      for (let i = 0; i < this.clouds.length; i++) {
-        this.clouds[i]._distSq = this.clouds[i].group.position.distanceToSquared(cp);
-      }
-      this.clouds.sort((a, b) => b._distSq - a._distSq);
-      for (let i = 0; i < this.clouds.length; i++) {
-        const ord = 10 + i;
-        const ch = this.clouds[i].group.children;
-        for (let k = 0; k < ch.length; k++) ch[k].renderOrder = ord;
-      }
-    }
+    // Clouds and bubbles share renderOrder = 0 so Three.js's built-in per-frame painter sort
+    // accurately interleaves individual cloud puffs and spheres back-to-front by camera depth!
 
     for (let i = 0; i < this.rotatingProps.length; i++) {
       const rp = this.rotatingProps[i];

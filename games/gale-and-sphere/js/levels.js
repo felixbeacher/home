@@ -149,7 +149,8 @@
       bonus: [0x42f5ff, 0xff62b2, 0x52ffbb, 0xffe866]
     },
     audio: {
-      // Serene C-major Zen pentatonic
+      // Serene C-major Zen pentatonic — silk koto & airy bamboo flute
+      musicStyle: 'sanctuary',
       scaleFreqs: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0],
       zenNotes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
       padFreqs: [130.81, 196.0],
@@ -306,9 +307,10 @@
       bonus: [0xfff05c, 0x78ff8c, 0xffa64d, 0xffffff]
     },
     audio: {
-      // Floating D-major Zen pentatonic
+      // Floating D-Lydian / bright pentatonic — sparkling glass celesta & stereo dream echoes
+      musicStyle: 'prism',
       scaleFreqs: [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98, 1760.0, 1975.53],
-      zenNotes: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99],
+      zenNotes: [293.66, 329.63, 369.99, 415.30, 440.0, 493.88, 587.33, 659.25, 739.99],
       padFreqs: [146.83, 220.0],
       windBaseFreq: 370,
       lightning: false
@@ -463,9 +465,10 @@
       bonus: [0xffe066, 0x62f0ff, 0xff9f5c, 0xfff0a3]
     },
     audio: {
-      // Contemplative A-minor Zen pentatonic
+      // Contemplative A-minor — solitary bowed cello & distant iron temple bell
+      musicStyle: 'ashen',
       scaleFreqs: [440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98],
-      zenNotes: [220.0, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33],
+      zenNotes: [220.0, 246.94, 261.63, 293.66, 329.63, 392.0, 440.0, 523.25],
       padFreqs: [110.0, 164.81],
       windBaseFreq: 250,
       lightning: true
@@ -623,9 +626,10 @@
       bonus: [0xffee75, 0xff7da8, 0x6bffcc, 0xffc46b]
     },
     audio: {
-      // Spacious cosmic F-major Zen pentatonic
+      // Spacious cosmic F-major9 — ethereal FM pulsar arpeggios & floating nebula synth chords
+      musicStyle: 'saturnine',
       scaleFreqs: [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0, 1046.5, 1174.66],
-      zenNotes: [174.61, 196.0, 220.0, 261.63, 293.66, 349.23, 392.0, 440.0],
+      zenNotes: [174.61, 196.0, 220.0, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0],
       padFreqs: [87.31, 130.81],
       windBaseFreq: 400,
       lightning: false
@@ -780,10 +784,11 @@
       bonus: [0x66f7ff, 0x70ffd8, 0x9cc4ff, 0xffffff]
     },
     audio: {
-      // Warm calm E-minor Zen pentatonic
+      // Warm volcanic E-Phrygian / Japanese In-sen — meditative frame drum, bronze gong & ember lute
+      musicStyle: 'caldera',
       scaleFreqs: [329.63, 392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66],
-      zenNotes: [164.81, 196.0, 220.0, 246.94, 293.66, 329.63, 392.0, 440.0],
-      padFreqs: [164.81, 246.94],
+      zenNotes: [164.81, 174.61, 220.0, 246.94, 293.66, 329.63, 349.23, 440.0],
+      padFreqs: [82.41, 123.47],
       windBaseFreq: 290,
       lightning: false
     }
@@ -946,9 +951,10 @@
       bonus: [0x4d8cff, 0xff5cb2, 0x26e0a8, 0xffbe3b]
     },
     audio: {
-      // Radiant G-major Zen pentatonic
+      // Radiant G-major9 celestial finale — angelic choir swells, golden harp cascades & starlight bells
+      musicStyle: 'astral',
       scaleFreqs: [392.0, 440.0, 493.88, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66, 1318.51],
-      zenNotes: [196.0, 220.0, 246.94, 293.66, 329.63, 392.0, 440.0, 493.88],
+      zenNotes: [196.0, 220.0, 246.94, 293.66, 329.63, 392.0, 440.0, 493.88, 587.33],
       padFreqs: [196.0, 293.66],
       windBaseFreq: 350,
       lightning: false
