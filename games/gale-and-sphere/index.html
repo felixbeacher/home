@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>The Sphere — The Curiosity Cabinet</title>
+  <title>Sphere — The Curiosity Cabinet</title>
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -40,8 +40,8 @@
           </linearGradient>
         </defs>
       </svg>
-      <h1 class="game-title">THE SPHERE</h1>
-      <p class="title-tagline">Attain enlightenment across six realms</p>
+      <h1 class="game-title">SPHERE</h1>
+      <p class="title-tagline">Seek Enlightenment across six realms</p>
     </div>
 
     <div class="title-action">
@@ -115,17 +115,28 @@
           </div>
         </div>
 
-        <div class="info-card">
-          <h3>Object &amp; Rules</h3>
+        <div class="info-card rules-card">
+          <h3>Object</h3>
           <p class="game-object-statement">
-            <strong>Object:</strong> Attain enlightenment by completing all six realms — clear every glowing target sphere in each realm and answer the Buddha’s riddles along the path.
+            You are a bird seeking Enlightenment. You can gain it by:
           </p>
-          <ul class="rules-list">
-            <li><strong>One Target Type per Realm:</strong> Each realm has its own glowing sphere (<span class="tier-tag">● Sunlit Pearls</span>, <span class="tier-tag">◎ Ringed Orbs</span>, <span class="tier-tag">◈ Storm Crystals</span>, <span class="tier-tag">❂ Orbital Moons</span>, <span class="tier-tag">✦ Ember Cores</span>, <span class="tier-tag">✧ Starlight Spheres</span>). Clear all of them to advance.</li>
-            <li><strong>Progress &amp; Wayfinding:</strong> The bar at the bottom tracks how many target spheres remain, and the edge diamond guides you to any off-screen targets.</li>
-            <li><strong>Points &amp; Sound:</strong> Only glowing target spheres count, score points, and ring with a bright <strong>chime</strong>; pale background bubbles pop softly without scoring.</li>
-            <li><strong>Buddha’s Riddles:</strong> Clearing a realm summons the Buddha for a Zen riddle worth <strong>0, 1, or 2 ✦ Enlightenment Points</strong> and evolves your bird.</li>
-          </ul>
+          <ol class="briefing-ol">
+            <li>Clearing spheres in each of six realms</li>
+            <li><strong>AND</strong> giving good answers to all of the Buddha’s riddles along the way.</li>
+          </ol>
+
+          <h3 class="sub-heading">Rules</h3>
+          <ol class="briefing-ol">
+            <li>Each realm has a special type of sphere for you to clear. You must clear all of this type to progress.</li>
+            <li>Clearing a realm summons the Buddha who will give you a riddle. Depending on your answer you will gain <strong>0, 1, or 2 Enlightenment Points</strong>. You must give either a good answer (2 points) or a reasonable answer (1 point) to progress.</li>
+          </ol>
+
+          <h3 class="sub-heading">Notes</h3>
+          <ol class="briefing-ol notes-ol">
+            <li>Your appearance will evolve every time you complete a realm.</li>
+            <li>Clearing a special sphere will give a bright chime sound.</li>
+            <li>An edge diamond will guide you to any off-screen targets.</li>
+          </ol>
         </div>
       </div>
 
@@ -183,12 +194,17 @@
     </button>
 
     <div class="hud-growth-cluster">
-      <div class="tier-header">
-        <span id="tier-label">● Sunlit Pearls</span>
-        <span id="tier-next">0 / 12 Cleared</span>
-      </div>
-      <div class="growth-bar-frame">
-        <div id="growth-fill"></div>
+      <div class="target-hud-row">
+        <div id="target-sphere-pic" class="target-sphere-pic" aria-hidden="true"></div>
+        <div class="target-hud-bar-col">
+          <div class="tier-header">
+            <span id="tier-label">Sunlit Pearls</span>
+            <span id="tier-next">0 / 12 Cleared</span>
+          </div>
+          <div class="growth-bar-frame">
+            <div id="growth-fill"></div>
+          </div>
+        </div>
       </div>
     </div>
   </div>

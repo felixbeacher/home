@@ -409,39 +409,38 @@ kbd {
 }
 
 .game-object-statement {
-  font-size: 0.82rem;
-  line-height: 1.5;
-  color: #fff6e2;
-  background: rgba(255, 240, 206, 0.08);
-  border: 1px solid rgba(255, 224, 152, 0.24);
-  border-radius: 10px;
-  padding: 9px 12px;
-  margin-bottom: 11px;
-}
-
-.game-object-statement strong {
-  font-family: 'Cinzel', Georgia, serif;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  font-size: 0.74rem;
-  color: var(--accent);
-}
-
-.rules-list {
-  gap: 8px;
-}
-
-.rules-list li {
   font-size: 0.78rem;
-  line-height: 1.44;
-  color: var(--text-soft);
-  padding-left: 11px;
-  border-left: 2px solid rgba(255, 224, 148, 0.36);
+  line-height: 1.4;
+  color: #fff6e2;
+  margin-bottom: 5px;
 }
 
-.rules-list li strong {
+.rules-card h3.sub-heading {
+  margin-top: 9px;
+  margin-bottom: 5px;
+}
+
+.briefing-ol {
+  margin: 0;
+  padding-left: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.briefing-ol li {
+  font-size: 0.75rem;
+  line-height: 1.38;
+  color: var(--text-soft);
+}
+
+.briefing-ol li strong {
   color: #ffffff;
   font-weight: 600;
+}
+
+.briefing-ol.notes-ol li {
+  color: var(--text-muted);
 }
 
 .tier-tag {
@@ -766,17 +765,62 @@ kbd {
   fill: currentColor;
 }
 
-/* Bottom-Center Growth/Power Bar + Tier Label */
+/* Bottom-Center Target Sphere Picture + Level Completion Bar */
 .hud-growth-cluster {
   position: absolute;
-  bottom: clamp(20px, 3.4vh, 38px);
+  bottom: clamp(18px, 3vh, 34px);
   left: 50%;
   transform: translateX(-50%);
-  width: min(370px, 76vw);
+  width: min(440px, 84vw);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+}
+
+.target-hud-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.target-sphere-pic {
+  flex-shrink: 0;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(18, 24, 42, 0.72), rgba(10, 14, 24, 0.42));
+  border: 1.5px solid rgba(255, 240, 210, 0.36);
+  box-shadow:
+    0 6px 20px rgba(6, 8, 18, 0.45),
+    0 0 22px var(--accent-glow);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+.target-sphere-pic.pulse {
+  transform: scale(1.16);
+  box-shadow:
+    0 8px 26px rgba(6, 8, 18, 0.5),
+    0 0 32px var(--accent-glow);
+}
+
+.target-sphere-pic svg {
+  width: 50px;
+  height: 50px;
+  display: block;
+}
+
+.target-hud-bar-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
 .tier-header {
@@ -784,27 +828,30 @@ kbd {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  padding: 0 4px;
+  gap: 8px;
+  padding: 0 3px;
 }
 
 #tier-label {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: clamp(0.84rem, 1.4vw, 1rem);
+  font-size: clamp(0.8rem, 1.35vw, 0.96rem);
   font-weight: 600;
-  letter-spacing: 0.26em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: #fff9ec;
+  white-space: nowrap;
   text-shadow:
     0 0 16px var(--accent-glow),
     0 1px 6px rgba(10, 12, 20, 0.55);
 }
 
 #tier-next {
-  font-size: 0.64rem;
-  font-weight: 500;
-  letter-spacing: 0.2em;
+  font-size: 0.66rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 242, 218, 0.7);
+  color: rgba(255, 242, 218, 0.82);
+  white-space: nowrap;
   text-shadow: 0 1px 6px rgba(10, 12, 20, 0.55);
 }
 

@@ -153,6 +153,7 @@
       levelPops: 0,
       levelCrystals: 0,
       levelCompleted: false,
+      riddlePassed: false,
 
       score: 0,
       enlightenment: saveData.enlightenment,
@@ -243,6 +244,7 @@
       levelPillName: document.getElementById('level-pill-name'),
       levelPillGoal: document.getElementById('level-pill-goal'),
       pauseBtn: document.getElementById('pause-btn'),
+      targetSpherePic: document.getElementById('target-sphere-pic'),
       tierLabel: document.getElementById('tier-label'),
       tierNext: document.getElementById('tier-next'),
       growthFill: document.getElementById('growth-fill'),
@@ -349,6 +351,96 @@
       camera.lookAt(camState.lookAt);
     }
 
+    const TARGET_SPHERE_ART = {
+      pearl: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-pearl-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe599" stop-opacity="0.72"/><stop offset="100%" stop-color="#ffaa55" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-pearl-core" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="38%" stop-color="#ffd57a"/><stop offset="78%" stop-color="#ff8b66"/><stop offset="100%" stop-color="#c95b7a"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-pearl-glow)"/>
+        <ellipse cx="32" cy="32" rx="23" ry="8.5" transform="rotate(-18 32 32)" fill="none" stroke="#fff3c4" stroke-width="1.8" stroke-opacity="0.82"/>
+        <circle cx="32" cy="32" r="16" fill="url(#hud-pearl-core)" stroke="#fff7dc" stroke-width="1.4"/>
+        <ellipse cx="26" cy="25" rx="5.5" ry="3.2" transform="rotate(-32 26 25)" fill="#ffffff" opacity="0.85"/>
+      </svg>`,
+      ringed: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-ring-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ff7af0" stop-opacity="0.68"/><stop offset="100%" stop-color="#30f0ff" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-ring-core" cx="34%" cy="30%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="38%" stop-color="#ff76e8"/><stop offset="75%" stop-color="#58eaff"/><stop offset="100%" stop-color="#6b38cc"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-ring-glow)"/>
+        <ellipse cx="32" cy="32" rx="26" ry="9" transform="rotate(-24 32 32)" fill="none" stroke="#ffadf6" stroke-width="3.2" stroke-opacity="0.9"/>
+        <circle cx="32" cy="32" r="14.5" fill="url(#hud-ring-core)" stroke="#ffffff" stroke-width="1.3"/>
+        <path d="M9.5 41.5 A26 9 -24 0 0 54.5 22.5" fill="none" stroke="#fff0fd" stroke-width="3.2" stroke-linecap="round"/>
+        <ellipse cx="26.5" cy="26" rx="4.8" ry="2.8" transform="rotate(-30 26.5 26)" fill="#ffffff" opacity="0.88"/>
+      </svg>`,
+      crystal: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-crys-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#9ee8ff" stop-opacity="0.7"/><stop offset="100%" stop-color="#4088c8" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-crys-core" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#9ee9ff"/><stop offset="100%" stop-color="#3c73a8"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-crys-glow)"/>
+        <circle cx="32" cy="32" r="14.5" fill="url(#hud-crys-core)"/>
+        <polygon points="32,12 49,22 49,42 32,52 15,42 15,22" fill="none" stroke="#fff6d4" stroke-width="1.8" stroke-linejoin="round"/>
+        <path d="M32 12 L24 32 L32 52 L40 32 Z M15 22 L49 22 M15 42 L49 42" fill="none" stroke="#d8f6ff" stroke-width="1.1" stroke-opacity="0.85"/>
+        <polygon points="32,4 35,9 32,12 29,9" fill="#fff5cc"/>
+        <polygon points="57,32 52,35 49,32 52,29" fill="#fff5cc"/>
+        <polygon points="32,60 35,55 32,52 29,55" fill="#fff5cc"/>
+        <polygon points="7,32 12,35 15,32 12,29" fill="#fff5cc"/>
+      </svg>`,
+      orbital: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-orb-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#6af4ff" stop-opacity="0.65"/><stop offset="100%" stop-color="#2c4ec8" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-orb-core" cx="34%" cy="30%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#6ae8ff"/><stop offset="85%" stop-color="#3757c8"/><stop offset="100%" stop-color="#19286e"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-orb-glow)"/>
+        <ellipse cx="32" cy="32" rx="26" ry="9" transform="rotate(-28 32 32)" fill="none" stroke="#ffe49e" stroke-width="2.2"/>
+        <ellipse cx="32" cy="32" rx="26" ry="9" transform="rotate(32 32 32)" fill="none" stroke="#7ef8ff" stroke-width="2.2"/>
+        <circle cx="32" cy="32" r="13.5" fill="url(#hud-orb-core)" stroke="#dff9ff" stroke-width="1.3"/>
+        <circle cx="53" cy="21" r="3.2" fill="#fff3c4"/>
+        <circle cx="13" cy="20" r="2.8" fill="#8efbff"/>
+        <ellipse cx="27" cy="27" rx="4.2" ry="2.4" transform="rotate(-30 27 27)" fill="#ffffff" opacity="0.82"/>
+      </svg>`,
+      ember: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-emb-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ff9938" stop-opacity="0.78"/><stop offset="100%" stop-color="#c42608" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-emb-core" cx="36%" cy="32%" r="68%"><stop offset="0%" stop-color="#fffce0"/><stop offset="40%" stop-color="#ffc542"/><stop offset="80%" stop-color="#ff5a18"/><stop offset="100%" stop-color="#8c1608"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-emb-glow)"/>
+        <g fill="#ffd46b" stroke="#fff3c2" stroke-width="0.7">
+          <polygon points="32,4 35.5,16 28.5,16"/>
+          <polygon points="32,60 35.5,48 28.5,48"/>
+          <polygon points="56,18 46,27 42.5,21"/>
+          <polygon points="8,46 18,37 21.5,43"/>
+          <polygon points="56,46 42.5,43 46,37"/>
+          <polygon points="8,18 21.5,21 18,27"/>
+        </g>
+        <circle cx="32" cy="32" r="14.5" fill="url(#hud-emb-core)" stroke="#ffe89c" stroke-width="1.5"/>
+        <ellipse cx="27" cy="26.5" rx="4.6" ry="2.6" transform="rotate(-30 27 26.5)" fill="#ffffff" opacity="0.84"/>
+      </svg>`,
+      starlight: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-star-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff8d6" stop-opacity="0.82"/><stop offset="100%" stop-color="#a8e8ff" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-star-core" cx="36%" cy="32%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#fff4c4"/><stop offset="100%" stop-color="#a6e6ff"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-star-glow)"/>
+        <circle cx="32" cy="32" r="23" fill="none" stroke="#fff4c4" stroke-width="1.8" stroke-opacity="0.88"/>
+        <ellipse cx="32" cy="32" rx="25" ry="9.5" transform="rotate(-22 32 32)" fill="none" stroke="#d4fbff" stroke-width="1.8" stroke-opacity="0.82"/>
+        <circle cx="32" cy="32" r="13.5" fill="url(#hud-star-core)" stroke="#ffffff" stroke-width="1.5"/>
+        <g fill="#ffffff">
+          <circle cx="32" cy="9" r="2.4"/><circle cx="32" cy="55" r="2.4"/>
+          <circle cx="9" cy="32" r="2.4"/><circle cx="55" cy="32" r="2.4"/>
+          <circle cx="16" cy="16" r="1.8"/><circle cx="48" cy="48" r="1.8"/>
+          <circle cx="48" cy="16" r="1.8"/><circle cx="16" cy="48" r="1.8"/>
+        </g>
+      </svg>`
+    };
+
+    function renderTargetSpherePicture(cfg) {
+      if (!dom.targetSpherePic) return;
+      const style = cfg.objective ? cfg.objective.targetStyle : 'pearl';
+      dom.targetSpherePic.innerHTML = TARGET_SPHERE_ART[style] || TARGET_SPHERE_ART.pearl;
+    }
+
     function applyLevelAccentTheme(cfg) {
       document.documentElement.style.setProperty('--accent', cfg.accentHex);
       document.documentElement.style.setProperty('--accent-glow', cfg.accentGlow);
@@ -390,6 +482,7 @@
       state.levelPops = 0;
       state.levelCrystals = 0;
       state.levelCompleted = false;
+      state.riddlePassed = false;
 
       if (clampedIdx > state.unlockedStage) {
         state.unlockedStage = clampedIdx;
@@ -426,6 +519,7 @@
         bird.setEvolutionStage(cfg.evolution.stage);
         sound.setLevelAudio(cfg.audio);
         applyLevelAccentTheme(cfg);
+        renderTargetSpherePicture(cfg);
         placeBirdOnOpenOrbit();
         updateHUD(false, false);
 
@@ -701,27 +795,30 @@
           if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
           saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
 
-          const earnedEP = choice.ep; // 2 (well), 1 (medium), or 0 (not well)
-          addEnlightenment(earnedEP);
-          if (hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
-          persistSave();
-          if (earnedEP > 0) sound.playWisdomChime(earnedEP === 2);
+          const earnedEP = choice.ep; // 2 (good), 1 (reasonable), or 0 (must try again to progress)
+          const passed = earnedEP >= 1;
+          state.riddlePassed = passed;
 
-          if (earnedEP > 0) {
+          addEnlightenment(earnedEP);
+          if (passed && hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
+          persistSave();
+          if (passed) sound.playWisdomChime(earnedEP === 2);
+
+          if (passed) {
             const accentCol = new THREE.Color(cur.accentHex);
             effects.spawnShockRing(state.pos, state.scale * 2.5, state.scale * 24, 0.9, accentCol, 0.95);
             effects.emitDroplets(state.pos, earnedEP === 2 ? 42 : 24, accentCol, 16, 48, 1.35);
           }
 
-          // Encouraging yet unmistakable Buddha verdict (well / medium / not very well)
+          // Encouraging yet unmistakable Buddha verdict (good = 2, reasonable = 1, not yet = 0)
           const verdictTitle =
-            earnedEP === 2 ? 'Well done' : earnedEP === 1 ? 'A good step' : 'Not quite yet';
+            earnedEP === 2 ? 'Well done' : earnedEP === 1 ? 'A reasonable answer' : 'Not quite yet';
           const buddhaGuidance =
             earnedEP === 2
               ? 'You are progressing well on the path.'
               : earnedEP === 1
                 ? 'You are on the right track — look a little deeper and greater stillness awaits.'
-                : 'Keep flying with an open heart — you still have much to learn, or unlearn.';
+                : 'Keep flying with an open heart — you still have much to learn, or unlearn. Give a good or reasonable answer to progress.';
 
           dom.conundrumShell.classList.add('answered');
           dom.outcomeVerdict.textContent = verdictTitle;
@@ -737,9 +834,16 @@
                 : '0 Enlightenment Points';
           dom.outcomeReflection.textContent = buddhaGuidance;
           dom.outcomeRankLine.textContent = `Total: ${state.enlightenment} ✦ · ${getWisdomRank(state.enlightenment)}`;
-          dom.completeNextBtn.textContent = `${next.numeral} · ${next.name} →`;
 
-          if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.toggle('answered', earnedEP > 0);
+          if (passed) {
+            dom.completeStayBtn.textContent = 'Stay';
+            dom.completeNextBtn.textContent = `${next.numeral} · ${next.name} →`;
+          } else {
+            dom.completeStayBtn.textContent = 'Replay Realm';
+            dom.completeNextBtn.textContent = 'Try Another Riddle';
+          }
+
+          if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.toggle('answered', passed);
           dom.conundrumOutcome.classList.remove('hidden');
         });
 
@@ -876,6 +980,11 @@
 
     dom.completeNextBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (!state.riddlePassed) {
+        // Must give a good (2) or reasonable (1) answer to progress — present another riddle!
+        openLevelCompleteOverlay();
+        return;
+      }
       const nextIdx = state.levelIndex < LEVELS.length - 1 ? state.levelIndex + 1 : 0;
       hideAllOverlays();
       dom.hud.classList.add('visible');
@@ -890,6 +999,9 @@
       dom.hud.classList.add('visible');
       state.mode = 'playing';
       state.playTransition = 0;
+      if (!state.riddlePassed) {
+        loadLevel(state.levelIndex, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: false });
+      }
     });
 
     /* ========================================================================
@@ -1115,8 +1227,12 @@
       dom.epNumber.textContent = state.enlightenment.toLocaleString();
       if (bumpScore) {
         dom.scoreValue.classList.add('bump');
+        if (dom.targetSpherePic) dom.targetSpherePic.classList.add('pulse');
         clearTimeout(scoreBumpTimeout);
-        scoreBumpTimeout = setTimeout(() => dom.scoreValue.classList.remove('bump'), 140);
+        scoreBumpTimeout = setTimeout(() => {
+          dom.scoreValue.classList.remove('bump');
+          if (dom.targetSpherePic) dom.targetSpherePic.classList.remove('pulse');
+        }, 180);
       }
 
       if (state.combo > 1) {
@@ -1137,8 +1253,8 @@
       dom.levelPillName.textContent = `${cfg.numeral} · ${cfg.name}`;
       dom.levelPillGoal.textContent = state.levelCompleted ? 'Cleared' : `${obj.targetIcon} ${cleared}/${obj.count}`;
 
-      // Bottom progress bar clearly tracks completion of this realm's unique Target Spheres
-      dom.tierLabel.textContent = `${obj.targetIcon} ${obj.targetLabel}`;
+      // Bottom progress bar + picture clearly track completion of this realm's special Target Spheres
+      dom.tierLabel.textContent = obj.targetLabel;
       dom.tierNext.textContent = state.levelCompleted ? 'All Cleared' : `${cleared} / ${obj.count} Cleared`;
 
       const pct = clamp((cleared / Math.max(1, obj.count)) * 100, 0, 100);
