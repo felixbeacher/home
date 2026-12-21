@@ -281,9 +281,11 @@
       codexCloseBtn: document.getElementById('codex-close-btn'),
 
       levelCompleteScreen: document.getElementById('level-complete-screen'),
+      conundrumShell: document.getElementById('conundrum-shell'),
       buddhaPortraitRing: document.getElementById('buddha-portrait-ring'),
       completeRealmDone: document.getElementById('complete-realm-done'),
       conundrumQuestion: document.getElementById('conundrum-question'),
+      outcomeVerdict: document.getElementById('outcome-verdict'),
       conundrumChoices: document.getElementById('conundrum-choices'),
       conundrumOutcome: document.getElementById('conundrum-outcome'),
       outcomeScoreRow: document.getElementById('outcome-score-row'),
@@ -405,6 +407,17 @@
         bubbles.setPlayerTier(0);
       }
 
+      // Ensure the bird's growth tier can always pop this realm's Target Sphere type (zero softlocks)
+      const minTier = cfg.objective.minTier || 0;
+      if (state.tierIndex < minTier) {
+        state.tierIndex = minTier;
+        state.growth = Math.max(state.growth, TIERS[minTier].minGrowth);
+        const info = computeScaleForGrowth(state.growth);
+        state.scale = info.scale;
+        state.targetScale = info.scale;
+        bubbles.setPlayerTier(state.tierIndex);
+      }
+
       const doLoad = () => {
         effects.clearAll();
         world.loadLevel(cfg, lights, renderer);
@@ -427,7 +440,7 @@
         if (showBanner) {
           showBannerToast(
             `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
-            `${cfg.evolution.formName} · ${cfg.mechanics.label}`
+            `Aim for ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} (${cfg.objective.count})`
           );
         }
       };
@@ -501,7 +514,10 @@
       if (firstLaunch) {
         sound.playArchChime();
         const cfg = LEVELS[state.levelIndex];
-        showBannerToast(`${cfg.numeral} · ${cfg.name.toUpperCase()}`, `${cfg.mechanics.label} · ${cfg.objective.summary}`);
+        showBannerToast(
+          `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
+          `Aim for ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} (${cfg.objective.count})`
+        );
       }
     }
 
@@ -664,6 +680,8 @@
 
       dom.completeRealmDone.textContent = `${cur.numeral} · ${cur.name}`;
       dom.conundrumQuestion.textContent = `“${con.question}”`;
+      dom.conundrumShell.classList.remove('answered');
+      dom.outcomeVerdict.className = 'outcome-verdict hidden';
       if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.remove('answered');
 
       dom.conundrumOutcome.classList.add('hidden');
@@ -678,18 +696,12 @@
 
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          const allBtns = dom.conundrumChoices.querySelectorAll('.choice-btn');
-          allBtns.forEach((b, bIdx) => {
-            b.disabled = true;
-            if (bIdx === idx) b.classList.add('selected');
-            else b.classList.add('hidden-choice');
-          });
 
           if (!saveData.solvedTitles.includes(con.title)) saveData.solvedTitles.push(con.title);
           if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
           saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
 
-          const earnedEP = choice.ep; // 2 (most Zen), 1 (moderate), or 0 (least Zen)
+          const earnedEP = choice.ep; // 2 (well), 1 (medium), or 0 (not well)
           addEnlightenment(earnedEP);
           if (hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
           persistSave();
@@ -701,6 +713,20 @@
             effects.emitDroplets(state.pos, earnedEP === 2 ? 42 : 24, accentCol, 16, 48, 1.35);
           }
 
+          // Clear, unambiguous Buddha verdict & guidance with zero redundant leftover text
+          const verdictTitle =
+            earnedEP === 2 ? 'Well done' : earnedEP === 1 ? 'Partway there' : 'Not yet';
+          const buddhaGuidance =
+            earnedEP === 2
+              ? 'You are progressing well on the path.'
+              : earnedEP === 1
+                ? 'A thoughtful answer — look a little deeper on the path ahead.'
+                : 'You still have much to learn — or unlearn.';
+
+          dom.conundrumShell.classList.add('answered');
+          dom.outcomeVerdict.textContent = verdictTitle;
+          dom.outcomeVerdict.className = `outcome-verdict ep-${earnedEP}`;
+
           dom.outcomeScoreRow.className = `outcome-score-row ep-${earnedEP}`;
           dom.outcomePips.textContent = earnedEP === 2 ? '✦ ✦' : earnedEP === 1 ? '✦ ◇' : '◇ ◇';
           dom.outcomeEpBadge.textContent =
@@ -709,9 +735,8 @@
               : earnedEP === 1
                 ? '+1 Enlightenment Point'
                 : '0 Enlightenment Points';
-          dom.outcomeReflection.textContent = choice.reflection;
+          dom.outcomeReflection.textContent = buddhaGuidance;
           dom.outcomeRankLine.textContent = `Total: ${state.enlightenment} ✦ · ${getWisdomRank(state.enlightenment)}`;
-
           dom.completeNextBtn.textContent = `${next.numeral} · ${next.name} →`;
 
           if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.toggle('answered', earnedEP > 0);
@@ -739,8 +764,11 @@
       const m = state.speedMultiplier;
       const label = `${m.toFixed(2)}× · ${getSpeedDescriptor(m)}`;
       const valStr = m.toFixed(2);
+      const pctStr = `${clamp(((m - 0.5) / 1.5) * 100, 0, 100).toFixed(1)}%`;
       dom.briefingSpeedSlider.value = valStr;
       dom.pauseSpeedSlider.value = valStr;
+      dom.briefingSpeedSlider.style.setProperty('--slider-pct', pctStr);
+      dom.pauseSpeedSlider.style.setProperty('--slider-pct', pctStr);
       dom.briefingSpeedLabel.textContent = label;
       dom.pauseSpeedLabel.textContent = label;
     }
@@ -1065,12 +1093,8 @@
 
     function formatObjectiveProgress(cfg) {
       const obj = cfg.objective;
-      const p = Math.min(state.levelPops, obj.pops);
-      if (obj.crystals > 0) {
-        const c = Math.min(state.levelCrystals, obj.crystals);
-        return `${p}/${obj.pops} · ${c}/${obj.crystals} Crystals`;
-      }
-      return `${p}/${obj.pops}`;
+      const p = Math.min(state.levelPops, obj.count);
+      return `${obj.targetIcon} ${obj.targetShort} ${p}/${obj.count}`;
     }
 
     let scoreBumpTimeout = null;
@@ -1131,7 +1155,7 @@
     function checkLevelObjective() {
       if (state.levelCompleted || state.mode !== 'playing') return;
       const obj = LEVELS[state.levelIndex].objective;
-      if (state.levelPops >= obj.pops && state.levelCrystals >= obj.crystals) {
+      if (state.levelPops >= obj.count) {
         persistSave();
         effects.spawnShockRing(state.pos, state.scale * 3, state.scale * 28, 1.0, new THREE.Color(LEVELS[state.levelIndex].accentHex), 0.95);
         effects.emitDroplets(state.pos, 52, new THREE.Color(LEVELS[state.levelIndex].accentHex), 18, 56, 1.4);
@@ -1196,13 +1220,13 @@
       }
     }
 
-    function findNearestPoppableBubble(origin, maxRange, exclude) {
-      const maxTier = getCurrentTier().maxPopTier;
+    function findNearestTargetBubble(origin, maxRange, exclude) {
+      const targetType = LEVELS[state.levelIndex].objective.targetType;
       let best = null;
       let bestD2 = maxRange * maxRange;
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
-        if (!b.alive || b === exclude || b.type > maxTier) continue;
+        if (!b.alive || b === exclude || b.type !== targetType) continue;
         const d2 = b.group.position.distanceToSquared(origin);
         if (d2 < bestD2 && d2 > 9) {
           bestD2 = d2;
@@ -1219,6 +1243,18 @@
       scene.remove(b.group);
 
       const birdVel = getForwardVector(state.yaw, state.pitch).multiplyScalar(state.speed);
+      const targetType = LEVELS[state.levelIndex].objective.targetType;
+      const isTarget = b.type === targetType;
+
+      // Non-target background bubbles pop softly without scoring, combo, or chime
+      if (!isTarget) {
+        sound.playAmbientBubblePop();
+        effects.emitDroplets(pos, b.type === 2 ? 18 : 7, b.color, 6, 16, 0.55, birdVel);
+        if (b.type === 2) {
+          effects.emitCrystalShards(pos, 10, b.color, b.radius * 0.7);
+        }
+        return;
+      }
 
       if (b.type === 0) {
         addGrowthAndScore(b.isBonus ? 40 : 25, b.isBonus ? 8 : 10, false);
@@ -1248,7 +1284,7 @@
         state.shakeTrauma = Math.max(state.shakeTrauma, state.tierIndex >= 3 ? 0.95 : 0.72);
         state.boostFov = Math.max(state.boostFov, 11.5);
 
-        const swarmCount = state.tierIndex >= 3 ? 20 : 16;
+        const swarmCount = state.tierIndex >= 3 ? 16 : 12;
         for (let i = 0; i < swarmCount; i++) {
           const u = Math.random() * 2 - 1;
           const phi = Math.random() * Math.PI * 2;
@@ -1264,14 +1300,13 @@
         }
       }
 
-      // Realm-specific Special Pop Mechanics!
+      // Realm-specific Special Pop Mechanics (always linking to the next Target Sphere!)
       const mech = LEVELS[state.levelIndex].mechanics;
       if (mech && (mech.type === 'chromaticEcho' || mech.type === 'resonance')) {
-        const nearest = findNearestPoppableBubble(pos, mech.type === 'resonance' ? 115 : 95, b);
+        const nearest = findNearestTargetBubble(pos, mech.type === 'resonance' ? 165 : 135, b);
         if (nearest) {
           effects.spawnLightArc(pos, nearest.group.position, b.color, 1.15);
           if (mech.type === 'resonance') {
-            // Harmonic resonance gently draws the next sphere closer for fluid chain pops!
             const pull = state.pos.clone().sub(nearest.group.position).normalize();
             nearest.vel.addScaledVector(pull, 20);
           }
@@ -1355,25 +1390,21 @@
         return;
       }
 
-      const cfg = LEVELS[state.levelIndex];
-      const needCrystals = cfg.objective.crystals > state.levelCrystals && state.tierIndex >= 2;
-      const almostDone = cfg.objective.pops - state.levelPops <= 5 && state.levelPops < cfg.objective.pops;
+      const obj = LEVELS[state.levelIndex].objective;
+      const remaining = obj.count - state.levelPops;
+      const showGuide = obj.targetType >= 1 || (remaining > 0 && remaining <= 6);
 
-      if (!needCrystals && !almostDone) {
+      if (!showGuide || remaining <= 0) {
         dom.wayfinder.style.opacity = '0';
         return;
       }
 
-      const wantType = needCrystals ? 2 : -1;
-      const maxTier = getCurrentTier().maxPopTier;
       let target = null;
       let bestD2 = Infinity;
 
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
-        if (!b.alive) continue;
-        if (wantType === 2 && b.type !== 2) continue;
-        if (wantType === -1 && b.type > maxTier) continue;
+        if (!b.alive || b.type !== obj.targetType) continue;
         const d2 = b.group.position.distanceToSquared(state.pos);
         if (d2 < bestD2) {
           bestD2 = d2;

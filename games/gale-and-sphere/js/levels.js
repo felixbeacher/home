@@ -12,9 +12,13 @@
     accentGlow: 'rgba(255, 210, 128, 0.55)',
     seed: 20261221,
     objective: {
-      pops: 22,
-      crystals: 0,
-      summary: '22 Spheres'
+      targetType: 0,
+      targetLabel: 'Small Spheres',
+      targetShort: 'Small',
+      targetIcon: '●',
+      count: 18,
+      minTier: 0,
+      summary: '18 Small Spheres'
     },
     evolution: {
       stage: 0,
@@ -164,9 +168,13 @@
     accentGlow: 'rgba(255, 118, 240, 0.6)',
     seed: 7741993,
     objective: {
-      pops: 32,
-      crystals: 0,
-      summary: '32 Spheres'
+      targetType: 1,
+      targetLabel: 'Ringed Spheres',
+      targetShort: 'Ringed',
+      targetIcon: '◎',
+      count: 12,
+      minTier: 1,
+      summary: '12 Ringed Spheres'
     },
     evolution: {
       stage: 1,
@@ -316,9 +324,13 @@
     accentGlow: 'rgba(170, 208, 232, 0.52)',
     seed: 901142,
     objective: {
-      pops: 38,
-      crystals: 2,
-      summary: '38 Spheres · 2 Crystals'
+      targetType: 2,
+      targetLabel: 'Crystal Spheres',
+      targetShort: 'Crystals',
+      targetIcon: '◈',
+      count: 6,
+      minTier: 2,
+      summary: '6 Crystal Spheres'
     },
     evolution: {
       stage: 2,
@@ -468,9 +480,13 @@
     accentGlow: 'rgba(116, 240, 255, 0.62)',
     seed: 4209911,
     objective: {
-      pops: 44,
-      crystals: 3,
-      summary: '44 Spheres · 3 Crystals'
+      targetType: 1,
+      targetLabel: 'Ringed Spheres',
+      targetShort: 'Ringed',
+      targetIcon: '◎',
+      count: 14,
+      minTier: 1,
+      summary: '14 Ringed Spheres'
     },
     evolution: {
       stage: 3,
@@ -623,9 +639,13 @@
     accentGlow: 'rgba(255, 130, 68, 0.62)',
     seed: 661088,
     objective: {
-      pops: 50,
-      crystals: 4,
-      summary: '50 Spheres · 4 Crystals'
+      targetType: 2,
+      targetLabel: 'Crystal Spheres',
+      targetShort: 'Crystals',
+      targetIcon: '◈',
+      count: 8,
+      minTier: 2,
+      summary: '8 Crystal Spheres'
     },
     evolution: {
       stage: 4,
@@ -775,9 +795,13 @@
     accentGlow: 'rgba(255, 240, 185, 0.72)',
     seed: 9998887,
     objective: {
-      pops: 65,
-      crystals: 5,
-      summary: '65 Spheres · 5 Crystals'
+      targetType: 2,
+      targetLabel: 'Crystal Spheres',
+      targetShort: 'Crystals',
+      targetIcon: '◈',
+      count: 10,
+      minTier: 2,
+      summary: '10 Crystal Spheres'
     },
     evolution: {
       stage: 5,

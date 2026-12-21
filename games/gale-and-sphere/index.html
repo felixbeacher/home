@@ -105,25 +105,26 @@
             </button>
           </div>
 
-          <div class="setting-row">
-            <div class="setting-label">
-              <strong>Speed</strong>
-              <span id="briefing-speed-label">1.00× · Standard</span>
+          <div class="setting-row speed-row">
+            <div class="speed-row-top">
+              <strong>Flight Speed</strong>
+              <span id="briefing-speed-label" class="speed-value-pill">1.00× · Standard</span>
             </div>
             <input id="briefing-speed-slider" class="speed-slider" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Flight Speed" />
+            <div class="speed-ticks"><span>0.5× Slow</span><span>1.0×</span><span>2.0× Fast</span></div>
           </div>
         </div>
 
         <div class="info-card">
           <h3>Object &amp; Rules</h3>
           <p class="game-object-statement">
-            <strong>Object:</strong> Fly through luminous spheres to grow in size and power, clear each realm’s sphere target, and answer the Buddha’s riddles to evolve across all six realms.
+            <strong>Object:</strong> Fly through each realm’s glowing target spheres to clear the realm and answer the Buddha’s riddles across all six realms.
           </p>
           <ul class="rules-list">
-            <li><strong>Grow to Unlock:</strong> Start as a <span class="tier-tag">Fledgling</span> (small spheres) → <span class="tier-tag">Soarer</span> (medium spheres &amp; wind gusts) → <span class="tier-tag">Gale Wing · Titan</span> (shatter armoured crystals into bonus swarms).</li>
-            <li><strong>Clear Each Realm:</strong> Reach the sphere count shown at the top of the screen (plus crystal targets in later realms) to meet the Buddha.</li>
-            <li><strong>Quest for Wisdom:</strong> Answer the Buddha’s riddle at the end of each realm to earn <strong>0–2 ✦ Enlightenment Points</strong> and evolve your bird.</li>
-            <li><strong>Flow &amp; Speed:</strong> Chain pops quickly for score multipliers; soar through wind rings and rising updrafts to surge ahead.</li>
+            <li><strong>Aim for Target Spheres:</strong> Each realm highlights one scoring sphere type — <span class="tier-tag">● Small</span>, <span class="tier-tag">◎ Ringed</span>, or <span class="tier-tag">◈ Crystal</span> — shown at the top of the screen.</li>
+            <li><strong>Points &amp; Sound:</strong> <strong>Only glowing target spheres</strong> score points, count toward the realm, and ring with a clear <strong>chime</strong>. Dim background bubbles pop softly without scoring.</li>
+            <li><strong>Buddha’s Riddles:</strong> Clear a realm’s target count to meet the Buddha, earn <strong>0–2 ✦ Enlightenment Points</strong>, and evolve your bird.</li>
+            <li><strong>Flow &amp; Speed:</strong> Chain target hits for combo multipliers; glide through wind rings and updrafts to surge ahead.</li>
           </ul>
         </div>
       </div>
@@ -170,7 +171,7 @@
     <div class="hud-level-pill">
       <span id="level-pill-name">I · Sunlit Sanctuary</span>
       <span class="level-pill-sep"></span>
-      <span id="level-pill-goal">0/22</span>
+      <span id="level-pill-goal" class="target-badge">● Small 0/18</span>
     </div>
 
     <button id="pause-btn" type="button" aria-label="Pause Game">
@@ -210,7 +211,7 @@
         </div>
       </div>
 
-      <div class="pause-settings-grid three-col">
+      <div class="pause-settings-grid">
         <div class="setting-row pause-setting">
           <div class="setting-label">
             <strong>Invert Up / Down</strong>
@@ -233,12 +234,13 @@
           </button>
         </div>
 
-        <div class="setting-row pause-setting">
-          <div class="setting-label">
-            <strong>Speed</strong>
-            <span id="pause-speed-label">1.00× · Standard</span>
+        <div class="setting-row pause-setting speed-row speed-span-full">
+          <div class="speed-row-top">
+            <strong>Flight Speed</strong>
+            <span id="pause-speed-label" class="speed-value-pill">1.00× · Standard</span>
           </div>
           <input id="pause-speed-slider" class="speed-slider" type="range" min="0.5" max="2.0" step="0.05" value="1" aria-label="Flight Speed" />
+          <div class="speed-ticks"><span>0.5× Slow</span><span>1.0×</span><span>2.0× Fast</span></div>
         </div>
       </div>
 
@@ -300,7 +302,7 @@
 
   <!-- 6. END-OF-LEVEL BUDDHA RIDDLE OVERLAY (ZERO REDUNDANCY, ZERO SCROLL) -->
   <section id="level-complete-screen" class="overlay hidden">
-    <div class="modal-shell conundrum-shell">
+    <div id="conundrum-shell" class="modal-shell conundrum-shell">
       <header class="buddha-header">
         <div id="buddha-portrait-ring" class="buddha-portrait-ring">
           <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="92" height="92" />
@@ -308,6 +310,7 @@
         <div class="buddha-intro">
           <div id="complete-realm-done" class="modal-eyebrow">I · Sunlit Sanctuary</div>
           <p id="conundrum-question" class="conundrum-question"></p>
+          <h3 id="outcome-verdict" class="outcome-verdict hidden">Well done</h3>
         </div>
       </header>
 

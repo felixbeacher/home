@@ -449,9 +449,35 @@
       }
     }
 
+    // Soft muted soap-bubble "bloop" for non-scoring background spheres (zero bell ring!)
+    playAmbientBubblePop() {
+      if (!this.ready) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const lp = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(245 + Math.random() * 45, now);
+      osc.frequency.exponentialRampToValueAtTime(125, now + 0.095);
+      lp.type = 'lowpass';
+      lp.frequency.value = 520;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.085, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      osc.connect(lp);
+      lp.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.13);
+    }
+
     playCrystalShatter(combo) {
       if (!this.ready) return;
       const now = this.ctx.currentTime;
+
+      // Bright unmistakable scoring "BING" bell right at the impact of a Target Crystal
+      this.lastPopTime = 0;
+      this.playBubblePop(combo, 1);
 
       const subOsc = this.ctx.createOscillator();
       const subGain = this.ctx.createGain();

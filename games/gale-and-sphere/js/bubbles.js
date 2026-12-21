@@ -7,12 +7,14 @@
     this.auraTex = auraTex;
     this.bubbles = [];
 
+    this.targetType = 0;
     this.sharedUniforms = {
       uTime: { value: 0 },
       uSunDir: { value: new THREE.Vector3(0.56, 0.34, -0.75).normalize() },
       uFogColor: { value: new THREE.Color(0xe9b48a) },
       uFogDensity: { value: 0.00112 },
-      uPlayerTier: { value: 0 }
+      uPlayerTier: { value: 0 },
+      uTargetType: { value: 0 }
     };
 
     // Shared reusable geometries
@@ -73,6 +75,7 @@
         uFogColor: this.sharedUniforms.uFogColor,
         uFogDensity: this.sharedUniforms.uFogDensity,
         uPlayerTier: this.sharedUniforms.uPlayerTier,
+        uTargetType: this.sharedUniforms.uTargetType,
         uTint: { value: new THREE.Color(tintHex) },
         uBubbleTier: { value: bubbleTier },
         uSeed: { value: seed }
@@ -107,6 +110,7 @@
         uniform vec3 uFogColor;
         uniform float uFogDensity;
         uniform float uPlayerTier;
+        uniform float uTargetType;
         uniform vec3 uTint;
         uniform float uBubbleTier;
         uniform float uSeed;
@@ -129,28 +133,31 @@
           float iridPhase = fresnel * 6.4 + swirl * 1.7 + uTime * 0.55 + uSeed;
           vec3 rainbow = 0.54 + 0.46 * cos(iridPhase + vec3(0.0, 2.094, 4.188));
 
-          // Keep vibrant contrasting target hue clearly readable while preserving iridescent sheen!
-          vec3 baseColor = mix(uTint, rainbow, 0.28 + fresnel * 0.34);
+          float isTarget = 1.0 - step(0.4, abs(uBubbleTier - uTargetType));
+          float pulse = 0.84 + 0.16 * sin(uTime * 3.8 + uSeed * 4.0);
+
+          // Target spheres shine vibrantly; non-target spheres recede into soft misty background bubbles
+          vec3 baseColor = mix(uTint, rainbow, 0.24 + fresnel * 0.34);
+          float luma = dot(baseColor, vec3(0.299, 0.587, 0.114));
+          vec3 dimColor = mix(vec3(luma), baseColor, 0.32) * 0.62;
+          vec3 activeColor = mix(dimColor, baseColor * (1.08 + 0.18 * pulse), isTarget);
 
           vec3 R = reflect(-V, N);
           float specSun = pow(max(dot(R, L), 0.0), 38.0);
           float specSky = pow(max(dot(R, normalize(vec3(-0.3, 0.9, 0.25))), 0.0), 10.0);
 
-          float unlocked = step(uBubbleTier - 0.1, uPlayerTier);
-          float pulse = 0.86 + 0.14 * sin(uTime * 3.4 + uSeed * 4.0);
+          vec3 col = activeColor * (0.86 + fresnel * 0.78);
+          col += vec3(1.0, 0.98, 0.92) * specSun * mix(0.45, 1.65, isTarget);
+          col += vec3(0.78, 0.94, 1.0) * specSky * mix(0.18, 0.44, isTarget);
+          col += mix(uTint, vec3(1.0, 0.98, 0.9), 0.35) * fresnel * mix(0.28, 1.25 * pulse, isTarget);
 
-          vec3 col = baseColor * (0.86 + fresnel * 0.78) * (0.9 + unlocked * 0.24 * pulse);
-          col += vec3(1.0, 0.98, 0.92) * specSun * 1.5;
-          col += vec3(0.78, 0.94, 1.0) * specSky * 0.4;
-          col += mix(uTint, vec3(1.0, 0.98, 0.9), 0.35) * fresnel * (0.82 + unlocked * 0.34);
-
-          // Lighter fog dimming so target spheres stand out cleanly across the sky valley
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
-          col = mix(col, uFogColor, clamp(fogFactor * 0.42, 0.0, 0.75));
+          col = mix(col, uFogColor, clamp(fogFactor * mix(0.75, 0.36, isTarget), 0.0, 0.85));
 
-          float centerAlpha = uBubbleTier > 1.5 ? 0.62 : (uBubbleTier > 0.5 ? 0.50 : 0.44);
-          float alpha = clamp(centerAlpha + fresnel * 0.58 + specSun * 0.6, 0.0, 0.98);
-          alpha *= (1.0 - fogFactor * 0.38);
+          float centerAlpha = uBubbleTier > 1.5 ? 0.66 : (uBubbleTier > 0.5 ? 0.54 : 0.50);
+          float alpha = clamp(centerAlpha + fresnel * 0.58 + specSun * 0.55, 0.0, 0.98);
+          alpha *= mix(0.32, 1.0, isTarget);
+          alpha *= (1.0 - fogFactor * mix(0.6, 0.32, isTarget));
 
           gl_FragColor = vec4(col, alpha);
         }
@@ -176,9 +183,17 @@
     Object.values(this.paletteMats).forEach((arr) => arr.forEach((m) => m.dispose()));
     Object.values(this.paletteGlowMats).forEach((arr) => arr.forEach((m) => m.dispose()));
 
+    this.targetType = levelCfg.objective ? levelCfg.objective.targetType : 0;
+    this.sharedUniforms.uTargetType.value = this.targetType;
     this.sharedUniforms.uSunDir.value.copy(levelCfg.sunDir);
     this.sharedUniforms.uFogColor.value.setHex(levelCfg.fogColor);
     this.sharedUniforms.uFogDensity.value = levelCfg.fogDensity;
+
+    // Emphasize rings/armour only when their sphere type is the active scoring target
+    this.mediumHaloMat.opacity = this.targetType === 1 ? 0.88 : 0.2;
+    this.crystalEdgeMat.opacity = this.targetType === 2 ? 0.94 : 0.25;
+    this.crystalArmourMat.opacity = this.targetType === 2 ? 0.42 : 0.14;
+    this.crystalOrbitShardMat.emissiveIntensity = this.targetType === 2 ? 1.0 : 0.2;
 
     const pal = levelCfg.bubblePalettes;
     this.paletteHex = pal;
@@ -199,10 +214,10 @@
       bonus: pal.bonus.map((hex, i) => this._createBubbleMaterial(hex, 0, i * 1.3 + 4.0))
     };
     this.paletteGlowMats = {
-      pastel: pal.pastel.map((hex) => makeGlow(hex, 0.46)),
-      medium: pal.medium.map((hex) => makeGlow(hex, 0.54)),
-      crystal: pal.crystal.map((hex) => makeGlow(hex, 0.66)),
-      bonus: pal.bonus.map((hex) => makeGlow(hex, 0.52))
+      pastel: pal.pastel.map((hex) => makeGlow(hex, this.targetType === 0 ? 0.8 : 0.1)),
+      medium: pal.medium.map((hex) => makeGlow(hex, this.targetType === 1 ? 0.84 : 0.12)),
+      crystal: pal.crystal.map((hex) => makeGlow(hex, this.targetType === 2 ? 0.92 : 0.14)),
+      bonus: pal.bonus.map((hex) => makeGlow(hex, this.targetType === 0 ? 0.72 : 0.12))
     };
 
     const rand = mulberry32(levelCfg.seed + 5150);
@@ -214,15 +229,28 @@
       }
     });
 
-    // 2. Scenic orbital ring of pastel spheres right along the opening circling path
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const r = 74 + Math.sin(a * 2) * 12;
-      const px = Math.cos(a) * r;
-      const py = 46 + Math.sin(a * 3) * 11;
-      const pz = Math.sin(a) * r;
-      if (world.isClearOfIslands(px, py, pz, 6)) {
-        this.spawnBubble(0, px, py, pz, { instant: true });
+    // 2. Scenic orbital ring along the opening flight path (matching this realm's target sphere type!)
+    if (this.targetType === 0) {
+      for (let i = 0; i < 24; i++) {
+        const a = (i / 24) * Math.PI * 2;
+        const r = 74 + Math.sin(a * 2) * 12;
+        const px = Math.cos(a) * r;
+        const py = 46 + Math.sin(a * 3) * 11;
+        const pz = Math.sin(a) * r;
+        if (world.isClearOfIslands(px, py, pz, 6)) {
+          this.spawnBubble(0, px, py, pz, { instant: true });
+        }
+      }
+    } else if (this.targetType === 1) {
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2;
+        const r = 82 + Math.sin(a * 2) * 14;
+        const px = Math.cos(a) * r;
+        const py = 48 + Math.sin(a * 3) * 12;
+        const pz = Math.sin(a) * r;
+        if (world.isClearOfIslands(px, py, pz, 10)) {
+          this.spawnBubble(1, px, py, pz, { instant: true });
+        }
       }
     }
 
@@ -303,9 +331,10 @@
     const sphere = new THREE.Mesh(this.sphereGeo, mat);
     group.add(sphere);
 
-    // Subtle luminous beacon halo so every target sphere stands out clearly against sky & clouds
+    // Luminous beacon halo shines brightly on this realm's scoring target spheres
+    const isTarget = type === this.targetType;
     const beacon = new THREE.Sprite(glowMats[idx]);
-    const beaconScale = type === 2 ? 3.1 : type === 1 ? 2.75 : 2.55;
+    const beaconScale = isTarget ? (type === 2 ? 3.7 : type === 1 ? 3.3 : 3.1) : 1.75;
     beacon.scale.set(beaconScale, beaconScale, 1);
     group.add(beacon);
 
@@ -395,24 +424,24 @@
       }
     }
 
-    if (medCount < 32) {
+    if (medCount < (this.targetType === 1 ? 42 : 24)) {
       const a = Math.random() * Math.PI * 2;
       const d = 110 + Math.random() * 270;
       const px = Math.cos(a) * d;
       const py = 32 + Math.random() * 130;
       const pz = Math.sin(a) * d;
-      if (Math.hypot(px - birdPos.x, pz - birdPos.z) > 140 && world.isClearOfIslands(px, py, pz, 12)) {
+      if (Math.hypot(px - birdPos.x, pz - birdPos.z) > 130 && world.isClearOfIslands(px, py, pz, 12)) {
         this.spawnBubble(1, px, py, pz, { instant: false });
       }
     }
 
-    if (crysCount < 14) {
+    if (crysCount < (this.targetType === 2 ? 18 : 10)) {
       const a = Math.random() * Math.PI * 2;
       const d = 120 + Math.random() * 260;
       const px = Math.cos(a) * d;
       const py = 65 + Math.random() * 100;
       const pz = Math.sin(a) * d;
-      if (Math.hypot(px - birdPos.x, pz - birdPos.z) > 165 && world.isClearOfIslands(px, py, pz, 20)) {
+      if (Math.hypot(px - birdPos.x, pz - birdPos.z) > 155 && world.isClearOfIslands(px, py, pz, 20)) {
         this.spawnBubble(2, px, py, pz, { instant: false });
       }
     }
@@ -474,17 +503,18 @@
         const dz = b.group.position.z - birdPos.z;
         const dist = Math.hypot(dx, dy, dz);
         const canPop = b.type <= tier.maxPopTier;
+        const isTarget = b.type === this.targetType;
 
-        // Gentle aerodynamic slipstream draft: poppable spheres nearly on your flight line drift softly into your wings
-        if (canPop && birdFwd && dist > 0.5) {
+        // Forward reticle lock & gentle slipstream draft focus specifically on this realm's Target Spheres
+        if (isTarget && canPop && birdFwd && dist > 0.5) {
           const invD = 1 / dist;
           const forwardDot = (dx * birdFwd.x + dy * birdFwd.y + dz * birdFwd.z) * invD;
-          if (forwardDot > 0.94 && dist < 85 + b.radius * 3) {
+          if (forwardDot > 0.94 && dist < 95 + b.radius * 3) {
             targetAligned = true;
           }
-          const slipRange = 17 + birdHitRadius * 2.1 + b.radius;
-          if (forwardDot > 0.86 && dist < slipRange) {
-            const pullStrength = (1 - dist / slipRange) * (b.type === 2 ? 12 : 20);
+          const slipRange = 19 + birdHitRadius * 2.2 + b.radius;
+          if (forwardDot > 0.85 && dist < slipRange) {
+            const pullStrength = (1 - dist / slipRange) * (b.type === 2 ? 14 : 22);
             b.basePos.x -= dx * invD * pullStrength * dt;
             b.basePos.y -= dy * invD * pullStrength * dt;
             b.basePos.z -= dz * invD * pullStrength * dt;
