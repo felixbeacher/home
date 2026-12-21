@@ -76,7 +76,7 @@
         saveData.invertY = state.invertKeyboardY;
         saveData.mouseSteer = state.mouseSteerEnabled;
         saveData.speed = state.speedMultiplier;
-        saveData.enlightenment = state.enlightenment;
+        saveData.enlightenment = Math.max(saveData.enlightenment, state.enlightenment);
         saveData.bestScore = Math.max(saveData.bestScore, state.score);
         saveData.unlockedStage = Math.max(saveData.unlockedStage, state.unlockedStage);
         localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
@@ -158,7 +158,8 @@
       riddlePassed: false,
 
       score: 0,
-      enlightenment: saveData.enlightenment,
+      realmEP: [0, 0, 0, 0, 0, 0],
+      enlightenment: 0,
       combo: 0,
       comboTimer: 0,
       comboWindow: 6.2,
@@ -517,6 +518,8 @@
 
       if (!keepGrowth) {
         state.score = 0;
+        state.realmEP.fill(0);
+        state.enlightenment = 0;
         state.combo = 0;
         state.comboTimer = 0;
         state.growth = 0;
@@ -711,8 +714,9 @@
     }
 
     function renderCodex() {
-      dom.codexRank.textContent = getWisdomRank(state.enlightenment);
-      dom.codexEp.textContent = `✦ ${state.enlightenment.toLocaleString()}`;
+      const bestEP = Math.min(ENLIGHTENMENT_MAX, Math.max(saveData.enlightenment, state.enlightenment));
+      dom.codexRank.textContent = getWisdomRank(bestEP);
+      dom.codexEp.textContent = `✦ ${bestEP} / ${ENLIGHTENMENT_MAX}`;
       dom.codexBest.textContent = Math.max(saveData.bestScore, state.score).toLocaleString();
       dom.codexCount.textContent = `${saveData.insights.length}`;
 
@@ -833,7 +837,7 @@
           state.riddlePassed = passed;
 
           const prevEP = state.enlightenment;
-          addEnlightenment(earnedEP);
+          addEnlightenment(earnedEP, state.levelIndex);
           if (passed && hasNext) state.unlockedStage = Math.max(state.unlockedStage, state.levelIndex + 1);
           persistSave();
 
@@ -881,7 +885,7 @@
                 ? '+1 Enlightenment Point'
                 : '0 Enlightenment Points';
           dom.outcomeReflection.textContent = buddhaGuidance;
-          dom.outcomeRankLine.textContent = `Total: ${state.enlightenment} ✦ · ${getWisdomRank(state.enlightenment)}`;
+          dom.outcomeRankLine.textContent = `Enlightenment Points: ${state.enlightenment} / ${ENLIGHTENMENT_MAX} ✦`;
 
           if (passed) {
             dom.completeStayBtn.textContent = 'Stay';
@@ -967,11 +971,8 @@
       dom.enlightenmentBlessing.textContent = isSupreme
         ? 'You have cleared all six realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
         : 'You have crossed all six realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
-      dom.enlightenmentFinalRank.textContent = `Wisdom · ${rank}`;
-      dom.enlightenmentFinalCount.textContent =
-        state.enlightenment >= ENLIGHTENMENT_MAX
-          ? `✦ ${state.enlightenment} · ${rank}`
-          : `${state.enlightenment} / ${ENLIGHTENMENT_MAX} ✦`;
+      dom.enlightenmentFinalRank.textContent = 'Enlightenment Points';
+      dom.enlightenmentFinalCount.textContent = `${state.enlightenment} / ${ENLIGHTENMENT_MAX} Points`;
       dom.enlightenmentStatEp.textContent = `✦ ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
       dom.enlightenmentStatScore.textContent = state.score.toLocaleString();
 
@@ -1100,6 +1101,7 @@
     dom.codexCloseBtn.addEventListener('click', (e) => { e.stopPropagation(); closeCodex(); });
     dom.codexResetBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      state.realmEP.fill(0);
       state.enlightenment = 0;
       state.unlockedStage = 0;
       saveData.enlightenment = 0;
@@ -1382,9 +1384,11 @@
     let epBumpTimeout = null;
     let comboPulseTimeout = null;
 
-    function addEnlightenment(amount) {
+    function addEnlightenment(amount, realmIdx = state.levelIndex) {
       if (amount <= 0) return;
-      state.enlightenment += amount;
+      const idx = clamp(realmIdx, 0, state.realmEP.length - 1);
+      state.realmEP[idx] = Math.max(state.realmEP[idx], clamp(amount, 0, 2));
+      state.enlightenment = state.realmEP.reduce((sum, v) => sum + v, 0);
       dom.epNumber.textContent = state.enlightenment.toLocaleString();
       dom.epValue.classList.add('bump');
       if (dom.epMedallion) dom.epMedallion.classList.add('pulse');
@@ -1435,14 +1439,13 @@
       dom.growthFill.style.width = `${pct.toFixed(1)}%`;
       dom.growthFill.classList.toggle('titan-glow', cleared >= obj.count);
 
-      // Bar 2: Overarching Enlightenment Points progress (0..12 ✦ across the 6 realms)
+      // Bar 2: Enlightenment Points earned across the six realms (0..12 Points)
       if (dom.epBarFill) {
         const ep = state.enlightenment;
-        const rank = getWisdomRank(ep);
         const epPct = clamp((ep / ENLIGHTENMENT_MAX) * 100, 0, 100);
         const isAwakened = ep >= ENLIGHTENMENT_MAX;
-        dom.epBarLabel.textContent = `Enlightenment · ${rank}`;
-        dom.epBarCount.textContent = isAwakened ? `✦ ${ep} · ${rank}` : `${ep} / ${ENLIGHTENMENT_MAX} ✦`;
+        dom.epBarLabel.textContent = 'Enlightenment Points';
+        dom.epBarCount.textContent = `${ep} / ${ENLIGHTENMENT_MAX} Points`;
         dom.epBarFill.style.width = `${epPct.toFixed(1)}%`;
         dom.epBarFill.classList.toggle('awakened-glow', isAwakened);
         if (dom.epMedallion) dom.epMedallion.classList.toggle('awakened', isAwakened);

@@ -937,8 +937,8 @@ kbd {
 }
 
 .ep-bar-frame {
-  height: 7px;
-  border-color: rgba(255, 224, 146, 0.44);
+  height: 8px;
+  border-color: rgba(255, 224, 146, 0.46);
   background: rgba(20, 18, 30, 0.48);
 }
 
@@ -953,7 +953,11 @@ kbd {
 .ep-bar-ticks span {
   width: 1px;
   height: 100%;
-  background: rgba(255, 244, 214, 0.24);
+  background: rgba(255, 244, 214, 0.16);
+}
+
+.ep-bar-ticks span.major {
+  background: rgba(255, 236, 178, 0.36);
 }
 
 #growth-fill,
