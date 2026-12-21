@@ -1212,7 +1212,7 @@ function openArea(areaId, pushHash = false) {
 
   exhibitsGrid.className = items.length <= 2 ? 'exhibits-grid wide-pair' : 'exhibits-grid';
   exhibitsGrid.innerHTML = items.map(ex => {
-    const cta = ex.title === 'Sound Head' ? 'Make some noise' : 'Inspect curiosity';
+    const cta = ex.title === 'Sound Head' ? 'Make some noise' : '';
     return `
       <a class="specimen-case" href="${ex.href}">
         <div class="specimen-art">
