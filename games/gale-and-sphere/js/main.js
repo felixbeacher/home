@@ -440,7 +440,7 @@
         if (showBanner) {
           showBannerToast(
             `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
-            `Aim for ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} (${cfg.objective.count})`
+            `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
           );
         }
       };
@@ -516,7 +516,7 @@
         const cfg = LEVELS[state.levelIndex];
         showBannerToast(
           `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
-          `Aim for ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} (${cfg.objective.count})`
+          `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
         );
       }
     }
@@ -713,15 +713,15 @@
             effects.emitDroplets(state.pos, earnedEP === 2 ? 42 : 24, accentCol, 16, 48, 1.35);
           }
 
-          // Clear, unambiguous Buddha verdict & guidance with zero redundant leftover text
+          // Encouraging yet unmistakable Buddha verdict (well / medium / not very well)
           const verdictTitle =
-            earnedEP === 2 ? 'Well done' : earnedEP === 1 ? 'Partway there' : 'Not yet';
+            earnedEP === 2 ? 'Well done' : earnedEP === 1 ? 'A good step' : 'Not quite yet';
           const buddhaGuidance =
             earnedEP === 2
               ? 'You are progressing well on the path.'
               : earnedEP === 1
-                ? 'A thoughtful answer — look a little deeper on the path ahead.'
-                : 'You still have much to learn — or unlearn.';
+                ? 'You are on the right track — look a little deeper and greater stillness awaits.'
+                : 'Keep flying with an open heart — you still have much to learn, or unlearn.';
 
           dom.conundrumShell.classList.add('answered');
           dom.outcomeVerdict.textContent = verdictTitle;
@@ -908,13 +908,13 @@
       sound.playBarrelRoll();
       effects.emitDroplets(state.pos, 18, getCurrentTier().trailColor, 8, 26, 0.85 * Math.sqrt(state.scale));
 
-      // Barrel roll sweeps nearby Tiny spheres cleanly into your wings!
-      const sweepR = 12.5 * state.scale;
+      // Barrel roll sweeps nearby target spheres cleanly into your wings!
+      const sweepR = 13.5 * state.scale;
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
         if (!b.alive) continue;
         const dist = b.group.position.distanceTo(state.pos);
-        if (dist < sweepR + b.radius && b.type <= getCurrentTier().maxPopTier && b.type < 2) {
+        if (dist < sweepR + b.radius && b.isTarget) {
           popBubble(b, true);
         }
       }
@@ -1132,17 +1132,18 @@
       }
 
       const cfg = LEVELS[state.levelIndex];
+      const obj = cfg.objective;
+      const cleared = Math.min(state.levelPops, obj.count);
       dom.levelPillName.textContent = `${cfg.numeral} · ${cfg.name}`;
-      dom.levelPillGoal.textContent = state.levelCompleted ? 'Ascended' : formatObjectiveProgress(cfg);
+      dom.levelPillGoal.textContent = state.levelCompleted ? 'Cleared' : `${obj.targetIcon} ${cleared}/${obj.count}`;
 
-      const info = computeScaleForGrowth(state.growth);
-      const tier = TIERS[state.tierIndex];
-      dom.tierLabel.textContent = tier.name;
-      dom.tierNext.textContent = state.tierIndex < TIERS.length - 1 ? `→ ${tier.nextName}` : 'Peak Form';
+      // Bottom progress bar clearly tracks completion of this realm's unique Target Spheres
+      dom.tierLabel.textContent = `${obj.targetIcon} ${obj.targetLabel}`;
+      dom.tierNext.textContent = state.levelCompleted ? 'All Cleared' : `${cleared} / ${obj.count} Cleared`;
 
-      const pct = state.tierIndex < TIERS.length - 1 ? clamp(info.frac * 100, 0, 100) : 100;
+      const pct = clamp((cleared / Math.max(1, obj.count)) * 100, 0, 100);
       dom.growthFill.style.width = `${pct.toFixed(1)}%`;
-      dom.growthFill.classList.toggle('titan-glow', state.tierIndex === TIERS.length - 1);
+      dom.growthFill.classList.toggle('titan-glow', cleared >= obj.count);
     }
 
     function showBannerToast(title, subtitle) {
@@ -1208,25 +1209,26 @@
         if (!b.alive) continue;
         const dist = b.group.position.distanceTo(origin);
         if (dist < radius + b.radius) {
-          if (b.type === 0) {
+          if (b.isTarget) {
+            if (dist < radius * 0.65 + b.radius) {
+              popBubble(b, true);
+            } else {
+              const toBird = origin.clone().sub(b.group.position).normalize();
+              b.vel.addScaledVector(toBird, 16 * strength);
+            }
+          } else {
             popBubble(b, true);
-          } else if (b.type === 1 && state.tierIndex >= 2 && dist < radius * 0.72 + b.radius) {
-            popBubble(b, true);
-          } else if (b.type === 1 && state.tierIndex >= 1) {
-            const toBird = origin.clone().sub(b.group.position).normalize();
-            b.vel.addScaledVector(toBird, 14 * strength);
           }
         }
       }
     }
 
     function findNearestTargetBubble(origin, maxRange, exclude) {
-      const targetType = LEVELS[state.levelIndex].objective.targetType;
       let best = null;
       let bestD2 = maxRange * maxRange;
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
-        if (!b.alive || b === exclude || b.type !== targetType) continue;
+        if (!b.alive || b === exclude || !b.isTarget) continue;
         const d2 = b.group.position.distanceToSquared(origin);
         if (d2 < bestD2 && d2 > 9) {
           bestD2 = d2;
@@ -1243,69 +1245,48 @@
       scene.remove(b.group);
 
       const birdVel = getForwardVector(state.yaw, state.pitch).multiplyScalar(state.speed);
-      const targetType = LEVELS[state.levelIndex].objective.targetType;
-      const isTarget = b.type === targetType;
 
-      // Non-target background bubbles pop softly without scoring, combo, or chime
-      if (!isTarget) {
+      // Non-target background bubbles pop softly without scoring, combo, bar progress, or chime
+      if (!b.isTarget) {
         sound.playAmbientBubblePop();
-        effects.emitDroplets(pos, b.type === 2 ? 18 : 7, b.color, 6, 16, 0.55, birdVel);
-        if (b.type === 2) {
-          effects.emitCrystalShards(pos, 10, b.color, b.radius * 0.7);
-        }
+        effects.emitDroplets(pos, 7, b.color, 6, 15, 0.52, birdVel);
         return;
       }
 
-      if (b.type === 0) {
-        addGrowthAndScore(b.isBonus ? 40 : 25, b.isBonus ? 8 : 10, false);
-        sound.playBubblePop(state.combo, 0);
-        effects.emitDroplets(pos, b.isBonus ? 18 : 14, b.color, 10, 26, 0.9, birdVel);
-        effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.4, 0.42, b.color, 0.78);
-      } else if (b.type === 1) {
-        addGrowthAndScore(80, 28, false);
+      const style = b.style || 'pearl';
+      const isHeavy = style === 'crystal' || style === 'ember' || style === 'starlight';
+      const isMid = style === 'ringed' || style === 'orbital';
+
+      if (isHeavy) {
+        addGrowthAndScore(220, 48, true);
+        sound.playCrystalShatter(state.combo);
+        effects.emitCrystalShards(pos, 26, b.color, b.radius);
+        effects.emitDroplets(pos, 52, b.color, 18, 52, 1.45, birdVel);
+        effects.spawnShockRing(pos, b.radius * 0.65, b.radius * 4.4, 0.72, b.color, 0.95);
+        effects.spawnShockRing(pos, b.radius * 0.4, b.radius * 3.0, 0.52, new THREE.Color(0xfff6d6), 0.88);
+        state.shakeTrauma = Math.max(state.shakeTrauma, 0.65);
+        state.boostFov = Math.max(state.boostFov, 9.5);
+      } else if (isMid) {
+        addGrowthAndScore(110, 26, false);
         sound.playBubblePop(state.combo, 1);
-        effects.emitDroplets(pos, 28, b.color, 14, 38, 1.25, birdVel);
+        effects.emitDroplets(pos, 30, b.color, 14, 38, 1.2, birdVel);
         effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.8, 0.52, b.color, 0.88);
         effects.spawnShockRing(pos, b.radius * 0.4, b.radius * 2.4, 0.36, new THREE.Color(0xffffff), 0.75);
         state.shakeTrauma = Math.max(state.shakeTrauma, 0.22);
         state.boostFov = Math.max(state.boostFov, 4.5);
-        if (!fromGust && state.tierIndex >= 1) {
-          triggerWindGust(pos, getCurrentTier().gustRadius * 0.9, 0.8);
-        }
       } else {
-        addGrowthAndScore(300, 75, true);
-        sound.playCrystalShatter(state.combo);
-
-        effects.emitCrystalShards(pos, 28, b.color, b.radius);
-        effects.emitDroplets(pos, 56, b.color, 20, 56, 1.55, birdVel);
-        effects.spawnShockRing(pos, b.radius * 0.65, b.radius * 4.6, 0.76, b.color, 0.95);
-        effects.spawnShockRing(pos, b.radius * 0.4, b.radius * 3.2, 0.55, new THREE.Color(0xfff6d6), 0.9);
-
-        state.shakeTrauma = Math.max(state.shakeTrauma, state.tierIndex >= 3 ? 0.95 : 0.72);
-        state.boostFov = Math.max(state.boostFov, 11.5);
-
-        const swarmCount = state.tierIndex >= 3 ? 16 : 12;
-        for (let i = 0; i < swarmCount; i++) {
-          const u = Math.random() * 2 - 1;
-          const phi = Math.random() * Math.PI * 2;
-          const s = Math.sqrt(1 - u * u);
-          const dir = new THREE.Vector3(s * Math.cos(phi), u * 0.78, s * Math.sin(phi));
-          const dist = b.radius * (0.45 + Math.random() * 0.6);
-          bubbles.spawnBubble(0, pos.x + dir.x * dist, pos.y + dir.y * dist, pos.z + dir.z * dist, {
-            isBonus: true,
-            instant: true,
-            radius: 2.8 + Math.random() * 0.9,
-            vel: dir.multiplyScalar(22 + Math.random() * 26)
-          });
-        }
+        addGrowthAndScore(60, 16, false);
+        sound.playBubblePop(state.combo, 0);
+        effects.emitDroplets(pos, 18, b.color, 10, 28, 0.95, birdVel);
+        effects.spawnShockRing(pos, b.radius * 0.7, b.radius * 3.5, 0.44, b.color, 0.84);
       }
 
-      // Realm-specific Special Pop Mechanics (always linking to the next Target Sphere!)
+      // Realm-specific Special Pop Mechanics (always linking to the next remaining Target Sphere!)
       const mech = LEVELS[state.levelIndex].mechanics;
       if (mech && (mech.type === 'chromaticEcho' || mech.type === 'resonance')) {
-        const nearest = findNearestTargetBubble(pos, mech.type === 'resonance' ? 165 : 135, b);
+        const nearest = findNearestTargetBubble(pos, 260, b);
         if (nearest) {
-          effects.spawnLightArc(pos, nearest.group.position, b.color, 1.15);
+          effects.spawnLightArc(pos, nearest.group.position, b.color, 1.25);
           if (mech.type === 'resonance') {
             const pull = state.pos.clone().sub(nearest.group.position).normalize();
             nearest.vel.addScaledVector(pull, 20);
@@ -1390,21 +1371,20 @@
         return;
       }
 
-      const obj = LEVELS[state.levelIndex].objective;
-      const remaining = obj.count - state.levelPops;
-      const showGuide = obj.targetType >= 1 || (remaining > 0 && remaining <= 6);
-
-      if (!showGuide || remaining <= 0) {
-        dom.wayfinder.style.opacity = '0';
-        return;
-      }
-
       let target = null;
       let bestD2 = Infinity;
+      let anyOnScreen = false;
 
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
-        if (!b.alive || b.type !== obj.targetType) continue;
+        if (!b.alive || !b.isTarget) continue;
+
+        _projVec.copy(b.group.position).project(camera);
+        if (_projVec.z < 1.0 && Math.abs(_projVec.x) < 0.84 && Math.abs(_projVec.y) < 0.8) {
+          anyOnScreen = true;
+          break;
+        }
+
         const d2 = b.group.position.distanceToSquared(state.pos);
         if (d2 < bestD2) {
           bestD2 = d2;
@@ -1412,18 +1392,13 @@
         }
       }
 
-      if (!target) {
+      if (anyOnScreen || !target) {
         dom.wayfinder.style.opacity = '0';
         return;
       }
 
       _projVec.copy(target.group.position).project(camera);
       const inFront = _projVec.z < 1.0;
-      const onScreen = inFront && Math.abs(_projVec.x) < 0.82 && Math.abs(_projVec.y) < 0.78;
-      if (onScreen) {
-        dom.wayfinder.style.opacity = '0';
-        return;
-      }
 
       let nx = _projVec.x;
       let ny = -_projVec.y;

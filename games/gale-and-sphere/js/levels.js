@@ -12,13 +12,14 @@
     accentGlow: 'rgba(255, 210, 128, 0.55)',
     seed: 20261221,
     objective: {
-      targetType: 0,
-      targetLabel: 'Small Spheres',
-      targetShort: 'Small',
+      targetStyle: 'pearl',
+      targetLabel: 'Sunlit Pearls',
+      targetShort: 'Sunlit Pearls',
       targetIcon: '●',
-      count: 18,
+      targetRadius: 4.8,
+      count: 12,
       minTier: 0,
-      summary: '18 Small Spheres'
+      summary: 'Clear all 12 Sunlit Pearls'
     },
     evolution: {
       stage: 0,
@@ -168,13 +169,14 @@
     accentGlow: 'rgba(255, 118, 240, 0.6)',
     seed: 7741993,
     objective: {
-      targetType: 1,
-      targetLabel: 'Ringed Spheres',
-      targetShort: 'Ringed',
+      targetStyle: 'ringed',
+      targetLabel: 'Ringed Orbs',
+      targetShort: 'Ringed Orbs',
       targetIcon: '◎',
+      targetRadius: 6.4,
       count: 12,
       minTier: 1,
-      summary: '12 Ringed Spheres'
+      summary: 'Clear all 12 Ringed Orbs'
     },
     evolution: {
       stage: 1,
@@ -324,13 +326,14 @@
     accentGlow: 'rgba(170, 208, 232, 0.52)',
     seed: 901142,
     objective: {
-      targetType: 2,
-      targetLabel: 'Crystal Spheres',
-      targetShort: 'Crystals',
+      targetStyle: 'crystal',
+      targetLabel: 'Storm Crystals',
+      targetShort: 'Storm Crystals',
       targetIcon: '◈',
-      count: 6,
+      targetRadius: 9.8,
+      count: 10,
       minTier: 2,
-      summary: '6 Crystal Spheres'
+      summary: 'Clear all 10 Storm Crystals'
     },
     evolution: {
       stage: 2,
@@ -480,13 +483,14 @@
     accentGlow: 'rgba(116, 240, 255, 0.62)',
     seed: 4209911,
     objective: {
-      targetType: 1,
-      targetLabel: 'Ringed Spheres',
-      targetShort: 'Ringed',
-      targetIcon: '◎',
-      count: 14,
+      targetStyle: 'orbital',
+      targetLabel: 'Orbital Moons',
+      targetShort: 'Orbital Moons',
+      targetIcon: '❂',
+      targetRadius: 7.4,
+      count: 12,
       minTier: 1,
-      summary: '14 Ringed Spheres'
+      summary: 'Clear all 12 Orbital Moons'
     },
     evolution: {
       stage: 3,
@@ -639,13 +643,14 @@
     accentGlow: 'rgba(255, 130, 68, 0.62)',
     seed: 661088,
     objective: {
-      targetType: 2,
-      targetLabel: 'Crystal Spheres',
-      targetShort: 'Crystals',
-      targetIcon: '◈',
-      count: 8,
+      targetStyle: 'ember',
+      targetLabel: 'Ember Cores',
+      targetShort: 'Ember Cores',
+      targetIcon: '✦',
+      targetRadius: 8.8,
+      count: 10,
       minTier: 2,
-      summary: '8 Crystal Spheres'
+      summary: 'Clear all 10 Ember Cores'
     },
     evolution: {
       stage: 4,
@@ -795,13 +800,14 @@
     accentGlow: 'rgba(255, 240, 185, 0.72)',
     seed: 9998887,
     objective: {
-      targetType: 2,
-      targetLabel: 'Crystal Spheres',
-      targetShort: 'Crystals',
-      targetIcon: '◈',
-      count: 10,
+      targetStyle: 'starlight',
+      targetLabel: 'Starlight Spheres',
+      targetShort: 'Starlight Spheres',
+      targetIcon: '✧',
+      targetRadius: 10.2,
+      count: 12,
       minTier: 2,
-      summary: '10 Crystal Spheres'
+      summary: 'Clear all 12 Starlight Spheres'
     },
     evolution: {
       stage: 5,

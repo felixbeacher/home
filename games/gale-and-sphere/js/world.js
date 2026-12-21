@@ -1,6 +1,104 @@
 (function (G) {
   const { mulberry32, clamp, smoothstep, damp } = G;
 
+  function mergeLocalGeometries(geos) {
+    const nonIdx = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+    let totalVerts = 0;
+    let hasColor = true;
+    for (let i = 0; i < nonIdx.length; i++) {
+      totalVerts += nonIdx[i].attributes.position.count;
+      if (!nonIdx[i].attributes.color) hasColor = false;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    const uv = new Float32Array(totalVerts * 2);
+    const col = hasColor ? new Float32Array(totalVerts * 3) : null;
+
+    let offset = 0;
+    for (let i = 0; i < nonIdx.length; i++) {
+      const g = nonIdx[i];
+      if (!g.attributes.normal) g.computeVertexNormals();
+      const count = g.attributes.position.count;
+      pos.set(g.attributes.position.array, offset * 3);
+      norm.set(g.attributes.normal.array, offset * 3);
+      if (g.attributes.uv) {
+        uv.set(g.attributes.uv.array, offset * 2);
+      }
+      if (col && g.attributes.color) {
+        col.set(g.attributes.color.array, offset * 3);
+      }
+      offset += count;
+      g.dispose();
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return out;
+  }
+
+  function createBarkTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#5c4334';
+    ctx.fillRect(0, 0, 128, 256);
+    for (let x = 0; x < 128; x += 4) {
+      const shade = 68 + ((x * 29) % 34);
+      ctx.fillStyle = `rgb(${shade + 18}, ${shade}, ${shade - 14})`;
+      ctx.fillRect(x, 0, 3, 256);
+    }
+    ctx.strokeStyle = 'rgba(28, 18, 12, 0.35)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 42; i++) {
+      const sx = (i * 19) % 128;
+      const sy = (i * 37) % 256;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.quadraticCurveTo(sx + ((i % 3) - 1) * 4, sy + 24, sx + ((i % 2) ? 2 : -2), sy + 52);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createLeafCanopyTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#cfcfcf';
+    ctx.fillRect(0, 0, 256, 256);
+    const rand = mulberry32(8421);
+    for (let i = 0; i < 460; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const rx = 5 + rand() * 9;
+      const ry = 3 + rand() * 5;
+      const rot = rand() * Math.PI;
+      const v = Math.floor(170 + rand() * 82);
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.fillStyle = `rgba(${v}, ${Math.min(255, v + 8)}, ${Math.max(120, v - 14)}, 0.55)`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
 function createSkyShaderMaterial(levelCfg) {
   const modeMap = {
     golden: 0,
@@ -268,6 +366,7 @@ class LevelWorld {
 
     this.skyMat = null;
     this.seaUniforms = null;
+    this.cloudUniforms = null;
     this.windRibbonUniforms = null;
     this.weatherUniforms = null;
     this.thermalUniforms = null;
@@ -302,6 +401,7 @@ class LevelWorld {
     this.thermals = [];
     this.skyMat = null;
     this.seaUniforms = null;
+    this.cloudUniforms = null;
     this.windRibbonUniforms = null;
     this.weatherUniforms = null;
     this.thermalUniforms = null;
@@ -937,57 +1037,183 @@ class LevelWorld {
     const cols = cfg.floraColors.map((h) => new THREE.Color(h));
 
     if (cfg.floraType === 'trees') {
-      // Sunlit Sanctuary: Cypress Spires + Blossom Canopy Trees
-      const cyp = placements.filter((p) => p.variant < 0.58);
-      const can = placements.filter((p) => p.variant >= 0.58);
+      // Sunlit Sanctuary: Realistic Layered Pine/Cedar Conifers + Branching Broadleaf Canopy Trees
+      const cyp = placements.filter((p) => p.variant < 0.52);
+      const can = placements.filter((p) => p.variant >= 0.52);
 
-      const trunkGeo = new THREE.CylinderGeometry(0.28, 0.52, 3.6, 5);
-      trunkGeo.translate(0, 1.8, 0);
-      const trunkInst = new THREE.InstancedMesh(
-        trunkGeo,
-        new THREE.MeshStandardMaterial({ color: 0x6f4d3d, roughness: 0.92, flatShading: true }),
-        placements.length
-      );
-      trunkInst.castShadow = true;
+      const barkTex = createBarkTexture();
+      const leafTex = createLeafCanopyTexture();
 
-      const foliageMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, flatShading: true });
-      const cypGeo = new THREE.ConeGeometry(2.0, 7.6, 6);
-      cypGeo.translate(0, 6.2, 0);
+      const barkMat = new THREE.MeshStandardMaterial({
+        color: 0x7b5c49,
+        map: barkTex,
+        roughness: 0.92,
+        metalness: 0.02
+      });
+
+      const foliageMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: leafTex,
+        bumpMap: leafTex,
+        bumpScale: 0.14,
+        roughness: 0.84,
+        metalness: 0.02
+      });
+
+      // Helper: color vertices darker at bottom/interior and sunlit warm on upper outer crown
+      const paintFoliageAO = (geo, yMin, yMax) => {
+        const p = geo.attributes.position;
+        const cArr = new Float32Array(p.count * 3);
+        const span = Math.max(0.01, yMax - yMin);
+        for (let i = 0; i < p.count; i++) {
+          const x = p.getX(i);
+          const y = p.getY(i);
+          const z = p.getZ(i);
+          const hT = clamp((y - yMin) / span, 0, 1);
+          const rT = clamp(Math.hypot(x, z) / 3.4, 0, 1);
+          const shade = 0.56 + hT * 0.44 + rT * 0.12;
+          cArr[i * 3] = Math.min(1.12, shade * (0.98 + hT * 0.08));
+          cArr[i * 3 + 1] = Math.min(1.12, shade * (1.0 + hT * 0.05));
+          cArr[i * 3 + 2] = Math.min(1.06, shade * 0.92);
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        return geo;
+      };
+
+      // A) Realistic Pine / Cedar Conifer: flared tapered trunk + 5 overlapping scalloped drooping frond tiers
+      const pineTrunkParts = [];
+      const ptBase = new THREE.CylinderGeometry(0.2, 0.56, 5.2, 8, 5);
+      ptBase.translate(0, 2.5, 0);
+      const ptPos = ptBase.attributes.position;
+      for (let i = 0; i < ptPos.count; i++) {
+        const y = ptPos.getY(i);
+        const rootFlare = y < 0.9 ? 1.0 + (0.9 - y) * 0.45 : 1.0;
+        ptPos.setX(i, ptPos.getX(i) * rootFlare + Math.sin(y * 0.65) * 0.12);
+        ptPos.setZ(i, ptPos.getZ(i) * rootFlare + Math.cos(y * 0.52) * 0.09);
+      }
+      ptBase.computeVertexNormals();
+      pineTrunkParts.push(ptBase);
+      const pineTrunkGeo = mergeLocalGeometries(pineTrunkParts);
+
+      const pineCanopyParts = [];
+      const tierSpecs = [
+        { y: 2.8, r: 2.55, h: 2.35, lobes: 7 },
+        { y: 4.3, r: 2.25, h: 2.25, lobes: 7 },
+        { y: 5.7, r: 1.85, h: 2.1,  lobes: 6 },
+        { y: 7.0, r: 1.4,  h: 1.9,  lobes: 6 },
+        { y: 8.2, r: 0.88, h: 1.75, lobes: 5 }
+      ];
+      tierSpecs.forEach((ts, tIdx) => {
+        const cone = new THREE.ConeGeometry(ts.r, ts.h, 14, 3);
+        const cp = cone.attributes.position;
+        for (let i = 0; i < cp.count; i++) {
+          const x = cp.getX(i);
+          const y = cp.getY(i);
+          const z = cp.getZ(i);
+          const ang = Math.atan2(z, x);
+          const rad = Math.hypot(x, z);
+          const fracDown = clamp(0.5 - y / ts.h, 0, 1);
+          const scallop = 1.0 + Math.sin(ang * ts.lobes + tIdx * 1.4) * 0.2 * fracDown;
+          const droop = -Math.pow(fracDown, 1.5) * 0.48 * (rad / Math.max(0.1, ts.r));
+          cp.setXYZ(i, x * scallop, y + droop + ts.y, z * scallop);
+        }
+        cone.computeVertexNormals();
+        paintFoliageAO(cone, 1.6, 9.4);
+        pineCanopyParts.push(cone);
+      });
+      const cypGeo = mergeLocalGeometries(pineCanopyParts);
+
+      // B) Realistic Broadleaf Oak / Blossom Tree: flared trunk + 4 forked primary boughs + 8 organic leaf clusters
+      const oakTrunkParts = [];
+      const otMain = new THREE.CylinderGeometry(0.32, 0.68, 4.2, 8, 5);
+      otMain.translate(0, 2.0, 0);
+      const otPos = otMain.attributes.position;
+      for (let i = 0; i < otPos.count; i++) {
+        const y = otPos.getY(i);
+        const flare = y < 1.0 ? 1.0 + (1.0 - y) * 0.55 : 1.0;
+        otPos.setX(i, otPos.getX(i) * flare + Math.sin(y * 0.7) * 0.18);
+        otPos.setZ(i, otPos.getZ(i) * flare + Math.cos(y * 0.6) * 0.14);
+      }
+      otMain.computeVertexNormals();
+      oakTrunkParts.push(otMain);
+
+      const boughAngles = [0.2, 1.75, 3.35, 4.9];
+      boughAngles.forEach((ba, bi) => {
+        const bough = new THREE.CylinderGeometry(0.11, 0.25, 2.7, 6, 2);
+        bough.translate(0, 1.35, 0);
+        bough.rotateZ(0.58 + (bi % 2) * 0.14);
+        bough.rotateY(ba);
+        bough.translate(0, 3.25 + (bi % 2) * 0.35, 0);
+        oakTrunkParts.push(bough);
+      });
+      const oakTrunkGeo = mergeLocalGeometries(oakTrunkParts);
+
+      const oakCanopyParts = [];
+      const clusterSpecs = [
+        [0.0,   6.4,  0.0,  2.15, 1.48, 2.05],
+        [1.75,  5.35, 0.55, 1.72, 1.24, 1.68],
+        [-1.65, 5.5,  0.75, 1.68, 1.28, 1.62],
+        [0.45,  5.45,-1.7,  1.65, 1.22, 1.65],
+        [-0.85, 5.15,-1.45, 1.5,  1.15, 1.55],
+        [1.15,  6.25,-0.9,  1.45, 1.12, 1.48],
+        [-1.1,  6.3, -0.45, 1.48, 1.18, 1.42],
+        [0.2,   5.0,  1.75, 1.58, 1.15, 1.52]
+      ];
+      clusterSpecs.forEach(([cx, cy, cz, sx, sy, sz], ci) => {
+        const puff = new THREE.IcosahedronGeometry(1, 2);
+        const pp = puff.attributes.position;
+        for (let i = 0; i < pp.count; i++) {
+          const x = pp.getX(i);
+          const y = pp.getY(i);
+          const z = pp.getZ(i);
+          const bump = 1.0 + 0.18 * Math.sin(x * 4.2 + ci) * Math.cos(z * 4.0 - ci * 0.7) + 0.1 * Math.sin(y * 5.0 + x * 3.0);
+          // Slightly flatter leafy underside
+          const yMod = y < 0 ? y * 0.76 : y;
+          pp.setXYZ(i, x * sx * bump + cx, yMod * sy * bump + cy, z * sz * bump + cz);
+        }
+        puff.computeVertexNormals();
+        paintFoliageAO(puff, 3.8, 7.9);
+        oakCanopyParts.push(puff);
+      });
+      const canGeo = mergeLocalGeometries(oakCanopyParts);
+
+      const cypTrunkInst = new THREE.InstancedMesh(pineTrunkGeo, barkMat, Math.max(1, cyp.length));
       const cypInst = new THREE.InstancedMesh(cypGeo, foliageMat, Math.max(1, cyp.length));
-      cypInst.castShadow = true;
-
-      const canGeo = new THREE.IcosahedronGeometry(2.6, 1);
-      canGeo.scale(1.15, 0.78, 1.15);
-      canGeo.translate(0, 4.9, 0);
+      const oakTrunkInst = new THREE.InstancedMesh(oakTrunkGeo, barkMat, Math.max(1, can.length));
       const canInst = new THREE.InstancedMesh(canGeo, foliageMat, Math.max(1, can.length));
+      cypTrunkInst.castShadow = true;
+      cypInst.castShadow = true;
+      oakTrunkInst.castShadow = true;
       canInst.castShadow = true;
 
       let ci = 0, ki = 0;
-      placements.forEach((p, i) => {
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, p.rotY, 0);
-        dummy.scale.setScalar(p.scale);
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(p.tilt * 0.35, p.rotY, p.tilt * 0.25);
+        dummy.scale.set(p.scale, p.scale * (0.9 + (p.variant % 0.25)), p.scale);
         dummy.updateMatrix();
-        trunkInst.setMatrixAt(i, dummy.matrix);
         const col = cols[p.colorIdx % cols.length];
-        if (p.variant < 0.58) {
+        if (p.variant < 0.52) {
+          cypTrunkInst.setMatrixAt(ci, dummy.matrix);
           cypInst.setMatrixAt(ci, dummy.matrix);
           cypInst.setColorAt(ci, col);
           ci++;
         } else {
+          oakTrunkInst.setMatrixAt(ki, dummy.matrix);
           canInst.setMatrixAt(ki, dummy.matrix);
           canInst.setColorAt(ki, col);
           ki++;
         }
       });
-      trunkInst.instanceMatrix.needsUpdate = true;
+      cypTrunkInst.instanceMatrix.needsUpdate = true;
       cypInst.instanceMatrix.needsUpdate = true;
       if (cypInst.instanceColor) cypInst.instanceColor.needsUpdate = true;
+      oakTrunkInst.instanceMatrix.needsUpdate = true;
       canInst.instanceMatrix.needsUpdate = true;
       if (canInst.instanceColor) canInst.instanceColor.needsUpdate = true;
-      this.root.add(trunkInst);
-      if (cyp.length) this.root.add(cypInst);
-      if (can.length) this.root.add(canInst);
+      if (cyp.length) this.root.add(cypTrunkInst, cypInst);
+      if (can.length) this.root.add(oakTrunkInst, canInst);
 
     } else if (cfg.floraType === 'mushrooms') {
       // Psychedelic Prism Dreamscape: Giant Bioluminescent Neon Mushrooms!
@@ -1023,34 +1249,53 @@ class LevelWorld {
       this.root.add(stemInst, capInst);
 
     } else if (cfg.floraType === 'deadTrees') {
-      // Bleak Ashen Bastion: Stark Gnarled Barren Trees & Broken Spikes
-      const trunkGeo = new THREE.CylinderGeometry(0.16, 0.55, 6.2, 5);
-      trunkGeo.translate(0, 3.1, 0);
-      const branchGeo = new THREE.CylinderGeometry(0.08, 0.24, 3.4, 4);
-      branchGeo.rotateZ(0.75);
-      branchGeo.translate(1.1, 4.6, 0);
+      // Bleak Ashen Bastion: Realistic Twisted Gnarled Deadwood Trees with Multi-Forked Branches
+      const barkTex = createBarkTexture();
+      const parts = [];
+      const trunk = new THREE.CylinderGeometry(0.16, 0.58, 6.4, 7, 6);
+      trunk.translate(0, 3.1, 0);
+      const tp = trunk.attributes.position;
+      for (let i = 0; i < tp.count; i++) {
+        const y = tp.getY(i);
+        const flare = y < 1.1 ? 1.0 + (1.1 - y) * 0.6 : 1.0;
+        tp.setX(i, tp.getX(i) * flare + Math.sin(y * 0.9) * 0.34);
+        tp.setZ(i, tp.getZ(i) * flare + Math.cos(y * 0.75) * 0.24);
+      }
+      trunk.computeVertexNormals();
+      parts.push(trunk);
 
-      const darkWood = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, flatShading: true });
-      const trunkInst = new THREE.InstancedMesh(trunkGeo, darkWood, placements.length);
-      const branchInst = new THREE.InstancedMesh(branchGeo, darkWood, placements.length);
-      trunkInst.castShadow = true;
+      const branchSpecs = [
+        { rTop: 0.05, rBot: 0.22, len: 3.4, rz: 0.72, ry: 0.4,  y: 3.6 },
+        { rTop: 0.04, rBot: 0.19, len: 3.1, rz: 0.85, ry: 2.35, y: 4.2 },
+        { rTop: 0.03, rBot: 0.16, len: 2.8, rz: 0.66, ry: 4.2,  y: 4.8 },
+        { rTop: 0.025,rBot: 0.12, len: 2.2, rz: 0.52, ry: 1.25, y: 5.5 },
+        { rTop: 0.02, rBot: 0.1,  len: 1.9, rz: 0.95, ry: 5.3,  y: 5.2 }
+      ];
+      branchSpecs.forEach((bs) => {
+        const br = new THREE.CylinderGeometry(bs.rTop, bs.rBot, bs.len, 5, 2);
+        br.translate(0, bs.len * 0.5, 0);
+        br.rotateZ(bs.rz);
+        br.rotateY(bs.ry);
+        br.translate(Math.sin(bs.y * 0.9) * 0.3, bs.y, Math.cos(bs.y * 0.75) * 0.2);
+        parts.push(br);
+      });
+      const gnarledGeo = mergeLocalGeometries(parts);
+
+      const darkWood = new THREE.MeshStandardMaterial({ color: 0xffffff, map: barkTex, roughness: 0.94 });
+      const treeInst = new THREE.InstancedMesh(gnarledGeo, darkWood, placements.length);
+      treeInst.castShadow = true;
 
       placements.forEach((p, i) => {
-        dummy.position.set(p.x, p.y, p.z);
+        dummy.position.set(p.x, p.y - 0.15, p.z);
         dummy.rotation.set(p.tilt, p.rotY, p.tilt * 0.9);
         dummy.scale.setScalar(p.scale * 1.15);
         dummy.updateMatrix();
-        trunkInst.setMatrixAt(i, dummy.matrix);
-        branchInst.setMatrixAt(i, dummy.matrix);
-        const col = cols[p.colorIdx % cols.length];
-        trunkInst.setColorAt(i, col);
-        branchInst.setColorAt(i, col);
+        treeInst.setMatrixAt(i, dummy.matrix);
+        treeInst.setColorAt(i, cols[p.colorIdx % cols.length]);
       });
-      trunkInst.instanceMatrix.needsUpdate = true;
-      branchInst.instanceMatrix.needsUpdate = true;
-      if (trunkInst.instanceColor) trunkInst.instanceColor.needsUpdate = true;
-      if (branchInst.instanceColor) branchInst.instanceColor.needsUpdate = true;
-      this.root.add(trunkInst, branchInst);
+      treeInst.instanceMatrix.needsUpdate = true;
+      if (treeInst.instanceColor) treeInst.instanceColor.needsUpdate = true;
+      this.root.add(treeInst);
 
     } else if (cfg.floraType === 'crystals' || cfg.floraType === 'spires' || cfg.floraType === 'celestial') {
       // Interplanetary Glowing Crystals / Volcanic Obsidian Spires / Celestial Golden Obelisks
@@ -1241,24 +1486,29 @@ class LevelWorld {
 
   _buildClouds(cfg, rand) {
     const cs = cfg.cloudStyle;
+    this.cloudUniforms = {
+      uTime: { value: 0 },
+      uSunDir: { value: cfg.sunDir.clone() },
+      uFogColor: { value: new THREE.Color(cfg.fogColor) },
+      uFogDensity: { value: cfg.fogDensity * 0.85 },
+      uShadowCol: { value: new THREE.Vector3(...cs.shadowCol) },
+      uMidCol: { value: new THREE.Vector3(...cs.midCol) },
+      uLitCol: { value: new THREE.Vector3(...cs.litCol) },
+      uRimCol: { value: new THREE.Vector3(...cs.rimCol) },
+      uOpacity: { value: cs.opacity }
+    };
+
     const cloudMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
-      uniforms: {
-        uSunDir: { value: cfg.sunDir.clone() },
-        uFogColor: { value: new THREE.Color(cfg.fogColor) },
-        uFogDensity: { value: cfg.fogDensity * 0.85 },
-        uShadowCol: { value: new THREE.Vector3(...cs.shadowCol) },
-        uMidCol: { value: new THREE.Vector3(...cs.midCol) },
-        uLitCol: { value: new THREE.Vector3(...cs.litCol) },
-        uRimCol: { value: new THREE.Vector3(...cs.rimCol) },
-        uOpacity: { value: cs.opacity }
-      },
+      uniforms: this.cloudUniforms,
       vertexShader: /* glsl */ `
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
         varying float vFogDepth;
         void main() {
+          vLocalPos = position;
           vec4 wp = modelMatrix * vec4(position, 1.0);
           vWorldPos = wp.xyz;
           vWorldNormal = normalize(mat3(modelMatrix) * normal);
@@ -1268,6 +1518,7 @@ class LevelWorld {
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform float uTime;
         uniform vec3 uSunDir;
         uniform vec3 uFogColor;
         uniform float uFogDensity;
@@ -1278,50 +1529,124 @@ class LevelWorld {
         uniform float uOpacity;
         varying vec3 vWorldNormal;
         varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
         varying float vFogDepth;
+
+        float hash31(vec3 p) {
+          p = fract(p * 0.1031);
+          p += dot(p, p.yzx + 33.33);
+          return fract((p.x + p.y) * p.z);
+        }
+
+        float vnoise(vec3 p) {
+          vec3 i = floor(p);
+          vec3 f = fract(p);
+          vec3 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(
+              mix(hash31(i + vec3(0.0, 0.0, 0.0)), hash31(i + vec3(1.0, 0.0, 0.0)), u.x),
+              mix(hash31(i + vec3(0.0, 1.0, 0.0)), hash31(i + vec3(1.0, 1.0, 0.0)), u.x),
+              u.y
+            ),
+            mix(
+              mix(hash31(i + vec3(0.0, 0.0, 1.0)), hash31(i + vec3(1.0, 0.0, 1.0)), u.x),
+              mix(hash31(i + vec3(0.0, 1.0, 1.0)), hash31(i + vec3(1.0, 1.0, 1.0)), u.x),
+              u.y
+            ),
+            u.z
+          );
+        }
+
+        float cloudFbm(vec3 p) {
+          float v = 0.0;
+          float a = 0.54;
+          for (int i = 0; i < 4; i++) {
+            v += a * vnoise(p);
+            p = p * 2.06 + vec3(13.1, 7.4, 5.2);
+            a *= 0.5;
+          }
+          return v;
+        }
+
         void main() {
           vec3 N = normalize(vWorldNormal);
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
-          float wrapSun = clamp(dot(N, L) * 0.55 + 0.55, 0.0, 1.0);
-          float topMix = clamp(N.y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 col = mix(uShadowCol, uMidCol, topMix);
-          col = mix(col, uLitCol, smoothstep(0.32, 0.95, wrapSun));
+          // Procedural volumetric 3D FBM cloud billowing & wispy silhouette erosion
+          vec3 np = vWorldPos * 0.032 + vec3(uTime * 0.045, uTime * 0.014, -uTime * 0.02);
+          float billow = cloudFbm(np);
+          float detail = cloudFbm(np * 2.3 + vec3(0.0, 4.1, 0.0));
+          float nDotV = abs(dot(N, V));
 
-          float backLit = pow(clamp(dot(-V, L), 0.0, 1.0), 4.0);
-          float rim = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.2);
-          col += uRimCol * (backLit * 0.35 + rim * 0.16);
+          // Soft convective cloud density: dense heart, feathery wispy edges (zero hard sphere edges!)
+          float softSilhouette = smoothstep(0.08, 0.72, nDotV + (billow - 0.5) * 0.62 + (detail - 0.5) * 0.24);
+          if (softSilhouette < 0.02) discard;
 
-          float edgeSoft = smoothstep(0.05, 0.58, abs(dot(N, V)));
-          float nearFade = smoothstep(10.0, 44.0, vFogDepth);
+          // Realistic cumulus lighting: cool shaded flat underside -> sunlit warm cauliflower domes
+          float heightGrad = clamp((vLocalPos.y + 0.55) * 0.75 + (billow - 0.5) * 0.35, 0.0, 1.0);
+          float wrapSun = clamp(dot(N, L) * 0.52 + 0.52 + (billow - 0.45) * 0.38, 0.0, 1.0);
+          vec3 col = mix(uShadowCol, uMidCol, smoothstep(0.08, 0.78, heightGrad));
+          col = mix(col, uLitCol, smoothstep(0.32, 0.92, wrapSun * (0.58 + 0.42 * heightGrad)));
+
+          // Authentic Henyey-Greenstein forward scattering silver-lining around sun-facing cloud rims
+          float sunForward = pow(clamp(dot(-V, L), 0.0, 1.0), 6.0);
+          float rim = pow(max(0.0, 1.0 - nDotV), 1.8) * (0.55 + 0.45 * billow);
+          col += uRimCol * (sunForward * (0.42 + rim * 0.55) + rim * 0.14);
+
+          float nearFade = smoothstep(14.0, 52.0, vFogDepth);
           float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
           col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
-          float alpha = (0.48 + edgeSoft * 0.42) * uOpacity * nearFade * (1.0 - fogFactor * 0.52);
-          gl_FragColor = vec4(col, alpha);
+
+          float alpha = softSilhouette * (0.72 + billow * 0.28) * uOpacity * nearFade * (1.0 - fogFactor * 0.56);
+          gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.96));
         }
       `
     });
 
-    const puffGeo = new THREE.IcosahedronGeometry(1, 2);
+    // Sculpted flat-bottomed billowing cumulus lobe geometry (not raw smooth spheres!)
+    const puffGeo = new THREE.SphereGeometry(1, 22, 14);
+    const pp = puffGeo.attributes.position;
+    for (let i = 0; i < pp.count; i++) {
+      let x = pp.getX(i);
+      let y = pp.getY(i);
+      let z = pp.getZ(i);
+      // Real cumulus clouds have flat condensation bases & billowing cauliflower domes
+      if (y < 0) y *= 0.42;
+      const dome = 1.0 + 0.16 * Math.sin(x * 3.4 + z * 2.8) * Math.cos(y * 3.1) + 0.08 * Math.sin(z * 5.2 - x * 4.1);
+      pp.setXYZ(i, x * dome, y * dome, z * dome);
+    }
+    puffGeo.computeVertexNormals();
+
     for (let i = 0; i < cs.count; i++) {
       const group = new THREE.Group();
       const layer = i < cs.count * 0.35 ? 'low' : i < cs.count * 0.72 ? 'mid' : 'high';
       const angle = rand() * Math.PI * 2;
-      const dist = 130 + rand() * 540;
-      const y = layer === 'low' ? -56 + rand() * 44 : layer === 'mid' ? 42 + rand() * 110 : 175 + rand() * 95;
+      const dist = 135 + rand() * 540;
+      const y = layer === 'low' ? -54 + rand() * 44 : layer === 'mid' ? 44 + rand() * 110 : 175 + rand() * 95;
       group.position.set(Math.cos(angle) * dist, y, Math.sin(angle) * dist);
 
-      const puffCount = 5 + Math.floor(rand() * 4);
-      const baseScale = layer === 'high' ? 18 + rand() * 18 : 12 + rand() * 14;
+      // Build layered realistic cumulus bank: flat wide base + central cauliflower towers + soft flanking wisps
+      const puffCount = 9 + Math.floor(rand() * 5);
+      const baseScale = layer === 'high' ? 19 + rand() * 18 : 13 + rand() * 14;
       for (let p = 0; p < puffCount; p++) {
         const puff = new THREE.Mesh(puffGeo, cloudMat);
-        puff.position.set(
-          (p - (puffCount - 1) * 0.5) * baseScale * 0.72 + (rand() - 0.5) * baseScale * 0.35,
-          (1 - Math.abs(p - (puffCount - 1) * 0.5) / puffCount) * baseScale * 0.35,
-          (rand() - 0.5) * baseScale * 0.65
+        const t = p / (puffCount - 1) - 0.5; // -0.5 .. +0.5
+        const isTower = p < 3;
+        const spreadX = isTower ? (rand() - 0.5) * baseScale * 1.15 : t * baseScale * 3.8 + (rand() - 0.5) * baseScale * 0.6;
+        const spreadZ = (rand() - 0.5) * baseScale * (isTower ? 0.95 : 1.7);
+        const liftY = isTower
+          ? baseScale * (0.34 + rand() * 0.42)
+          : (0.45 - Math.abs(t)) * baseScale * 0.45 + (rand() - 0.5) * baseScale * 0.14;
+        const sMult = isTower ? 0.92 + rand() * 0.45 : 0.62 + (0.5 - Math.abs(t)) * 0.65 + rand() * 0.28;
+
+        puff.position.set(spreadX, liftY, spreadZ);
+        puff.rotation.y = rand() * Math.PI * 2;
+        puff.scale.set(
+          baseScale * sMult * (1.05 + rand() * 0.35),
+          baseScale * sMult * (isTower ? 0.78 + rand() * 0.25 : 0.44 + rand() * 0.22),
+          baseScale * sMult * (0.95 + rand() * 0.35)
         );
-        puff.scale.set(baseScale * (0.72 + rand() * 0.55), baseScale * (0.4 + rand() * 0.28), baseScale * (0.68 + rand() * 0.48));
         group.add(puff);
       }
       group.rotation.y = rand() * Math.PI * 2;
@@ -1666,6 +1991,7 @@ class LevelWorld {
     if (!this.levelCfg) return;
     if (this.skyMat) this.skyMat.uniforms.uTime.value = elapsed;
     if (this.seaUniforms) this.seaUniforms.uTime.value = elapsed;
+    if (this.cloudUniforms) this.cloudUniforms.uTime.value = elapsed;
     if (this.windRibbonUniforms) this.windRibbonUniforms.uTime.value = elapsed;
     if (this.thermalUniforms) this.thermalUniforms.uTime.value = elapsed;
     if (this.weatherUniforms) {
