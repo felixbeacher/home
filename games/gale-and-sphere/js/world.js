@@ -29,6 +29,7 @@
       }
       offset += count;
       g.dispose();
+      if (geos[i] !== g) geos[i].dispose();
     }
     const out = new THREE.BufferGeometry();
     out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -95,6 +96,312 @@
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createMushroomCapTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // Neutral silvery-alabaster base with richer crown & brighter luminous margin
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#c6bed8');
+    grad.addColorStop(0.32, '#e2ddf0');
+    grad.addColorStop(0.75, '#f2eeff');
+    grad.addColorStop(1.0, '#ded6f2');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle organic mottled skin texture
+    const rand = mulberry32(4177);
+    for (let i = 0; i < 160; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 6 + rand() * 18;
+      const v = Math.floor(196 + rand() * 52);
+      ctx.fillStyle = `rgba(${v}, ${v - 4}, ${Math.min(255, v + 6)}, 0.14)`;
+      [-256, 0, 256].forEach((ox) => {
+        ctx.beginPath();
+        ctx.arc(x + ox, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    // Fine radial striations along outer cap margin (bottom of UV space)
+    for (let i = 0; i < 64; i++) {
+      const x = (i / 64) * 256;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(90, 72, 118, 0.22)' : 'rgba(255, 255, 255, 0.22)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x, 184 + (i % 3) * 8);
+      ctx.lineTo(x, 256);
+      ctx.stroke();
+    }
+
+    // Raised organic fungal spots / luminous warts (larger near crown, smaller near rim)
+    for (let i = 0; i < 68; i++) {
+      const x = rand() * 256;
+      const y = 20 + rand() * 195;
+      const sizeFactor = 1.0 - (y / 256) * 0.52;
+      const rx = (4.5 + rand() * 8.5) * sizeFactor;
+      const ry = (3.5 + rand() * 6.5) * sizeFactor;
+      const rot = (rand() - 0.5) * 0.6;
+      [-256, 0, 256].forEach((ox) => {
+        ctx.save();
+        ctx.translate(x + ox, y);
+        ctx.rotate(rot);
+        // Subtle recessed shadow halo under each raised fungal wart
+        ctx.fillStyle = 'rgba(72, 54, 96, 0.28)';
+        ctx.beginPath();
+        ctx.ellipse(0.8, 1.4, rx * 1.16, ry * 1.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Creamy luminous raised veil patch
+        ctx.fillStyle = 'rgba(255, 252, 255, 0.88)';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      });
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createMushroomGillTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+
+    // Creamy underside fading gently deeper toward central stipe attachment (top of UV)
+    const grad = ctx.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0.0, '#b9a6d4');
+    grad.addColorStop(0.35, '#e8ddf8');
+    grad.addColorStop(0.82, '#fff9ff');
+    grad.addColorStop(1.0, '#dfd4f0');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // 64 primary radiating gills (lamellae) + 64 shorter intermediate lamellulae near rim
+    const gillCount = 64;
+    for (let i = 0; i < gillCount; i++) {
+      const x = (i / gillCount) * 256;
+      ctx.strokeStyle = 'rgba(74, 52, 108, 0.52)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, 128);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(x + 1.3, 0);
+      ctx.lineTo(x + 1.3, 128);
+      ctx.stroke();
+
+      const midX = ((i + 0.5) / gillCount) * 256;
+      ctx.strokeStyle = 'rgba(88, 66, 122, 0.36)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(midX, 54);
+      ctx.lineTo(midX, 128);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createMushroomStemTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#f3ecff');
+    grad.addColorStop(0.65, '#e8ddf5');
+    grad.addColorStop(1.0, '#b9a6ce');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 256);
+
+    // Silky longitudinal mycelial fibers
+    for (let x = 0; x < 128; x += 3) {
+      ctx.strokeStyle = x % 6 === 0 ? 'rgba(255, 255, 255, 0.35)' : 'rgba(116, 94, 148, 0.16)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + 1.8, 85, x - 1.8, 170, x, 256);
+      ctx.stroke();
+    }
+
+    // Powdery fungal scales near swollen volva base
+    const rand = mulberry32(9311);
+    for (let i = 0; i < 48; i++) {
+      const x = rand() * 128;
+      const y = 135 + rand() * 115;
+      ctx.fillStyle = 'rgba(98, 76, 130, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, 2.5 + rand() * 4, 1.2 + rand() * 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createCrystalFacetTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // Clear mineral apex fading toward frosted crystalline root
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0.0, '#ffffff');
+    grad.addColorStop(0.45, '#e2f4ff');
+    grad.addColorStop(0.82, '#bfd8f0');
+    grad.addColorStop(1.0, '#9eb6d4');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Natural horizontal quartz growth striations
+    const rand = mulberry32(6053);
+    for (let y = 16; y < 252; y += 5) {
+      const alpha = 0.08 + rand() * 0.16;
+      ctx.strokeStyle = rand() > 0.45 ? `rgba(255, 255, 255, ${alpha})` : `rgba(80, 115, 165, ${alpha * 0.85})`;
+      ctx.lineWidth = 1 + rand() * 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y + (rand() - 0.5) * 3);
+      ctx.stroke();
+    }
+
+    // Subtle internal cleavage veins
+    for (let i = 0; i < 18; i++) {
+      const x0 = rand() * 256;
+      const y0 = 30 + rand() * 195;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x0 + (rand() - 0.5) * 75, y0 + 20 + rand() * 45);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createVolcanicRockTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#5c4b4d';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Vertical columnar basalt fractures & craggy ridges
+    const rand = mulberry32(5519);
+    for (let x = 0; x < 256; x += 6) {
+      const v = Math.floor(68 + rand() * 42);
+      ctx.fillStyle = `rgb(${v + 8}, ${v}, ${v + 2})`;
+      ctx.fillRect(x, 0, 5, 256);
+    }
+
+    // Horizontal cooling-joint cracks across basalt columns
+    for (let i = 0; i < 36; i++) {
+      const y = rand() * 256;
+      ctx.strokeStyle = 'rgba(22, 12, 14, 0.45)';
+      ctx.lineWidth = 1.2 + rand() * 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(128, y + (rand() - 0.5) * 14, 256, y + (rand() - 0.5) * 8);
+      ctx.stroke();
+    }
+
+    // Pitted vesicular volcanic stone pores
+    for (let i = 0; i < 240; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 1 + rand() * 2.6;
+      ctx.fillStyle = rand() > 0.35 ? 'rgba(26, 16, 18, 0.35)' : 'rgba(135, 108, 102, 0.24)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createMarbleTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // Warm honed alabaster ivory base
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0.0, '#fbf8f2');
+    grad.addColorStop(0.5, '#f2ede6');
+    grad.addColorStop(1.0, '#f9f5ec');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Soft cloudy mineral depth
+    const rand = mulberry32(7207);
+    for (let i = 0; i < 40; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 16 + rand() * 34;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(218, 210, 224, 0.16)' : 'rgba(240, 226, 198, 0.14)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Delicate organic marble mineral veining (pearlescent grey & antique gold)
+    for (let v = 0; v < 14; v++) {
+      const isGold = v % 4 === 0;
+      ctx.strokeStyle = isGold ? 'rgba(214, 180, 108, 0.28)' : 'rgba(166, 162, 182, 0.24)';
+      ctx.lineWidth = isGold ? 1.1 : 1.5;
+      let px = rand() * 256;
+      let py = 0;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      for (let s = 1; s <= 12; s++) {
+        px += (rand() - 0.35) * 26;
+        py = (s / 12) * 256;
+        ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -363,6 +670,7 @@ class LevelWorld {
     this.clouds = [];
     this.rotatingProps = [];
     this.thermals = [];
+    this.emissivePulses = [];
 
     this.skyMat = null;
     this.seaUniforms = null;
@@ -381,11 +689,22 @@ class LevelWorld {
 
   dispose() {
     if (!this.root) return;
+    const disposedTextures = new Set();
+    const disposeMat = (m) => {
+      if (!m) return;
+      ['map', 'bumpMap', 'emissiveMap', 'roughnessMap', 'normalMap'].forEach((k) => {
+        if (m[k] && !disposedTextures.has(m[k])) {
+          disposedTextures.add(m[k]);
+          m[k].dispose();
+        }
+      });
+      m.dispose();
+    };
     this.root.traverse((obj) => {
       if (obj.geometry) obj.geometry.dispose();
       if (obj.material) {
-        if (Array.isArray(obj.material)) obj.material.forEach((m) => m.dispose());
-        else obj.material.dispose();
+        if (Array.isArray(obj.material)) obj.material.forEach(disposeMat);
+        else disposeMat(obj.material);
       }
     });
     this.scene.remove(this.root);
@@ -399,6 +718,7 @@ class LevelWorld {
     this.clouds = [];
     this.rotatingProps = [];
     this.thermals = [];
+    this.emissivePulses = [];
     this.skyMat = null;
     this.seaUniforms = null;
     this.cloudUniforms = null;
@@ -1216,118 +1536,972 @@ class LevelWorld {
       if (can.length) this.root.add(oakTrunkInst, canInst);
 
     } else if (cfg.floraType === 'mushrooms') {
-      // Psychedelic Prism Dreamscape: Giant Bioluminescent Neon Mushrooms!
-      const stemGeo = new THREE.CylinderGeometry(0.45, 0.78, 5.4, 7);
-      stemGeo.translate(0, 2.7, 0);
-      const stemInst = new THREE.InstancedMesh(
-        stemGeo,
-        new THREE.MeshStandardMaterial({ color: 0xe6d4ff, emissive: 0x3b1b6b, emissiveIntensity: 0.45, roughness: 0.5, flatShading: true }),
-        placements.length
-      );
+      // Realm II · Prism Dreamscape: Realistic Sculpted Bioluminescent Mushroom Clusters
+      // (Curved bulbous fibrous stipes, ruffled annulus skirts, spotted undulating caps, radial underside gills & satellite babies)
+      const capTex = createMushroomCapTexture();
+      const gillTex = createMushroomGillTexture();
+      const stemTex = createMushroomStemTexture();
 
-      const capGeo = new THREE.ConeGeometry(3.4, 2.4, 9);
-      capGeo.translate(0, 5.9, 0);
-      const capInst = new THREE.InstancedMesh(
-        capGeo,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x552266, emissiveIntensity: 0.55, roughness: 0.32, flatShading: true }),
-        placements.length
-      );
-      capInst.castShadow = true;
-
-      placements.forEach((p, i) => {
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(p.tilt, p.rotY, p.tilt * 0.7);
-        dummy.scale.setScalar(p.scale * 1.15);
-        dummy.updateMatrix();
-        stemInst.setMatrixAt(i, dummy.matrix);
-        capInst.setMatrixAt(i, dummy.matrix);
-        capInst.setColorAt(i, cols[p.colorIdx % cols.length]);
+      const stemMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: stemTex,
+        bumpMap: stemTex,
+        bumpScale: 0.06,
+        emissive: 0x351b5c,
+        emissiveIntensity: 0.24,
+        roughness: 0.62,
+        metalness: 0.02,
+        side: THREE.DoubleSide
       });
-      stemInst.instanceMatrix.needsUpdate = true;
-      capInst.instanceMatrix.needsUpdate = true;
-      if (capInst.instanceColor) capInst.instanceColor.needsUpdate = true;
-      this.root.add(stemInst, capInst);
+
+      const capMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: capTex,
+        bumpMap: capTex,
+        bumpScale: 0.16,
+        emissive: 0x3a1454,
+        emissiveIntensity: 0.34,
+        roughness: 0.44,
+        metalness: 0.04
+      });
+
+      const gillMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: gillTex,
+        bumpMap: gillTex,
+        bumpScale: 0.12,
+        emissive: 0x7c54b8,
+        emissiveIntensity: 0.56,
+        roughness: 0.48,
+        metalness: 0.02,
+        side: THREE.DoubleSide
+      });
+      this.emissivePulses.push({ mat: gillMat, base: 0.54, amp: 0.14, speed: 1.4, phase: 0.4 });
+
+      const addMushroomPart = (stemList, capList, gillList, spec) => {
+        const {
+          bx, bz, h, baseR, neckR, leanX, leanZ, bowX, bowZ,
+          capR, capH, style, hasRing, phase
+        } = spec;
+        const by = -0.38;
+        const isBell = style === 'bell';
+
+        const stipeCenter = (t) => ({
+          x: bx + leanX * Math.pow(t, 1.35) + Math.sin(t * Math.PI) * bowX,
+          y: by + t * h,
+          z: bz + leanZ * Math.pow(t, 1.35) + Math.sin(t * Math.PI) * bowZ
+        });
+
+        // 1) Organic S-curved bulbous stipe with mycelial root flutes & upper neck flare
+        const stipe = new THREE.CylinderGeometry(1, 1, h, 12, 10, false);
+        const sp = stipe.attributes.position;
+        const sc = new Float32Array(sp.count * 3);
+        for (let i = 0; i < sp.count; i++) {
+          const ux = sp.getX(i);
+          const uy = sp.getY(i);
+          const uz = sp.getZ(i);
+          const t = clamp((uy + h * 0.5) / h, 0, 1);
+          const ang = Math.atan2(uz, ux);
+          const c = stipeCenter(t);
+
+          const bulb = Math.exp(-Math.pow((t - 0.11) / 0.12, 2)) * (baseR * 0.52);
+          const stalk = baseR * (1 - t * 0.48) + neckR * (t * 0.48);
+          const topFlare = smoothstep(0.84, 1.0, t) * neckR * 0.34;
+          const rootFlute = 1.0 + 0.13 * (1 - smoothstep(0.0, 0.24, t)) * Math.sin(ang * 5 + phase);
+          const fiberRib = 1.0 + 0.045 * Math.sin(ang * 9 + t * 2.2 + phase);
+          const r = (stalk + bulb + topFlare) * rootFlute * fiberRib;
+
+          sp.setXYZ(i, ux * r + c.x, c.y, uz * r + c.z);
+
+          // Ground shadow + gill-cavity under-shadow AO
+          const ao = 0.72 + 0.32 * Math.sin(t * Math.PI * 0.88 + 0.15) - 0.2 * smoothstep(0.82, 1.0, t);
+          sc[i * 3] = ao;
+          sc[i * 3 + 1] = ao * 0.98;
+          sc[i * 3 + 2] = Math.min(1.08, ao * 1.03);
+        }
+        stipe.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+        stipe.computeVertexNormals();
+        stemList.push(stipe);
+
+        // 2) Delicate ruffled partial-veil annulus skirt around upper stipe
+        if (hasRing) {
+          const tRing = 0.7;
+          const rc = stipeCenter(tRing);
+          const rcNext = stipeCenter(Math.min(1, tRing + 0.05));
+          const ringH = Math.max(0.36, h * 0.125);
+          const skirt = new THREE.CylinderGeometry(neckR * 1.04, neckR * 2.25, ringH, 16, 3, true);
+          const rp = skirt.attributes.position;
+          const rCol = new Float32Array(rp.count * 3);
+          for (let i = 0; i < rp.count; i++) {
+            const x = rp.getX(i);
+            const y = rp.getY(i);
+            const z = rp.getZ(i);
+            const uDown = clamp(0.5 - y / ringH, 0, 1);
+            const ang = Math.atan2(z, x);
+            const ruffle = 1.0 + uDown * (0.17 * Math.sin(ang * 7 + phase) + 0.08 * Math.cos(ang * 11 - phase));
+            const droopY = Math.sin(ang * 7 + phase) * 0.07 * uDown;
+            rp.setXYZ(i, x * ruffle, y + droopY, z * ruffle);
+            const shade = 0.84 + 0.2 * uDown;
+            rCol[i * 3] = shade;
+            rCol[i * 3 + 1] = shade * 0.98;
+            rCol[i * 3 + 2] = Math.min(1.08, shade * 1.04);
+          }
+          skirt.setAttribute('color', new THREE.BufferAttribute(rCol, 3));
+          const rTiltZ = clamp(-((rcNext.x - rc.x) / (h * 0.05)) * 0.45, -0.3, 0.3);
+          const rTiltX = clamp(((rcNext.z - rc.z) / (h * 0.05)) * 0.45, -0.3, 0.3);
+          skirt.rotateZ(rTiltZ);
+          skirt.rotateX(rTiltX);
+          skirt.translate(rc.x, rc.y, rc.z);
+          skirt.computeVertexNormals();
+          stemList.push(skirt);
+        }
+
+        // Compute natural cap tilt following the top tangent of the arched stipe
+        const topC = stipeCenter(1.0);
+        const dxTop = 1.35 * leanX - Math.PI * bowX;
+        const dzTop = 1.35 * leanZ - Math.PI * bowZ;
+        const capTiltZ = clamp(-(dxTop / h) * 0.42, -0.34, 0.34);
+        const capTiltX = clamp((dzTop / h) * 0.42, -0.34, 0.34);
+        const capY = topC.y - capH * (isBell ? 0.12 : 0.14);
+
+        const segU = capR > 1.35 ? 24 : 16;
+        const segV = capR > 1.35 ? 12 : 9;
+        const maxTheta = isBell ? Math.PI * 0.64 : Math.PI * 0.56;
+
+        // Shared organic margin contour function so cap & gills join seamlessly
+        const rimProfile = (ang) => {
+          if (isBell) {
+            const pleat = 0.055 * Math.sin(ang * 14 + phase);
+            const wave = Math.sin(ang * 5 + phase) * 0.055 + Math.cos(ang * 8 - phase) * 0.025;
+            return {
+              r: Math.pow(Math.sin(maxTheta), 0.88) * capR * 1.22 * (1.0 + pleat + wave),
+              y: Math.cos(maxTheta) * 0.88 * capH + wave * capH * 0.35
+            };
+          }
+          const wave = Math.sin(ang * 5 + phase) * 0.11 + Math.cos(ang * 9 - phase) * 0.045;
+          return {
+            r: Math.sin(maxTheta) * capR * (1.0 + wave * 0.65),
+            y: Math.cos(maxTheta) * capH + wave * capH * 0.62
+          };
+        };
+
+        // 3) Sculpted fleshy organic mushroom cap with undulating margin & subsurface vertex shading
+        const cap = new THREE.SphereGeometry(1, segU, segV, 0, Math.PI * 2, 0, maxTheta);
+        const cp = cap.attributes.position;
+        const cc = new Float32Array(cp.count * 3);
+        for (let i = 0; i < cp.count; i++) {
+          const x = cp.getX(i);
+          const y = cp.getY(i);
+          const z = cp.getZ(i);
+          const theta = Math.acos(clamp(y, -1, 1));
+          const frac = theta / maxTheta;
+          const sinT = Math.sin(theta);
+          const cosT = Math.cos(theta);
+          const ang = Math.atan2(z, x);
+
+          let nr, ny;
+          if (isBell) {
+            const pleat = 0.055 * Math.sin(ang * 14 + phase) * Math.pow(frac, 1.8);
+            const wave = (Math.sin(ang * 5 + phase) * 0.055 + Math.cos(ang * 8 - phase) * 0.025) * Math.pow(frac, 2.2);
+            const flare = 1.0 + 0.22 * smoothstep(0.55, 1.0, frac);
+            nr = (sinT > 1e-6 ? Math.pow(sinT, 0.88) : 0) * capR * flare * (1.0 + pleat + wave);
+            ny = (cosT * 0.88 + 0.16 * Math.exp(-theta * theta * 3.8)) * capH + wave * capH * 0.35;
+          } else {
+            const wave = (Math.sin(ang * 5 + phase) * 0.11 + Math.cos(ang * 9 - phase) * 0.045) * Math.pow(frac, 2.1);
+            const dimple = 0.032 * Math.sin(ang * 3 + frac * 4.5 + phase) * sinT * (1 - frac * 0.7);
+            nr = sinT * capR * (1.0 + wave * 0.65 + dimple);
+            ny = (cosT + 0.16 * Math.exp(-theta * theta * 4.6)) * capH + wave * capH * 0.62;
+          }
+          cp.setXYZ(i, Math.cos(ang) * nr, ny, Math.sin(ang) * nr);
+
+          // Richer deeper crown pigment -> luminous translucent backlit cap rim
+          const lum = 0.82 + 0.26 * smoothstep(0.18, 0.86, frac) - 0.1 * smoothstep(0.9, 1.0, frac);
+          cc[i * 3] = lum;
+          cc[i * 3 + 1] = lum;
+          cc[i * 3 + 2] = Math.min(1.12, lum * 1.03);
+        }
+        cap.setAttribute('color', new THREE.BufferAttribute(cc, 3));
+        cap.rotateZ(capTiltZ);
+        cap.rotateX(capTiltX);
+        cap.translate(topC.x, capY, topC.z);
+        cap.computeVertexNormals();
+        capList.push(cap);
+
+        // 4) Concave recessed radial underside gills (lamellae) hugging the wavy margin
+        const gill = new THREE.ConeGeometry(1, 1, segU, 3, true);
+        const gp = gill.attributes.position;
+        const centerY = isBell ? capH * 0.11 : capH * 0.13;
+        for (let i = 0; i < gp.count; i++) {
+          const x = gp.getX(i);
+          const y = gp.getY(i);
+          const z = gp.getZ(i);
+          const uOut = clamp(0.5 - y, 0, 1);
+          const ang = Math.atan2(z, x);
+          const rim = rimProfile(ang);
+          const gr = uOut * rim.r * 0.965;
+          const arch = Math.sin(uOut * Math.PI) * capH * 0.12;
+          const gy = centerY + (rim.y - centerY) * uOut + arch;
+          gp.setXYZ(i, Math.cos(ang) * gr, gy, Math.sin(ang) * gr);
+        }
+        gill.rotateZ(capTiltZ);
+        gill.rotateX(capTiltX);
+        gill.translate(topC.x, capY, topC.z);
+        gill.computeVertexNormals();
+        gillList.push(gill);
+      };
+
+      // Variant A (~56%): Giant Spotted Umbrella Toadstool + 2 Satellite Baby Mushrooms
+      const stemPartsA = [], capPartsA = [], gillPartsA = [];
+      addMushroomPart(stemPartsA, capPartsA, gillPartsA, {
+        bx: 0, bz: 0, h: 5.5, baseR: 0.62, neckR: 0.34,
+        leanX: 0.32, leanZ: 0.18, bowX: -0.28, bowZ: 0.16,
+        capR: 2.95, capH: 1.52, style: 'umbrella', hasRing: true, phase: 0.4
+      });
+      addMushroomPart(stemPartsA, capPartsA, gillPartsA, {
+        bx: 0.96, bz: 0.56, h: 2.45, baseR: 0.34, neckR: 0.19,
+        leanX: 0.72, leanZ: 0.42, bowX: 0.12, bowZ: 0.08,
+        capR: 1.22, capH: 0.88, style: 'umbrella', hasRing: false, phase: 2.1
+      });
+      addMushroomPart(stemPartsA, capPartsA, gillPartsA, {
+        bx: -0.84, bz: -0.62, h: 1.72, baseR: 0.26, neckR: 0.15,
+        leanX: -0.58, leanZ: -0.44, bowX: -0.06, bowZ: -0.08,
+        capR: 0.82, capH: 0.74, style: 'bell', hasRing: false, phase: 4.0
+      });
+
+      // Variant B (~44%): Tall Graceful Bioluminescent Fairy-Bell (Mycena) Trio
+      const stemPartsB = [], capPartsB = [], gillPartsB = [];
+      addMushroomPart(stemPartsB, capPartsB, gillPartsB, {
+        bx: -0.18, bz: -0.1, h: 6.3, baseR: 0.46, neckR: 0.24,
+        leanX: -0.55, leanZ: -0.25, bowX: 0.36, bowZ: 0.22,
+        capR: 1.92, capH: 2.02, style: 'bell', hasRing: true, phase: 1.2
+      });
+      addMushroomPart(stemPartsB, capPartsB, gillPartsB, {
+        bx: 0.62, bz: 0.24, h: 4.55, baseR: 0.36, neckR: 0.19,
+        leanX: 1.18, leanZ: 0.44, bowX: 0.18, bowZ: -0.1,
+        capR: 1.46, capH: 1.52, style: 'bell', hasRing: false, phase: 3.1
+      });
+      addMushroomPart(stemPartsB, capPartsB, gillPartsB, {
+        bx: -0.52, bz: 0.56, h: 3.05, baseR: 0.28, neckR: 0.15,
+        leanX: -0.78, leanZ: 0.82, bowX: -0.1, bowZ: 0.12,
+        capR: 1.02, capH: 1.12, style: 'bell', hasRing: false, phase: 5.0
+      });
+
+      const varA = placements.filter((p) => p.variant < 0.56);
+      const varB = placements.filter((p) => p.variant >= 0.56);
+      const stemGeoA = mergeLocalGeometries(stemPartsA);
+      const capGeoA = mergeLocalGeometries(capPartsA);
+      const gillGeoA = mergeLocalGeometries(gillPartsA);
+      const stemGeoB = mergeLocalGeometries(stemPartsB);
+      const capGeoB = mergeLocalGeometries(capPartsB);
+      const gillGeoB = mergeLocalGeometries(gillPartsB);
+
+      const sInstA = new THREE.InstancedMesh(stemGeoA, stemMat, Math.max(1, varA.length));
+      const cInstA = new THREE.InstancedMesh(capGeoA, capMat, Math.max(1, varA.length));
+      const gInstA = new THREE.InstancedMesh(gillGeoA, gillMat, Math.max(1, varA.length));
+      const sInstB = new THREE.InstancedMesh(stemGeoB, stemMat, Math.max(1, varB.length));
+      const cInstB = new THREE.InstancedMesh(capGeoB, capMat, Math.max(1, varB.length));
+      const gInstB = new THREE.InstancedMesh(gillGeoB, gillMat, Math.max(1, varB.length));
+      sInstA.castShadow = true; cInstA.castShadow = true;
+      sInstB.castShadow = true; cInstB.castShadow = true;
+
+      const paleStemBase = new THREE.Color(0xf2e9ff);
+      const paleGillBase = new THREE.Color(0xfff4ea);
+      const tmpStemCol = new THREE.Color();
+      const tmpGillCol = new THREE.Color();
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(p.tilt * 0.45, p.rotY, p.tilt * 0.35);
+        dummy.scale.set(p.scale * 1.1, p.scale * (1.02 + (p.variant % 0.24)), p.scale * 1.1);
+        dummy.updateMatrix();
+        const col = cols[p.colorIdx % cols.length];
+        tmpStemCol.copy(paleStemBase).lerp(col, 0.16);
+        tmpGillCol.copy(paleGillBase).lerp(col, 0.36);
+        if (p.variant < 0.56) {
+          sInstA.setMatrixAt(ai, dummy.matrix); sInstA.setColorAt(ai, tmpStemCol);
+          cInstA.setMatrixAt(ai, dummy.matrix); cInstA.setColorAt(ai, col);
+          gInstA.setMatrixAt(ai, dummy.matrix); gInstA.setColorAt(ai, tmpGillCol);
+          ai++;
+        } else {
+          sInstB.setMatrixAt(bi, dummy.matrix); sInstB.setColorAt(bi, tmpStemCol);
+          cInstB.setMatrixAt(bi, dummy.matrix); cInstB.setColorAt(bi, col);
+          gInstB.setMatrixAt(bi, dummy.matrix); gInstB.setColorAt(bi, tmpGillCol);
+          bi++;
+        }
+      });
+      [sInstA, cInstA, gInstA, sInstB, cInstB, gInstB].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(sInstA, cInstA, gInstA);
+      if (varB.length) this.root.add(sInstB, cInstB, gInstB);
 
     } else if (cfg.floraType === 'deadTrees') {
-      // Bleak Ashen Bastion: Realistic Twisted Gnarled Deadwood Trees with Multi-Forked Branches
+      // Realm III · Ashen Bastion: Realistic Windswept Gnarled Deadwood Snags with Grasping Roots & Forked Twigs
       const barkTex = createBarkTexture();
-      const parts = [];
-      const trunk = new THREE.CylinderGeometry(0.16, 0.58, 6.4, 7, 6);
-      trunk.translate(0, 3.1, 0);
-      const tp = trunk.attributes.position;
-      for (let i = 0; i < tp.count; i++) {
-        const y = tp.getY(i);
-        const flare = y < 1.1 ? 1.0 + (1.1 - y) * 0.6 : 1.0;
-        tp.setX(i, tp.getX(i) * flare + Math.sin(y * 0.9) * 0.34);
-        tp.setZ(i, tp.getZ(i) * flare + Math.cos(y * 0.75) * 0.24);
-      }
-      trunk.computeVertexNormals();
-      parts.push(trunk);
+      const UP = new THREE.Vector3(0, 1, 0);
+      const qTmp = new THREE.Quaternion();
+      const vDir = new THREE.Vector3();
+      const vMid = new THREE.Vector3();
 
-      const branchSpecs = [
-        { rTop: 0.05, rBot: 0.22, len: 3.4, rz: 0.72, ry: 0.4,  y: 3.6 },
-        { rTop: 0.04, rBot: 0.19, len: 3.1, rz: 0.85, ry: 2.35, y: 4.2 },
-        { rTop: 0.03, rBot: 0.16, len: 2.8, rz: 0.66, ry: 4.2,  y: 4.8 },
-        { rTop: 0.025,rBot: 0.12, len: 2.2, rz: 0.52, ry: 1.25, y: 5.5 },
-        { rTop: 0.02, rBot: 0.1,  len: 1.9, rz: 0.95, ry: 5.3,  y: 5.2 }
-      ];
-      branchSpecs.forEach((bs) => {
-        const br = new THREE.CylinderGeometry(bs.rTop, bs.rBot, bs.len, 5, 2);
-        br.translate(0, bs.len * 0.5, 0);
-        br.rotateZ(bs.rz);
-        br.rotateY(bs.ry);
-        br.translate(Math.sin(bs.y * 0.9) * 0.3, bs.y, Math.cos(bs.y * 0.75) * 0.2);
-        parts.push(br);
-      });
-      const gnarledGeo = mergeLocalGeometries(parts);
+      const addLimbSeg = (list, p0, p1, r0, r1, segs) => {
+        vDir.subVectors(p1, p0);
+        const len = vDir.length();
+        if (len < 0.05) return;
+        vDir.divideScalar(len);
+        const g = new THREE.CylinderGeometry(r1, r0, len, segs, 2);
+        qTmp.setFromUnitVectors(UP, vDir);
+        g.applyQuaternion(qTmp);
+        vMid.addVectors(p0, p1).multiplyScalar(0.5);
+        g.translate(vMid.x, vMid.y, vMid.z);
+        g.computeVertexNormals();
+        list.push(g);
+      };
 
-      const darkWood = new THREE.MeshStandardMaterial({ color: 0xffffff, map: barkTex, roughness: 0.94 });
-      const treeInst = new THREE.InstancedMesh(gnarledGeo, darkWood, placements.length);
-      treeInst.castShadow = true;
+      const buildGnarledTree = (isStunted) => {
+        const parts = [];
+        const h = isStunted ? 5.2 : 6.8;
+        const leanX = isStunted ? 0.95 : 0.42;
+        const leanZ = isStunted ? 0.35 : -0.25;
+        const trunkPt = (t) => new THREE.Vector3(
+          leanX * t * t + Math.sin(t * 5.2) * (isStunted ? 0.42 : 0.34),
+          -0.35 + t * h,
+          leanZ * t * t + Math.cos(t * 4.4) * (isStunted ? 0.28 : 0.24)
+        );
 
-      placements.forEach((p, i) => {
-        dummy.position.set(p.x, p.y - 0.15, p.z);
-        dummy.rotation.set(p.tilt, p.rotY, p.tilt * 0.9);
-        dummy.scale.setScalar(p.scale * 1.15);
-        dummy.updateMatrix();
-        treeInst.setMatrixAt(i, dummy.matrix);
-        treeInst.setColorAt(i, cols[p.colorIdx % cols.length]);
-      });
-      treeInst.instanceMatrix.needsUpdate = true;
-      if (treeInst.instanceColor) treeInst.instanceColor.needsUpdate = true;
-      this.root.add(treeInst);
+        // Twisted root-flared main trunk
+        const trunk = new THREE.CylinderGeometry(isStunted ? 0.14 : 0.16, isStunted ? 0.56 : 0.62, h, 8, 7);
+        const tp = trunk.attributes.position;
+        for (let i = 0; i < tp.count; i++) {
+          const x = tp.getX(i);
+          const y = tp.getY(i);
+          const z = tp.getZ(i);
+          const t = clamp((y + h * 0.5) / h, 0, 1);
+          const ang = Math.atan2(z, x);
+          const c = trunkPt(t);
+          const rootFlare = t < 0.22 ? 1.0 + (0.22 - t) * 2.8 * (1 + 0.24 * Math.sin(ang * 5)) : 1.0;
+          const gnarl = 1.0 + 0.1 * Math.sin(ang * 3 + t * 8.0);
+          tp.setXYZ(i, x * rootFlare * gnarl + c.x, c.y, z * rootFlare * gnarl + c.z);
+        }
+        trunk.computeVertexNormals();
+        parts.push(trunk);
 
-    } else if (cfg.floraType === 'crystals' || cfg.floraType === 'spires' || cfg.floraType === 'celestial') {
-      // Interplanetary Glowing Crystals / Volcanic Obsidian Spires / Celestial Golden Obelisks
-      const isCrys = cfg.floraType === 'crystals';
-      const isCel = cfg.floraType === 'celestial';
-      const spireGeo = isCel
-        ? new THREE.CylinderGeometry(0.35, 0.85, 8.8, 4)
-        : new THREE.ConeGeometry(isCrys ? 1.25 : 1.45, isCrys ? 8.2 : 9.4, isCrys ? 5 : 4);
-      spireGeo.translate(0, 4.1, 0);
+        // 4 exposed gnarled roots clutching the rocky island surface
+        for (let r = 0; r < 4; r++) {
+          const ra = r * 1.57 + (isStunted ? 0.4 : 0.15);
+          const p0 = trunkPt(0.11);
+          const pKnee = new THREE.Vector3(Math.cos(ra) * 0.85, 0.12, Math.sin(ra) * 0.85);
+          const pTip = new THREE.Vector3(Math.cos(ra + 0.18) * 1.55, -0.42, Math.sin(ra + 0.18) * 1.55);
+          addLimbSeg(parts, p0, pKnee, 0.24, 0.14, 5);
+          addLimbSeg(parts, pKnee, pTip, 0.14, 0.05, 5);
+        }
 
-      const mat = new THREE.MeshStandardMaterial({
+        // Primary crooked limbs + secondary forked twigs connected cleanly at every joint
+        const limbs = isStunted
+          ? [
+              { t: 0.48, d1: [1.55, 0.7, 0.55],   d2: [1.3, 0.45, 0.2],   fork: [0.65, 1.05, 0.7],   r: 0.21 },
+              { t: 0.58, d1: [-1.15, 0.95, 1.05], d2: [-0.85, 0.85, 0.8], fork: [-0.95, 0.35, 0.95], r: 0.18 },
+              { t: 0.70, d1: [1.25, 1.15, -1.1],  d2: [1.0, 0.75, -0.7],  fork: [0.4, 1.1, -0.9],    r: 0.16 },
+              { t: 0.84, d1: [-0.85, 1.25, -0.8], d2: [-0.5, 0.9, -0.55], fork: [0.55, 0.95, -0.3],  r: 0.13 },
+              { t: 0.94, d1: [0.95, 1.05, 0.35],  d2: [0.7, 0.65, 0.25],  fork: [-0.25, 0.85, 0.55], r: 0.10 }
+            ]
+          : [
+              { t: 0.52, d1: [1.45, 1.15, 0.65],  d2: [1.25, 0.95, 0.45], fork: [0.75, 1.2, -0.35],  r: 0.22 },
+              { t: 0.60, d1: [-1.4, 1.1, 0.95],   d2: [-1.1, 1.05, 0.65], fork: [-0.7, 1.15, 0.9],   r: 0.20 },
+              { t: 0.70, d1: [0.45, 1.35, -1.55], d2: [0.35, 1.15, -1.0], fork: [-0.55, 0.95, -0.9], r: 0.17 },
+              { t: 0.80, d1: [-1.15, 1.3, -0.9],  d2: [-0.75, 1.0, -0.6], fork: [-0.35, 1.15, 0.45], r: 0.14 },
+              { t: 0.92, d1: [0.85, 1.25, 0.55],  d2: [0.55, 0.9, 0.25],  fork: [-0.45, 1.0, -0.3],  r: 0.11 }
+            ];
+
+        limbs.forEach((lb) => {
+          const p0 = trunkPt(lb.t);
+          const pMid = p0.clone().add(new THREE.Vector3(...lb.d1));
+          const pEnd = pMid.clone().add(new THREE.Vector3(...lb.d2));
+          const pFork = pMid.clone().add(new THREE.Vector3(...lb.fork));
+          addLimbSeg(parts, p0, pMid, lb.r, lb.r * 0.58, 6);
+          addLimbSeg(parts, pMid, pEnd, lb.r * 0.58, 0.025, 5);
+          addLimbSeg(parts, pMid, pFork, lb.r * 0.48, 0.02, 4);
+        });
+
+        return mergeLocalGeometries(parts);
+      };
+
+      const tallGeo = buildGnarledTree(false);
+      const stuntGeo = buildGnarledTree(true);
+      const varA = placements.filter((p) => p.variant < 0.54);
+      const varB = placements.filter((p) => p.variant >= 0.54);
+
+      const darkWood = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        emissive: isCrys ? 0x226688 : isCel ? 0x5c4718 : 0x551806,
-        emissiveIntensity: isCrys ? 0.72 : isCel ? 0.45 : 0.35,
-        roughness: isCrys ? 0.16 : 0.42,
-        metalness: isCrys || isCel ? 0.35 : 0.12,
+        map: barkTex,
+        bumpMap: barkTex,
+        bumpScale: 0.12,
+        roughness: 0.94,
+        metalness: 0.02
+      });
+      const instA = new THREE.InstancedMesh(tallGeo, darkWood, Math.max(1, varA.length));
+      const instB = new THREE.InstancedMesh(stuntGeo, darkWood, Math.max(1, varB.length));
+      instA.castShadow = true;
+      instB.castShadow = true;
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(p.tilt * 0.7, p.rotY, p.tilt * 0.65);
+        dummy.scale.setScalar(p.scale * 1.12);
+        dummy.updateMatrix();
+        const col = cols[p.colorIdx % cols.length];
+        if (p.variant < 0.54) {
+          instA.setMatrixAt(ai, dummy.matrix);
+          instA.setColorAt(ai, col);
+          ai++;
+        } else {
+          instB.setMatrixAt(bi, dummy.matrix);
+          instB.setColorAt(bi, col);
+          bi++;
+        }
+      });
+      [instA, instB].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(instA);
+      if (varB.length) this.root.add(instB);
+
+    } else if (cfg.floraType === 'crystals') {
+      // Realm IV · Saturnine Drift: Realistic Hexagonal Quartz / Geode Crystal Clusters erupting from Asteroid Mineral Matrices
+      const crysTex = createCrystalFacetTexture();
+      const rockTex = createVolcanicRockTexture();
+
+      const rockMat = new THREE.MeshStandardMaterial({
+        color: 0x3b3554,
+        map: rockTex,
+        bumpMap: rockTex,
+        bumpScale: 0.14,
+        roughness: 0.88,
+        metalness: 0.12,
         flatShading: true
       });
-      const inst = new THREE.InstancedMesh(spireGeo, mat, placements.length);
-      inst.castShadow = true;
 
-      placements.forEach((p, i) => {
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(isCel ? 0 : p.tilt * 1.5, p.rotY, isCel ? 0 : p.tilt * 1.5);
-        dummy.scale.set(p.scale, p.scale * (0.85 + p.variant * 0.8), p.scale);
-        dummy.updateMatrix();
-        inst.setMatrixAt(i, dummy.matrix);
-        inst.setColorAt(i, cols[p.colorIdx % cols.length]);
+      const crysMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: crysTex,
+        bumpMap: crysTex,
+        bumpScale: 0.08,
+        emissive: 0x22688c,
+        emissiveIntensity: 0.56,
+        roughness: 0.14,
+        metalness: 0.28,
+        flatShading: true
       });
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-      this.root.add(inst);
+      this.emissivePulses.push({ mat: crysMat, base: 0.56, amp: 0.13, speed: 1.55, phase: 1.1 });
+
+      const addHexCrystal = (list, radius, shaftH, tipH, tiltX, tiltZ, rotY, ox, oy, oz) => {
+        const totalH = shaftH + tipH;
+        const paintCrys = (geo) => {
+          const p = geo.attributes.position;
+          const cArr = new Float32Array(p.count * 3);
+          for (let i = 0; i < p.count; i++) {
+            const t = clamp(p.getY(i) / totalH, 0, 1);
+            // Deep shadowy mineral root -> translucent prism -> incandescent glowing apex
+            cArr[i * 3] = 0.42 + t * 0.8;
+            cArr[i * 3 + 1] = 0.48 + t * 0.76;
+            cArr[i * 3 + 2] = 0.64 + t * 0.64;
+          }
+          geo.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        };
+
+        const shaft = new THREE.CylinderGeometry(radius * 0.88, radius * 1.06, shaftH, 6, 2, false);
+        shaft.translate(0, shaftH * 0.5, 0);
+        paintCrys(shaft);
+
+        const tip = new THREE.ConeGeometry(radius * 0.88, tipH, 6, 1, false);
+        tip.translate(0, shaftH + tipH * 0.5, 0);
+        // Natural slight asymmetry on the rhombohedral crystal apex
+        const tp = tip.attributes.position;
+        for (let i = 0; i < tp.count; i++) {
+          if (tp.getY(i) > shaftH + tipH * 0.85) {
+            tp.setX(i, tp.getX(i) + radius * 0.12);
+            tp.setZ(i, tp.getZ(i) - radius * 0.08);
+          }
+        }
+        paintCrys(tip);
+
+        [shaft, tip].forEach((raw) => {
+          raw.rotateY(rotY);
+          raw.rotateZ(tiltZ);
+          raw.rotateX(tiltX);
+          raw.translate(ox, oy, oz);
+          const flat = raw.index ? raw.toNonIndexed() : raw;
+          if (flat !== raw) raw.dispose();
+          flat.computeVertexNormals();
+          list.push(flat);
+        });
+      };
+
+      const buildMineralBed = (spread) => {
+        const rockParts = [];
+        const specs = [
+          [0, 0.15, 0, spread * 1.15, 0.72, spread * 1.05, 0.3],
+          [spread * 0.58, -0.02, spread * 0.35, spread * 0.72, 0.52, spread * 0.68, 1.4],
+          [-spread * 0.52, 0.02, -spread * 0.38, spread * 0.68, 0.48, spread * 0.75, 2.7]
+        ];
+        specs.forEach(([x, y, z, sx, sy, sz, ry]) => {
+          const r = new THREE.DodecahedronGeometry(1, 0);
+          r.scale(sx, sy, sz);
+          r.rotateY(ry);
+          r.translate(x, y, z);
+          const flat = r.index ? r.toNonIndexed() : r;
+          if (flat !== r) r.dispose();
+          flat.computeVertexNormals();
+          rockParts.push(flat);
+        });
+        return mergeLocalGeometries(rockParts);
+      };
+
+      // Variant A (~54%): Cathedral Quartz Spire Cluster (1 tall hero + 6 flanking hexagonal prisms)
+      const crysA = [];
+      addHexCrystal(crysA, 0.74, 6.2, 2.35, 0.04, -0.05, 0.2,  0.0,  0.05,  0.0);
+      addHexCrystal(crysA, 0.54, 4.3, 1.75, 0.18, -0.26, 0.8,  0.82, 0.0,   0.38);
+      addHexCrystal(crysA, 0.50, 3.8, 1.55,-0.22,  0.24, 1.9, -0.78, 0.0,  -0.36);
+      addHexCrystal(crysA, 0.46, 3.3, 1.45, 0.28,  0.18, 3.1, -0.42, 0.0,   0.78);
+      addHexCrystal(crysA, 0.38, 2.4, 1.15,-0.46, -0.32, 0.5,  0.76, -0.08,-0.68);
+      addHexCrystal(crysA, 0.34, 2.0, 0.95, 0.54, -0.44, 2.4,  1.15, -0.1,  0.85);
+      addHexCrystal(crysA, 0.32, 1.85,0.9, -0.35,  0.56, 4.2, -1.12, -0.1,  0.28);
+
+      // Variant B (~46%): Radiating Crystal Geode Druse (twin spires + 6 splayed prisms)
+      const crysB = [];
+      addHexCrystal(crysB, 0.62, 4.8, 1.9,  0.1,  -0.16, 0.4,  0.42, 0.05,  0.15);
+      addHexCrystal(crysB, 0.56, 4.1, 1.7, -0.14,  0.2,  1.6, -0.48, 0.05, -0.22);
+      addHexCrystal(crysB, 0.44, 3.1, 1.35, 0.38, -0.35, 2.3,  0.98, -0.02, 0.65);
+      addHexCrystal(crysB, 0.42, 2.9, 1.25,-0.36, -0.34, 3.8,  0.88, -0.04,-0.78);
+      addHexCrystal(crysB, 0.40, 2.7, 1.2,  0.42,  0.34, 0.9, -0.82, -0.04, 0.82);
+      addHexCrystal(crysB, 0.38, 2.4, 1.1, -0.44,  0.38, 5.1, -0.96, -0.06,-0.62);
+      addHexCrystal(crysB, 0.30, 1.75,0.85, 0.66,  0.08, 1.2, -0.15, -0.1,  1.25);
+      addHexCrystal(crysB, 0.28, 1.6, 0.8, -0.62, -0.12, 2.9,  0.22, -0.1, -1.2);
+
+      const varA = placements.filter((p) => p.variant < 0.54);
+      const varB = placements.filter((p) => p.variant >= 0.54);
+      const rockGeoA = buildMineralBed(1.65);
+      const rockGeoB = buildMineralBed(1.95);
+      const crysGeoA = mergeLocalGeometries(crysA);
+      const crysGeoB = mergeLocalGeometries(crysB);
+
+      const rInstA = new THREE.InstancedMesh(rockGeoA, rockMat, Math.max(1, varA.length));
+      const cInstA = new THREE.InstancedMesh(crysGeoA, crysMat, Math.max(1, varA.length));
+      const rInstB = new THREE.InstancedMesh(rockGeoB, rockMat, Math.max(1, varB.length));
+      const cInstB = new THREE.InstancedMesh(crysGeoB, crysMat, Math.max(1, varB.length));
+      cInstA.castShadow = true;
+      cInstB.castShadow = true;
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(p.tilt * 0.9, p.rotY, p.tilt * 0.85);
+        dummy.scale.set(p.scale * 1.05, p.scale * (0.9 + (p.variant % 0.45)), p.scale * 1.05);
+        dummy.updateMatrix();
+        const col = cols[p.colorIdx % cols.length];
+        if (p.variant < 0.54) {
+          rInstA.setMatrixAt(ai, dummy.matrix);
+          cInstA.setMatrixAt(ai, dummy.matrix);
+          cInstA.setColorAt(ai, col);
+          ai++;
+        } else {
+          rInstB.setMatrixAt(bi, dummy.matrix);
+          cInstB.setMatrixAt(bi, dummy.matrix);
+          cInstB.setColorAt(bi, col);
+          bi++;
+        }
+      });
+      [rInstA, cInstA, rInstB, cInstB].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(rInstA, cInstA);
+      if (varB.length) this.root.add(rInstB, cInstB);
+
+    } else if (cfg.floraType === 'spires') {
+      // Realm V · Crimson Caldera: Realistic Fractured Columnar Basalt Spires & Pulsing Molten Magma Fissures
+      const volcTex = createVolcanicRockTexture();
+      const basaltMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: volcTex,
+        bumpMap: volcTex,
+        bumpScale: 0.22,
+        roughness: 0.86,
+        metalness: 0.1,
+        flatShading: true
+      });
+      const magmaMat = new THREE.MeshStandardMaterial({
+        color: 0xffaa44,
+        vertexColors: true,
+        emissive: 0xff4b0e,
+        emissiveIntensity: 1.48,
+        roughness: 0.28,
+        metalness: 0.05,
+        flatShading: true
+      });
+      this.emissivePulses.push({ mat: magmaMat, base: 1.45, amp: 0.34, speed: 2.1, phase: 0.2 });
+
+      const addBasaltColumn = (list, radius, height, sides, shearX, shearZ, tiltX, tiltZ, ox, oy, oz) => {
+        const g = new THREE.CylinderGeometry(radius * 0.78, radius * 1.08, height, sides, 5, false);
+        g.translate(0, height * 0.5, 0);
+        const p = g.attributes.position;
+        const cArr = new Float32Array(p.count * 3);
+        for (let i = 0; i < p.count; i++) {
+          let x = p.getX(i);
+          let y = p.getY(i);
+          let z = p.getZ(i);
+          const t = clamp(y / height, 0, 1);
+          const crag = 1.0 + 0.075 * Math.sin(t * 9.5 + ox * 2.1 + oz);
+          x *= crag;
+          z *= crag;
+          // Crisp volcanic cleavage shear plane across upper fractured top
+          if (t > 0.65) {
+            y += (x * shearX + z * shearZ) * smoothstep(0.65, 1.0, t);
+          }
+          p.setXYZ(i, x, y, z);
+
+          // Hot subterranean magma underglow at base -> dark obsidian shaft -> ash-caught crag top
+          const heat = 1.0 - smoothstep(0.0, 2.1, y);
+          const ashRim = smoothstep(0.82, 1.0, t) * 0.14;
+          cArr[i * 3] = 0.28 + heat * 0.55 + ashRim;
+          cArr[i * 3 + 1] = 0.22 + heat * 0.16 + ashRim * 0.8;
+          cArr[i * 3 + 2] = 0.24 + heat * 0.04 + ashRim * 0.75;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        g.rotateZ(tiltZ);
+        g.rotateX(tiltX);
+        g.translate(ox, oy, oz);
+        const flat = g.index ? g.toNonIndexed() : g;
+        if (flat !== g) g.dispose();
+        flat.computeVertexNormals();
+        list.push(flat);
+      };
+
+      const addMagmaVein = (list, rTop, rBot, h, tiltX, tiltZ, ox, oy, oz) => {
+        const g = new THREE.CylinderGeometry(rTop, rBot, h, 6, 2, false);
+        g.translate(0, h * 0.5, 0);
+        const p = g.attributes.position;
+        const cArr = new Float32Array(p.count * 3);
+        for (let i = 0; i < p.count; i++) {
+          const t = clamp(p.getY(i) / Math.max(0.1, h), 0, 1);
+          // Brightest incandescent gold-orange core -> deep glowing lava rim
+          cArr[i * 3] = 1.15 - t * 0.15;
+          cArr[i * 3 + 1] = 0.76 - t * 0.36;
+          cArr[i * 3 + 2] = 0.24 - t * 0.16;
+        }
+        g.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        g.rotateZ(tiltZ);
+        g.rotateX(tiltX);
+        g.translate(ox, oy, oz);
+        const flat = g.index ? g.toNonIndexed() : g;
+        if (flat !== g) g.dispose();
+        flat.computeVertexNormals();
+        list.push(flat);
+      };
+
+      // Variant A (~55%): Jagged Obsidian Spire Crag buttressed by 6 stepped hexagonal basalt pillars + central magma fissure
+      const rockA = [], magmaA = [];
+      addBasaltColumn(rockA, 0.92, 9.2, 6,  0.85,  0.35, 0.04, -0.06,  0.0,  -0.35,  0.0);
+      addBasaltColumn(rockA, 0.76, 6.2, 6, -0.65,  0.45, 0.08, -0.14,  1.05, -0.35,  0.45);
+      addBasaltColumn(rockA, 0.72, 5.4, 5,  0.55, -0.7, -0.1,   0.14, -1.02, -0.35, -0.38);
+      addBasaltColumn(rockA, 0.66, 4.4, 6, -0.45, -0.55, 0.12,  0.1,  -0.45, -0.35,  1.05);
+      addBasaltColumn(rockA, 0.62, 3.8, 5,  0.7,   0.4, -0.12, -0.1,   0.52, -0.35, -1.02);
+      addBasaltColumn(rockA, 0.56, 2.7, 6, -0.5,   0.5,  0.14, -0.18,  1.45, -0.35, -0.52);
+      addBasaltColumn(rockA, 0.54, 2.4, 6,  0.4,  -0.6, -0.14,  0.18, -1.38, -0.35,  0.65);
+      // Glowing molten lava crevices peeking between columns & pooling at base
+      addMagmaVein(magmaA, 0.16, 0.58, 3.4,  0.06, -0.1,  0.52, -0.25,  0.22);
+      addMagmaVein(magmaA, 0.14, 0.52, 2.8, -0.08,  0.1, -0.5,  -0.25, -0.22);
+      addMagmaVein(magmaA, 0.12, 0.45, 2.2,  0.1,   0.06,-0.22, -0.25,  0.54);
+      addMagmaVein(magmaA, 1.38, 1.65, 0.52, 0.0,   0.0,  0.0,  -0.28,  0.0);
+
+      // Variant B (~45%): Stepped Columnar Basalt Organ-Pipe Outcrop & Glowing Magma Vent (Hornito)
+      const rockB = [], magmaB = [];
+      const pipeHeights = [6.4, 5.1, 4.2, 5.8, 3.5, 4.7, 3.0, 2.5];
+      for (let k = 0; k < pipeHeights.length; k++) {
+        const a = (k / pipeHeights.length) * Math.PI * 2 + 0.25;
+        const dist = k < 6 ? 1.05 : 1.72;
+        const h = pipeHeights[k];
+        const r = k < 6 ? 0.64 : 0.52;
+        addBasaltColumn(
+          rockB, r, h, 6,
+          Math.cos(a) * 0.55, Math.sin(a) * 0.55,
+          Math.sin(a) * 0.08, -Math.cos(a) * 0.08,
+          Math.cos(a) * dist, -0.35, Math.sin(a) * dist
+        );
+      }
+      // Incandescent molten throat nestled inside the basalt ring + glowing vent cracks
+      addMagmaVein(magmaB, 0.72, 1.15, 2.8, 0, 0, 0, -0.25, 0);
+      addMagmaVein(magmaB, 0.18, 0.42, 2.1, 0.14, -0.12, 0.72, -0.25, 0.52);
+      addMagmaVein(magmaB, 0.16, 0.38, 1.8, -0.12, 0.14, -0.74, -0.25, -0.45);
+
+      const varA = placements.filter((p) => p.variant < 0.55);
+      const varB = placements.filter((p) => p.variant >= 0.55);
+      const rockGeoA = mergeLocalGeometries(rockA);
+      const magmaGeoA = mergeLocalGeometries(magmaA);
+      const rockGeoB = mergeLocalGeometries(rockB);
+      const magmaGeoB = mergeLocalGeometries(magmaB);
+
+      const rInstA = new THREE.InstancedMesh(rockGeoA, basaltMat, Math.max(1, varA.length));
+      const mInstA = new THREE.InstancedMesh(magmaGeoA, magmaMat, Math.max(1, varA.length));
+      const rInstB = new THREE.InstancedMesh(rockGeoB, basaltMat, Math.max(1, varB.length));
+      const mInstB = new THREE.InstancedMesh(magmaGeoB, magmaMat, Math.max(1, varB.length));
+      rInstA.castShadow = true;
+      rInstB.castShadow = true;
+
+      // Authentic dark obsidian/basalt variations (instead of solid orange cones!)
+      const basaltTints = [
+        new THREE.Color(0x9a888a),
+        new THREE.Color(0x827072),
+        new THREE.Color(0xb09288),
+        new THREE.Color(0x75666c)
+      ];
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(p.tilt * 0.55, p.rotY, p.tilt * 0.55);
+        dummy.scale.set(p.scale * 1.05, p.scale * (0.9 + (p.variant % 0.48)), p.scale * 1.05);
+        dummy.updateMatrix();
+        const bTint = basaltTints[p.colorIdx % basaltTints.length];
+        if (p.variant < 0.55) {
+          rInstA.setMatrixAt(ai, dummy.matrix); rInstA.setColorAt(ai, bTint);
+          mInstA.setMatrixAt(ai, dummy.matrix);
+          ai++;
+        } else {
+          rInstB.setMatrixAt(bi, dummy.matrix); rInstB.setColorAt(bi, bTint);
+          mInstB.setMatrixAt(bi, dummy.matrix);
+          bi++;
+        }
+      });
+      [rInstA, mInstA, rInstB, mInstB].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(rInstA, mInstA);
+      if (varB.length) this.root.add(rInstB, mInstB);
+
+    } else if (cfg.floraType === 'celestial') {
+      // Realm VI · Astral Infinite: Sculpted Fluted Alabaster Sanctuary Columns & Stepped Sacred Celestial Obelisks
+      const marbleTex = createMarbleTexture();
+      const marbleMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: marbleTex,
+        bumpMap: marbleTex,
+        bumpScale: 0.05,
+        roughness: 0.34,
+        metalness: 0.08
+      });
+      const goldMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0x9e7d2c,
+        emissiveIntensity: 0.52,
+        roughness: 0.22,
+        metalness: 0.72
+      });
+      this.emissivePulses.push({ mat: goldMat, base: 0.5, amp: 0.16, speed: 1.25, phase: 0.7 });
+
+      const paintMarbleAO = (geo, yMin, yMax) => {
+        const p = geo.attributes.position;
+        const cArr = new Float32Array(p.count * 3);
+        const span = Math.max(0.01, yMax - yMin);
+        for (let i = 0; i < p.count; i++) {
+          const t = clamp((p.getY(i) - yMin) / span, 0, 1);
+          const shade = 0.78 + t * 0.25;
+          cArr[i * 3] = Math.min(1.06, shade * 1.02);
+          cArr[i * 3 + 1] = Math.min(1.05, shade);
+          cArr[i * 3 + 2] = Math.min(1.04, shade * 0.98);
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+        return geo;
+      };
+
+      const pushSharp = (list, geo, paintAO) => {
+        const flat = geo.index ? geo.toNonIndexed() : geo;
+        if (flat !== geo) geo.dispose();
+        flat.computeVertexNormals();
+        if (paintAO) paintMarbleAO(flat, -0.4, 8.8);
+        list.push(flat);
+      };
+
+      const pushSmooth = (list, geo, paintAO) => {
+        geo.computeVertexNormals();
+        if (paintAO) paintMarbleAO(geo, -0.4, 8.8);
+        list.push(geo);
+      };
+
+      // Variant A (~54%): Classical Fluted Alabaster Temple Column + Floating Golden Halo & Starlight Crystal
+      const marbleA = [], goldA = [];
+
+      // 2-tier stepped octagonal sanctuary plinth (embedded into ground to y = -0.4)
+      const plinth1 = new THREE.CylinderGeometry(1.42, 1.56, 0.85, 8);
+      plinth1.translate(0, 0.02, 0);
+      pushSharp(marbleA, plinth1, true);
+
+      const plinth2 = new THREE.CylinderGeometry(1.08, 1.18, 0.45, 8);
+      plinth2.translate(0, 0.67, 0);
+      pushSharp(marbleA, plinth2, true);
+
+      // Classical attic double-torus base moldings
+      const torusBot = new THREE.TorusGeometry(0.76, 0.16, 8, 20);
+      torusBot.rotateX(Math.PI * 0.5);
+      torusBot.translate(0, 1.0, 0);
+      pushSmooth(marbleA, torusBot, true);
+
+      const torusTop = new THREE.TorusGeometry(0.64, 0.11, 8, 20);
+      torusTop.rotateX(Math.PI * 0.5);
+      torusTop.translate(0, 1.24, 0);
+      pushSmooth(marbleA, torusTop, true);
+
+      // True 12-flute classical column shaft with subtle Greek entasis
+      const shaft = new THREE.CylinderGeometry(0.46, 0.58, 6.1, 24, 8, false);
+      shaft.translate(0, 4.35, 0);
+      const shp = shaft.attributes.position;
+      for (let i = 0; i < shp.count; i++) {
+        const x = shp.getX(i);
+        const y = shp.getY(i);
+        const z = shp.getZ(i);
+        const t = clamp((y - 1.3) / 6.1, 0, 1);
+        const ang = Math.atan2(z, x);
+        const entasis = 1.0 + 0.055 * Math.sin(t * Math.PI);
+        // Smooth concave flutes fading gently into the top & bottom fillets
+        const fluteFade = Math.sin(t * Math.PI);
+        const flute = 1.0 - 0.088 * Math.max(0, Math.cos(ang * 12)) * smoothstep(0.0, 0.15, fluteFade);
+        shp.setXYZ(i, x * entasis * flute, y, z * entasis * flute);
+      }
+      pushSmooth(marbleA, shaft, true);
+
+      // Sculpted flared lotus / echinus capital + square marble abacus
+      const echinus = new THREE.CylinderGeometry(0.92, 0.46, 0.85, 16, 4, false);
+      echinus.translate(0, 7.82, 0);
+      const ep = echinus.attributes.position;
+      for (let i = 0; i < ep.count; i++) {
+        const x = ep.getX(i);
+        const y = ep.getY(i);
+        const z = ep.getZ(i);
+        const t = clamp((y - 7.4) / 0.85, 0, 1);
+        const ang = Math.atan2(z, x);
+        const lotus = 1.0 + 0.06 * Math.sin(ang * 8) * t;
+        const curve = 0.86 + 0.14 * Math.pow(t, 1.6);
+        ep.setXYZ(i, x * lotus * curve, y, z * lotus * curve);
+      }
+      pushSmooth(marbleA, echinus, true);
+
+      const abacus = new THREE.BoxGeometry(1.72, 0.34, 1.72);
+      abacus.translate(0, 8.42, 0);
+      pushSharp(marbleA, abacus, true);
+
+      // Gilded astragal collars + hovering golden halo ring + suspended faceted starlight crystal
+      const ringNeck = new THREE.TorusGeometry(0.5, 0.065, 8, 20);
+      ringNeck.rotateX(Math.PI * 0.5);
+      ringNeck.translate(0, 7.38, 0);
+      pushSmooth(goldA, ringNeck, false);
+
+      const haloRing = new THREE.TorusGeometry(1.18, 0.085, 8, 28);
+      haloRing.translate(0, 9.95, 0);
+      pushSmooth(goldA, haloRing, false);
+
+      const crownCrystal = new THREE.OctahedronGeometry(0.46, 0);
+      crownCrystal.scale(0.85, 1.68, 0.85);
+      crownCrystal.translate(0, 9.95, 0);
+      pushSharp(goldA, crownCrystal, false);
+
+      // Variant B (~46%): Sacred Stepped Celestial Obelisk + Golden Pyramidion & Meridian Rings
+      const marbleB = [], goldB = [];
+
+      const dais1 = new THREE.CylinderGeometry(1.55, 1.72, 0.85, 8);
+      dais1.translate(0, 0.02, 0);
+      pushSharp(marbleB, dais1, true);
+
+      const dais2 = new THREE.CylinderGeometry(1.16, 1.28, 0.45, 8);
+      dais2.translate(0, 0.67, 0);
+      pushSharp(marbleB, dais2, true);
+
+      const pedestal = new THREE.CylinderGeometry(0.82, 0.94, 1.25, 8);
+      pedestal.translate(0, 1.52, 0);
+      pushSharp(marbleB, pedestal, true);
+
+      const cornice = new THREE.CylinderGeometry(0.96, 0.82, 0.28, 8);
+      cornice.translate(0, 2.28, 0);
+      pushSharp(marbleB, cornice, true);
+
+      const obeliskShaft = new THREE.CylinderGeometry(0.4, 0.72, 5.85, 8);
+      obeliskShaft.translate(0, 5.34, 0);
+      pushSharp(marbleB, obeliskShaft, true);
+
+      // Gilded pyramidion capstone + twin intersecting celestial meridian rings + golden pedestal band
+      const pyramidion = new THREE.ConeGeometry(0.42, 1.52, 8);
+      pyramidion.translate(0, 9.02, 0);
+      pushSharp(goldB, pyramidion, false);
+
+      const pedBand = new THREE.TorusGeometry(0.88, 0.06, 8, 20);
+      pedBand.rotateX(Math.PI * 0.5);
+      pedBand.translate(0, 2.26, 0);
+      pushSmooth(goldB, pedBand, false);
+
+      const merid1 = new THREE.TorusGeometry(0.98, 0.055, 6, 26);
+      merid1.rotateX(0.68);
+      merid1.rotateY(0.35);
+      merid1.translate(0, 7.65, 0);
+      pushSmooth(goldB, merid1, false);
+
+      const merid2 = new THREE.TorusGeometry(0.98, 0.055, 6, 26);
+      merid2.rotateX(-0.68);
+      merid2.rotateY(-0.35);
+      merid2.translate(0, 7.65, 0);
+      pushSmooth(goldB, merid2, false);
+
+      const varA = placements.filter((p) => p.variant < 0.54);
+      const varB = placements.filter((p) => p.variant >= 0.54);
+      const mGeoA = mergeLocalGeometries(marbleA);
+      const gGeoA = mergeLocalGeometries(goldA);
+      const mGeoB = mergeLocalGeometries(marbleB);
+      const gGeoB = mergeLocalGeometries(goldB);
+
+      const mInstA = new THREE.InstancedMesh(mGeoA, marbleMat, Math.max(1, varA.length));
+      const gInstA = new THREE.InstancedMesh(gGeoA, goldMat, Math.max(1, varA.length));
+      const mInstB = new THREE.InstancedMesh(mGeoB, marbleMat, Math.max(1, varB.length));
+      const gInstB = new THREE.InstancedMesh(gGeoB, goldMat, Math.max(1, varB.length));
+      mInstA.castShadow = true;
+      mInstB.castShadow = true;
+
+      const alabasterBase = new THREE.Color(0xfaf6ee);
+      const goldBase = new THREE.Color(0xffe084);
+      const tmpMarble = new THREE.Color();
+      const tmpGold = new THREE.Color();
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.12, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        dummy.scale.set(p.scale * 0.96, p.scale * (0.88 + (p.variant % 0.42)), p.scale * 0.96);
+        dummy.updateMatrix();
+        const col = cols[p.colorIdx % cols.length];
+        tmpMarble.copy(alabasterBase).lerp(col, 0.18);
+        tmpGold.copy(goldBase).lerp(col, 0.36);
+        if (p.variant < 0.54) {
+          mInstA.setMatrixAt(ai, dummy.matrix); mInstA.setColorAt(ai, tmpMarble);
+          gInstA.setMatrixAt(ai, dummy.matrix); gInstA.setColorAt(ai, tmpGold);
+          ai++;
+        } else {
+          mInstB.setMatrixAt(bi, dummy.matrix); mInstB.setColorAt(bi, tmpMarble);
+          gInstB.setMatrixAt(bi, dummy.matrix); gInstB.setColorAt(bi, tmpGold);
+          bi++;
+        }
+      });
+      [mInstA, gInstA, mInstB, gInstB].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(mInstA, gInstA);
+      if (varB.length) this.root.add(mInstB, gInstB);
     }
   }
 
@@ -2034,6 +3208,11 @@ class LevelWorld {
       const rp = this.rotatingProps[i];
       if (rp.speedY) rp.obj.rotation.y += rp.speedY * dt;
       if (rp.speedZ) rp.obj.rotation.z += rp.speedZ * dt;
+    }
+
+    for (let i = 0; i < this.emissivePulses.length; i++) {
+      const ep = this.emissivePulses[i];
+      ep.mat.emissiveIntensity = ep.base + Math.sin(elapsed * ep.speed + ep.phase) * ep.amp;
     }
 
     // Bleak Storm Level: Living Crosswind Gusts & Periodic Distant Lightning!
