@@ -108,7 +108,7 @@
         glowIntensity: 2.55,
         glowColor: new THREE.Color(0xfff8de),
         trailColor: new THREE.Color(0xfff5cf),
-        subtitle: 'Sonic Boom Trail & Sovereign Wingspan'
+        subtitle: 'Sovereign Wingspan & Peak Radiance'
       }
     ];
   }

@@ -86,11 +86,11 @@
           <div class="setting-row">
             <div class="setting-label">
               <strong>Invert Up / Down</strong>
-              <span id="briefing-invert-hint">Standard</span>
+              <span id="briefing-invert-hint">Inverted (W / ↑ dives)</span>
             </div>
-            <button id="briefing-invert-btn" class="toggle-pill" type="button" aria-pressed="false">
+            <button id="briefing-invert-btn" class="toggle-pill on" type="button" aria-pressed="true">
               <span class="toggle-knob"></span>
-              <span class="toggle-state">Off</span>
+              <span class="toggle-state">On</span>
             </button>
           </div>
 
@@ -115,13 +115,15 @@
         </div>
 
         <div class="info-card">
-          <h3>Rules</h3>
+          <h3>Object &amp; Rules</h3>
+          <p class="game-object-statement">
+            <strong>Object:</strong> Fly through luminous spheres to grow in size and power, clear each realm’s sphere target, and answer the Buddha’s riddles to evolve across all six realms.
+          </p>
           <ul class="rules-list">
-            <li><strong>Pop spheres</strong> to grow and earn <strong>✦ Wisdom</strong>.</li>
-            <li><span class="tier-tag">Fledgling</span> — Tiny spheres.</li>
-            <li><span class="tier-tag">Soarer</span> — Medium spheres &amp; Wind Gusts.</li>
-            <li><span class="tier-tag">Gale Wing · Titan</span> — Shatter Crystals &amp; Sonic Trail.</li>
-            <li>Each realm brings unique skies, physics, a <strong>riddle</strong> &amp; <strong>evolution</strong>.</li>
+            <li><strong>Grow to Unlock:</strong> Start as a <span class="tier-tag">Fledgling</span> (small spheres) → <span class="tier-tag">Soarer</span> (medium spheres &amp; wind gusts) → <span class="tier-tag">Gale Wing · Titan</span> (shatter armoured crystals into bonus swarms).</li>
+            <li><strong>Clear Each Realm:</strong> Reach the sphere count shown at the top of the screen (plus crystal targets in later realms) to meet the Buddha.</li>
+            <li><strong>Quest for Wisdom:</strong> Answer the Buddha’s riddles and fly through ancient arches to earn <strong>✦ Wisdom</strong> and unlock new bird forms.</li>
+            <li><strong>Flow &amp; Speed:</strong> Chain pops quickly for score multipliers; soar through wind rings and rising updrafts to surge ahead.</li>
           </ul>
         </div>
       </div>
@@ -212,11 +214,11 @@
         <div class="setting-row pause-setting">
           <div class="setting-label">
             <strong>Invert Up / Down</strong>
-            <span id="pause-invert-hint">Standard</span>
+            <span id="pause-invert-hint">Inverted (W / ↑ dives)</span>
           </div>
-          <button id="pause-invert-btn" class="toggle-pill" type="button" aria-pressed="false">
+          <button id="pause-invert-btn" class="toggle-pill on" type="button" aria-pressed="true">
             <span class="toggle-knob"></span>
-            <span class="toggle-state">Off</span>
+            <span class="toggle-state">On</span>
           </button>
         </div>
 
@@ -296,12 +298,18 @@
     </div>
   </section>
 
-  <!-- 6. END-OF-LEVEL CONUNDRUM OVERLAY (MINIMAL, ZERO SCROLL) -->
+  <!-- 6. END-OF-LEVEL CONUNDRUM OVERLAY (BUDDHA ORACLE, ZERO SCROLL) -->
   <section id="level-complete-screen" class="overlay hidden">
     <div class="modal-shell conundrum-shell">
-      <header class="modal-header">
-        <div id="complete-realm-done" class="modal-eyebrow">Realm I</div>
-        <h2 id="complete-heading" class="modal-title">Riddle of the Breeze</h2>
+      <header class="buddha-header">
+        <div id="buddha-portrait-ring" class="buddha-portrait-ring">
+          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="92" height="92" />
+        </div>
+        <div class="buddha-intro">
+          <div id="complete-realm-done" class="modal-eyebrow">Realm I · The Buddha</div>
+          <h2 id="complete-heading" class="modal-title">Riddle of the Breeze</h2>
+          <div class="buddha-speaker">The Buddha poses a riddle</div>
+        </div>
       </header>
 
       <p id="conundrum-question" class="conundrum-question"></p>

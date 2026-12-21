@@ -29,7 +29,8 @@
 
     function loadSave() {
       const defaults = {
-        invertY: false,
+        invertY: true,
+        invertUserSet: false,
         mouseSteer: true,
         speed: 1.0,
         enlightenment: 0,
@@ -43,9 +44,12 @@
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
+          const hasExplicitInvert = parsed.invertUserSet === true;
           return {
             ...defaults,
             ...parsed,
+            invertY: hasExplicitInvert ? Boolean(parsed.invertY) : true,
+            invertUserSet: hasExplicitInvert,
             speed: clamp(Number(parsed.speed) || 1.0, 0.5, 2.0),
             insights: Array.isArray(parsed.insights) ? parsed.insights : [],
             riddleCounts: Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6 ? parsed.riddleCounts : [0, 0, 0, 0, 0, 0],
@@ -53,9 +57,7 @@
           };
         }
         // Migrate earlier simple settings keys if present
-        const oldInv = localStorage.getItem('gale_sphere_invert_y');
         const oldSpd = parseFloat(localStorage.getItem('gale_sphere_speed'));
-        if (oldInv === '1') defaults.invertY = true;
         if (!Number.isNaN(oldSpd)) defaults.speed = clamp(oldSpd, 0.5, 2.0);
       } catch {
         // Safe fallback when storage is unavailable
@@ -275,6 +277,7 @@
       codexCloseBtn: document.getElementById('codex-close-btn'),
 
       levelCompleteScreen: document.getElementById('level-complete-screen'),
+      buddhaPortraitRing: document.getElementById('buddha-portrait-ring'),
       completeHeading: document.getElementById('complete-heading'),
       completeRealmDone: document.getElementById('complete-realm-done'),
       conundrumQuestion: document.getElementById('conundrum-question'),
@@ -353,7 +356,7 @@
         btn.type = 'button';
         btn.className = 'realm-chip' + (idx === state.levelIndex ? ' active' : '');
         btn.style.setProperty('--chip-accent', lvl.accentHex);
-        btn.innerHTML = `<span class="chip-num">${lvl.numeral}</span><span class="chip-meta"><strong>${lvl.name}</strong><em>${lvl.themeTag}</em></span>`;
+        btn.innerHTML = `<span class="chip-num">${lvl.numeral}</span><span class="chip-name">${lvl.name}</span>`;
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           onSelect(idx);
@@ -652,6 +655,7 @@
       dom.completeRealmDone.textContent = `Realm ${cur.numeral} · ${cur.name}`;
       dom.completeHeading.textContent = con.title;
       dom.conundrumQuestion.textContent = `“${con.question}”`;
+      if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.remove('answered');
 
       dom.conundrumOutcome.classList.add('hidden');
       dom.conundrumChoices.innerHTML = '';
@@ -700,6 +704,7 @@
             dom.completeNextBtn.textContent = 'Realm I →';
           }
 
+          if (dom.buddhaPortraitRing) dom.buddhaPortraitRing.classList.add('answered');
           dom.conundrumOutcome.classList.remove('hidden');
         });
 
@@ -777,8 +782,8 @@
     dom.briefingSpeedSlider.addEventListener('input', (e) => { e.stopPropagation(); setSpeedMultiplier(parseFloat(e.target.value), false); });
     dom.pauseSpeedSlider.addEventListener('input', (e) => { e.stopPropagation(); setSpeedMultiplier(parseFloat(e.target.value), false); });
 
-    dom.briefingInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; persistSave(); syncInvertToggleUI(); });
-    dom.pauseInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; persistSave(); syncInvertToggleUI(); });
+    dom.briefingInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; saveData.invertUserSet = true; persistSave(); syncInvertToggleUI(); });
+    dom.pauseInvertBtn.addEventListener('click', (e) => { e.stopPropagation(); state.invertKeyboardY = !state.invertKeyboardY; saveData.invertUserSet = true; persistSave(); syncInvertToggleUI(); });
 
     dom.briefingMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
     dom.pauseMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
@@ -863,9 +868,7 @@
       state.speed = Math.min(state.speed + 14 * state.speedMultiplier, getCurrentTier().maxSpeed * 1.18 * state.speedMultiplier);
       state.boostFov = Math.max(state.boostFov, 6.0);
       sound.playBarrelRoll();
-
-      const fwd = getForwardVector(state.yaw, state.pitch);
-      effects.spawnShockRing(state.pos, state.scale * 1.6, state.scale * 10, 0.48, getCurrentTier().trailColor, 0.72, fwd);
+      effects.emitDroplets(state.pos, 18, getCurrentTier().trailColor, 8, 26, 0.85 * Math.sqrt(state.scale));
 
       // Barrel roll sweeps nearby Tiny spheres cleanly into your wings!
       const sweepR = 12.5 * state.scale;
@@ -1166,9 +1169,7 @@
     function triggerWindGust(origin, radius, strength = 1.0) {
       if (radius <= 0) return;
       const gustColor = state.tierIndex >= 2 ? new THREE.Color(0xb8faf4) : new THREE.Color(0xffe9b5);
-      effects.spawnShockRing(origin, state.scale * 2.2, radius * 1.18, 0.56, gustColor, 0.72, _worldUp);
-      effects.spawnShockRing(origin, state.scale * 1.8, radius * 0.92, 0.44, new THREE.Color(0xfff6dc), 0.55);
-      effects.emitDroplets(origin, 16, gustColor, 16, 38, 0.9 * Math.sqrt(state.scale));
+      effects.emitDroplets(origin, 18, gustColor, 14, 34, 0.9 * Math.sqrt(state.scale));
 
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
@@ -1287,18 +1288,8 @@
       if (!silentGust && state.tierIndex >= 1) {
         triggerWindGust(state.pos, tier.gustRadius, 1.0);
       }
-      if (!silentGust && state.tierIndex >= 2) {
-        const fwd = getForwardVector(state.yaw, state.pitch);
-        effects.spawnShockRing(
-          state.pos.clone().addScaledVector(fwd, -state.scale * 1.5),
-          state.scale * 1.6,
-          state.scale * 10.5,
-          0.52,
-          new THREE.Color(0xfff4d4),
-          0.78,
-          fwd
-        );
-        if (state.tierIndex >= 3) sound.playSonicPulse();
+      if (!silentGust && state.tierIndex >= 3) {
+        sound.playSonicPulse();
       }
     }
 
@@ -1714,28 +1705,6 @@
           roll: state.roll,
           barrelSpin
         });
-
-        // Large / Sky Titan Sonic Boom Trail
-        if (state.tierIndex >= 2) {
-          const sonicThreshold = (state.tierIndex >= 3 ? tier.cruiseSpeed * 1.04 : tier.cruiseSpeed * 1.18) * spdMult;
-          if (state.speed >= sonicThreshold) {
-            state.sonicTimer -= dt;
-            if (state.sonicTimer <= 0) {
-              state.sonicTimer = state.tierIndex >= 3 ? 0.16 : 0.26;
-              const ringPos = state.pos.clone().addScaledVector(fwd, -state.scale * 1.8);
-              const ringColor = state.tierIndex >= 3 ? new THREE.Color(0xfff5d4) : new THREE.Color(0xbef8f5);
-              effects.spawnShockRing(
-                ringPos,
-                state.scale * 1.35,
-                state.scale * (state.tierIndex >= 3 ? 7.8 : 5.4),
-                0.55,
-                ringColor,
-                state.tierIndex >= 3 ? 0.62 : 0.42,
-                fwd
-              );
-            }
-          }
-        }
 
         // Dynamic Third-Person Camera (or brief cinematic Front-Arc Evolution Showcase!)
         const scaleCamFactor = Math.pow(state.scale, 0.88);

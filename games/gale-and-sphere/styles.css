@@ -408,12 +408,35 @@ kbd {
   font-size: 0.79rem;
 }
 
+.game-object-statement {
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #fff6e2;
+  background: rgba(255, 240, 206, 0.08);
+  border: 1px solid rgba(255, 224, 152, 0.24);
+  border-radius: 10px;
+  padding: 9px 12px;
+  margin-bottom: 11px;
+}
+
+.game-object-statement strong {
+  font-family: 'Cinzel', Georgia, serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.74rem;
+  color: var(--accent);
+}
+
+.rules-list {
+  gap: 8px;
+}
+
 .rules-list li {
-  font-size: 0.8rem;
-  line-height: 1.48;
+  font-size: 0.78rem;
+  line-height: 1.44;
   color: var(--text-soft);
-  padding-left: 12px;
-  border-left: 2px solid rgba(255, 224, 148, 0.38);
+  padding-left: 11px;
+  border-left: 2px solid rgba(255, 224, 148, 0.36);
 }
 
 .rules-list li strong {
@@ -494,6 +517,16 @@ kbd {
   width: 24px;
   text-align: center;
   flex-shrink: 0;
+}
+
+.chip-name {
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: #fffbf2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .chip-meta {
@@ -1307,7 +1340,76 @@ kbd {
 
 .conundrum-shell {
   width: min(580px, 92vw);
-  gap: 16px;
+  gap: 15px;
+}
+
+.buddha-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  padding-bottom: 4px;
+}
+
+.buddha-portrait-ring {
+  flex-shrink: 0;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(145deg, rgba(255, 224, 152, 0.72), rgba(168, 122, 54, 0.35));
+  box-shadow:
+    0 8px 26px rgba(4, 6, 14, 0.62),
+    0 0 24px rgba(255, 214, 130, 0.24);
+  transition: box-shadow 0.45s ease, transform 0.45s ease;
+}
+
+.buddha-portrait-ring.answered {
+  box-shadow:
+    0 8px 30px rgba(4, 6, 14, 0.65),
+    0 0 34px var(--accent-glow);
+  transform: scale(1.03);
+}
+
+.buddha-portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center 22%;
+  background: #101320;
+}
+
+.buddha-intro {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.buddha-intro .modal-title {
+  font-size: clamp(1.22rem, 2.3vw, 1.56rem);
+  margin: 0;
+}
+
+.buddha-speaker {
+  font-size: 0.76rem;
+  font-style: italic;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 500px) {
+  .buddha-header {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+  }
+  .buddha-portrait-ring {
+    width: 78px;
+    height: 78px;
+  }
 }
 
 .evo-preview-pill {
