@@ -99,8 +99,8 @@
               <span class="control-desc">Dive · Barrel Roll</span>
             </li>
             <li>
-              <span class="control-keys"><kbd>[</kbd> / <kbd>]</kbd> · <kbd>P</kbd> · <kbd>M</kbd></span>
-              <span class="control-desc">Speed · Pause · Mute</span>
+              <span class="control-keys"><kbd>[</kbd> / <kbd>]</kbd> · <kbd>P</kbd> · <kbd>M</kbd> · <kbd>F</kbd></span>
+              <span class="control-desc">Speed · Pause · Mute · Fullscreen</span>
             </li>
           </ul>
 
@@ -170,13 +170,23 @@
 
   <!-- 3. MINIMALIST IN-GAME HUD -->
   <div id="hud">
-    <button id="pause-btn" type="button" aria-label="Pause Game">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <rect x="3" y="2" width="3.5" height="12" rx="1" />
-        <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
-      </svg>
-      <span>Pause</span>
-    </button>
+    <div class="hud-top-right">
+      <button id="fullscreen-btn" type="button" aria-label="Toggle Fullscreen" title="Toggle Fullscreen (F)">
+        <svg class="fs-enter-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <svg class="fs-exit-icon" viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M6 2v4H2M10 2v4h4M6 14v-4H2M10 14v-4h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+      <button id="pause-btn" type="button" aria-label="Pause Game">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <rect x="3" y="2" width="3.5" height="12" rx="1" />
+          <rect x="9.5" y="2" width="3.5" height="12" rx="1" />
+        </svg>
+        <span>Pause</span>
+      </button>
+    </div>
 
     <div class="hud-growth-cluster">
       <div class="target-hud-row">
@@ -294,6 +304,7 @@
         <button id="pause-codex-btn" class="btn-ghost" type="button">Codex</button>
         <button id="pause-rules-btn" class="btn-ghost" type="button">Controls</button>
         <button id="pause-restart-btn" class="btn-ghost" type="button">Restart</button>
+        <button id="pause-fullscreen-btn" class="btn-ghost" type="button">Fullscreen</button>
         <button id="pause-mute-btn" class="btn-ghost" type="button">Mute</button>
         <button id="pause-title-btn" class="btn-ghost" type="button">Title</button>
       </div>

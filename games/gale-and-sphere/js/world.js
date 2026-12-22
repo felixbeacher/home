@@ -1147,6 +1147,12 @@ class LevelWorld {
     this.angels = [];
     this.rainbowUniforms = [];
     this.floatingCandies = [];
+    this.ghosts = [];
+    this.ghostUniforms = null;
+    this.ravens = [];
+    this.wispLights = [];
+    this.lightningBolts = [];
+    this.comets = [];
     this.buddhaLandmark = null;
 
     this.skyMat = null;
@@ -1200,6 +1206,12 @@ class LevelWorld {
     this.angels = [];
     this.rainbowUniforms = [];
     this.floatingCandies = [];
+    this.ghosts = [];
+    this.ghostUniforms = null;
+    this.ravens = [];
+    this.wispLights = [];
+    this.lightningBolts = [];
+    this.comets = [];
     this.buddhaLandmark = null;
     this.skyMat = null;
     this.seaUniforms = null;
@@ -1260,7 +1272,8 @@ class LevelWorld {
     // 4. Procedural Islands / Asteroids + Flora + Waterfalls + Landscape Buddha Statue
     const floraPlacements = [];
     const candyPlacements = [];
-    this._buildAllIslands(levelCfg, rand, floraPlacements, candyPlacements);
+    const spookyPlacements = [];
+    this._buildAllIslands(levelCfg, rand, floraPlacements, candyPlacements, spookyPlacements);
     this._buildFloraInstances(levelCfg, floraPlacements);
     this._buildLandscapeBuddha(levelCfg);
 
@@ -1269,7 +1282,20 @@ class LevelWorld {
       this._buildHotAirBalloons(levelCfg, rand);
     }
 
-    // 4C. Celestial Finale Wonders: Giant Candy, Sweeping Rainbows & Radiant Angels (Astral Infinite)
+    // 4C. Spooky Gothic Scenery, Spectral Ghosts & Forked Storm Lightning (Ashen Bastion)
+    if (levelCfg.hasSpookyScenery) {
+      this._buildSpookyScenery(levelCfg, spookyPlacements, rand);
+    }
+    if (levelCfg.audio && levelCfg.audio.lightning) {
+      this._buildStormLightning(levelCfg);
+    }
+
+    // 4D. Occasional Streaking Cosmic Comets (Saturnine Drift)
+    if (levelCfg.hasComets) {
+      this._buildCosmicComets(levelCfg, rand);
+    }
+
+    // 4E. Celestial Finale Wonders: Giant Candy, Sweeping Rainbows & Radiant Angels (Astral Infinite)
     if (levelCfg.hasGiantCandy) {
       this._buildGiantCandy(levelCfg, candyPlacements, rand);
     }
@@ -1299,7 +1325,7 @@ class LevelWorld {
     }
 
     this.lightningIntensity = 0;
-    this.nextLightningIn = 3.5 + Math.random() * 5;
+    this.nextLightningIn = 1.6 + Math.random() * 1.4;
   }
 
   _buildHorizonSea(cfg) {
@@ -1825,7 +1851,7 @@ class LevelWorld {
     this.rotatingProps.push({ obj: moon, speedY: -0.02 });
   }
 
-  _buildAllIslands(cfg, rand, floraPlacements, candyPlacements = []) {
+  _buildAllIslands(cfg, rand, floraPlacements, candyPlacements = [], spookyPlacements = []) {
     // Distinct island layout gently varied by level seed while keeping central orbit clear & scenic!
     const baseSpecs = [
       { x: 0, y: 10, z: 0, r: 44, d: 46 },
@@ -1949,14 +1975,14 @@ class LevelWorld {
     this.islandSpecs.forEach((spec, idx) => {
       this._buildSingleIsland(
         spec.x, spec.y, spec.z, spec.r, spec.d, idx, cfg, rand,
-        floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements
+        floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements, spookyPlacements
       );
     });
 
     this._buildIslandGroundDetails(cfg, boulderPlacements, detailPlacements, mats, rand);
   }
 
-  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements = []) {
+  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements = [], spookyPlacements = []) {
     const group = new THREE.Group();
     group.position.set(cx, cy, cz);
 
@@ -2615,7 +2641,53 @@ class LevelWorld {
       }
     }
 
-    const propDensity = cfg.hasGiantCandy ? 0.22 : cfg.floraType === 'deadTrees' ? 0.28 : 0.44;
+    const localSpooky = [];
+    if (cfg.hasSpookyScenery) {
+      const spookyTarget = isBuddhaIsland ? 2 : Math.max(2, Math.min(4, Math.floor(radius * 0.1)));
+      for (let s = 0; s < spookyTarget; s++) {
+        for (let attempt = 0; attempt < 16; attempt++) {
+          const sa = (s / spookyTarget) * Math.PI * 2 + rand() * 1.1;
+          const sd = isBuddhaIsland
+            ? radius * (0.62 + rand() * 0.14)
+            : radius * (0.14 + Math.sqrt(rand()) * 0.56);
+          const lx = Math.cos(sa) * sd;
+          const lz = Math.sin(sa) * sd;
+          let tooClose = false;
+          for (let k = 0; k < localSpooky.length; k++) {
+            if (Math.hypot(lx - localSpooky[k].lx, lz - localSpooky[k].lz) < 10.5) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          const surfY = getSurfaceY(lx, lz);
+          localSpooky.push({ lx, lz });
+          // First slot on select large non-Buddha islands gets a towering Ruined Bell-Spire or Crypt!
+          const kind =
+            !isBuddhaIsland && s === 0 && radius >= 32 && idx % 3 === 0
+              ? 'tower'
+              : !isBuddhaIsland && s === 0 && radius >= 26
+                ? 'crypt'
+                : (idx + s) % 3 === 0
+                  ? 'graveyard'
+                  : (idx + s) % 3 === 1
+                    ? 'brazier'
+                    : 'lanterns';
+          spookyPlacements.push({
+            x: cx + lx,
+            y: cy + surfY - 0.25,
+            z: cz + lz,
+            scale: 0.9 + rand() * 0.45,
+            rotY: Math.atan2(-(cx + lx), -(cz + lz)) + (rand() - 0.5) * 1.1,
+            kind,
+            islandIdx: idx
+          });
+          break;
+        }
+      }
+    }
+
+    const propDensity = cfg.hasGiantCandy ? 0.22 : cfg.floraType === 'deadTrees' ? 0.24 : 0.44;
     const propCount = Math.floor(radius * propDensity);
     for (let t = 0; t < propCount; t++) {
       const ta = rand() * Math.PI * 2;
@@ -2625,6 +2697,7 @@ class LevelWorld {
       if (isBuddhaIsland && td < radius * 0.56) continue;
       if (hasIslandPool && Math.hypot(tx - poolX, tz - poolZ) < poolRadius * 1.18) continue;
       if (localCandies.some((lc) => Math.hypot(tx - lc.lx, tz - lc.lz) < 9.5)) continue;
+      if (localSpooky.some((ls) => Math.hypot(tx - ls.lx, tz - ls.lz) < 8.5)) continue;
       const surfY = getSurfaceY(tx, tz);
 
       floraPlacements.push({
@@ -6696,6 +6769,906 @@ class LevelWorld {
     });
   }
 
+  /* ==========================================================================
+     REALM III ASHEN BASTION: SPECTRAL GHOSTS, SPOOKY SCENERY & FORKED LIGHTNING
+     ========================================================================== */
+
+  _buildSpookyScenery(cfg, placements, rand) {
+    const auraTex = createBuddhaAuraTexture();
+
+    // Shared Dark Gothic Stone, Wrought Iron & Eerie Glow Materials
+    const stoneMat = new THREE.MeshStandardMaterial({
+      color: 0x3b424a,
+      roughness: 0.9,
+      metalness: 0.08,
+      flatShading: true
+    });
+    const darkStoneMat = new THREE.MeshStandardMaterial({
+      color: 0x262b31,
+      roughness: 0.92,
+      metalness: 0.1,
+      flatShading: true
+    });
+    const ironMat = new THREE.MeshStandardMaterial({
+      color: 0x16191e,
+      roughness: 0.55,
+      metalness: 0.72
+    });
+    const voidBlackMat = new THREE.MeshBasicMaterial({ color: 0x05070a });
+    const corpseFireMat = new THREE.MeshBasicMaterial({
+      color: 0x6dffdb,
+      transparent: true,
+      opacity: 0.92
+    });
+    const pumpkinMat = new THREE.MeshStandardMaterial({
+      color: 0xd96b1f,
+      emissive: 0x6e2404,
+      emissiveIntensity: 0.35,
+      roughness: 0.62,
+      metalness: 0.04
+    });
+    const pumpkinGlowMat = new THREE.MeshBasicMaterial({ color: 0xffd266 });
+    const wispAuraGreen = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0x62ffd4,
+      transparent: true,
+      opacity: 0.68,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const wispAuraAmber = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0xffa63d,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Shared Spooky Scenery Geometries
+    const slabGeo = new THREE.BoxGeometry(1.45, 2.5, 0.42);
+    const slabTopGeo = new THREE.CylinderGeometry(0.72, 0.72, 0.42, 12);
+    slabTopGeo.rotateX(Math.PI * 0.5);
+    const crossVertGeo = new THREE.BoxGeometry(0.42, 3.2, 0.36);
+    const crossArmGeo = new THREE.BoxGeometry(1.75, 0.42, 0.36);
+    const fencePostGeo = new THREE.CylinderGeometry(0.08, 0.1, 2.3, 6);
+    const fenceTipGeo = new THREE.ConeGeometry(0.14, 0.46, 5);
+    const brazierPoleGeo = new THREE.CylinderGeometry(0.18, 0.34, 4.4, 7);
+    const brazierBowlGeo = new THREE.CylinderGeometry(1.05, 0.48, 0.85, 8);
+    const flameConeGeo = new THREE.ConeGeometry(0.62, 1.85, 7);
+    const wispOrbGeo = new THREE.SphereGeometry(0.32, 10, 8);
+    const pumpkinGeo = new THREE.SphereGeometry(1.05, 14, 10);
+    pumpkinGeo.scale(1.12, 0.86, 1.12);
+    const pumpkinStemGeo = new THREE.CylinderGeometry(0.1, 0.18, 0.55, 6);
+    const pumpkinEyeGeo = new THREE.ConeGeometry(0.16, 0.24, 3);
+    const bellGeo = new THREE.CylinderGeometry(0.45, 0.92, 1.35, 10, 1, true);
+
+    const makeTombstone = (isCross) => {
+      const g = new THREE.Group();
+      if (isCross) {
+        const v = new THREE.Mesh(crossVertGeo, stoneMat);
+        v.position.y = 1.5;
+        const a = new THREE.Mesh(crossArmGeo, stoneMat);
+        a.position.y = 2.25;
+        v.castShadow = true;
+        g.add(v, a);
+      } else {
+        const body = new THREE.Mesh(slabGeo, stoneMat);
+        body.position.y = 1.15;
+        const arch = new THREE.Mesh(slabTopGeo, stoneMat);
+        arch.position.y = 2.4;
+        body.castShadow = true;
+        g.add(body, arch);
+      }
+      return g;
+    };
+
+    const makeGraveyard = () => {
+      const g = new THREE.Group();
+      const spots = [
+        [-2.4, 0, -1.6, 0.14, -0.12, false],
+        [0.0,  0, -2.2, -0.1, 0.08,  true],
+        [2.5,  0, -1.3, 0.16, 0.14,  false],
+        [-1.7, 0, 1.5, -0.14, -0.09, true],
+        [1.9,  0, 1.8, 0.11, -0.15,  false]
+      ];
+      spots.forEach(([sx, sy, sz, rx, rz, isCross], k) => {
+        const ts = makeTombstone(isCross);
+        ts.position.set(sx, sy, sz);
+        ts.rotation.set(rx, (k - 2) * 0.28, rz);
+        ts.scale.setScalar(0.85 + (k % 3) * 0.18);
+        g.add(ts);
+      });
+      // Eerie floating graveyard will-o'-the-wisp hovering between the stones
+      const wisp = new THREE.Mesh(wispOrbGeo, corpseFireMat);
+      wisp.position.set(0.2, 2.2, 0.1);
+      const glow = new THREE.Sprite(wispAuraGreen);
+      glow.position.copy(wisp.position);
+      glow.scale.set(5.4, 5.4, 1);
+      g.add(wisp, glow);
+      this.wispLights.push({
+        mesh: wisp,
+        glow,
+        baseY: 2.2,
+        phase: rand() * Math.PI * 2,
+        amp: 0.65,
+        speed: 1.5 + rand() * 0.8,
+        baseScale: 5.4
+      });
+      return g;
+    };
+
+    const makeCrypt = () => {
+      const g = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(5.6, 4.4, 6.4), darkStoneMat);
+      base.position.y = 2.1;
+      base.castShadow = true;
+      g.add(base);
+
+      // Pitched gothic gable roof
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 4.3, 2.6, 4), stoneMat);
+      roof.rotation.y = Math.PI * 0.25;
+      roof.scale.set(1.0, 1.0, 1.15);
+      roof.position.y = 5.55;
+      roof.castShadow = true;
+      g.add(roof);
+
+      // Recessed pitch-black arched crypt doorway
+      const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.9, 0.35), voidBlackMat);
+      door.position.set(0, 1.45, 3.12);
+      g.add(door);
+
+      // Flanking wrought-iron spiked fence posts + leaning gravestones
+      [-3.4, -2.2, 2.2, 3.4].forEach((fx) => {
+        const post = new THREE.Mesh(fencePostGeo, ironMat);
+        post.position.set(fx, 1.15, 3.6);
+        const tip = new THREE.Mesh(fenceTipGeo, ironMat);
+        tip.position.set(fx, 2.45, 3.6);
+        g.add(post, tip);
+      });
+
+      const ts = makeTombstone(true);
+      ts.position.set(-4.2, 0, 1.4);
+      ts.rotation.z = 0.14;
+      g.add(ts);
+
+      // Haunting cyan-green spirit lantern hovering in the crypt entrance
+      const orb = new THREE.Mesh(wispOrbGeo, corpseFireMat);
+      orb.position.set(0, 2.35, 3.65);
+      const glow = new THREE.Sprite(wispAuraGreen);
+      glow.position.copy(orb.position);
+      glow.scale.set(6.8, 6.8, 1);
+      g.add(orb, glow);
+      this.wispLights.push({
+        mesh: orb,
+        glow,
+        baseY: 2.35,
+        phase: rand() * Math.PI * 2,
+        amp: 0.38,
+        speed: 1.8 + rand() * 0.7,
+        baseScale: 6.8
+      });
+      return g;
+    };
+
+    const makeRuinedTower = () => {
+      const g = new THREE.Group();
+      // Crooked tapering gothic bell-spire turret (~20 units tall)
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.3, 12.5, 8), darkStoneMat);
+      shaft.position.y = 6.1;
+      shaft.rotation.z = 0.04;
+      shaft.castShadow = true;
+      g.add(shaft);
+
+      // Belfry ledge + 4 corner stone pillars
+      const ledge = new THREE.Mesh(new THREE.CylinderGeometry(2.75, 2.45, 0.85, 8), stoneMat);
+      ledge.position.set(0.25, 12.6, 0);
+      g.add(ledge);
+
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 4.2, 6), stoneMat);
+        pil.position.set(0.25 + Math.cos(a) * 1.85, 15.0, Math.sin(a) * 1.85);
+        g.add(pil);
+      }
+
+      // Hanging iron bell inside the belfry + eerie belfry spirit glow
+      const bell = new THREE.Mesh(bellGeo, ironMat);
+      bell.position.set(0.25, 15.3, 0);
+      g.add(bell);
+      const bGlow = new THREE.Sprite(wispAuraGreen);
+      bGlow.position.set(0.25, 14.9, 0);
+      bGlow.scale.set(8.5, 8.5, 1);
+      g.add(bGlow);
+      this.wispLights.push({
+        mesh: bell,
+        glow: bGlow,
+        baseY: 15.3,
+        phase: rand() * Math.PI * 2,
+        amp: 0.15,
+        speed: 2.2,
+        baseScale: 8.5,
+        isBell: true
+      });
+
+      // Steep pointed witches'-hat gothic spire roof + leaning iron lightning rod
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(2.9, 7.2, 8), darkStoneMat);
+      spire.position.set(0.25, 20.6, 0);
+      spire.rotation.z = -0.04;
+      spire.castShadow = true;
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 3.8, 6), ironMat);
+      rod.position.set(0.12, 25.4, 0);
+      rod.rotation.z = 0.08;
+      g.add(spire, rod);
+      return g;
+    };
+
+    const makeBrazier = () => {
+      const g = new THREE.Group();
+      const pole = new THREE.Mesh(brazierPoleGeo, ironMat);
+      pole.position.y = 2.2;
+      const bowl = new THREE.Mesh(brazierBowlGeo, ironMat);
+      bowl.position.y = 4.6;
+      const flame = new THREE.Mesh(flameConeGeo, corpseFireMat);
+      flame.position.y = 5.65;
+      const glow = new THREE.Sprite(wispAuraGreen);
+      glow.position.set(0, 5.75, 0);
+      glow.scale.set(7.6, 7.6, 1);
+      g.add(pole, bowl, flame, glow);
+      this.wispLights.push({
+        mesh: flame,
+        glow,
+        baseY: 5.65,
+        phase: rand() * Math.PI * 2,
+        amp: 0.18,
+        speed: 5.5 + rand() * 3.0,
+        baseScale: 7.6,
+        isFlame: true
+      });
+      return g;
+    };
+
+    const makePumpkinLanterns = () => {
+      const g = new THREE.Group();
+      // Crooked wrought-iron graveyard lamppost + 3 eerie glowing jack-o'-lanterns!
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 6.2, 7), ironMat);
+      post.position.y = 3.1;
+      post.rotation.z = 0.08;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.18, 0.18), ironMat);
+      arm.position.set(0.9, 6.0, 0);
+      const lamp = new THREE.Mesh(wispOrbGeo, pumpkinGlowMat);
+      lamp.position.set(1.65, 5.45, 0);
+      const lGlow = new THREE.Sprite(wispAuraAmber);
+      lGlow.position.copy(lamp.position);
+      lGlow.scale.set(6.5, 6.5, 1);
+      g.add(post, arm, lamp, lGlow);
+      this.wispLights.push({
+        mesh: lamp,
+        glow: lGlow,
+        baseY: 5.45,
+        phase: rand() * Math.PI * 2,
+        amp: 0.12,
+        speed: 4.0 + rand() * 2.5,
+        baseScale: 6.5
+      });
+
+      [[-1.6, 0.8, 1.05], [1.4, 1.3, 0.85], [-0.2, -1.4, 0.92]].forEach(([px, pz, ps], k) => {
+        const pg = new THREE.Group();
+        pg.position.set(px, 0.82 * ps, pz);
+        pg.rotation.y = (k - 1) * 0.9;
+        pg.scale.setScalar(ps);
+        const body = new THREE.Mesh(pumpkinGeo, pumpkinMat);
+        const stem = new THREE.Mesh(pumpkinStemGeo, ironMat);
+        stem.position.y = 0.96;
+        stem.rotation.z = 0.22;
+        const eyeL = new THREE.Mesh(pumpkinEyeGeo, pumpkinGlowMat);
+        eyeL.position.set(-0.36, 0.18, 1.04);
+        const eyeR = new THREE.Mesh(pumpkinEyeGeo, pumpkinGlowMat);
+        eyeR.position.set(0.36, 0.18, 1.04);
+        const grin = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.12), pumpkinGlowMat);
+        grin.position.set(0, -0.22, 1.05);
+        pg.add(body, stem, eyeL, eyeR, grin);
+        g.add(pg);
+      });
+      return g;
+    };
+
+    // Place grounded spooky monuments across the basalt islands!
+    placements.forEach((p) => {
+      let obj;
+      if (p.kind === 'tower') obj = makeRuinedTower();
+      else if (p.kind === 'crypt') obj = makeCrypt();
+      else if (p.kind === 'graveyard') obj = makeGraveyard();
+      else if (p.kind === 'brazier') obj = makeBrazier();
+      else obj = makePumpkinLanterns();
+
+      obj.position.set(p.x, p.y, p.z);
+      obj.rotation.y = p.rotY;
+      obj.scale.setScalar(p.kind === 'tower' ? p.scale * 0.95 : p.scale * 1.15);
+      this.root.add(obj);
+    });
+
+    // =========================================================================
+    // 16 FLOATING TRANSLUCENT SPECTRAL GHOSTS (Fresnel Phantom Shader!)
+    // =========================================================================
+    const ghostPts = [
+      new THREE.Vector2(1.48, -3.5),
+      new THREE.Vector2(1.22, -2.0),
+      new THREE.Vector2(0.95, -0.6),
+      new THREE.Vector2(0.78,  0.85),
+      new THREE.Vector2(0.76,  1.65),
+      new THREE.Vector2(0.58,  2.28),
+      new THREE.Vector2(0.28,  2.62),
+      new THREE.Vector2(0.01,  2.72)
+    ];
+    const ghostShroudGeo = new THREE.LatheGeometry(ghostPts, 28);
+    const gsp = ghostShroudGeo.attributes.position;
+    for (let i = 0; i < gsp.count; i++) {
+      const vx = gsp.getX(i), vy = gsp.getY(i), vz = gsp.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      const hemFrac = clamp((0.6 - vy) / 4.1, 0, 1);
+      // Ragged pointed spectral tatters along the ghostly hem & eerie backward drift
+      const tatter = hemFrac * (0.65 * Math.sin(ang * 7.0) + 0.3 * Math.cos(ang * 11.0));
+      const billow = 1.0 + hemFrac * 0.14 * Math.cos(ang * 5.0);
+      const trailZ = -hemFrac * hemFrac * 0.95;
+      gsp.setXYZ(i, vx * billow, vy + tatter, vz * billow + trailZ);
+    }
+    ghostShroudGeo.computeVertexNormals();
+
+    const ghostArmCurveL = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.62, 1.35, 0.05),
+      new THREE.Vector3(-1.18, 1.15, 0.72),
+      new THREE.Vector3(-0.88, 1.38, 1.55)
+    ]);
+    const ghostArmCurveR = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.62, 1.35, 0.05),
+      new THREE.Vector3(1.18, 1.15, 0.72),
+      new THREE.Vector3(0.88, 1.38, 1.55)
+    ]);
+    const ghostArmLGeo = new THREE.TubeGeometry(ghostArmCurveL, 12, 0.19, 8, false);
+    const ghostArmRGeo = new THREE.TubeGeometry(ghostArmCurveR, 12, 0.19, 8, false);
+    const hoodVoidGeo = new THREE.SphereGeometry(0.46, 12, 10);
+    const ghostEyeGeo = new THREE.SphereGeometry(0.115, 8, 8);
+
+    this.ghostUniforms = {
+      uTime: { value: 0 },
+      uFogColor: { value: new THREE.Color(cfg.fogColor) },
+      uFogDensity: { value: cfg.fogDensity * 0.7 }
+    };
+
+    const ghostShroudMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: this.ghostUniforms,
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        varying float vLocalY;
+        varying float vFogDepth;
+        void main() {
+          vLocalY = position.y;
+          vec3 p = position;
+          float waveAmp = smoothstep(1.2, -3.5, p.y);
+          p.x += sin(uTime * 3.2 + p.y * 1.9 + p.z * 1.4) * 0.24 * waveAmp;
+          p.z += cos(uTime * 2.6 + p.y * 1.6 + p.x * 1.3) * 0.28 * waveAmp;
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          vec4 mv = viewMatrix * wp;
+          vFogDepth = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        varying float vLocalY;
+        varying float vFogDepth;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float fresnel = pow(max(0.0, 1.0 - abs(dot(N, V))), 1.75);
+          float hemFade = smoothstep(-3.65, -0.9, vLocalY);
+          float pulse = 0.86 + 0.14 * sin(uTime * 2.4 + vLocalY * 1.5);
+
+          vec3 coreCol = vec3(0.58, 0.86, 0.94);
+          vec3 edgeCol = vec3(0.84, 1.0, 0.98);
+          vec3 col = mix(coreCol, edgeCol, fresnel) * (1.05 + fresnel * 0.55) * pulse;
+
+          float fogF = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          col = mix(col, uFogColor, clamp(fogF * 0.45, 0.0, 0.55));
+          float alpha = (0.24 + fresnel * 0.66) * hemFade * (1.0 - fogF * 0.35);
+          if (alpha < 0.01) discard;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const ghostEyeMat = new THREE.MeshBasicMaterial({ color: 0xb8fff5 });
+    const ghostAuraMat = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0x8ef2ff,
+      transparent: true,
+      opacity: 0.46,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const createGhostRig = () => {
+      const rootG = new THREE.Group();
+      const bodyTilt = new THREE.Group();
+      rootG.add(bodyTilt);
+
+      const shroud = new THREE.Mesh(ghostShroudGeo, ghostShroudMat);
+      const armL = new THREE.Mesh(ghostArmLGeo, ghostShroudMat);
+      const armR = new THREE.Mesh(ghostArmRGeo, ghostShroudMat);
+      const hoodVoid = new THREE.Mesh(hoodVoidGeo, voidBlackMat);
+      hoodVoid.position.set(0, 1.95, 0.24);
+      const eyeL = new THREE.Mesh(ghostEyeGeo, ghostEyeMat);
+      eyeL.position.set(-0.17, 2.0, 0.66);
+      const eyeR = new THREE.Mesh(ghostEyeGeo, ghostEyeMat);
+      eyeR.position.set(0.17, 2.0, 0.66);
+      const aura = new THREE.Sprite(ghostAuraMat);
+      aura.position.set(0, 0.8, 0);
+      aura.scale.set(6.5, 8.2, 1);
+
+      bodyTilt.add(shroud, armL, armR, hoodVoid, eyeL, eyeR, aura);
+      return { rootG, bodyTilt };
+    };
+
+    const ghostOrbits = [
+      { cx: 0,    cy: 56,  cz: 0,    rx: 76,  rz: 72,  ampY: 11, spd: 0.16, dir:  1, s: 1.95 },
+      { cx: 0,    cy: 72,  cz: -15,  rx: 108, rz: 96,  ampY: 14, spd: 0.13, dir: -1, s: 2.20 },
+      { cx: 52,   cy: 64,  cz: -68,  rx: 94,  rz: 86,  ampY: 12, spd: 0.15, dir:  1, s: 2.05 },
+      { cx: -64,  cy: 78,  cz: -56,  rx: 102, rz: 92,  ampY: 13, spd: 0.14, dir: -1, s: 2.15 },
+      { cx: 88,   cy: 54,  cz: 74,   rx: 84,  rz: 78,  ampY: 10, spd: 0.17, dir:  1, s: 1.85 },
+      { cx: -86,  cy: 60,  cz: 82,   rx: 88,  rz: 84,  ampY: 11, spd: 0.16, dir: -1, s: 1.90 },
+      { cx: 0,    cy: 108, cz: -40,  rx: 155, rz: 132, ampY: 16, spd: 0.11, dir:  1, s: 2.45 },
+      { cx: 145,  cy: 86,  cz: -110, rx: 88,  rz: 78,  ampY: 14, spd: 0.15, dir: -1, s: 2.10 },
+      { cx: -152, cy: 96,  cz: -112, rx: 92,  rz: 84,  ampY: 15, spd: 0.14, dir:  1, s: 2.15 },
+      { cx: 138,  cy: 72,  cz: 136,  rx: 82,  rz: 74,  ampY: 12, spd: 0.16, dir: -1, s: 1.95 },
+      { cx: -146, cy: 76,  cz: 134,  rx: 86,  rz: 78,  ampY: 13, spd: 0.15, dir:  1, s: 2.00 },
+      { cx: 0,    cy: 92,  cz: -185, rx: 104, rz: 88,  ampY: 14, spd: 0.14, dir: -1, s: 2.25 }
+    ];
+
+    ghostOrbits.forEach((sp, i) => {
+      const rig = createGhostRig();
+      rig.rootG.scale.setScalar(sp.s);
+      const initPhase = (i / ghostOrbits.length) * Math.PI * 2 + rand() * 0.7;
+      const fig8 = i % 3 === 1;
+      const spd = sp.spd * sp.dir;
+      const ix = fig8 ? sp.cx + Math.sin(initPhase) * sp.rx : sp.cx + Math.cos(initPhase) * sp.rx;
+      const iz = fig8 ? sp.cz + Math.sin(initPhase * 2.0) * (sp.rz * 0.56) : sp.cz + Math.sin(initPhase) * sp.rz;
+      const ivx = fig8 ? Math.cos(initPhase) * sp.rx * spd : -Math.sin(initPhase) * sp.rx * spd;
+      const ivz = fig8 ? Math.cos(initPhase * 2.0) * 2.0 * (sp.rz * 0.56) * spd : Math.cos(initPhase) * sp.rz * spd;
+      rig.rootG.position.set(ix, sp.cy + Math.sin(initPhase * 2.0) * sp.ampY, iz);
+      rig.rootG.rotation.y = Math.atan2(ivx, ivz);
+      this.root.add(rig.rootG);
+      this.ghosts.push({
+        mode: 'drift',
+        ...rig,
+        cx: sp.cx,
+        cy: sp.cy,
+        cz: sp.cz,
+        rx: sp.rx,
+        rz: sp.rz,
+        ampY: sp.ampY,
+        speed: spd,
+        phase: initPhase,
+        fig8
+      });
+    });
+
+    // 4 Haunting Island Graveyard Wraiths hovering eerily over dark basalt monoliths
+    const buddhaIdx = cfg.buddhaStyle ? cfg.buddhaStyle.islandIdx : 4;
+    [0, 1, 2, 5].filter((id) => id < this.islandSpecs.length && id !== buddhaIdx).forEach((islIdx, k) => {
+      const spec = this.islandSpecs[islIdx];
+      const rig = createGhostRig();
+      const bx = spec.x + (k % 2 === 0 ? 5 : -5);
+      const by = spec.y + spec.r * 0.16 + 14.5;
+      const bz = spec.z + (k % 2 === 0 ? -4 : 4);
+      const baseYaw = Math.atan2(-bx, -bz);
+      rig.rootG.position.set(bx, by, bz);
+      rig.rootG.rotation.y = baseYaw;
+      rig.rootG.scale.setScalar(2.35);
+      this.root.add(rig.rootG);
+      this.ghosts.push({
+        mode: 'haunt',
+        ...rig,
+        basePos: new THREE.Vector3(bx, by, bz),
+        baseYaw,
+        ampY: 3.2,
+        bobSpeed: 0.72 + k * 0.11,
+        phase: rand() * Math.PI * 2
+      });
+    });
+
+    // =========================================================================
+    // 18 CIRCLING BLACK RAVENS WHEELING ABOVE THE STORMY MONOLITHS
+    // =========================================================================
+    const ravenMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0d12,
+      roughness: 0.6,
+      metalness: 0.15,
+      side: THREE.DoubleSide
+    });
+    const ravenBodyGeo = new THREE.ConeGeometry(0.28, 1.45, 6);
+    ravenBodyGeo.rotateX(Math.PI * 0.5);
+    const ravenWingRGeo = new THREE.BufferGeometry();
+    ravenWingRGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([
+        0, 0, 0.25,   1.35, 0.1, -0.05,   0, 0, -0.35,
+        1.35, 0.1, -0.05,   2.15, -0.08, -0.45,   0, 0, -0.35
+      ], 3)
+    );
+    ravenWingRGeo.computeVertexNormals();
+    const ravenWingLGeo = new THREE.BufferGeometry();
+    ravenWingLGeo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([
+        0, 0, 0.25,   0, 0, -0.35,   -1.35, 0.1, -0.05,
+        -1.35, 0.1, -0.05,   0, 0, -0.35,   -2.15, -0.08, -0.45
+      ], 3)
+    );
+    ravenWingLGeo.computeVertexNormals();
+
+    const flockCenters = [
+      { cx: 0,    cy: 42,  cz: 0,    r: 42 },
+      { cx: 122,  cy: 78,  cz: -68,  r: 36 },
+      { cx: -125, cy: 84,  cz: -72,  r: 38 }
+    ];
+    flockCenters.forEach((fc, fIdx) => {
+      for (let k = 0; k < 6; k++) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(ravenBodyGeo, ravenMat);
+        const wR = new THREE.Mesh(ravenWingRGeo, ravenMat);
+        const wL = new THREE.Mesh(ravenWingLGeo, ravenMat);
+        g.add(body, wR, wL);
+        g.scale.setScalar(1.05 + rand() * 0.45);
+        this.root.add(g);
+        this.ravens.push({
+          group: g,
+          wL,
+          wR,
+          cx: fc.cx + (rand() - 0.5) * 14,
+          cy: fc.cy + (rand() - 0.5) * 18,
+          cz: fc.cz + (rand() - 0.5) * 14,
+          r: fc.r + (rand() - 0.5) * 16,
+          speed: (0.48 + rand() * 0.26) * (fIdx % 2 === 0 ? 1 : -1),
+          phase: (k / 6) * Math.PI * 2 + rand() * 0.6,
+          flapSpeed: 6.8 + rand() * 2.8,
+          flapPhase: rand() * Math.PI * 2
+        });
+      }
+    });
+  }
+
+  _buildStormLightning(cfg) {
+    // 2 Reusable 3D Jagged Forked Lightning Bolt Rigs (thick crossed additive ribbons + cloud-flash halo!)
+    const auraTex = createBuddhaAuraTexture();
+    const MAX_SEGS = 96; // main trunk + 5 jagged forked sub-branches
+    // Each segment uses 2 crossed quads (4 triangles = 12 verts) so bolts stay visibly thick from every camera angle!
+    const VERTS_PER_SEG = 12;
+
+    for (let b = 0; b < 2; b++) {
+      const group = new THREE.Group();
+      group.visible = false;
+
+      const coreGeo = new THREE.BufferGeometry();
+      coreGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEGS * VERTS_PER_SEG * 3), 3));
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xf4fcff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+      coreMesh.frustumCulled = false;
+
+      const glowGeo = new THREE.BufferGeometry();
+      glowGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MAX_SEGS * VERTS_PER_SEG * 3), 3));
+      const glowMat = new THREE.MeshBasicMaterial({
+        color: 0x6cd8ff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      const glowMesh = new THREE.Mesh(glowGeo, glowMat);
+      glowMesh.frustumCulled = false;
+
+      const flashMat = new THREE.SpriteMaterial({
+        map: auraTex,
+        color: 0xc4eeff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const cloudFlash = new THREE.Sprite(flashMat);
+      cloudFlash.scale.set(220, 145, 1);
+
+      group.add(glowMesh, coreMesh, cloudFlash);
+      this.root.add(group);
+      this.lightningBolts.push({
+        group,
+        coreGeo,
+        coreMat,
+        glowGeo,
+        glowMat,
+        cloudFlash,
+        flashMat,
+        maxSegs: MAX_SEGS,
+        age: 99,
+        duration: 0.56,
+        active: false
+      });
+    }
+  }
+
+  _triggerLightningBolt(bolt, originX, originZ) {
+    const startY = 248 + Math.random() * 44;
+    const endY = -36;
+    const segs = [];
+
+    // 1. Build jagged main cloud-to-abyss lightning trunk
+    const trunkSteps = 22;
+    let cx = originX;
+    let cy = startY;
+    let cz = originZ;
+    const driftX = (Math.random() - 0.5) * 85;
+    const driftZ = (Math.random() - 0.5) * 85;
+
+    for (let i = 1; i <= trunkSteps; i++) {
+      const t = i / trunkSteps;
+      const nx = originX + driftX * t + (Math.random() - 0.5) * 24;
+      const ny = lerp(startY, endY, t) + (Math.random() - 0.5) * 4;
+      const nz = originZ + driftZ * t + (Math.random() - 0.5) * 24;
+      const w = lerp(2.15, 0.72, t);
+      segs.push([cx, cy, cz, nx, ny, nz, w]);
+
+      // Spawn 5 dramatic jagged forked sub-branches along the mid/upper trunk
+      if (i >= 3 && i <= 15 && i % 3 === 0) {
+        let bx = nx, by = ny, bz = nz;
+        const bAng = Math.random() * Math.PI * 2;
+        const bStepX = Math.cos(bAng) * (10 + Math.random() * 11);
+        const bStepZ = Math.sin(bAng) * (10 + Math.random() * 11);
+        const bSteps = 5 + Math.floor(Math.random() * 4);
+        for (let k = 1; k <= bSteps; k++) {
+          const bt = k / bSteps;
+          const nbx = bx + bStepX + (Math.random() - 0.5) * 14;
+          const nby = by - (11 + Math.random() * 12);
+          const nbz = bz + bStepZ + (Math.random() - 0.5) * 14;
+          segs.push([bx, by, bz, nbx, nby, nbz, w * (0.58 - bt * 0.36)]);
+          bx = nbx; by = nby; bz = nbz;
+        }
+      }
+      cx = nx; cy = ny; cz = nz;
+    }
+
+    // Write crossed additive ribbons into both core & wide outer glow buffers
+    const writeRibbons = (arr, widthMult) => {
+      let ptr = 0;
+      const count = Math.min(segs.length, bolt.maxSegs);
+      for (let i = 0; i < count; i++) {
+        const [x0, y0, z0, x1, y1, z1, baseW] = segs[i];
+        const hw = baseW * widthMult;
+        // Quad A (X-spread)
+        arr[ptr++] = x0 - hw; arr[ptr++] = y0; arr[ptr++] = z0;
+        arr[ptr++] = x0 + hw; arr[ptr++] = y0; arr[ptr++] = z0;
+        arr[ptr++] = x1 + hw; arr[ptr++] = y1; arr[ptr++] = z1;
+        arr[ptr++] = x0 - hw; arr[ptr++] = y0; arr[ptr++] = z0;
+        arr[ptr++] = x1 + hw; arr[ptr++] = y1; arr[ptr++] = z1;
+        arr[ptr++] = x1 - hw; arr[ptr++] = y1; arr[ptr++] = z1;
+        // Quad B (Z-spread, orthogonal so bolt stays bright from every compass angle)
+        arr[ptr++] = x0; arr[ptr++] = y0; arr[ptr++] = z0 - hw;
+        arr[ptr++] = x0; arr[ptr++] = y0; arr[ptr++] = z0 + hw;
+        arr[ptr++] = x1; arr[ptr++] = y1; arr[ptr++] = z1 + hw;
+        arr[ptr++] = x0; arr[ptr++] = y0; arr[ptr++] = z0 - hw;
+        arr[ptr++] = x1; arr[ptr++] = y1; arr[ptr++] = z1 + hw;
+        arr[ptr++] = x1; arr[ptr++] = y1; arr[ptr++] = z1 - hw;
+      }
+      return count * 12;
+    };
+
+    const coreCount = writeRibbons(bolt.coreGeo.attributes.position.array, 0.72);
+    const glowCount = writeRibbons(bolt.glowGeo.attributes.position.array, 2.35);
+    bolt.coreGeo.setDrawRange(0, coreCount);
+    bolt.glowGeo.setDrawRange(0, glowCount);
+    bolt.coreGeo.attributes.position.needsUpdate = true;
+    bolt.glowGeo.attributes.position.needsUpdate = true;
+
+    bolt.cloudFlash.position.set(originX, startY - 6, originZ);
+    bolt.age = 0;
+    bolt.duration = 0.48 + Math.random() * 0.24;
+    bolt.active = true;
+    bolt.group.visible = true;
+  }
+
+  /* ==========================================================================
+     REALM IV SATURNINE DRIFT: OCCASIONAL STREAKING COSMIC COMETS
+     ========================================================================== */
+
+  _buildCosmicComets(cfg, rand) {
+    const auraTex = createBuddhaAuraTexture();
+    const coreGeo = new THREE.IcosahedronGeometry(3.2, 1);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xf4fcff });
+    const comaMat = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0xa6f4ff,
+      transparent: true,
+      opacity: 0.95,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const moteGeo = new THREE.OctahedronGeometry(0.65, 0);
+    const moteMat = new THREE.MeshBasicMaterial({
+      color: 0xdafaff,
+      transparent: true,
+      opacity: 0.85,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    // Tapered luminous comet-tail ribbon extending from z = 0 (head) to z = -length (tail tip)
+    const buildTailRibbonGeo = (length, headW, tailW) => {
+      const segs = 28;
+      const pos = [];
+      const uvs = [];
+      const idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs; // 0 = bright head, 1 = dissolving tip
+        const z = -t * length;
+        const hw = lerp(headW, tailW, Math.pow(t, 0.72)) * 0.5;
+        pos.push(-hw, 0, z, hw, 0, z);
+        uvs.push(t, 0, t, 1);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
+      return g;
+    };
+
+    const ionGeoH = buildTailRibbonGeo(210, 5.2, 22.0);
+    const ionGeoV = buildTailRibbonGeo(210, 5.2, 22.0);
+    ionGeoV.rotateZ(Math.PI * 0.5);
+
+    const dustGeoH = buildTailRibbonGeo(165, 7.5, 36.0);
+    const dustGeoV = buildTailRibbonGeo(165, 7.5, 36.0);
+    dustGeoV.rotateZ(Math.PI * 0.5);
+
+    const makeTailMat = (colHead, colMid, maxAlpha) =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: { value: 0 },
+          uFade: { value: 1.0 },
+          uColHead: { value: new THREE.Color(colHead) },
+          uColMid: { value: new THREE.Color(colMid) },
+          uMaxAlpha: { value: maxAlpha }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uFade;
+          uniform vec3 uColHead;
+          uniform vec3 uColMid;
+          uniform float uMaxAlpha;
+          varying vec2 vUv;
+          void main() {
+            float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+            float coreBeam = pow(max(0.0, across), 1.75);
+            float along = pow(max(0.0, 1.0 - vUv.x), 1.65) * smoothstep(0.0, 0.035, vUv.x);
+            float stream = 0.84 + 0.16 * sin(vUv.x * 26.0 - uTime * 7.5 + vUv.y * 6.0);
+            vec3 col = mix(uColHead, uColMid, smoothstep(0.0, 0.65, vUv.x));
+            float alpha = coreBeam * along * stream * uMaxAlpha * uFade;
+            if (alpha < 0.003) discard;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+    for (let i = 0; i < 2; i++) {
+      const group = new THREE.Group();
+      group.visible = false;
+
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      const coma = new THREE.Sprite(comaMat.clone());
+      coma.scale.set(36, 36, 1);
+
+      const ionMat = makeTailMat(0xffffff, 0x45d8ff, 0.85);
+      const dustMat = makeTailMat(0xfff5d6, 0x7acbff, 0.44);
+
+      const ionH = new THREE.Mesh(ionGeoH, ionMat);
+      const ionV = new THREE.Mesh(ionGeoV, ionMat);
+      const dustGroup = new THREE.Group();
+      dustGroup.rotation.y = 0.11; // Realistic subtle solar-wind angle between ion & dust tails!
+      dustGroup.rotation.x = 0.04;
+      dustGroup.add(new THREE.Mesh(dustGeoH, dustMat), new THREE.Mesh(dustGeoV, dustMat));
+
+      // Sparkling trailing coma motes
+      const motes = [];
+      for (let m = 0; m < 16; m++) {
+        const mt = new THREE.Mesh(moteGeo, moteMat);
+        const frac = (m + 1) / 17;
+        const spread = 2.0 + frac * 11.0;
+        mt.position.set(
+          (rand() - 0.5) * spread,
+          (rand() - 0.5) * spread,
+          -6 - frac * 145
+        );
+        mt.scale.setScalar((1.0 - frac * 0.65) * (0.7 + rand() * 0.7));
+        group.add(mt);
+        motes.push(mt);
+      }
+
+      group.add(core, coma, ionH, ionV, dustGroup);
+      this.root.add(group);
+
+      this.comets.push({
+        group,
+        coma,
+        ionMat,
+        dustMat,
+        motes,
+        startPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        active: false,
+        age: 0,
+        duration: 12,
+        cooldown: i === 0 ? 2.2 : 11.5 + rand() * 6.5 // First comet graces the sky quickly, second staggered organically!
+      });
+    }
+  }
+
+  _launchComet(c, birdPos) {
+    // Sweeping overhead diagonal trajectory across the deep-space sky dome
+    const skyAngle = Math.random() * Math.PI * 2;
+    const travelYaw = skyAngle + Math.PI * (0.55 + Math.random() * 0.35);
+    const passDist = 175 + Math.random() * 240;
+    const midX = (birdPos ? birdPos.x * 0.35 : 0) + Math.cos(skyAngle) * passDist;
+    const midZ = (birdPos ? birdPos.z * 0.35 : 0) + Math.sin(skyAngle) * passDist;
+    const midY = 165 + Math.random() * 145;
+
+    const halfSpan = 560 + Math.random() * 180;
+    const dx = Math.cos(travelYaw) * halfSpan;
+    const dz = Math.sin(travelYaw) * halfSpan;
+    const dy = (Math.random() - 0.5) * 140;
+
+    c.startPos.set(midX - dx, midY - dy, midZ - dz);
+    c.endPos.set(midX + dx, midY + dy, midZ + dz);
+    c.duration = 10.5 + Math.random() * 5.5;
+    c.age = 0;
+    c.active = true;
+    c.group.position.copy(c.startPos);
+    c.group.lookAt(c.endPos);
+    c.group.scale.setScalar(0.85 + Math.random() * 0.5);
+    c.group.visible = true;
+  }
+
   isClearOfIslands(x, y, z, pad) {
     for (let i = 0; i < this.islandColliders.length; i++) {
       const c = this.islandColliders[i];
@@ -6859,7 +7832,108 @@ class LevelWorld {
       }
     }
 
-    // Bleak Storm Level: Living Crosswind Gusts & Periodic Distant Lightning!
+    // Realm III Ashen Bastion: Drifting Spectral Ghosts, Circling Ravens & Flickering Spooky Lights!
+    if (this.ghostUniforms) {
+      this.ghostUniforms.uTime.value = elapsed;
+    }
+
+    for (let i = 0; i < this.ghosts.length; i++) {
+      const gh = this.ghosts[i];
+      if (gh.mode === 'drift') {
+        const t = elapsed * gh.speed + gh.phase;
+        let x, z, vx, vz;
+        if (gh.fig8) {
+          x = gh.cx + Math.sin(t) * gh.rx;
+          z = gh.cz + Math.sin(t * 2.0) * (gh.rz * 0.56);
+          vx = Math.cos(t) * gh.rx * gh.speed;
+          vz = Math.cos(t * 2.0) * 2.0 * (gh.rz * 0.56) * gh.speed;
+        } else {
+          x = gh.cx + Math.cos(t) * gh.rx;
+          z = gh.cz + Math.sin(t) * gh.rz;
+          vx = -Math.sin(t) * gh.rx * gh.speed;
+          vz = Math.cos(t) * gh.rz * gh.speed;
+        }
+        const y = gh.cy + Math.sin(t * 1.8 + gh.phase) * gh.ampY;
+        gh.rootG.position.set(x, y, z);
+        gh.rootG.rotation.y = Math.atan2(vx, vz);
+        gh.bodyTilt.rotation.x = 0.28 + Math.sin(elapsed * 1.4 + gh.phase) * 0.1;
+        gh.bodyTilt.rotation.z = Math.sin(elapsed * 1.1 + gh.phase) * 0.12;
+      } else {
+        const bob = Math.sin(elapsed * gh.bobSpeed + gh.phase);
+        gh.rootG.position.y = gh.basePos.y + bob * gh.ampY;
+        gh.rootG.rotation.y = gh.baseYaw + Math.sin(elapsed * 0.45 + gh.phase) * 0.35;
+        gh.bodyTilt.rotation.x = 0.12 + bob * 0.08;
+        gh.bodyTilt.rotation.z = Math.cos(elapsed * 0.9 + gh.phase) * 0.1;
+      }
+    }
+
+    for (let i = 0; i < this.ravens.length; i++) {
+      const rv = this.ravens[i];
+      const t = elapsed * rv.speed + rv.phase;
+      const x = rv.cx + Math.cos(t) * rv.r;
+      const z = rv.cz + Math.sin(t) * rv.r;
+      const y = rv.cy + Math.sin(t * 2.2 + rv.phase) * 4.5;
+      const vx = -Math.sin(t) * rv.r * rv.speed;
+      const vz = Math.cos(t) * rv.r * rv.speed;
+      rv.group.position.set(x, y, z);
+      rv.group.rotation.y = Math.atan2(vx, vz);
+      rv.group.rotation.z = rv.speed > 0 ? -0.32 : 0.32;
+      const flap = Math.sin(elapsed * rv.flapSpeed + rv.flapPhase) * 0.62;
+      rv.wR.rotation.z = flap;
+      rv.wL.rotation.z = -flap;
+    }
+
+    for (let i = 0; i < this.wispLights.length; i++) {
+      const wl = this.wispLights[i];
+      const wave = Math.sin(elapsed * wl.speed + wl.phase);
+      if (wl.isBell) {
+        wl.mesh.rotation.z = Math.sin(elapsed * 1.35 + wl.phase) * 0.24;
+        const sc = wl.baseScale * (0.86 + 0.16 * wave);
+        wl.glow.scale.set(sc, sc, 1);
+      } else if (wl.isFlame) {
+        const f = 0.82 + 0.28 * Math.sin(elapsed * wl.speed + wl.phase) + 0.12 * Math.sin(elapsed * 19.0 + wl.phase);
+        wl.mesh.scale.set(0.85 + f * 0.2, f, 0.85 + f * 0.2);
+        const sc = wl.baseScale * (0.85 + f * 0.24);
+        wl.glow.scale.set(sc, sc, 1);
+      } else {
+        wl.mesh.position.y = wl.baseY + wave * wl.amp;
+        wl.glow.position.y = wl.mesh.position.y;
+        const sc = wl.baseScale * (0.88 + 0.15 * Math.cos(elapsed * wl.speed * 1.3 + wl.phase));
+        wl.glow.scale.set(sc, sc, 1);
+      }
+    }
+
+    // Realm IV Saturnine Drift: Occasional Luminous Cosmic Comets Streaking Overhead!
+    for (let i = 0; i < this.comets.length; i++) {
+      const c = this.comets[i];
+      if (!c.active) {
+        c.cooldown -= dt;
+        if (c.cooldown <= 0) {
+          this._launchComet(c, birdPos);
+        }
+      } else {
+        c.age += dt;
+        const t = c.age / c.duration;
+        if (t >= 1.0) {
+          c.active = false;
+          c.group.visible = false;
+          c.cooldown = 8.5 + Math.random() * 9.5;
+        } else {
+          c.group.position.lerpVectors(c.startPos, c.endPos, t);
+          const fade = smoothstep(0.0, 0.12, t) * (1.0 - smoothstep(0.84, 1.0, t));
+          c.ionMat.uniforms.uTime.value = elapsed;
+          c.ionMat.uniforms.uFade.value = fade;
+          c.dustMat.uniforms.uTime.value = elapsed;
+          c.dustMat.uniforms.uFade.value = fade;
+          c.coma.material.opacity = 0.95 * fade;
+          for (let m = 0; m < c.motes.length; m++) {
+            c.motes[m].rotation.z += dt * 2.2;
+          }
+        }
+      }
+    }
+
+    // Bleak Storm Level: Living Crosswind Gusts & Dramatic 3D Forked Lightning + Rolling Thunder!
     if (this.levelCfg.mechanics && this.levelCfg.mechanics.type === 'stormWinds') {
       const wave = Math.sin(elapsed * 0.42) * 0.5 + 0.5;
       this.stormGustStrength = smoothstep(0.35, 0.95, wave);
@@ -6873,13 +7947,61 @@ class LevelWorld {
       this.nextLightningIn -= dt;
       if (this.nextLightningIn <= 0) {
         this.lightningIntensity = 1.0;
-        this.nextLightningIn = 5.5 + Math.random() * 8.5;
-        if (sound) sound.playDistantThunder();
+        this.nextLightningIn = 3.6 + Math.random() * 4.4;
+
+        // Spawn a jagged 3D lightning bolt across the storm sky (biased toward view hemisphere!)
+        let struckDist = 260;
+        if (this.lightningBolts.length > 0) {
+          const camDir = new THREE.Vector3(0, 0, -1);
+          if (camera) camera.getWorldDirection(camDir);
+          const baseYaw = Math.atan2(camDir.x, camDir.z);
+          const ang = Math.random() < 0.78 ? baseYaw + (Math.random() - 0.5) * 1.65 : Math.random() * Math.PI * 2;
+          struckDist = 145 + Math.random() * 215;
+          const ox = (birdPos ? birdPos.x : 0) + Math.sin(ang) * struckDist;
+          const oz = (birdPos ? birdPos.z : 0) + Math.cos(ang) * struckDist;
+          this._triggerLightningBolt(this.lightningBolts[0], ox, oz);
+
+          // 35% chance of an accompanying twin distant bolt across the storm clouds!
+          if (this.lightningBolts[1] && Math.random() < 0.35) {
+            const ang2 = ang + (Math.random() < 0.5 ? 0.55 : -0.55);
+            const dist2 = 220 + Math.random() * 190;
+            this._triggerLightningBolt(
+              this.lightningBolts[1],
+              (birdPos ? birdPos.x : 0) + Math.sin(ang2) * dist2,
+              (birdPos ? birdPos.z : 0) + Math.cos(ang2) * dist2
+            );
+          }
+        }
+        if (sound) sound.playDistantThunder(struckDist < 245);
       }
-      this.lightningIntensity = damp(this.lightningIntensity, 0, 5.5, dt);
-      const flicker = this.lightningIntensity * (0.7 + 0.3 * Math.sin(elapsed * 55));
+
+      // Animate active 3D lightning bolts with realistic double-restrike flicker!
+      let boltFlashBoost = 0;
+      for (let i = 0; i < this.lightningBolts.length; i++) {
+        const lb = this.lightningBolts[i];
+        if (!lb.active) continue;
+        lb.age += dt;
+        if (lb.age >= lb.duration) {
+          lb.active = false;
+          lb.group.visible = false;
+          continue;
+        }
+        const t = lb.age / lb.duration;
+        // Sharp primary strike -> dip -> bright secondary restrike -> fading afterglow
+        const restrike = t < 0.16 ? 1.0 : t < 0.28 ? 0.22 : t < 0.44 ? 0.94 : Math.pow(Math.max(0, 1.0 - (t - 0.44) / 0.56), 1.8);
+        const jitter = 0.85 + 0.15 * Math.sin(elapsed * 95 + i * 3);
+        const vis = restrike * jitter;
+        lb.coreMat.opacity = clamp(vis, 0, 1);
+        lb.glowMat.opacity = clamp(vis * 0.62, 0, 0.72);
+        lb.flashMat.opacity = clamp(vis * 0.88, 0, 0.92);
+        boltFlashBoost = Math.max(boltFlashBoost, vis);
+      }
+
+      this.lightningIntensity = damp(this.lightningIntensity, 0, 4.4, dt);
+      const flicker = Math.max(boltFlashBoost, this.lightningIntensity * (0.72 + 0.28 * Math.sin(elapsed * 58)));
       this.skyMat.uniforms.uLightning.value = flicker;
-      sunLight.intensity = this.levelCfg.lights.sunInt + flicker * 2.1;
+      sunLight.intensity = this.levelCfg.lights.sunInt + flicker * 3.4;
+      sunLight.color.setHex(this.levelCfg.lights.sunColor).lerp(new THREE.Color(0xe0f5ff), flicker * 0.65);
     }
   }
 }

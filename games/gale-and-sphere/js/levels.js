@@ -346,7 +346,7 @@
     numeral: 'III',
     name: 'Ashen Bastion',
     themeTag: 'Bleak',
-    description: 'A brooding storm-swept expanse of fractured basalt monoliths, dead gnarled branches, falling silver rain, and silent distant lightning.',
+    description: 'A brooding storm-swept expanse of fractured basalt monoliths, cracking lightning and rolling thunder, drifting ghosts, haunted crypts, and circling ravens.',
     accentHex: '#b8d4e8',
     accentGlow: 'rgba(170, 208, 232, 0.52)',
     seed: 901142,
@@ -465,6 +465,7 @@
     },
     floraType: 'deadTrees',
     floraColors: [0x25282c, 0x2f3338, 0x1d2024],
+    hasSpookyScenery: true,
     buddhaStyle: {
       islandIdx: 4,
       body: 0x727d87,
@@ -515,7 +516,7 @@
     numeral: 'IV',
     name: 'Saturnine Drift',
     themeTag: 'Interplanetary',
-    description: 'Deep orbital space beneath a colossal ringed gas giant — soar across drifting asteroids, alien crystal warp-gates, and swirling cosmic nebulae.',
+    description: 'Deep orbital space beneath a colossal ringed gas giant — soar across drifting asteroids, streaking icy comets, crystal warp-gates, and swirling cosmic nebulae.',
     accentHex: '#7ef6ff',
     accentGlow: 'rgba(116, 240, 255, 0.62)',
     seed: 4209911,
@@ -637,6 +638,7 @@
     },
     floraType: 'crystals',
     floraColors: [0x4cf4ff, 0x8a7dff, 0xff7ae0, 0x6effc9],
+    hasComets: true,
     buddhaStyle: {
       islandIdx: 5,
       body: 0x8ad6f5,

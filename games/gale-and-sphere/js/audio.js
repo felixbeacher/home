@@ -1393,24 +1393,64 @@
       }
     }
 
-    playDistantThunder() {
+    playDistantThunder(isClose = false) {
       if (!this.ready || !this.noiseBuffer || this.paused) return;
       const now = this.ctx.currentTime;
+
+      // 1. Sharp electric lightning crack / snap right on strike (crisper when close)
+      const crackSrc = this.ctx.createBufferSource();
+      crackSrc.buffer = this.noiseBuffer;
+      const crackBp = this.ctx.createBiquadFilter();
+      crackBp.type = 'bandpass';
+      crackBp.Q.value = 0.85;
+      crackBp.frequency.setValueAtTime(isClose ? 2400 : 1250, now);
+      crackBp.frequency.exponentialRampToValueAtTime(220, now + (isClose ? 0.34 : 0.24));
+      const crackGain = this.ctx.createGain();
+      crackGain.gain.setValueAtTime(0.0001, now);
+      crackGain.gain.linearRampToValueAtTime(isClose ? 0.52 : 0.22, now + 0.012);
+      crackGain.gain.exponentialRampToValueAtTime(0.0001, now + (isClose ? 0.42 : 0.28));
+      crackSrc.connect(crackBp);
+      crackBp.connect(crackGain);
+      crackGain.connect(this.reverbNode);
+      crackGain.connect(this.masterGain);
+      crackSrc.start(now, Math.random() * 1.5, 0.5);
+
+      // 2. Deep cinematic storm thunderclap boom + pressure sub-thump
+      const boomDelay = isClose ? 0.08 : 0.28;
+      const boomT = now + boomDelay;
+      const subOsc = this.ctx.createOscillator();
+      subOsc.type = 'sine';
+      subOsc.frequency.setValueAtTime(isClose ? 78 : 62, boomT);
+      subOsc.frequency.exponentialRampToValueAtTime(28, boomT + 0.95);
+      const subG = this.ctx.createGain();
+      subG.gain.setValueAtTime(0.0001, boomT);
+      subG.gain.linearRampToValueAtTime(isClose ? 0.34 : 0.18, boomT + 0.06);
+      subG.gain.exponentialRampToValueAtTime(0.0001, boomT + 1.25);
+      subOsc.connect(subG);
+      subG.connect(this.masterGain);
+      subOsc.start(boomT);
+      subOsc.stop(boomT + 1.3);
+
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
       const lp = this.ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(160, now);
-      lp.frequency.exponentialRampToValueAtTime(52, now + 2.2);
+      lp.Q.value = 1.2;
+      lp.frequency.setValueAtTime(isClose ? 440 : 250, boomT);
+      lp.frequency.exponentialRampToValueAtTime(72, boomT + 1.8);
+      lp.frequency.exponentialRampToValueAtTime(42, boomT + 3.4);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.26, now + 0.25);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 2.6);
+      g.gain.setValueAtTime(0.001, boomT);
+      g.gain.linearRampToValueAtTime(isClose ? 0.68 : 0.44, boomT + 0.12);
+      g.gain.linearRampToValueAtTime(isClose ? 0.36 : 0.24, boomT + 0.72);
+      // Secondary canyon-rolling thunder swell!
+      g.gain.linearRampToValueAtTime(isClose ? 0.46 : 0.28, boomT + 1.18);
+      g.gain.exponentialRampToValueAtTime(0.0001, boomT + 3.5);
       src.connect(lp);
       lp.connect(g);
       g.connect(this.reverbNode);
       g.connect(this.masterGain);
-      src.start(now, Math.random(), 2.7);
+      src.start(boomT, Math.random() * 0.4, 3.6);
     }
   }
 

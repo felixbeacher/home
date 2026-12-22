@@ -164,6 +164,8 @@
       codexPreviewStage: 0,
       seenBriefing: false,
       hasPlayedOnce: false,
+      wantsFullscreen: true,
+      wasFullscreen: false,
 
       invertKeyboardY: saveData.invertY,
       mouseSteerEnabled: saveData.mouseSteer,
@@ -265,6 +267,7 @@
       briefingSpeedLabel: document.getElementById('briefing-speed-label'),
 
       hud: document.getElementById('hud'),
+      fullscreenBtn: document.getElementById('fullscreen-btn'),
       pauseBtn: document.getElementById('pause-btn'),
       targetSpherePic: document.getElementById('target-sphere-pic'),
       tierLabel: document.getElementById('tier-label'),
@@ -291,6 +294,7 @@
       pauseCodexBtn: document.getElementById('pause-codex-btn'),
       pauseRulesBtn: document.getElementById('pause-rules-btn'),
       pauseRestartBtn: document.getElementById('pause-restart-btn'),
+      pauseFullscreenBtn: document.getElementById('pause-fullscreen-btn'),
       pauseMuteBtn: document.getElementById('pause-mute-btn'),
       pauseTitleBtn: document.getElementById('pause-title-btn'),
       pauseRealmGrid: document.getElementById('pause-realm-grid'),
@@ -624,6 +628,7 @@
       syncInvertToggleUI();
       syncMouseToggleUI();
       syncSpeedUI();
+      syncFullscreenUI();
       refreshRealmSelectors();
     }
 
@@ -683,6 +688,7 @@
       syncInvertToggleUI();
       syncMouseToggleUI();
       syncSpeedUI();
+      syncFullscreenUI();
       refreshRealmSelectors();
       dom.pauseScreen.classList.remove('hidden');
     }
@@ -1102,7 +1108,67 @@
     dom.briefingMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
     dom.pauseMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
 
+    function isFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function enterFullscreen() {
+      if (isFullscreen()) return;
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        try {
+          const p = req.call(el);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Ignore browser restrictions if fullscreen isn't allowed
+        }
+      }
+    }
+
+    function exitFullscreen() {
+      if (!isFullscreen()) return;
+      const ex = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof ex === 'function') {
+        try {
+          const p = ex.call(document);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Ignore exit errors
+        }
+      }
+    }
+
+    function ensureDefaultFullscreen() {
+      if (state.wantsFullscreen && !isFullscreen()) {
+        enterFullscreen();
+      }
+    }
+
+    function syncFullscreenUI() {
+      const fs = isFullscreen();
+      if (dom.fullscreenBtn) {
+        dom.fullscreenBtn.classList.toggle('is-fs', fs);
+        dom.fullscreenBtn.setAttribute('aria-label', fs ? 'Exit Fullscreen' : 'Enter Fullscreen');
+      }
+      if (dom.pauseFullscreenBtn) {
+        dom.pauseFullscreenBtn.textContent = fs ? 'Exit Fullscreen' : 'Fullscreen';
+      }
+    }
+
+    function toggleFullscreen() {
+      if (isFullscreen()) {
+        state.wantsFullscreen = false;
+        exitFullscreen();
+      } else {
+        state.wantsFullscreen = true;
+        enterFullscreen();
+      }
+      syncFullscreenUI();
+    }
+
     function acceptBuddhaInvitation() {
+      ensureDefaultFullscreen();
       sound.init();
       sound.playBuddhaBlessing();
       openBriefing('title');
@@ -1121,11 +1187,11 @@
       });
     }
 
-    dom.titlePlayBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.init(); if (!state.seenBriefing) openBriefing('title'); else beginPlaying(); });
-    dom.titleRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); openBriefing('title'); });
-    dom.titleCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); openCodex('title'); });
+    dom.titlePlayBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureDefaultFullscreen(); sound.init(); if (!state.seenBriefing) openBriefing('title'); else beginPlaying(); });
+    dom.titleRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureDefaultFullscreen(); openBriefing('title'); });
+    dom.titleCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureDefaultFullscreen(); openCodex('title'); });
 
-    dom.briefingStartBtn.addEventListener('click', (e) => { e.stopPropagation(); if (state.briefingReturnMode === 'paused') resumeFromPause(); else beginPlaying(); });
+    dom.briefingStartBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureDefaultFullscreen(); if (state.briefingReturnMode === 'paused') resumeFromPause(); else beginPlaying(); });
     dom.briefingBackBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (state.briefingReturnMode === 'paused') {
@@ -1137,12 +1203,18 @@
       }
     });
 
+    if (dom.fullscreenBtn) {
+      dom.fullscreenBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+    }
     dom.pauseBtn.addEventListener('click', (e) => { e.stopPropagation(); pauseGame(); });
-    dom.pauseResumeBtn.addEventListener('click', (e) => { e.stopPropagation(); resumeFromPause(); });
+    dom.pauseResumeBtn.addEventListener('click', (e) => { e.stopPropagation(); ensureDefaultFullscreen(); resumeFromPause(); });
     dom.pauseInspectBtn.addEventListener('click', (e) => { e.stopPropagation(); openInspectMode(); });
     dom.pauseCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); openCodex('paused'); });
     dom.pauseRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); openBriefing('paused'); });
     dom.pauseRestartBtn.addEventListener('click', (e) => { e.stopPropagation(); loadLevel(state.levelIndex, { keepGrowth: true, flash: true, showBanner: true }); resumeFromPause(); });
+    if (dom.pauseFullscreenBtn) {
+      dom.pauseFullscreenBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+    }
     dom.pauseMuteBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.init(); dom.pauseMuteBtn.textContent = sound.toggleMute() ? 'Unmute' : 'Mute'; });
     dom.pauseTitleBtn.addEventListener('click', (e) => { e.stopPropagation(); returnToTitle(); });
 
@@ -1290,6 +1362,10 @@
         dom.pauseMuteBtn.textContent = sound.toggleMute() ? 'Unmute' : 'Mute';
       }
 
+      if (e.code === 'KeyF' && !e.repeat) {
+        toggleFullscreen();
+      }
+
       if (e.code === 'BracketLeft' || e.code === 'Minus') {
         setSpeedMultiplier(state.speedMultiplier - 0.1, state.mode === 'playing');
       } else if (e.code === 'BracketRight' || e.code === 'Equal') {
@@ -1330,6 +1406,7 @@
       } else if (state.mode === 'welcome' && (e.code === 'Space' || e.code === 'Enter')) {
         acceptBuddhaInvitation();
       } else if (state.mode === 'briefing' && (e.code === 'Space' || e.code === 'Enter')) {
+        ensureDefaultFullscreen();
         if (state.briefingReturnMode === 'paused') resumeFromPause();
         else beginPlaying();
       }
@@ -2470,17 +2547,39 @@
     /* ========================================================================
        11. INITIALIZATION & MAIN 60FPS ANIMATION LOOP
        ======================================================================== */
-    window.addEventListener('resize', () => {
+    function handleResize() {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    }
+
+    window.addEventListener('resize', handleResize);
+
+    const onFullscreenChange = () => {
+      const fs = isFullscreen();
+      // If the user explicitly left fullscreen (e.g. via Esc), respect that until they toggle it back on
+      if (state.wasFullscreen && !fs) {
+        state.wantsFullscreen = false;
+      }
+      state.wasFullscreen = fs;
+      syncFullscreenUI();
+      handleResize();
+      requestAnimationFrame(handleResize);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+
+    // Also try entering default fullscreen on the first canvas click if not opted out
+    renderer.domElement.addEventListener('mousedown', () => {
+      ensureDefaultFullscreen();
     });
 
     loadLevel(0, { keepGrowth: false, flash: false, showBanner: false, evoSwoop: false });
     syncInvertToggleUI();
     syncMouseToggleUI();
     syncSpeedUI();
+    syncFullscreenUI();
     refreshRealmSelectors();
 
     const clock = new THREE.Clock();

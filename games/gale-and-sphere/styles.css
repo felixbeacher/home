@@ -809,19 +809,28 @@ kbd {
   color: var(--accent);
 }
 
-/* Top-Right Sleek Pause Button */
-#hud:not(.visible) #pause-btn {
-  pointer-events: none;
-}
-
-#pause-btn {
-  pointer-events: auto;
-  cursor: pointer;
+/* Top-Right Sleek Fullscreen & Pause Controls */
+.hud-top-right {
   position: absolute;
   top: clamp(18px, 3vh, 34px);
   right: clamp(20px, 3vw, 38px);
   display: inline-flex;
   align-items: center;
+  gap: 10px;
+}
+
+#hud:not(.visible) #pause-btn,
+#hud:not(.visible) #fullscreen-btn {
+  pointer-events: none;
+}
+
+#pause-btn,
+#fullscreen-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   padding: 9px 16px;
   border-radius: 999px;
@@ -839,17 +848,42 @@ kbd {
   transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-#pause-btn:hover {
+#fullscreen-btn {
+  padding: 9px 11px;
+}
+
+#pause-btn:hover,
+#fullscreen-btn:hover {
   background: rgba(255, 246, 224, 0.2);
   border-color: var(--accent);
   transform: translateY(-1px);
   box-shadow: 0 8px 26px rgba(8, 10, 20, 0.32), 0 0 18px var(--accent-glow);
 }
 
-#pause-btn svg {
+#pause-btn svg,
+#fullscreen-btn svg {
   width: 13px;
   height: 13px;
   fill: currentColor;
+}
+
+#fullscreen-btn .fs-exit-icon {
+  display: none;
+}
+
+#fullscreen-btn.is-fs .fs-enter-icon {
+  display: none;
+}
+
+#fullscreen-btn.is-fs .fs-exit-icon {
+  display: block;
+}
+
+:fullscreen,
+:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+  background: #141824;
 }
 
 /* Bottom-Center Target Sphere Bar + Enlightenment Points Bar */
