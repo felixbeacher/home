@@ -27,8 +27,28 @@
     </svg>
   </div>
 
+  <!-- 0. OPENING BUDDHA INVITATION SCREEN -->
+  <section id="welcome-screen" class="overlay">
+    <div class="modal-shell welcome-shell">
+      <div class="welcome-portrait-wrap">
+        <div class="welcome-halo" aria-hidden="true"></div>
+        <div class="buddha-portrait-ring answered welcome-portrait">
+          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="116" height="116" />
+        </div>
+      </div>
+
+      <div class="modal-eyebrow welcome-eyebrow">SPHERE</div>
+      <h1 class="welcome-question">“Are you ready to begin a journey of enlightenment?”</h1>
+
+      <div class="modal-actions welcome-actions">
+        <button id="welcome-ready-btn" class="btn-primary" type="button">I am ready</button>
+        <button id="welcome-later-btn" class="btn-ghost" type="button">Not yet</button>
+      </div>
+    </div>
+  </section>
+
   <!-- 1. LIVE-RENDERED TITLE SCREEN -->
-  <section id="title-screen" class="overlay">
+  <section id="title-screen" class="overlay hidden">
     <div class="title-header">
       <svg class="title-emblem" viewBox="0 0 120 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <path d="M60 22 C44 10, 22 6, 4 12 C22 14, 38 19, 54 27 L60 31 L66 27 C82 19, 98 14, 116 12 C98 6, 76 10, 60 22 Z" fill="url(#wingGrad)" />

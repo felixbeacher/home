@@ -139,6 +139,49 @@
       this.lightArcs.push({ line, geo, mat, active: false, age: 0, duration: 0.9 });
     }
     this.arcCursor = 0;
+
+    // 5. Pooled Sculpted Tumbling Feathers (for earned metamorphosis & gust bursts)
+    this.MAX_FEATHERS = 160;
+    const fGeo = new THREE.PlaneGeometry(0.46, 1.65, 2, 6);
+    const fp = fGeo.attributes.position;
+    for (let i = 0; i < fp.count; i++) {
+      const x = fp.getX(i);
+      const y = fp.getY(i);
+      const t = (y + 0.825) / 1.65; // 0 = quill base, 1 = feather tip
+      const widthEnv = Math.sin(Math.pow(t, 0.72) * Math.PI);
+      const archZ = Math.sin(t * Math.PI) * 0.16 + Math.abs(x) * 0.18;
+      fp.setXYZ(i, x * widthEnv, y, archZ);
+    }
+    fGeo.computeVertexNormals();
+    const fMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffe4a8,
+      emissiveIntensity: 0.65,
+      roughness: 0.32,
+      metalness: 0.14,
+      side: THREE.DoubleSide
+    });
+    this.featherInst = new THREE.InstancedMesh(fGeo, fMat, this.MAX_FEATHERS);
+    this.featherInst.frustumCulled = false;
+    scene.add(this.featherInst);
+
+    this.feathers = Array.from({ length: this.MAX_FEATHERS }, () => ({
+      active: false,
+      pos: new THREE.Vector3(),
+      vel: new THREE.Vector3(),
+      rot: new THREE.Euler(),
+      rotVel: new THREE.Vector3(),
+      life: 0,
+      maxLife: 2.2,
+      size: 1,
+      swayPhase: 0,
+      color: new THREE.Color(0xfff4d4)
+    }));
+    this.featherCursor = 0;
+    for (let i = 0; i < this.MAX_FEATHERS; i++) {
+      this.featherInst.setMatrixAt(i, this.zeroMatrix);
+      this.featherInst.setColorAt(i, new THREE.Color(0xfff4d4));
+    }
   }
 
   clearAll() {
@@ -163,6 +206,45 @@
       this.lightArcs[i].active = false;
       this.lightArcs[i].line.visible = false;
     }
+
+    for (let i = 0; i < this.MAX_FEATHERS; i++) {
+      this.feathers[i].active = false;
+      this.featherInst.setMatrixAt(i, this.zeroMatrix);
+    }
+    this.featherInst.instanceMatrix.needsUpdate = true;
+  }
+
+  emitFeatherBurst(origin, count, colorA, colorB, sizeScale = 1, forwardVel = null) {
+    for (let i = 0; i < count; i++) {
+      const idx = this.featherCursor;
+      const f = this.feathers[idx];
+      this.featherCursor = (this.featherCursor + 1) % this.MAX_FEATHERS;
+      f.active = true;
+
+      const u = Math.random() * 2 - 1;
+      const phi = Math.random() * Math.PI * 2;
+      const s = Math.sqrt(1 - u * u);
+      const spreadR = (1.5 + Math.random() * 3.8) * sizeScale;
+      f.pos.set(
+        origin.x + s * Math.cos(phi) * spreadR,
+        origin.y + u * spreadR * 0.65,
+        origin.z + s * Math.sin(phi) * spreadR
+      );
+
+      const spd = (14 + Math.random() * 28) * Math.sqrt(sizeScale);
+      f.vel.set(s * Math.cos(phi) * spd, u * spd * 0.65 + 6.5, s * Math.sin(phi) * spd);
+      if (forwardVel) f.vel.addScaledVector(forwardVel, 0.32);
+
+      f.rot.set(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28);
+      f.rotVel.set((Math.random() - 0.5) * 4.2, (Math.random() - 0.5) * 3.6, (Math.random() - 0.5) * 4.8);
+      f.maxLife = 1.65 + Math.random() * 1.25;
+      f.life = f.maxLife;
+      f.size = (0.78 + Math.random() * 0.85) * Math.sqrt(sizeScale);
+      f.swayPhase = Math.random() * Math.PI * 2;
+      f.color.copy(colorA).lerp(colorB, Math.random());
+      this.featherInst.setColorAt(idx, f.color);
+    }
+    if (this.featherInst.instanceColor) this.featherInst.instanceColor.needsUpdate = true;
   }
 
   spawnLightArc(fromPos, toPos, color, duration = 1.05) {
@@ -350,6 +432,40 @@
         continue;
       }
       a.mat.opacity = 0.88 * Math.pow(1 - a.age / a.duration, 1.6);
+    }
+
+    let feathersDirty = false;
+    for (let i = 0; i < this.MAX_FEATHERS; i++) {
+      const f = this.feathers[i];
+      if (!f.active) continue;
+      feathersDirty = true;
+      f.life -= dt;
+      if (f.life <= 0) {
+        f.active = false;
+        this.featherInst.setMatrixAt(i, this.zeroMatrix);
+        continue;
+      }
+      // Realistic buoyant feather flutter: brisk initial gust decelerating into a gently rocking spiral drift
+      f.vel.multiplyScalar(Math.exp(-2.3 * dt));
+      f.vel.y += (-2.2 + Math.sin(elapsed * 5.2 + f.swayPhase) * 1.4) * dt;
+      f.pos.addScaledVector(f.vel, dt);
+      f.pos.x += Math.cos(elapsed * 4.1 + f.swayPhase) * 2.4 * dt;
+      f.pos.z += Math.sin(elapsed * 3.7 + f.swayPhase) * 2.4 * dt;
+
+      f.rot.x += (f.rotVel.x * 0.45 + Math.sin(elapsed * 6.5 + f.swayPhase) * 1.8) * dt;
+      f.rot.y += f.rotVel.y * dt;
+      f.rot.z += (f.rotVel.z * 0.45 + Math.cos(elapsed * 5.8 + f.swayPhase) * 1.6) * dt;
+
+      const lifeT = f.life / f.maxLife;
+      const s = f.size * smoothstep(0, 0.28, lifeT);
+      this._dummy.position.copy(f.pos);
+      this._dummy.rotation.copy(f.rot);
+      this._dummy.scale.setScalar(s);
+      this._dummy.updateMatrix();
+      this.featherInst.setMatrixAt(i, this._dummy.matrix);
+    }
+    if (feathersDirty) {
+      this.featherInst.instanceMatrix.needsUpdate = true;
     }
   }
 }

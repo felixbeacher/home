@@ -222,6 +222,81 @@ kbd {
 }
 
 /* ============================================================
+   0. OPENING BUDDHA INVITATION SCREEN
+   ============================================================ */
+#welcome-screen {
+  background: radial-gradient(
+    circle at 50% 46%,
+    rgba(28, 24, 18, 0.34) 0%,
+    rgba(10, 14, 26, 0.62) 100%
+  );
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.welcome-shell {
+  width: min(520px, 92vw);
+  text-align: center;
+  align-items: center;
+  gap: 18px;
+  padding: clamp(28px, 4.5vh, 42px) clamp(22px, 3.6vw, 40px);
+  border-color: rgba(255, 232, 174, 0.38);
+  background: radial-gradient(circle at 50% 18%, rgba(36, 30, 22, 0.72), rgba(12, 16, 28, 0.78) 76%);
+  box-shadow:
+    0 26px 72px rgba(6, 8, 18, 0.56),
+    0 0 54px rgba(255, 214, 128, 0.2),
+    inset 0 1px 0 rgba(255, 248, 226, 0.26);
+}
+
+.welcome-portrait-wrap {
+  position: relative;
+  width: 146px;
+  height: 146px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.welcome-halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 236, 174, 0.42) 0%, rgba(255, 210, 122, 0.14) 52%, transparent 74%);
+  animation: goldenBreath 4.2s ease-in-out infinite;
+}
+
+.welcome-portrait {
+  position: relative;
+  z-index: 2;
+  width: 116px;
+  height: 116px;
+  box-shadow:
+    0 0 34px rgba(255, 222, 136, 0.62),
+    0 10px 28px rgba(6, 8, 18, 0.52);
+}
+
+.welcome-eyebrow {
+  letter-spacing: 0.38em;
+  text-indent: 0.38em;
+  margin-bottom: -6px;
+}
+
+.welcome-question {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.25rem, 2.4vw, 1.62rem);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.04em;
+  color: #fffbf2;
+  max-width: 28ch;
+  text-shadow: 0 2px 18px rgba(255, 216, 132, 0.32);
+}
+
+.welcome-actions {
+  margin-top: 4px;
+}
+
+/* ============================================================
    1. LIVE-RENDERED TITLE SCREEN
    ============================================================ */
 #title-screen {

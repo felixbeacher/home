@@ -1302,6 +1302,96 @@
       this._playZenTone(root * 2.0, now + 0.26, 3.6, 0.065, 0.25);
     }
 
+    /* Earned metamorphosis audio motif shift: gathering gust -> harmonic pivot -> next realm's signature motif at t = 0.95s */
+    playAscensionShift(fromAudio, toAudio) {
+      if (!this.ready || !toAudio) return;
+      const now = this.ctx.currentTime + 0.02;
+      const burstT = now + 0.95;
+
+      // 1. Gathering wind-gust swell peaking right at the feather burst (0.0s -> 0.95s -> release)
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.value = 1.9;
+        bp.frequency.setValueAtTime(220, now);
+        bp.frequency.exponentialRampToValueAtTime(1420, burstT);
+        bp.frequency.exponentialRampToValueAtTime(420, burstT + 1.15);
+
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.18, now + 0.55);
+        g.gain.linearRampToValueAtTime(0.38, burstT);
+        g.gain.exponentialRampToValueAtTime(0.0001, burstT + 1.25);
+
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.masterGain);
+        g.connect(this.reverbNode);
+        src.start(now, Math.random() * 1.5, 2.3);
+      }
+
+      // 2. Current realm farewell root -> rising bridge intervals into the new realm's key
+      const fromRoot = ((fromAudio && fromAudio.padFreqs && fromAudio.padFreqs[0]) || this.padFreqs[0] || 130.81) * 2;
+      const toNotes = toAudio.zenNotes || this.zenNotes;
+      const toRoot = ((toAudio.padFreqs && toAudio.padFreqs[0]) || 146.83) * 2;
+
+      this._playZenTone(fromRoot, now, 1.5, 0.09, -0.2);
+      this._playZenTone(fromRoot * 1.25, now + 0.3, 1.4, 0.08, 0.15);
+      this._playZenTone(toRoot * 0.75, now + 0.62, 1.5, 0.085, 0);
+
+      // 3. Soft sub-bass wing-gust thump right at transformation (t = 0.95s)
+      const sub = this.ctx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(132, burstT);
+      sub.frequency.exponentialRampToValueAtTime(48, burstT + 0.42);
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.0001, burstT);
+      sg.gain.linearRampToValueAtTime(0.24, burstT + 0.025);
+      sg.gain.exponentialRampToValueAtTime(0.0001, burstT + 0.58);
+      sub.connect(sg);
+      sg.connect(this.masterGain);
+      sub.start(burstT);
+      sub.stop(burstT + 0.64);
+
+      // 4. Signature motif bloom in the NEXT realm's unique instrumentation & harmonic world!
+      const style = toAudio.musicStyle || 'sanctuary';
+      if (style === 'prism') {
+        const arp = [toNotes[0], toNotes[2], toNotes[3], toNotes[4], toNotes[6] || toNotes[0] * 2];
+        arp.forEach((f, i) => {
+          this._playCrystalCelesta(f * (i === arp.length - 1 ? 2 : 1), burstT + i * 0.11, 2.6, 0.072, -0.5 + i * 0.25, i === arp.length - 1);
+        });
+        this._playNebulaChord([toRoot, toRoot * 1.25, toRoot * 1.414, toRoot * 1.5], burstT, 3.4, 0.048);
+      } else if (style === 'ashen') {
+        this._playIronBell(toRoot, burstT, 4.6, 0.095, 0);
+        this._playBowedString(toNotes[0], burstT + 0.06, 3.2, 0.065, -0.25);
+        this._playBowedString(toNotes[2] || toNotes[0] * 1.2, burstT + 0.28, 3.0, 0.058, 0.25);
+      } else if (style === 'saturnine') {
+        this._playNebulaChord([toRoot, toRoot * 1.125, toRoot * 1.5, toRoot * 1.875], burstT, 3.8, 0.058);
+        [0, 2, 4, 6].forEach((nIdx, i) => {
+          const f = toNotes[nIdx % toNotes.length] * 2;
+          this._playCosmicPulse(f, burstT + i * 0.14, 2.5, 0.065, -0.45 + i * 0.3);
+        });
+      } else if (style === 'caldera') {
+        this._playFrameDrum(burstT, 0.22, 0.92);
+        this._playFrameDrum(burstT + 0.34, 0.14, 1.12);
+        this._playBronzeGong(toRoot, burstT + 0.02, 4.6, 0.11, 0);
+        [0, 1, 3, 5].forEach((nIdx, i) => {
+          this._playKotoPluck(toNotes[nIdx % toNotes.length] * 2, burstT + 0.12 + i * 0.13, 2.4, 0.072, -0.4 + i * 0.26);
+        });
+      } else if (style === 'astral') {
+        const r = toAudio.padFreqs[0];
+        this._playChoirPad([r, r * 1.25, r * 1.5, r * 2.25], burstT, 4.0, 0.078);
+        const harp = [toNotes[0], toNotes[2], toNotes[3], toNotes[5], toNotes[6], toNotes[8] || toNotes[0] * 4];
+        this._playHarpCascade(harp, burstT + 0.04, 0.1, 0.075, -0.58, 0.58);
+      } else {
+        const arp = [toNotes[0], toNotes[1], toNotes[2], toNotes[4], toNotes[5] || toNotes[0] * 2];
+        this._playHarpCascade(arp, burstT, 0.12, 0.078, -0.45, 0.45);
+        this._playBambooFlute((toNotes[4] || toRoot * 1.5) * 2, burstT + 0.18, 2.8, 0.062, 0.2);
+      }
+    }
+
     playDistantThunder() {
       if (!this.ready || !this.noiseBuffer || this.paused) return;
       const now = this.ctx.currentTime;

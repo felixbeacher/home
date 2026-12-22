@@ -139,7 +139,7 @@
     const ENLIGHTENMENT_MAX = 12;
 
     const state = {
-      mode: 'title', // 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete' | 'enlightenment'
+      mode: 'welcome', // 'welcome' | 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete' | 'ascending' | 'enlightenment'
       briefingReturnMode: 'title',
       codexReturnMode: 'title',
       codexPreviewStage: 0,
@@ -189,6 +189,7 @@
       sonicTimer: 0,
       skimTimer: 0,
       evoShowcaseTimer: 0,
+      ascension: null,
       enlightenmentFanfareTimer: 0,
       fanfareWaveTimer: 0,
       fanfareFlapTimer: 0,
@@ -223,6 +224,10 @@
       flightReticle: document.getElementById('flight-reticle'),
       aimCursor: document.getElementById('aim-cursor'),
       wayfinder: document.getElementById('wayfinder'),
+
+      welcomeScreen: document.getElementById('welcome-screen'),
+      welcomeReadyBtn: document.getElementById('welcome-ready-btn'),
+      welcomeLaterBtn: document.getElementById('welcome-later-btn'),
 
       titleScreen: document.getElementById('title-screen'),
       titlePlayBtn: document.getElementById('play-btn'),
@@ -492,7 +497,7 @@
     }
 
     function loadLevel(idx, options = {}) {
-      const { keepGrowth = true, flash = true, showBanner = true, evoSwoop = false } = options;
+      const { keepGrowth = true, flash = true, showBanner = true, evoSwoop = false, onLoaded = null } = options;
       const clampedIdx = clamp(idx, 0, LEVELS.length - 1);
       const cfg = LEVELS[clampedIdx];
       state.levelIndex = clampedIdx;
@@ -556,6 +561,7 @@
             `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
           );
         }
+        if (typeof onLoaded === 'function') onLoaded();
       };
 
       if (flash) {
@@ -573,6 +579,7 @@
        6. SCREEN NAVIGATION, PAUSE, INSPECT MODE & WISDOM CODEX
        ======================================================================== */
     function hideAllOverlays() {
+      if (dom.welcomeScreen) dom.welcomeScreen.classList.add('hidden');
       dom.titleScreen.classList.add('hidden');
       dom.briefingScreen.classList.add('hidden');
       dom.pauseScreen.classList.add('hidden');
@@ -1055,6 +1062,25 @@
     dom.briefingMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
     dom.pauseMouseBtn.addEventListener('click', (e) => { e.stopPropagation(); state.mouseSteerEnabled = !state.mouseSteerEnabled; persistSave(); syncMouseToggleUI(); });
 
+    function acceptBuddhaInvitation() {
+      sound.init();
+      sound.playBuddhaBlessing();
+      openBriefing('title');
+    }
+
+    if (dom.welcomeReadyBtn) {
+      dom.welcomeReadyBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        acceptBuddhaInvitation();
+      });
+    }
+    if (dom.welcomeLaterBtn) {
+      dom.welcomeLaterBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        returnToTitle();
+      });
+    }
+
     dom.titlePlayBtn.addEventListener('click', (e) => { e.stopPropagation(); sound.init(); if (!state.seenBriefing) openBriefing('title'); else beginPlaying(); });
     dom.titleRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); openBriefing('title'); });
     dom.titleCodexBtn.addEventListener('click', (e) => { e.stopPropagation(); openCodex('title'); });
@@ -1104,6 +1130,30 @@
       renderCodex();
     });
 
+    function startAscensionSequence(nextIdx) {
+      const curCfg = LEVELS[state.levelIndex];
+      const nextCfg = LEVELS[nextIdx];
+      hideAllOverlays();
+      dom.hud.classList.remove('visible');
+      dom.aimCursor.style.opacity = '0';
+      dom.flightReticle.style.opacity = '0';
+      dom.speedVignette.style.opacity = '0';
+      dom.wayfinder.style.opacity = '0';
+
+      state.mode = 'ascending';
+      state.flapTimer = 0.88;
+      state.ascension = {
+        elapsed: 0,
+        duration: 2.55,
+        nextIdx,
+        transformed: false,
+        finishing: false
+      };
+
+      // Begin the harmonic audio motif shift immediately so it crests right at the feather burst (t = 0.95s)
+      sound.playAscensionShift(curCfg.audio, nextCfg.audio);
+    }
+
     dom.completeNextBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       if (!state.riddlePassed) {
@@ -1112,11 +1162,7 @@
         return;
       }
       const nextIdx = state.levelIndex < LEVELS.length - 1 ? state.levelIndex + 1 : 0;
-      hideAllOverlays();
-      dom.hud.classList.add('visible');
-      state.mode = 'playing';
-      state.playTransition = 0;
-      loadLevel(nextIdx, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: true });
+      startAscensionSequence(nextIdx);
     });
 
     dom.completeStayBtn.addEventListener('click', (e) => {
@@ -1241,6 +1287,8 @@
           if (e.code === 'KeyQ') triggerBarrelRoll(1);
           else if (e.code === 'KeyE') triggerBarrelRoll(-1);
         }
+      } else if (state.mode === 'welcome' && (e.code === 'Space' || e.code === 'Enter')) {
+        acceptBuddhaInvitation();
       } else if (state.mode === 'briefing' && (e.code === 'Space' || e.code === 'Enter')) {
         if (state.briefingReturnMode === 'paused') resumeFromPause();
         else beginPlaying();
@@ -1764,7 +1812,111 @@
         return;
       }
 
-      if (state.mode !== 'playing') {
+      if (state.mode === 'ascending' && state.ascension) {
+        // Earned Realm-Completion Metamorphosis: short camera pull-back, feather/gust burst & audio motif shift before ascending!
+        const asc = state.ascension;
+        asc.elapsed += dt;
+        const nextCfg = LEVELS[asc.nextIdx];
+
+        // Bird climbs steadily upward in an open sky arc with graceful wingbeats
+        state.yaw += 0.24 * dt;
+        state.pitch = damp(state.pitch, 0.22, 3.2, dt);
+        state.roll = damp(state.roll, -0.14, 3.2, dt);
+        state.yawVel = 0.24;
+        state.pitchVel = 0;
+        const climbSpeed = tier.cruiseSpeed * (asc.transformed ? 1.32 : 1.05) * state.speedMultiplier;
+        state.speed = damp(state.speed, climbSpeed, 3.8, dt);
+        const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
+        state.pos.addScaledVector(fwd, state.speed * dt);
+        state.diveBlend = damp(state.diveBlend, 0, 5, dt);
+
+        // Swirling wind-gust gathering wisps just before metamorphosis
+        if (!asc.transformed && Math.random() < dt * 28) {
+          const gatherCol = new THREE.Color(nextCfg.accentHex);
+          effects.emitDroplets(state.pos, 2, gatherCol, 8, 22, 0.85 * Math.sqrt(state.scale));
+        }
+
+        // t = 0.95s: Earned live bird transformation + sculpted feather & wind-gust burst!
+        if (!asc.transformed && asc.elapsed >= 0.95) {
+          asc.transformed = true;
+          bird.setEvolutionStage(nextCfg.evolution.stage);
+          sound.setLevelAudio(nextCfg.audio);
+
+          const curCol = new THREE.Color(cfg.accentHex);
+          const nextCol = new THREE.Color(nextCfg.accentHex);
+          const fwdVel = fwd.clone().multiplyScalar(state.speed);
+
+          effects.emitFeatherBurst(state.pos, 46, curCol, nextCol, state.scale * 1.25, fwdVel);
+          effects.spawnShockRing(state.pos, state.scale * 1.8, state.scale * 28, 0.95, nextCol, 0.96, fwd);
+          effects.spawnShockRing(state.pos, state.scale * 1.4, state.scale * 22, 0.78, new THREE.Color(0xffffff), 0.9);
+          effects.emitDroplets(state.pos, 58, nextCol, 14, 48, 1.3 * Math.sqrt(state.scale), fwdVel);
+
+          state.flapTimer = 1.0;
+          state.boostFov = 9.5;
+          state.shakeTrauma = 0.38;
+          showBannerToast(nextCfg.evolution.formName.toUpperCase(), nextCfg.evolution.visualSummary);
+        }
+
+        // Soft post-transformation wingbeat to show off newly evolved plumage & halos
+        if (asc.transformed && asc.elapsed > 1.75 && state.flapTimer <= 0.05) {
+          state.flapTimer = 0.82;
+        }
+
+        bird.root.position.copy(state.pos);
+        bird.root.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
+        bird.updateAnimation(dt, elapsed, {
+          tier,
+          tierIndex: state.tierIndex,
+          speed: state.speed,
+          flapTimer: state.flapTimer,
+          glideCycle: state.glideCycle,
+          diveBlend: 0,
+          yawVel: state.yawVel,
+          pitchVel: 0,
+          roll: state.roll,
+          barrelSpin: 0
+        });
+
+        // Cinematic short camera pull-back & graceful 3/4 side sweep framing the metamorphosis
+        const scaleFactor = Math.pow(state.scale, 0.88);
+        const pullT = smoothstep(0.0, 0.95, asc.elapsed);
+        const admireT = smoothstep(0.95, 2.35, asc.elapsed);
+        const camDist = lerp(15.2, 24.6, pullT) * scaleFactor - admireT * 2.2 * scaleFactor;
+        const side = new THREE.Vector3(-fwd.z, 0, fwd.x).normalize();
+        const sideOff = lerp(3.5, 11.2, pullT) * Math.cos(admireT * 0.55) * scaleFactor;
+        const heightOff = lerp(4.0, 6.8, pullT) * scaleFactor;
+
+        const camDesired = state.pos
+          .clone()
+          .addScaledVector(fwd, -camDist)
+          .addScaledVector(side, sideOff)
+          .add(new THREE.Vector3(0, heightOff, 0));
+        const lookDesired = state.pos.clone().addScaledVector(fwd, 5.5 * scaleFactor);
+
+        camState.pos.lerp(camDesired, 1 - Math.exp(-4.8 * dt));
+        camState.lookAt.lerp(lookDesired, 1 - Math.exp(-7.0 * dt));
+        camState.up.lerp(_worldUp, 1 - Math.exp(-5 * dt)).normalize();
+        state.boostFov = damp(state.boostFov, 0, 3.2, dt);
+        camState.fov = damp(camState.fov, 58 + pullT * 7.5 + state.boostFov, 5.0, dt);
+
+        // Seamless ascension into the next realm once the transformation beat completes!
+        if (!asc.finishing && asc.elapsed >= asc.duration) {
+          asc.finishing = true;
+          const targetIdx = asc.nextIdx;
+          loadLevel(targetIdx, {
+            keepGrowth: true,
+            flash: true,
+            showBanner: true,
+            evoSwoop: false,
+            onLoaded: () => {
+              state.ascension = null;
+              state.mode = 'playing';
+              state.playTransition = 0.15;
+              dom.hud.classList.add('visible');
+            }
+          });
+        }
+      } else if (state.mode !== 'playing') {
         // Autonomous graceful cinematic orbit on Title, Controls & Rules, and Conundrum screens
         state.titleAngle += dt * 0.22;
         const nextPos = getTitleOrbitPos(state.titleAngle);
