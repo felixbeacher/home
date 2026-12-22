@@ -8,6 +8,10 @@
       this.bubbles = [];
       this.targetStyle = 'pearl';
       this.targetTotal = 12;
+      this.targetRadius = 6.0;
+      this.isWormhole = false;
+      this.wormholeNextZ = -105;
+      this.wormholeAngleSeed = 0;
 
       this.sharedUniforms = {
         uTime: { value: 0 },
@@ -200,6 +204,9 @@
       const obj = levelCfg.objective;
       this.targetStyle = obj.targetStyle || 'pearl';
       this.targetTotal = obj.count || 12;
+      this.targetRadius = obj.targetRadius || 6.0;
+      this.isWormhole = Boolean(levelCfg.isWormhole);
+      this.wormholeNextZ = -105;
 
       this.sharedUniforms.uSunDir.value.copy(levelCfg.sunDir);
       this.sharedUniforms.uFogColor.value.setHex(levelCfg.fogColor);
@@ -209,11 +216,23 @@
       const accentColor = new THREE.Color(levelCfg.accentHex);
       this.targetRingMat.color.copy(accentColor).lerp(new THREE.Color(0xffffff), 0.35);
       this.targetRingMat2.color.setHex(
-        this.targetStyle === 'orbital' ? 0x6ef6ff : this.targetStyle === 'starlight' ? 0xfff6d2 : 0xffc670
+        this.targetStyle === 'vortex'
+          ? 0xffe84d
+          : this.targetStyle === 'orbital'
+            ? 0x6ef6ff
+            : this.targetStyle === 'starlight'
+              ? 0xfff6d2
+              : 0xffc670
       );
-      this.ornamentGemMat.color.copy(accentColor).lerp(new THREE.Color(0xffffff), 0.4);
-      this.ornamentGemMat.emissive.copy(accentColor);
-      this.ornamentGemMat.emissiveIntensity = this.targetStyle === 'ember' ? 1.25 : 0.85;
+      if (this.targetStyle === 'vortex') {
+        this.ornamentGemMat.color.setHex(0xfff6c4);
+        this.ornamentGemMat.emissive.setHex(0xffc938);
+        this.ornamentGemMat.emissiveIntensity = 1.2;
+      } else {
+        this.ornamentGemMat.color.copy(accentColor).lerp(new THREE.Color(0xffffff), 0.4);
+        this.ornamentGemMat.emissive.copy(accentColor);
+        this.ornamentGemMat.emissiveIntensity = this.targetStyle === 'ember' ? 1.25 : 0.85;
+      }
 
       const pal = levelCfg.bubblePalettes;
       const targetPal =
@@ -243,6 +262,17 @@
       this.ambientGlowMats = ambPal.map((hex) => makeGlow(hex, 0.09));
 
       const rand = mulberry32(levelCfg.seed + 5150);
+      this.wormholeAngleSeed = rand() * Math.PI * 2;
+
+      // Endless forward-flowing Phantasm Wormhole: continuously stream Vortex Orbs ahead along -Z!
+      if (this.isWormhole) {
+        this.wormholeNextZ = -95;
+        for (let i = 0; i < 14; i++) {
+          this._spawnWormholeOrb(this.wormholeNextZ, world, true, i < 2);
+          this.wormholeNextZ -= 82 + rand() * 22;
+        }
+        return;
+      }
 
       // 1. Spawn EXACTLY `obj.count` unique Target Spheres in clear, scenic accessible lanes!
       const targetRadius = obj.targetRadius || 6.0;
@@ -335,6 +365,58 @@
             instant: true
           });
         }
+      }
+    }
+
+    _spawnWormholeOrb(zPos, world, instant = true, centeredIntro = false) {
+      this.wormholeAngleSeed = (this.wormholeAngleSeed + 1.55 + Math.random() * 1.45) % (Math.PI * 2);
+      let ang = this.wormholeAngleSeed;
+      let r = centeredIntro ? 5 + Math.random() * 8 : 8 + Math.random() * 18.5;
+
+      // Keep orbs cleanly on the fair open side of any nearby flying saucer hull & beam emitter
+      if (world && world.ufoBeams && world.ufoBeams.length) {
+        for (let i = 0; i < world.ufoBeams.length; i++) {
+          const u = world.ufoBeams[i];
+          if (Math.abs(u.baseZ - zPos) < 42) {
+            ang = u.wallAng + Math.PI + (Math.random() - 0.5) * 1.15;
+            r = 13 + Math.random() * 13;
+            break;
+          }
+        }
+      }
+
+      const px = Math.cos(ang) * r;
+      const py = Math.sin(ang) * r;
+      this.spawnBubble({
+        isTarget: true,
+        style: 'vortex',
+        radius: this.targetRadius * (0.94 + Math.random() * 0.14),
+        x: px,
+        y: py,
+        z: zPos,
+        instant
+      });
+    }
+
+    maintainWormholeStream(world, birdPos) {
+      if (!this.isWormhole || !birdPos) return;
+      let aliveAhead = 0;
+      for (let i = 0; i < this.bubbles.length; i++) {
+        const b = this.bubbles[i];
+        if (!b.alive) continue;
+        if (b.basePos.z > birdPos.z + 34) {
+          this.scene.remove(b.group);
+          b.alive = false;
+          continue;
+        }
+        if (b.isTarget) aliveAhead++;
+      }
+
+      // Always keep 14 fresh Vortex Orbs streaming endlessly ahead so missing orbs never softlocks!
+      while (aliveAhead < 14) {
+        this.wormholeNextZ = Math.min(this.wormholeNextZ - (82 + Math.random() * 22), birdPos.z - 155);
+        this._spawnWormholeOrb(this.wormholeNextZ, world, false, false);
+        aliveAhead++;
       }
     }
 
@@ -438,8 +520,25 @@
           ornamentB = new THREE.Mesh(this.mediumRingGeo, this.targetRingMat2);
           ornamentB.rotation.set(Math.PI * 0.5, 0.3, 0);
           group.add(ornamentA, ornamentB);
+        } else if (style === 'vortex') {
+          // Level VI · Vortex Orbs: luminous golden core ringed by counter-spinning cosmic rift halos & 4 starlight diamonds
+          ornamentA = new THREE.Group();
+          const vRing1 = new THREE.Mesh(this.starRingGeo, this.targetRingMat2);
+          for (let g = 0; g < 4; g++) {
+            const a = (g / 4) * Math.PI * 2;
+            const gem = new THREE.Mesh(this.crystalShardGeo, this.ornamentGemMat);
+            gem.position.set(Math.cos(a) * 1.42, Math.sin(a) * 1.42, 0);
+            gem.scale.set(0.95, 1.35, 0.95);
+            gem.rotation.z = a;
+            vRing1.add(gem);
+          }
+          ornamentA.add(vRing1);
+
+          ornamentB = new THREE.Mesh(this.orbitalRingGeo2, this.targetRingMat);
+          ornamentB.rotation.set(Math.PI * 0.45, 0.45, 0.2);
+          group.add(ornamentA, ornamentB);
         } else if (style === 'starlight') {
-          // Level VI · Starlight Spheres: sacred double orthogonal halos + 8 orbiting star gems
+          // Level VII · Starlight Spheres: sacred double orthogonal halos + 8 orbiting star gems
           ornamentA = new THREE.Group();
           const sRing1 = new THREE.Mesh(this.starRingGeo, this.targetRingMat);
           for (let g = 0; g < 8; g++) {
@@ -474,7 +573,7 @@
         color: new THREE.Color(hexs[idx]),
         bobPhase: Math.random() * Math.PI * 2,
         bobSpeed: 0.72 + Math.random() * 0.55,
-        bobAmp: isTarget ? 1.45 : 1.15,
+        bobAmp: style === 'vortex' ? 0.85 : isTarget ? 1.45 : 1.15,
         spawnScale: opts.instant ? 1 : 0.01,
         alive: true
       };
@@ -483,6 +582,12 @@
     }
 
     replenish(world, birdPos) {
+      // In the Phantasm Wormhole, Vortex Orbs stream endlessly ahead and no misty backdrop bubbles are needed
+      if (this.isWormhole) {
+        this.maintainWormholeStream(world, birdPos);
+        return;
+      }
+
       // NEVER respawn target spheres — clearing all of them completes the level!
       // Only keep a gentle light scattering of misty background bubbles
       let ambCount = 0;

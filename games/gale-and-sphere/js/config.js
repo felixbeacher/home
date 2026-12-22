@@ -120,7 +120,8 @@
     { minEP: 6,  name: 'Illuminant' },
     { minEP: 8,  name: 'Sage' },
     { minEP: 10, name: 'Luminary' },
-    { minEP: 12, name: 'Awakened' }
+    { minEP: 12, name: 'Radiant' },
+    { minEP: 14, name: 'Awakened' }
   ];
 
   function getWisdomRank(ep) {
