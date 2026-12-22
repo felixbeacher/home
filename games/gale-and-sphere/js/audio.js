@@ -1234,62 +1234,63 @@
       });
     }
 
-    /* Tactile elastic hot-air-balloon bounce ("boing-thump" + soft taut fabric puff) */
+    /* Playful, unmistakable elastic "BOOP!" when bouncing off a hot air balloon */
     playBalloonBounce() {
       if (!this.ready) return;
       const now = this.ctx.currentTime;
 
-      // Hollow taut air-drum elastic pitch bounce
+      // Primary hollow rubbery "boooop!" pitch chirp (upward pop then cute bounce settle)
       const osc = this.ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(118, now);
-      osc.frequency.exponentialRampToValueAtTime(228, now + 0.075);
-      osc.frequency.exponentialRampToValueAtTime(106, now + 0.28);
+      osc.frequency.setValueAtTime(215, now);
+      osc.frequency.exponentialRampToValueAtTime(560, now + 0.055);
+      osc.frequency.exponentialRampToValueAtTime(295, now + 0.165);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.23);
 
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.32, now + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+      g.gain.linearRampToValueAtTime(0.52, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.18, now + 0.14);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
 
       osc.connect(g);
       g.connect(this.masterGain);
       g.connect(this.reverbNode);
       osc.start(now);
-      osc.stop(now + 0.38);
+      osc.stop(now + 0.3);
 
-      // Soft nylon puff overtone
+      // Bright bubbly harmonic octave "boop" pop so it cuts cleanly above the wind
       const over = this.ctx.createOscillator();
       over.type = 'triangle';
-      over.frequency.setValueAtTime(260, now);
-      over.frequency.exponentialRampToValueAtTime(390, now + 0.06);
-      over.frequency.exponentialRampToValueAtTime(195, now + 0.2);
+      over.frequency.setValueAtTime(430, now);
+      over.frequency.exponentialRampToValueAtTime(880, now + 0.048);
+      over.frequency.exponentialRampToValueAtTime(510, now + 0.15);
 
       const og = this.ctx.createGain();
       og.gain.setValueAtTime(0.0001, now);
-      og.gain.linearRampToValueAtTime(0.11, now + 0.01);
-      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      og.gain.linearRampToValueAtTime(0.22, now + 0.008);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.17);
 
       over.connect(og);
       og.connect(this.masterGain);
       over.start(now);
-      over.stop(now + 0.25);
+      over.stop(now + 0.19);
 
-      if (this.noiseBuffer) {
-        const src = this.ctx.createBufferSource();
-        src.buffer = this.noiseBuffer;
-        const bp = this.ctx.createBiquadFilter();
-        bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(480, now);
-        bp.Q.value = 1.8;
-        const ng = this.ctx.createGain();
-        ng.gain.setValueAtTime(0.0001, now);
-        ng.gain.linearRampToValueAtTime(0.18, now + 0.018);
-        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-        src.connect(bp);
-        bp.connect(ng);
-        ng.connect(this.masterGain);
-        src.start(now, Math.random() * 1.5, 0.2);
-      }
+      // Gentle hollow balloon-skin tap right at impact
+      const tap = this.ctx.createOscillator();
+      tap.type = 'sine';
+      tap.frequency.setValueAtTime(165, now);
+      tap.frequency.exponentialRampToValueAtTime(92, now + 0.065);
+
+      const tg = this.ctx.createGain();
+      tg.gain.setValueAtTime(0.0001, now);
+      tg.gain.linearRampToValueAtTime(0.30, now + 0.005);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+      tap.connect(tg);
+      tg.connect(this.masterGain);
+      tap.start(now);
+      tap.stop(now + 0.09);
     }
 
     /* Warm serene singing-bowl chord when flying respectfully near a realm's Buddha statue */

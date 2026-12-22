@@ -4485,12 +4485,12 @@ class LevelWorld {
           float ends = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.86, 1.0, vUv.x));
           float across = sin(vUv.y * 3.14159);
           vec3 col = mix(uColA, uColB, vUv.x);
-          gl_FragColor = vec4(col, pulse * ends * across * 0.34);
+          gl_FragColor = vec4(col, pulse * ends * across * 0.22);
         }
       `
     });
 
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 12; i++) {
       const geo = new THREE.PlaneGeometry(55 + rand() * 65, 1.35 + rand() * 0.9, 24, 1);
       geo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(rand()), 1));
       const mesh = new THREE.Mesh(geo, mat);
@@ -4504,32 +4504,21 @@ class LevelWorld {
   }
 
   _buildWindRings(cfg) {
+    // 6 curated, serene skyway boost rings (keeps the sky spacious and uncluttered)
     const specs = [
-      [58, 36, -68, 0.65, 0.08],
-      [-62, 44, -84, -0.58, 0.1],
-      [-92, 34, 48, 0.95, -0.05],
-      [88, 42, 72, -0.82, 0.06],
-      [0, 52, -135, 0.0, 0.14],
-      [28, 32, 128, 0.22, -0.04],
-      [158, 58, -14, 1.52, 0.12],
-      [-158, 66, -32, -1.42, 0.1],
-      [182, 82, 152, -0.78, 0.15],
-      [-196, 86, -138, 0.72, 0.15],
-      [126, 98, -162, 0.48, 0.18],
-      [-136, 78, 162, -0.62, 0.12],
-      [252, 68, -68, 1.24, 0.05],
-      [-262, 74, 44, -1.28, 0.08],
-      [12, 118, -242, 0.05, 0.16],
-      [-22, 92, 232, -0.1, 0.12],
-      [84, 134, 42, 1.15, 0.08],
-      [-86, 130, -48, -1.1, 0.08]
+      [78, 42, -88, 0.62, 0.08],
+      [-94, 46, -64, -0.68, 0.08],
+      [-86, 38, 92, 0.88, -0.04],
+      [96, 48, 86, -0.82, 0.06],
+      [168, 72, -24, 1.48, 0.1],
+      [-172, 74, 28, -1.42, 0.1]
     ];
 
-    const wispGeo = new THREE.ConeGeometry(0.65, 3.2, 4);
+    const wispGeo = new THREE.ConeGeometry(0.6, 2.8, 4);
     const wispMat = new THREE.MeshBasicMaterial({
       color: cfg.windRingColors.wisp,
       transparent: true,
-      opacity: 0.75,
+      opacity: 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -4577,7 +4566,7 @@ class LevelWorld {
             float swirl2 = sin(vUv.x * 12.566 + uTime * 3.4 - vUv.y * 12.566) * 0.5 + 0.5;
             float band = smoothstep(0.18, 0.9, swirl1 * 0.7 + swirl2 * 0.45);
             vec3 col = mix(uColA, uColB, swirl2) + vec3(0.45) * uBoostGlow;
-            gl_FragColor = vec4(col, 0.28 + band * 0.52 + uBoostGlow * 0.35);
+            gl_FragColor = vec4(col, 0.16 + band * 0.34 + uBoostGlow * 0.4);
           }
         `
       });
@@ -4736,7 +4725,7 @@ class LevelWorld {
           float ribbons = smoothstep(0.58, 0.94, spiral1 * 0.65 + spiral2 * 0.45);
           float vFade = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.75, 1.0, vUv.y));
           vec3 col = mix(uColA, uColB, vUv.y);
-          gl_FragColor = vec4(col, ribbons * vFade * 0.34);
+          gl_FragColor = vec4(col, ribbons * vFade * 0.19);
         }
       `
     });
@@ -4744,15 +4733,11 @@ class LevelWorld {
     const rotAngle = cfg.index * 0.72;
     const cosR = Math.cos(rotAngle);
     const sinR = Math.sin(rotAngle);
+    // 3 spacious thermal updraft columns so the sky stays open and serene
     const spots = [
-      [54, -40, 140, 22, 46],
-      [-58, -40, 145, 22, -52],
-      [148, -35, 155, 24, 34],
-      [-148, -35, 155, 24, -44],
-      [22, -40, 165, 24, -145],
-      [-28, -40, 155, 24, 145],
-      [235, -30, 175, 26, -110],
-      [-235, -30, 175, 26, 118]
+      [112, -35, 148, 22, 74],
+      [-124, -35, 150, 22, -68],
+      [16, -35, 158, 24, -158]
     ];
 
     const colGeo = new THREE.CylinderGeometry(1.0, 0.72, 1.0, 18, 1, true);
