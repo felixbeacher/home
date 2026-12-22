@@ -468,16 +468,37 @@
   <script src="./js/bubbles.js"></script>
   <script src="./js/main.js"></script>
 
-  <!-- Inline module imports Three.js over HTTPS (works directly on file://!) and boots the game -->
+  <!-- Import map lets Three.js addons (GLTFLoader) resolve 'three' cleanly over HTTPS & GitHub Pages -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <!-- Inline module imports Three.js + GLTFLoader over HTTPS and boots the game -->
   <script type="module">
     async function launch() {
       let THREE;
       try {
-        THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+        THREE = await import('three');
       } catch {
         THREE = await import('https://unpkg.com/three@0.170.0/build/three.module.js');
       }
       window.THREE = THREE;
+      try {
+        const gltfMod = await import('three/addons/loaders/GLTFLoader.js');
+        window.GaleGame.GLTFLoader = gltfMod.GLTFLoader;
+      } catch {
+        try {
+          const gltfMod = await import('https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
+          window.GaleGame.GLTFLoader = gltfMod.GLTFLoader;
+        } catch {
+          // Procedural sculpted Buddha remains as automatic fallback
+        }
+      }
       window.GaleGame.boot(THREE);
     }
     launch().catch((err) => {
