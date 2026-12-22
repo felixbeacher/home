@@ -8527,18 +8527,12 @@ class LevelWorld {
           vec3 vividMag = vec3(0.98, 0.24, 0.84);
           vec3 aurGold = vec3(1.0, 0.82, 0.36);
 
-          vec3 col = mix(deepVoid, irid * 0.72, plasma);
-          // Brilliant glowing vortex filaments spiraling down the spacetime walls
-          float strand1 = pow(max(0.0, sin(a * 6.0 + z * 2.6 - uTime * 1.35)), 10.0);
-          float strand2 = pow(max(0.0, cos(a * 4.0 - z * 2.1 + uTime * 1.05)), 12.0);
-          col += vividMag * strand1 * 0.95;
-          col += hotCyan * strand2 * 0.90;
-
-          // Pulsing sacred-geometry spacetime coordinate grid & Einstein rings
-          float ringPulse = pow(max(0.0, cos(z * 6.28318 * 0.75)), 22.0);
-          float meridPulse = pow(max(0.0, cos(a * 12.0 + sin(z * 0.8) * 1.4)), 28.0);
-          col += mix(hotCyan, aurGold, 0.5 + 0.5 * sin(z * 0.9 + uTime)) * ringPulse * 0.55;
-          col += vec3(0.55, 0.85, 1.0) * meridPulse * 0.32;
+          vec3 col = mix(deepVoid, irid * 0.56, plasma);
+          // Soft organic swirling nebula filaments along the spacetime walls (clean, uncluttered)
+          float strand1 = pow(max(0.0, sin(a * 5.0 + z * 2.1 - uTime * 1.05)), 9.0);
+          float strand2 = pow(max(0.0, cos(a * 3.0 - z * 1.7 + uTime * 0.85)), 11.0);
+          col += vividMag * strand1 * 0.44;
+          col += hotCyan * strand2 * 0.38;
 
           // Sparkling deep-space starfields embedded in the darker cosmic pockets
           vec2 starCell = floor(vec2(a * 14.0, z * 18.0));
@@ -8547,13 +8541,13 @@ class LevelWorld {
             vec2 f = fract(vec2(a * 14.0, z * 18.0)) - 0.5;
             float starGlow = smoothstep(0.32, 0.02, length(f));
             float tw = 0.6 + 0.4 * sin(uTime * 5.0 + st * 90.0);
-            col += vec3(1.0, 0.96, 0.88) * starGlow * tw * 1.35;
+            col += vec3(1.0, 0.96, 0.88) * starGlow * tw * 1.25;
           }
 
           // Radiant far-horizon singularity beacon pulling your eyes forward into infinity!
-          float farGlow = smoothstep(520.0, 1280.0, vAhead);
-          vec3 singularityCol = mix(vec3(0.45, 0.92, 1.0), vec3(1.0, 0.78, 0.96), 0.5 + 0.5 * sin(uTime * 0.7));
-          col = mix(col, singularityCol * 1.18, farGlow * 0.78);
+          float farGlow = smoothstep(560.0, 1280.0, vAhead);
+          vec3 singularityCol = mix(vec3(0.32, 0.78, 0.95), vec3(0.84, 0.56, 0.92), 0.5 + 0.5 * sin(uTime * 0.7));
+          col = mix(col, singularityCol * 0.98, farGlow * 0.72);
 
           gl_FragColor = vec4(col, 1.0);
         }
@@ -8565,7 +8559,7 @@ class LevelWorld {
     outerTube.frustumCulled = false;
     this.root.add(outerTube);
 
-    // 2. INNER ADDITIVE CHROMATIC PLASMA RIBBON HELIX SHELL (twisting shimmering energy tendrils!)
+    // 2. INNER ADDITIVE CHROMATIC PLASMA RIBBON HELIX SHELL (subtle silky energy wisps)
     const innerGeo = new THREE.CylinderGeometry(TUNNEL_RADIUS - 6.5, TUNNEL_RADIUS - 6.5, TUNNEL_LEN, 48, 48, true);
     innerGeo.rotateX(Math.PI * 0.5);
     const innerMat = new THREE.ShaderMaterial({
@@ -8581,14 +8575,14 @@ class LevelWorld {
         varying float vAngle;
         varying float vAhead;
         void main() {
-          float z = vWorldPos.z * 0.02;
-          float h1 = pow(max(0.0, sin(vAngle * 5.0 - z * 3.1 + uTime * 1.65)), 14.0);
-          float h2 = pow(max(0.0, sin(vAngle * 3.0 + z * 2.4 - uTime * 1.2)), 16.0);
-          vec3 c1 = vec3(0.28, 0.96, 1.0);
-          vec3 c2 = vec3(1.0, 0.36, 0.88);
+          float z = vWorldPos.z * 0.018;
+          float h1 = pow(max(0.0, sin(vAngle * 4.0 - z * 2.5 + uTime * 1.25)), 14.0);
+          float h2 = pow(max(0.0, sin(vAngle * 2.0 + z * 2.0 - uTime * 0.95)), 16.0);
+          vec3 c1 = vec3(0.22, 0.86, 0.98);
+          vec3 c2 = vec3(0.92, 0.30, 0.82);
           vec3 col = c1 * h1 + c2 * h2;
-          float fade = smoothstep(10.0, 75.0, vAhead) * (1.0 - smoothstep(750.0, 1280.0, vAhead));
-          float alpha = clamp((h1 + h2) * 0.42 * fade, 0.0, 0.55);
+          float fade = smoothstep(20.0, 95.0, vAhead) * (1.0 - smoothstep(750.0, 1280.0, vAhead));
+          float alpha = clamp((h1 + h2) * 0.18 * fade, 0.0, 0.26);
           if (alpha < 0.004) discard;
           gl_FragColor = vec4(col, alpha);
         }
@@ -8603,21 +8597,19 @@ class LevelWorld {
     const singSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({
         map: auraTex,
-        color: 0xb8f6ff,
+        color: 0x8ae2ff,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.52,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       })
     );
-    singSprite.scale.set(190, 190, 1);
+    singSprite.scale.set(170, 170, 1);
     singSprite.position.set(0, 0, -1180);
     this.root.add(singSprite);
 
-    // 3. 14 ENDLESS RECYCLED PHANTASMAGORICAL PORTAL RINGS & SURREAL WALL ARTIFACTS!
-    const portalGeo = new THREE.TorusGeometry(57.5, 1.35, 10, 48);
-    const pylonGeo = new THREE.OctahedronGeometry(2.6, 0);
-    pylonGeo.scale(0.65, 2.2, 0.65);
+    // 3. SPARSE COSMIC RIM ARTIFACTS & ONLY 2 SUBTLE DISTANT ARCHES (clean, uncluttered tunnel!)
+    const portalGeo = new THREE.TorusGeometry(58.5, 0.46, 8, 48);
     const hourglassConeGeo = new THREE.ConeGeometry(2.4, 4.4, 8);
     const astrolabeGeo = new THREE.TorusGeometry(4.2, 0.24, 8, 28);
     const jellyBellGeo = new THREE.SphereGeometry(3.2, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
@@ -8625,83 +8617,81 @@ class LevelWorld {
     const monolithGeo = new THREE.OctahedronGeometry(3.4, 0);
     monolithGeo.scale(0.8, 1.85, 0.8);
 
-    const ringMats = [0x5efcff, 0xff5ce1, 0xffe45c, 0x62ffba, 0xb878ff].map((hex) =>
+    const ringMats = [0x3894c8, 0x9e3db8, 0xc89a38, 0x30a888, 0x7652c8].map((hex) =>
       new THREE.MeshStandardMaterial({
         color: hex,
         emissive: hex,
-        emissiveIntensity: 0.92,
-        roughness: 0.18,
-        metalness: 0.55
+        emissiveIntensity: 0.42,
+        roughness: 0.24,
+        metalness: 0.48
       })
     );
+    const subtleArchMat = new THREE.MeshStandardMaterial({
+      color: 0x5c42b8,
+      emissive: 0x3b6ea8,
+      emissiveIntensity: 0.34,
+      roughness: 0.28,
+      metalness: 0.55,
+      transparent: true,
+      opacity: 0.42
+    });
     const glassSurrealMat = new THREE.MeshStandardMaterial({
-      color: 0xe6fbff,
-      emissive: 0x6ef6ff,
-      emissiveIntensity: 0.65,
-      roughness: 0.12,
+      color: 0xbef0ff,
+      emissive: 0x3aa8c8,
+      emissiveIntensity: 0.48,
+      roughness: 0.14,
       metalness: 0.35,
       transparent: true,
-      opacity: 0.78
+      opacity: 0.72
     });
 
     const portalRings = [];
-    const RING_SPACING = 120;
-    for (let i = 0; i < 14; i++) {
+    const RING_SPACING = 250;
+    for (let i = 0; i < 6; i++) {
       const rg = new THREE.Group();
       const matA = ringMats[i % ringMats.length];
       const matB = ringMats[(i + 2) % ringMats.length];
 
-      const torus = new THREE.Mesh(portalGeo, matA);
-      rg.add(torus);
-
-      // 8 glowing prismatic crystal pylons ringing the spacetime portal
-      for (let k = 0; k < 8; k++) {
-        const a = (k / 8) * Math.PI * 2;
-        const p = new THREE.Mesh(pylonGeo, k % 2 === 0 ? matB : matA);
-        p.position.set(Math.cos(a) * 53.5, Math.sin(a) * 53.5, 0);
-        p.rotation.z = a + Math.PI * 0.5;
-        rg.add(p);
+      // Only 2 sparse, slender translucent cosmic arches across the entire 1500-unit tunnel!
+      if (i % 3 === 1) {
+        const torus = new THREE.Mesh(portalGeo, subtleArchMat);
+        rg.add(torus);
       }
 
-      // 2 surreal phantasmagorical sculptures anchored safely along the outer rim (r = 47..50)
+      // 1 surreal phantasmagorical sculpture drifting peacefully along the outer rim (r = 49)
       const artifactSlots = [];
-      for (let s = 0; s < 2; s++) {
-        const aa = (i * 1.37 + s * Math.PI + rand() * 0.7) % (Math.PI * 2);
-        const ar = 48.5;
-        const ag = new THREE.Group();
-        ag.position.set(Math.cos(aa) * ar, Math.sin(aa) * ar, (s === 0 ? -24 : 24));
-        const kind = (i + s) % 3;
-        if (kind === 0) {
-          // Giant celestial golden astrolabe + glowing crystalline hourglass!
-          const r1 = new THREE.Mesh(astrolabeGeo, ringMats[2]);
-          const r2 = new THREE.Mesh(astrolabeGeo, matA);
-          r2.rotation.x = Math.PI * 0.5;
-          const topC = new THREE.Mesh(hourglassConeGeo, glassSurrealMat);
-          topC.position.y = 2.2;
-          topC.rotation.x = Math.PI;
-          const botC = new THREE.Mesh(hourglassConeGeo, glassSurrealMat);
-          botC.position.y = -2.2;
-          ag.add(r1, r2, topC, botC);
-        } else if (kind === 1) {
-          // Bioluminescent cosmic wormhole jellyfish with trailing plasma tendrils!
-          const bell = new THREE.Mesh(jellyBellGeo, matB);
-          ag.add(bell);
-          for (let t = 0; t < 5; t++) {
-            const ta = (t / 5) * Math.PI * 2;
-            const tent = new THREE.Mesh(jellyTentGeo, glassSurrealMat);
-            tent.position.set(Math.cos(ta) * 1.4, -3.1, Math.sin(ta) * 1.4);
-            ag.add(tent);
-          }
-        } else {
-          // Floating Escher prismatic crystal monolith + orbiting halo
-          const mon = new THREE.Mesh(monolithGeo, matA);
-          const orb = new THREE.Mesh(astrolabeGeo, matB);
-          orb.rotation.x = 0.75;
-          ag.add(mon, orb);
+      const aa = (i * 1.65 + rand() * 0.8) % (Math.PI * 2);
+      const ar = 49.0;
+      const ag = new THREE.Group();
+      ag.position.set(Math.cos(aa) * ar, Math.sin(aa) * ar, 0);
+      const kind = i % 3;
+      if (kind === 0) {
+        const r1 = new THREE.Mesh(astrolabeGeo, ringMats[2]);
+        const r2 = new THREE.Mesh(astrolabeGeo, matA);
+        r2.rotation.x = Math.PI * 0.5;
+        const topC = new THREE.Mesh(hourglassConeGeo, glassSurrealMat);
+        topC.position.y = 2.2;
+        topC.rotation.x = Math.PI;
+        const botC = new THREE.Mesh(hourglassConeGeo, glassSurrealMat);
+        botC.position.y = -2.2;
+        ag.add(r1, r2, topC, botC);
+      } else if (kind === 1) {
+        const bell = new THREE.Mesh(jellyBellGeo, matB);
+        ag.add(bell);
+        for (let t = 0; t < 5; t++) {
+          const ta = (t / 5) * Math.PI * 2;
+          const tent = new THREE.Mesh(jellyTentGeo, glassSurrealMat);
+          tent.position.set(Math.cos(ta) * 1.4, -3.1, Math.sin(ta) * 1.4);
+          ag.add(tent);
         }
-        rg.add(ag);
-        artifactSlots.push(ag);
+      } else {
+        const mon = new THREE.Mesh(monolithGeo, matA);
+        const orb = new THREE.Mesh(astrolabeGeo, matB);
+        orb.rotation.x = 0.75;
+        ag.add(mon, orb);
       }
+      rg.add(ag);
+      artifactSlots.push(ag);
 
       const zPos = -(i + 1) * RING_SPACING;
       rg.position.set(0, 0, zPos);
@@ -8709,17 +8699,17 @@ class LevelWorld {
       portalRings.push({
         group: rg,
         artifacts: artifactSlots,
-        spinSpeed: (i % 2 === 0 ? 1 : -1) * (0.22 + (i % 3) * 0.08)
+        spinSpeed: (i % 2 === 0 ? 1 : -1) * 0.14
       });
     }
 
-    // 4. 320 STREAKING HYPERSPACE STAR-LINES RUSHING PAST THE BIRD'S WINGS
-    const streakCount = 320;
-    const streakGeo = new THREE.BoxGeometry(0.18, 0.18, 18.0);
+    // 4. 110 SUBTLE HYPERSPACE STAR-STREAKS DRIFTING PAST THE WINGS
+    const streakCount = 110;
+    const streakGeo = new THREE.BoxGeometry(0.13, 0.13, 15.0);
     const streakMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.34,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
