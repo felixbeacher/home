@@ -129,6 +129,7 @@
         saturnine: { lp: 520, thirdMult: 3.0,   shimmer: 0.30, gain: 0.044, wave2: 'triangle' },
         caldera:   { lp: 270, thirdMult: 1.5,   shimmer: 0.20, gain: 0.046, wave2: 'sawtooth' },
         wormhole:  { lp: 760, thirdMult: 2.25,  shimmer: 0.34, gain: 0.046, wave2: 'triangle' },
+        undersea:  { lp: 330, thirdMult: 1.5,   shimmer: 0.24, gain: 0.048, wave2: 'sine' },
         astral:    { lp: 840, thirdMult: 2.5,   shimmer: 0.34, gain: 0.044, wave2: 'triangle' }
       };
       const dCfg = styleDrone[this.musicStyle] || styleDrone.sanctuary;
@@ -322,6 +323,7 @@
         saturnine: [2150, 1350],
         caldera:   [1950, 1050],
         wormhole:  [1500, 900],
+        undersea:  [2550, 1550],
         astral:    [2250, 1300]
       };
 
@@ -830,8 +832,25 @@
           this._playNebulaChord([r, r * 1.25, r * 1.414, r * 1.875], now + 0.04, 4.4, 0.038);
         }
 
+      } else if (this.musicStyle === 'undersea') {
+        // REALM VII · Abyssal Deep: Liquid Aquatic Glass-Harp Droplets + Distant Haunting Whale Song!
+        const drops = 3 + Math.floor(Math.random() * 2);
+        for (let k = 0; k < drops; k++) {
+          const nIdx = (idx + k * 2) % notes.length;
+          const p = (k - (drops - 1) * 0.5) * 0.42;
+          const oct = k === drops - 1 ? 2.0 : 1.0;
+          this._playCrystalCelesta(notes[nIdx] * oct, now + k * 0.34, 2.8, 0.042, p, true);
+        }
+        if (this.zenPhraseCount % 2 === 0) {
+          const r = this.padFreqs[0] * 2.0;
+          this._playNebulaChord([r, r * 1.5, r * 2.0, r * 2.25], now + 0.06, 5.4, 0.036);
+        }
+        if (this.zenPhraseCount % 3 === 1) {
+          this._playWhaleSong(now + 0.55, (Math.random() - 0.5) * 0.9);
+        }
+
       } else {
-        // REALM VI · Astral Infinite: Ethereal Angelic Choir Swells + Golden Harp Cascades + Star Bells
+        // REALM VIII · Astral Infinite: Ethereal Angelic Choir Swells + Golden Harp Cascades + Star Bells
         const harpCount = 5;
         const asc = this.zenPhraseCount % 2 === 1;
         const harpFreqs = [];
@@ -1407,6 +1426,12 @@
           const f = toNotes[nIdx % toNotes.length] * (i >= 3 ? 2 : 1);
           this._playCosmicPulse(f, burstT + i * 0.11, 2.4, 0.068, -0.55 + i * 0.27);
         });
+      } else if (style === 'undersea') {
+        this._playWhaleSong(burstT, 0);
+        this._playNebulaChord([toRoot, toRoot * 1.5, toRoot * 2.0, toRoot * 2.25], burstT, 4.4, 0.06);
+        [0, 2, 4, 6].forEach((nIdx, i) => {
+          this._playCrystalCelesta(toNotes[nIdx % toNotes.length] * 2, burstT + 0.1 + i * 0.16, 2.8, 0.062, -0.45 + i * 0.3, true);
+        });
       } else if (style === 'astral') {
         const r = toAudio.padFreqs[0];
         this._playChoirPad([r, r * 1.25, r * 1.5, r * 2.25], burstT, 4.0, 0.078);
@@ -1416,6 +1441,103 @@
         const arp = [toNotes[0], toNotes[1], toNotes[2], toNotes[4], toNotes[5] || toNotes[0] * 2];
         this._playHarpCascade(arp, burstT, 0.12, 0.078, -0.45, 0.45);
         this._playBambooFlute((toNotes[4] || toRoot * 1.5) * 2, burstT + 0.18, 2.8, 0.062, 0.2);
+      }
+    }
+
+    /* Haunting distant underwater humpback whale song gliding smoothly through deep reverb */
+    _playWhaleSong(startTime, panPos = 0) {
+      if (!this.ready) return;
+      const baseF = 118 + Math.random() * 44;
+      const dur = 3.8 + Math.random() * 1.4;
+
+      const osc1 = this.ctx.createOscillator();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(baseF * 0.85, startTime);
+      osc1.frequency.exponentialRampToValueAtTime(baseF * 1.72, startTime + dur * 0.38);
+      osc1.frequency.exponentialRampToValueAtTime(baseF * 1.18, startTime + dur * 0.76);
+      osc1.frequency.exponentialRampToValueAtTime(baseF * 0.72, startTime + dur);
+
+      const osc2 = this.ctx.createOscillator();
+      osc2.type = 'triangle';
+      osc2.frequency.setValueAtTime(baseF * 1.70, startTime);
+      osc2.frequency.exponentialRampToValueAtTime(baseF * 3.44, startTime + dur * 0.38);
+      osc2.frequency.exponentialRampToValueAtTime(baseF * 2.36, startTime + dur * 0.76);
+      osc2.frequency.exponentialRampToValueAtTime(baseF * 1.44, startTime + dur);
+
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, startTime);
+      lp.frequency.linearRampToValueAtTime(780, startTime + dur * 0.4);
+      lp.frequency.linearRampToValueAtTime(280, startTime + dur);
+
+      const g1 = this.ctx.createGain();
+      g1.gain.value = 0.068;
+      const g2 = this.ctx.createGain();
+      g2.gain.value = 0.024;
+
+      const env = this.ctx.createGain();
+      env.gain.setValueAtTime(0.0001, startTime);
+      env.gain.linearRampToValueAtTime(1.0, startTime + dur * 0.25);
+      env.gain.setValueAtTime(0.9, startTime + dur * 0.62);
+      env.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+
+      osc1.connect(g1);
+      osc2.connect(g2);
+      g1.connect(lp);
+      g2.connect(lp);
+      lp.connect(env);
+      this._route(env, panPos, true);
+
+      osc1.start(startTime);
+      osc2.start(startTime);
+      osc1.stop(startTime + dur + 0.08);
+      osc2.stop(startTime + dur + 0.08);
+    }
+
+    /* Swirling bubbly vortex rush when riding or brushing an underwater whirlpool! */
+    playWhirlpoolSwirl() {
+      if (!this.ready || !this.noiseBuffer) return;
+      const now = this.ctx.currentTime;
+      if (this._lastWhirlTime && now - this._lastWhirlTime < 0.38) return;
+      this._lastWhirlTime = now;
+
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 3.2;
+      bp.frequency.setValueAtTime(260, now);
+      bp.frequency.exponentialRampToValueAtTime(920, now + 0.22);
+      bp.frequency.exponentialRampToValueAtTime(340, now + 0.44);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.16, now + 0.09);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.masterGain);
+      g.connect(this.reverbNode);
+      src.start(now);
+      src.stop(now + 0.48);
+
+      // Sparkling rising bubble blips
+      for (let i = 0; i < 3; i++) {
+        const t = now + i * 0.09;
+        const bOsc = this.ctx.createOscillator();
+        bOsc.type = 'sine';
+        const f0 = 360 + i * 160 + Math.random() * 90;
+        bOsc.frequency.setValueAtTime(f0, t);
+        bOsc.frequency.exponentialRampToValueAtTime(f0 * 1.85, t + 0.08);
+        const bg = this.ctx.createGain();
+        bg.gain.setValueAtTime(0.0001, t);
+        bg.gain.linearRampToValueAtTime(0.075, t + 0.014);
+        bg.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+        bOsc.connect(bg);
+        bg.connect(this.masterGain);
+        bOsc.start(t);
+        bOsc.stop(t + 0.1);
       }
     }
 

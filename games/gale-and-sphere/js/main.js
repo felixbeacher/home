@@ -57,7 +57,7 @@
         bestScore: 0,
         unlockedStage: 0,
         insights: [],
-        riddleCounts: [0, 0, 0, 0, 0, 0, 0],
+        riddleCounts: [0, 0, 0, 0, 0, 0, 0, 0],
         solvedTitles: []
       };
       try {
@@ -69,9 +69,11 @@
           const migratedRiddleCounts =
             Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === LEVELS.length
               ? parsed.riddleCounts
-              : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6
-                ? [...parsed.riddleCounts.slice(0, 5), 0, parsed.riddleCounts[5]]
-                : [0, 0, 0, 0, 0, 0, 0];
+              : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 7
+                ? [...parsed.riddleCounts.slice(0, 6), 0, parsed.riddleCounts[6]]
+                : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6
+                  ? [...parsed.riddleCounts.slice(0, 5), 0, 0, parsed.riddleCounts[5]]
+                  : [0, 0, 0, 0, 0, 0, 0, 0];
           return {
             ...defaults,
             ...parsed,
@@ -161,7 +163,7 @@
     /* ========================================================================
        4. GAME STATE & DOM REFERENCES
        ======================================================================== */
-    const ENLIGHTENMENT_MAX = 14;
+    const ENLIGHTENMENT_MAX = 16;
 
     const state = {
       mode: 'welcome', // 'welcome' | 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete' | 'ascending' | 'enlightenment'
@@ -185,7 +187,7 @@
       riddlePassed: false,
 
       score: 0,
-      realmEP: [0, 0, 0, 0, 0, 0, 0],
+      realmEP: [0, 0, 0, 0, 0, 0, 0, 0],
       enlightenment: 0,
       combo: 0,
       comboTimer: 0,
@@ -516,6 +518,21 @@
         </g>
         <ellipse cx="27" cy="27" rx="4.4" ry="2.5" transform="rotate(-30 27 27)" fill="#ffffff" opacity="0.88"/>
       </svg>`,
+      seaPearl: `<svg viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <radialGradient id="hud-seap-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe57a" stop-opacity="0.78"/><stop offset="62%" stop-color="#4ef5e6" stop-opacity="0.34"/><stop offset="100%" stop-color="#0d6e82" stop-opacity="0"/></radialGradient>
+          <radialGradient id="hud-seap-core" cx="35%" cy="30%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="42%" stop-color="#ffe785"/><stop offset="80%" stop-color="#ff945e"/><stop offset="100%" stop-color="#c44d7e"/></radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="30" fill="url(#hud-seap-glow)"/>
+        <circle cx="32" cy="32" r="22" fill="none" stroke="#ffe896" stroke-width="2" stroke-opacity="0.9"/>
+        <ellipse cx="32" cy="32" rx="25" ry="9" transform="rotate(-24 32 32)" fill="none" stroke="#62fff0" stroke-width="1.9" stroke-opacity="0.88"/>
+        <circle cx="32" cy="32" r="13.5" fill="url(#hud-seap-core)" stroke="#fff8d6" stroke-width="1.4"/>
+        <g fill="#fff5cc">
+          <circle cx="32" cy="10" r="2.7"/><circle cx="51" cy="21" r="2.7"/><circle cx="51" cy="43" r="2.7"/>
+          <circle cx="32" cy="54" r="2.7"/><circle cx="13" cy="43" r="2.7"/><circle cx="13" cy="21" r="2.7"/>
+        </g>
+        <ellipse cx="26.5" cy="26" rx="4.4" ry="2.6" transform="rotate(-30 26.5 26)" fill="#ffffff" opacity="0.88"/>
+      </svg>`,
       starlight: `<svg viewBox="0 0 64 64" aria-hidden="true">
         <defs>
           <radialGradient id="hud-star-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff8d6" stop-opacity="0.82"/><stop offset="100%" stop-color="#a8e8ff" stop-opacity="0"/></radialGradient>
@@ -638,7 +655,9 @@
             `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
             cfg.isWormhole
               ? `Collect ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Avoid Saucer Beams`
-              : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
+              : cfg.hasSeaCave
+                ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
+                : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
           );
         }
         if (typeof onLoaded === 'function') onLoaded();
@@ -720,7 +739,9 @@
           `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
           cfg.isWormhole
             ? `Collect ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Avoid Saucer Beams`
-            : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
+            : cfg.hasSeaCave
+              ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
+              : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
         );
       }
     }
@@ -1070,8 +1091,8 @@
       dom.enlightenmentEpDelta.textContent =
         earnedEP === 2 ? '+2 Enlightenment Points' : '+1 Enlightenment Point';
       dom.enlightenmentBlessing.textContent = isSupreme
-        ? 'You have cleared all seven realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
-        : 'You have crossed all seven realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
+        ? 'You have cleared all eight realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
+        : 'You have crossed all eight realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
       dom.enlightenmentFinalRank.textContent = 'Enlightenment Points';
       dom.enlightenmentFinalCount.textContent = `${state.enlightenment} / ${ENLIGHTENMENT_MAX} Points`;
       dom.enlightenmentStatEp.textContent = `✦ ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
@@ -1295,7 +1316,7 @@
       saveData.unlockedStage = 0;
       saveData.insights = [];
       saveData.solvedTitles = [];
-      saveData.riddleCounts = [0, 0, 0, 0, 0, 0, 0];
+      saveData.riddleCounts = [0, 0, 0, 0, 0, 0, 0, 0];
       persistSave();
       updateHUD(false, false);
       renderCodex();
@@ -1633,7 +1654,7 @@
       dom.growthFill.style.width = `${pct.toFixed(1)}%`;
       dom.growthFill.classList.toggle('titan-glow', cleared >= obj.count);
 
-      // Bar 2: Enlightenment Points earned across the seven realms (0..14 Points)
+      // Bar 2: Enlightenment Points earned across the eight realms (0..16 Points)
       if (dom.epBarFill) {
         const ep = state.enlightenment;
         const epPct = clamp((ep / ENLIGHTENMENT_MAX) * 100, 0, 100);
@@ -1755,7 +1776,7 @@
 
       const style = b.style || 'pearl';
       const isHeavy = style === 'crystal' || style === 'ember' || style === 'starlight';
-      const isMid = style === 'ringed' || style === 'orbital' || style === 'vortex';
+      const isMid = style === 'ringed' || style === 'orbital' || style === 'vortex' || style === 'seaPearl';
 
       if (isHeavy) {
         addGrowthAndScore(220, 48, true);
@@ -2321,6 +2342,37 @@
           }
         }
 
+        // REALM-SPECIFIC MECHANIC 4: Underwater Spinning Whirlpools (Abyssal Deep)
+        if (world.whirlpools && world.whirlpools.length) {
+          for (let i = 0; i < world.whirlpools.length; i++) {
+            const wp = world.whirlpools[i];
+            if (state.pos.y >= wp.yMin && state.pos.y <= wp.yMax) {
+              const dx = state.pos.x - wp.x;
+              const dz = state.pos.z - wp.z;
+              const hd = Math.hypot(dx, dz);
+              if (hd < wp.pullRadius && hd > 0.5) {
+                const strength = 1 - smoothstep(6, wp.pullRadius, hd);
+                const tx = (-dz / hd) * wp.dir;
+                const tz = (dx / hd) * wp.dir;
+                state.pos.x += tx * 24 * strength * dt;
+                state.pos.z += tz * 24 * strength * dt;
+                if (hd > 15) {
+                  state.pos.x -= (dx / hd) * 7.2 * strength * dt;
+                  state.pos.z -= (dz / hd) * 7.2 * strength * dt;
+                }
+                state.yaw += wp.dir * 0.65 * strength * dt;
+                state.roll = damp(state.roll, clamp(wp.dir * 0.52, -0.82, 0.82), 3.0, dt);
+                state.speed = Math.min(state.speed + 18 * strength * dt, effMax * 1.18);
+                state.shakeTrauma = Math.max(state.shakeTrauma, 0.14 * strength);
+                sound.playWhirlpoolSwirl();
+                if (Math.random() < dt * 20 * strength) {
+                  effects.emitDroplets(state.pos, 2, new THREE.Color(0x9ffeff), 6, 20, 0.8);
+                }
+              }
+            }
+          }
+        }
+
         if (cfg.isWormhole) {
           // Soft circular energy cushion keeping the bird gliding cleanly inside the wormhole corridor
           const wallR = Math.hypot(state.pos.x, state.pos.y);
@@ -2339,13 +2391,15 @@
             }
           }
         } else {
-          // Gentle thermal updraft near bottom & sky ceiling
-          if (state.pos.y < -20) {
-            state.pos.y += (-20 - state.pos.y) * 2.2 * dt;
+          // Gentle buoyancy floor & ceiling (deeper dive allowance in Abyssal Deep!)
+          const minY = cfg.isUndersea ? -46 : -20;
+          const maxY = cfg.isUndersea ? 186 : 235;
+          if (state.pos.y < minY) {
+            state.pos.y += (minY - state.pos.y) * 2.2 * dt;
             if (state.pitch < 0.15) state.pitch = damp(state.pitch, 0.22, 3.2, dt);
           }
-          if (state.pos.y > 235) {
-            state.pos.y = damp(state.pos.y, 232, 3.5, dt);
+          if (state.pos.y > maxY) {
+            state.pos.y = damp(state.pos.y, maxY - 3, 3.5, dt);
             if (state.pitch > -0.05) state.pitch = damp(state.pitch, -0.15, 2.8, dt);
           }
 

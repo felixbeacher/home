@@ -1003,7 +1003,8 @@ function createSkyShaderMaterial(levelCfg) {
     bleak: 2,
     interplanetary: 3,
     volcanic: 4,
-    astral: 5
+    astral: 5,
+    undersea: 6
   };
   const modeId = modeMap[levelCfg.skyType] ?? 0;
 
@@ -1215,7 +1216,7 @@ function createSkyShaderMaterial(levelCfg) {
           col = mix(col, vec3(1.0, 0.92, 0.72), smoothstep(0.9975, 0.9994, sunDot));
           col = mix(col, vec3(0.48, 0.20, 0.15), exp(-abs(y) * 8.0) * 0.45);
 
-        } else {
+        } else if (uMode < 5.5) {
           // 5: ASTRAL INFINITE CELESTIAL FINALE
           vec3 pearlHor  = vec3(0.96, 0.91, 0.98);
           vec3 lavender  = vec3(0.70, 0.74, 0.94);
@@ -1237,6 +1238,38 @@ function createSkyShaderMaterial(levelCfg) {
           col += vec3(1.0, 0.92, 0.68) * (pow(sunDot, 8.0) * 0.48 + smoothstep(0.998, 0.9995, sunDot));
           col += vec3(0.72, 0.96, 1.0) * (pow(sun2Dot, 12.0) * 0.42 + smoothstep(0.9984, 0.9996, sun2Dot) * 0.9);
           col = mix(col, vec3(0.88, 0.85, 0.96), exp(-abs(y) * 8.5) * 0.42);
+        } else {
+          // 6: UNDERSEA ABYSSAL DEEP — sunlit turquoise ocean ceiling, Snell's window ripples & midnight abyss!
+          vec3 abyssBot  = vec3(0.015, 0.06, 0.14);
+          vec3 deepTeal  = vec3(0.035, 0.21, 0.32);
+          vec3 midAqua   = vec3(0.07, 0.44, 0.56);
+          vec3 surfLight = vec3(0.48, 0.94, 0.96);
+
+          if (y < 0.0) {
+            col = mix(deepTeal, abyssBot, 1.0 - smoothstep(-0.55, 0.0, y));
+          } else {
+            col = mix(deepTeal, midAqua, smoothstep(0.0, 0.34, y));
+            col = mix(col, surfLight, smoothstep(0.32, 0.94, y));
+          }
+
+          // Overhead sunlit ocean surface waves (Snell's window shimmer)
+          if (y > 0.12) {
+            vec2 wUv = dir.xz / (y + 0.14) * 1.85;
+            float r1 = fbm(wUv + vec2(uTime * 0.18, -uTime * 0.12));
+            float r2 = fbm(wUv * 1.9 - vec2(uTime * 0.14, uTime * 0.16) + r1 * 0.9);
+            float caustic = pow(smoothstep(0.36, 0.88, r2), 2.2);
+            float snell = smoothstep(0.28, 0.72, y);
+            col += vec3(0.62, 0.98, 0.98) * caustic * snell * 0.62;
+            col += vec3(0.95, 1.0, 0.92) * pow(sunDot, 10.0) * (0.42 + caustic * 0.55);
+          }
+
+          // Volumetric descending sun-shafts streaming diagonally down through the sea
+          float az = atan(dir.z, dir.x);
+          float rayBand = pow(0.5 + 0.5 * sin(az * 11.0 + sin(az * 3.0 + uTime * 0.35) * 1.6 + uTime * 0.42), 5.0);
+          float rayBand2 = pow(0.5 + 0.5 * cos(az * 7.0 - uTime * 0.28), 6.0);
+          float rayMask = smoothstep(-0.22, 0.38, y) * (1.0 - smoothstep(0.62, 0.96, y));
+          col += vec3(0.36, 0.90, 0.94) * (rayBand * 0.26 + rayBand2 * 0.18) * rayMask;
+          col = mix(col, deepTeal * 1.12, exp(-abs(y) * 5.2) * 0.45);
         }
 
         gl_FragColor = vec4(col, 1.0);
@@ -1273,7 +1306,17 @@ class LevelWorld {
     this.comets = [];
     this.wormhole = null;
     this.ufoBeams = [];
+    this.whales = [];
+    this.anglerfish = [];
+    this.mantaRays = [];
+    this.fishSchools = [];
+    this.jellyfish = [];
+    this.mermaids = [];
+    this.whirlpools = [];
+    this.seaCave = null;
+    this.underseaShafts = [];
     this.buddhaLandmark = null;
+    this.skyDome = null;
 
     this.skyMat = null;
     this.seaUniforms = null;
@@ -1336,6 +1379,15 @@ class LevelWorld {
     this.comets = [];
     this.wormhole = null;
     this.ufoBeams = [];
+    this.whales = [];
+    this.anglerfish = [];
+    this.mantaRays = [];
+    this.fishSchools = [];
+    this.jellyfish = [];
+    this.mermaids = [];
+    this.whirlpools = [];
+    this.seaCave = null;
+    this.underseaShafts = [];
     this.buddhaLandmark = null;
     this.skyDome = null;
     this.skyMat = null;
@@ -1441,6 +1493,11 @@ class LevelWorld {
       this._buildCelestialAngels(levelCfg, rand);
     }
 
+    // 4F. Undersea Realm Wonders: Sea Cave, Whales, Deep-Sea Fish, Mermaids & Whirlpools (Abyssal Deep)
+    if (levelCfg.isUndersea) {
+      this._buildUnderseaWorld(levelCfg, rand);
+    }
+
     // 5. Themed Ancient Arches / Crystal Gates / Sci-Fi Warp Gates
     this._buildAllArches(levelCfg);
 
@@ -1474,7 +1531,8 @@ class LevelWorld {
       prismSea: 2,
       nebulaVoid: 3,
       stormSea: 4,
-      mirrorSea: 5
+      mirrorSea: 5,
+      underseaFloor: 6
     };
     const styleVal = styleMap[cfg.seaType] !== undefined ? styleMap[cfg.seaType] : 0;
     const isVoid = cfg.seaType === 'nebulaVoid';
@@ -1619,7 +1677,7 @@ class LevelWorld {
               vec3 waveN = normalize(vec3((chop - 0.5) * 0.55, 1.0, (swell - 0.5) * 0.55));
               float spec = pow(max(0.0, dot(waveN, H)), 24.0);
               base += uSunCol * spec * 0.35;
-            } else {
+            } else if (uStyle < 5.5) {
               // Astral Infinite: serene golden-pearl celestial mirror sea with concentric lotus ripples
               vec2 uv = xz * 0.005;
               float mist = fbm(uv * 1.6 + vec2(uTime * 0.02, -uTime * 0.015));
@@ -1629,6 +1687,17 @@ class LevelWorld {
               float spec = pow(max(0.0, dot(mirN, H)), 32.0);
               float fres = pow(1.0 - max(0.0, dot(vec3(0.0, 1.0, 0.0), V)), 3.0);
               base = mix(base, vec3(1.0, 0.96, 0.86), fres * 0.42) + uSunCol * spec * 0.72;
+            } else {
+              // Abyssal Deep: sculpted sunlit sandy seabed rippling with glowing underwater caustics!
+              vec2 uv = xz * 0.012;
+              float dune = sin(xz.x * 0.045 + fbm(uv * 1.3) * 3.0) * 0.5 + 0.5;
+              vec3 sandDark = vec3(0.05, 0.21, 0.30);
+              vec3 sandLit  = vec3(0.16, 0.47, 0.54);
+              base = mix(sandDark, sandLit, dune * 0.55 + t * 0.45);
+              float c1 = abs(fbm(uv * 3.2 + vec2(uTime * 0.16, -uTime * 0.11)) - 0.5);
+              float c2 = abs(fbm(uv * 4.4 - vec2(uTime * 0.13, uTime * 0.17)) - 0.5);
+              float causticWeb = (1.0 - smoothstep(0.02, 0.14, c1)) + (1.0 - smoothstep(0.02, 0.14, c2));
+              base += vec3(0.38, 0.96, 0.96) * clamp(causticWeb, 0.0, 1.4) * 0.38;
             }
 
             float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
@@ -1640,7 +1709,7 @@ class LevelWorld {
       })
     );
     sea.rotation.x = -Math.PI / 2;
-    sea.position.y = -114;
+    sea.position.y = cfg.seaType === 'underseaFloor' ? -86 : -114;
     if (isVoid) sea.renderOrder = -5;
     this.root.add(sea);
   }
@@ -2023,13 +2092,21 @@ class LevelWorld {
     const cosR = Math.cos(rotAngle);
     const sinR = Math.sin(rotAngle);
 
-    this.islandSpecs = baseSpecs.map((s, idx) => {
-      if (idx === 0) return { ...s };
-      const rx = s.x * cosR - s.z * sinR;
-      const rz = s.x * sinR + s.z * cosR;
-      const yOff = (rand() - 0.5) * 16;
-      return { x: rx, y: s.y + yOff, z: rz, r: s.r, d: s.d };
-    });
+    this.islandSpecs = baseSpecs
+      .map((s, idx) => {
+        if (idx === 0) return { ...s };
+        const rx = s.x * cosR - s.z * sinR;
+        const rz = s.x * sinR + s.z * cosR;
+        const yOff = (rand() - 0.5) * 16;
+        return { x: rx, y: s.y + yOff, z: rz, r: s.r, d: s.d };
+      })
+      .filter((s, idx) => {
+        // Keep the monumental fly-through Sea Cave corridor in Abyssal Deep completely unobstructed!
+        if (cfg.hasSeaCave && idx !== (cfg.buddhaStyle ? cfg.buddhaStyle.islandIdx : -1)) {
+          if (Math.abs(s.x) < 92 && s.z < -68 && s.z > -278) return false;
+        }
+        return true;
+      });
 
     // Shared high-craft terrain textures & materials created once per realm for silky performance
     const cliffTex = createIslandCliffTexture(cfg.skyType);
@@ -2077,16 +2154,20 @@ class LevelWorld {
             ? 0x323940
             : cfg.skyType === 'volcanic'
             ? 0x2b1818
+            : cfg.skyType === 'undersea'
+            ? 0x24b898
             : 0xf4dc96,
         emissive:
           cfg.skyType === 'psychedelic'
             ? 0x168078
+            : cfg.skyType === 'undersea'
+            ? 0x12665e
             : cfg.skyType === 'volcanic'
             ? 0x8f2908
             : cfg.skyType === 'astral'
             ? 0x8c6f28
             : 0x000000,
-        emissiveIntensity: cfg.skyType === 'psychedelic' || cfg.skyType === 'astral' ? 0.65 : cfg.skyType === 'volcanic' ? 0.45 : 0,
+        emissiveIntensity: cfg.skyType === 'psychedelic' || cfg.skyType === 'astral' ? 0.65 : cfg.skyType === 'undersea' ? 0.5 : cfg.skyType === 'volcanic' ? 0.45 : 0,
         roughness: cfg.skyType === 'astral' ? 0.3 : 0.78,
         metalness: cfg.skyType === 'astral' ? 0.68 : 0.05
       }),
@@ -4277,6 +4358,111 @@ class LevelWorld {
       });
       if (varA.length) this.root.add(mInstA, gInstA);
       if (varB.length) this.root.add(mInstB, gInstB);
+    } else if (cfg.floraType === 'coral') {
+      // Realm VII · Abyssal Deep: Branching Bioluminescent Staghorn Coral Reefs & Swaying Giant Ocean Kelp!
+      const coralMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0x16525e,
+        emissiveIntensity: 0.42,
+        roughness: 0.48,
+        metalness: 0.08
+      });
+      const kelpMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0x0d5c4c,
+        emissiveIntensity: 0.32,
+        roughness: 0.55,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+
+      // Variant A: Multi-branched vibrant staghorn coral antler cluster
+      const coralParts = [];
+      const baseMound = new THREE.SphereGeometry(1.15, 10, 7);
+      baseMound.scale(1.1, 0.55, 1.1);
+      baseMound.translate(0, 0.35, 0);
+      coralParts.push(baseMound);
+
+      const branchDefs = [
+        [0, 0.4, 0, 0.14, 0.34, 3.6, 0.12, 0.0, 0.08],
+        [0.42, 0.45, 0.25, 0.11, 0.26, 3.1, 0.42, 0.5, -0.32],
+        [-0.44, 0.45, 0.18, 0.11, 0.26, 3.0, -0.35, -0.4, 0.38],
+        [0.12, 0.45, -0.45, 0.10, 0.24, 2.8, -0.45, 0.2, -0.18],
+        [-0.22, 0.45, -0.36, 0.10, 0.22, 2.6, 0.32, -0.3, 0.42],
+        [0.65, 1.65, 0.32, 0.08, 0.14, 1.7, 0.58, 0.3, -0.52],
+        [-0.62, 1.58, 0.24, 0.08, 0.14, 1.65, -0.48, -0.2, 0.55]
+      ];
+      branchDefs.forEach(([bx, by, bz, rt, rb, h, rx, ry, rz]) => {
+        const b = new THREE.CylinderGeometry(rt, rb, h, 7, 1);
+        b.translate(0, h * 0.5, 0);
+        b.rotateX(rx);
+        b.rotateY(ry);
+        b.rotateZ(rz);
+        b.translate(bx, by, bz);
+        coralParts.push(b);
+        const tip = new THREE.SphereGeometry(rt * 1.45, 6, 5);
+        const vTip = new THREE.Vector3(0, h, 0).applyEuler(new THREE.Euler(rx, ry, rz));
+        tip.translate(bx + vTip.x, by + vTip.y, bz + vTip.z);
+        coralParts.push(tip);
+      });
+      const coralGeo = mergeLocalGeometries(coralParts);
+
+      // Variant B: Tall sinuous giant kelp stalk with billowing ribbon fronds
+      const kelpParts = [];
+      for (let s = 0; s < 3; s++) {
+        const sa = (s / 3) * Math.PI * 2;
+        const ox = Math.cos(sa) * 0.45;
+        const oz = Math.sin(sa) * 0.45;
+        const kh = 5.4 + s * 1.3;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(ox, 0, oz),
+          new THREE.Vector3(ox + Math.cos(sa) * 0.55, kh * 0.35, oz + Math.sin(sa) * 0.45),
+          new THREE.Vector3(ox - Math.cos(sa) * 0.35, kh * 0.7, oz + Math.sin(sa) * 0.65),
+          new THREE.Vector3(ox + Math.cos(sa) * 0.4, kh, oz - Math.sin(sa) * 0.3)
+        ]);
+        const stem = new THREE.TubeGeometry(curve, 8, 0.12, 5, false);
+        kelpParts.push(stem);
+        for (let lf = 1; lf <= 4; lf++) {
+          const pt = curve.getPointAt(lf / 4.5);
+          const leaf = new THREE.PlaneGeometry(0.95, 2.2);
+          leaf.rotateY(sa + lf * 1.2);
+          leaf.rotateZ(0.45 * (lf % 2 === 0 ? 1 : -1));
+          leaf.translate(pt.x, pt.y, pt.z);
+          kelpParts.push(leaf);
+        }
+      }
+      const kelpGeo = mergeLocalGeometries(kelpParts);
+
+      const varA = placements.filter((p) => p.variant < 0.58);
+      const varB = placements.filter((p) => p.variant >= 0.58);
+      const coralInst = new THREE.InstancedMesh(coralGeo, coralMat, Math.max(1, varA.length));
+      const kelpInst = new THREE.InstancedMesh(kelpGeo, kelpMat, Math.max(1, varB.length));
+      const kelpPalette = [new THREE.Color(0x1db88a), new THREE.Color(0x28d6a8), new THREE.Color(0x168f78)];
+
+      let ai = 0, bi = 0;
+      placements.forEach((p) => {
+        dummy.position.set(p.x, p.y - 0.15, p.z);
+        dummy.rotation.set(0, p.rotY, 0);
+        if (p.variant < 0.58) {
+          dummy.scale.setScalar(p.scale * (0.95 + (p.variant % 0.4)));
+          dummy.updateMatrix();
+          coralInst.setMatrixAt(ai, dummy.matrix);
+          coralInst.setColorAt(ai, cols[p.colorIdx % cols.length]);
+          ai++;
+        } else {
+          dummy.scale.set(p.scale * 0.9, p.scale * (1.05 + (p.variant % 0.55)), p.scale * 0.9);
+          dummy.updateMatrix();
+          kelpInst.setMatrixAt(bi, dummy.matrix);
+          kelpInst.setColorAt(bi, kelpPalette[bi % kelpPalette.length]);
+          bi++;
+        }
+      });
+      [coralInst, kelpInst].forEach((m) => {
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      });
+      if (varA.length) this.root.add(coralInst);
+      if (varB.length) this.root.add(kelpInst);
     }
   }
 
@@ -4364,6 +4550,7 @@ class LevelWorld {
     archPlacements.forEach(([ox, y, oz, origRotY, spanRadius, pillarHeight, isFloating], aIdx) => {
       const x = isFloating ? ox * cosR - oz * sinR : ox;
       const z = isFloating ? ox * sinR + oz * cosR : oz;
+      if (cfg.hasSeaCave && Math.abs(x) < 92 && z < -68 && z > -278) return;
       const rotY = isFloating ? origRotY - rotAngle : origRotY;
       const group = new THREE.Group();
       group.position.set(x, y, z);
@@ -4868,7 +5055,8 @@ class LevelWorld {
     const isRain = cfg.weatherType === 'ashRain';
     const isEmber = cfg.weatherType === 'embers';
     const isPrism = cfg.weatherType === 'prismSparks';
-    const count = isRain ? 720 : 480;
+    const isUndersea = cfg.weatherType === 'underseaBubbles';
+    const count = isRain ? 720 : isUndersea ? 620 : 480;
     const box = 260;
 
     const positions = new Float32Array(count * 3);
@@ -4888,7 +5076,7 @@ class LevelWorld {
       uTime: { value: 0 },
       uCenter: { value: new THREE.Vector3() },
       uColor: { value: new THREE.Vector3(...cfg.weatherColor) },
-      uMode: { value: isRain ? 1 : isEmber ? 2 : isPrism ? 3 : 0 }
+      uMode: { value: isRain ? 1 : isEmber ? 2 : isPrism ? 3 : isUndersea ? 4 : 0 }
     };
 
     const points = new THREE.Points(
@@ -4916,6 +5104,11 @@ class LevelWorld {
               // Volcanic rising glowing embers!
               offset.y += uTime * 16.0;
               offset.x += sin(uTime * 1.4 + aSeed) * 8.0;
+            } else if (uMode > 3.5) {
+              // Undersea rising air bubbles & drifting bioluminescent plankton!
+              offset.y += uTime * (6.5 + fract(aSeed * 3.7) * 8.0);
+              offset.x += sin(uTime * 1.25 + aSeed * 2.0) * 5.2;
+              offset.z += cos(uTime * 0.95 + aSeed * 1.7) * 5.2;
             } else {
               // Gentle floating pollen / prism sparks / starlight dust
               offset.x += sin(uTime * 0.4 + aSeed) * 6.5;
@@ -4927,7 +5120,7 @@ class LevelWorld {
             float distFade = 1.0 - smoothstep(75.0, 128.0, length(rel));
             vAlpha = distFade * (0.45 + 0.55 * sin(uTime * 2.4 + aSeed * 3.0));
             vec4 mv = modelViewMatrix * vec4(wp, 1.0);
-            gl_PointSize = clamp((uMode > 0.5 && uMode < 1.5 ? 210.0 : 250.0) / max(10.0, -mv.z), 2.0, 7.5);
+            gl_PointSize = clamp((uMode > 3.5 ? 290.0 : uMode > 0.5 && uMode < 1.5 ? 210.0 : 250.0) / max(10.0, -mv.z), 2.2, 9.0);
             gl_Position = projectionMatrix * mv;
           }
         `,
@@ -4939,19 +5132,28 @@ class LevelWorld {
           void main() {
             vec2 p = gl_PointCoord - vec2(0.5);
             float soft;
+            vec3 col = uColor;
             if (uMode > 0.5 && uMode < 1.5) {
               // Slanted raindrop streak
               float streak = length(vec2(p.x * 3.4 - p.y * 0.9, p.y));
               soft = 1.0 - smoothstep(0.1, 0.52, streak);
+            } else if (uMode > 3.5) {
+              // Crisp translucent rising air-bubble ring + sunlit specular dot OR soft glowing plankton!
+              float r = length(p);
+              float ring = smoothstep(0.5, 0.36, r) * smoothstep(0.18, 0.34, r);
+              float spec = smoothstep(0.15, 0.02, length(p - vec2(-0.14, -0.14)));
+              float isPlankton = step(0.58, fract(vSeed * 4.3));
+              float dotGlow = 1.0 - smoothstep(0.06, 0.45, r);
+              soft = mix(ring * 0.85 + spec * 0.9, dotGlow, isPlankton);
+              col = mix(vec3(0.76, 0.98, 1.0), vec3(0.32, 1.0, 0.86), isPlankton);
             } else {
               soft = 1.0 - smoothstep(0.08, 0.5, length(p));
+              if (uMode > 2.5) {
+                // Multicolor iridescent psychedelic sparks!
+                col = 0.55 + 0.45 * cos(vSeed * 3.0 + vec3(0.0, 2.094, 4.188));
+              }
             }
-            vec3 col = uColor;
-            if (uMode > 2.5) {
-              // Multicolor iridescent psychedelic sparks!
-              col = 0.55 + 0.45 * cos(vSeed * 3.0 + vec3(0.0, 2.094, 4.188));
-            }
-            gl_FragColor = vec4(col, soft * vAlpha * 0.65);
+            gl_FragColor = vec4(col, soft * vAlpha * 0.68);
           }
         `
       })
@@ -8247,6 +8449,9 @@ class LevelWorld {
     if (this.wormhole) {
       this._updateWormhole(dt, elapsed, birdPos);
     }
+    if (this.levelCfg.isUndersea) {
+      this._updateUndersea(dt, elapsed, birdPos);
+    }
   }
 
   /* ==========================================================================
@@ -8895,6 +9100,1168 @@ class LevelWorld {
       wh.shrineGroup.position.y = 28.5 + Math.sin(elapsed * 1.2) * 1.8;
       if (wh.shrineGroup.position.z > bz + 120) {
         wh.shrineGroup.position.z = bz - 920;
+      }
+    }
+  }
+
+  /* ==========================================================================
+     REALM VII: UNDERSEA ABYSSAL DEEP
+     Sunbeams, Fly-Through Sea Cave, Whales, Deep-Sea Fish, Mermaids & Whirlpools
+     ========================================================================== */
+
+  _buildUnderseaWorld(cfg, rand) {
+    const auraTex = createBuddhaAuraTexture();
+    this._buildUnderseaSunbeams(rand);
+    if (cfg.hasSeaCave) this._buildSeaCave(cfg, rand, auraTex);
+    if (cfg.hasWhales) this._buildWhales(rand, auraTex);
+    if (cfg.hasDeepSeaFish) this._buildDeepSeaFish(rand, auraTex);
+    if (cfg.hasMermaids) this._buildMermaids(rand, auraTex);
+    if (cfg.hasWhirlpools) this._buildWhirlpools(rand);
+  }
+
+  _buildUnderseaSunbeams(rand) {
+    // 14 Shimmering Tilted Volumetric Sun-Shafts streaming down from the sunlit ocean waves!
+    const shaftGeo = new THREE.CylinderGeometry(7, 28, 300, 14, 1, true);
+    const shaftMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uTime: { value: 0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float soft = pow(max(0.0, abs(dot(N, V))), 1.35);
+          float vFade = smoothstep(0.0, 0.35, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
+          float shimmer = 0.72 + 0.28 * sin(vUv.x * 18.0 + uTime * 1.15 + vWorldPos.x * 0.02);
+          vec3 col = mix(vec3(0.24, 0.86, 0.94), vec3(0.74, 1.0, 0.96), vUv.y);
+          float alpha = soft * vFade * shimmer * 0.13;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+    this.underseaShafts.push({ uniforms: shaftMat.uniforms, meshes: [] });
+
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2 + rand() * 0.35;
+      const d = 55 + rand() * 255;
+      const m = new THREE.Mesh(shaftGeo, shaftMat);
+      m.position.set(Math.cos(a) * d, 76, Math.sin(a) * d);
+      m.rotation.set(0.14 + (rand() - 0.5) * 0.08, 0, -0.18 + (rand() - 0.5) * 0.08);
+      m.scale.set(0.75 + rand() * 0.85, 1, 0.75 + rand() * 0.85);
+      this.root.add(m);
+      this.underseaShafts[0].meshes.push({ mesh: m, baseX: m.position.x, phase: rand() * Math.PI * 2 });
+    }
+  }
+
+  _buildSeaCave(cfg, rand, auraTex) {
+    // MONUMENTAL FLY-THROUGH UNDERSEA GROTTO (center: 0, 18, -172; open tunnel from z = -102 to z = -242!)
+    const cx = 0;
+    const cy = 18;
+    const cz = -172;
+    const caveLen = 140;
+    const caveGroup = new THREE.Group();
+    caveGroup.position.set(cx, cy, cz);
+
+    const cliffTex = createIslandCliffTexture('undersea');
+    const rockMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      map: cliffTex,
+      bumpMap: cliffTex,
+      bumpScale: 0.52,
+      roughness: 0.86,
+      metalness: 0.08,
+      side: THREE.DoubleSide
+    });
+
+    // Build organic vaulted double-walled cavern tube (outer rocky mountain arch + spacious hollow interior!)
+    const buildVaultShell = (rx, ry, len, radSegs, lenSegs, isInner) => {
+      const geo = new THREE.CylinderGeometry(1, 1, len, radSegs, lenSegs, true);
+      geo.rotateX(Math.PI * 0.5);
+      const pos = geo.attributes.position;
+      const cols = new Float32Array(pos.count * 3);
+      const cDeep = new THREE.Color(isInner ? 0x0b2d42 : 0x10384e);
+      const cLit = new THREE.Color(isInner ? 0x1c6375 : 0x1e5c6b);
+      const cMoss = new THREE.Color(0x1f877e);
+      const cGlow = new THREE.Color(0x36e6dc);
+      const cTmp = new THREE.Color();
+
+      for (let i = 0; i < pos.count; i++) {
+        const ux = pos.getX(i);
+        const uy = pos.getY(i);
+        const uz = pos.getZ(i);
+        const ang = Math.atan2(uy, ux);
+        const zFrac = (uz + len * 0.5) / len; // 0..1 along cave length
+        // Flare entrances outward gracefully like a natural cathedral sea arch!
+        const mouthFlare = 1.0 + 0.24 * Math.pow(Math.abs(zFrac - 0.5) * 2.0, 2.4);
+        // Subtle organic cavern rock cragginess (kept smooth on the inner floor so flight is clear)
+        const crag =
+          1.0 +
+          (isInner ? 0.08 : 0.16) * Math.sin(ang * 5.0 + zFrac * 10.0) +
+          (isInner ? 0.05 : 0.11) * Math.cos(ang * 8.0 - zFrac * 14.0);
+
+        let vx = ux * rx * mouthFlare * crag;
+        // Flatten bottom slightly into a natural sandy cavern floor; arch the roof high!
+        let vy = uy * ry * mouthFlare * crag;
+        if (uy < -0.25) {
+          vy = lerp(vy, -ry * (isInner ? 0.72 : 0.96), smoothstep(-0.25, -0.88, uy));
+        }
+        // Outer mountain crown rises higher above the grotto roof
+        if (!isInner && uy > 0.2) {
+          vy += Math.sin(zFrac * Math.PI) * 14.0 * Math.pow(uy, 1.2);
+        }
+        pos.setXYZ(i, vx, vy, uz);
+
+        const topness = clamp(uy * 0.5 + 0.5, 0, 1);
+        cTmp.copy(cDeep).lerp(cLit, topness);
+        if (Math.sin(ang * 4 + zFrac * 12) > 0.35) cTmp.lerp(cMoss, 0.36);
+        if (isInner && Math.abs(Math.sin(ang * 9 - zFrac * 16)) > 0.88) cTmp.lerp(cGlow, 0.34);
+        cols[i * 3] = cTmp.r;
+        cols[i * 3 + 1] = cTmp.g;
+        cols[i * 3 + 2] = cTmp.b;
+      }
+      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    const outerVault = new THREE.Mesh(buildVaultShell(42, 31, caveLen, 32, 20, false), rockMat);
+    const innerVault = new THREE.Mesh(buildVaultShell(27, 21, caveLen + 2, 32, 20, true), rockMat);
+    caveGroup.add(outerVault, innerVault);
+
+    // Sculpted thick rock archway collars bridging inner & outer shells cleanly at both cave mouths!
+    const mouthCollarGeo = new THREE.TorusGeometry(33.5, 8.6, 12, 32);
+    mouthCollarGeo.scale(1.06, 0.82, 0.92);
+    const frontCollar = new THREE.Mesh(mouthCollarGeo, rockMat);
+    frontCollar.position.set(0, 1, caveLen * 0.5 - 2);
+    const backCollar = new THREE.Mesh(mouthCollarGeo, rockMat);
+    backCollar.position.set(0, 1, -caveLen * 0.5 + 2);
+    caveGroup.add(frontCollar, backCollar);
+
+    // Stalactites hanging from the upper vault ceiling & stalagmites lining the lower cavern edges
+    const spikeGeo = new THREE.ConeGeometry(1.8, 9.5, 7);
+    const spikeMat = new THREE.MeshStandardMaterial({
+      color: 0x154659,
+      roughness: 0.85,
+      metalness: 0.08,
+      flatShading: true
+    });
+    for (let i = 0; i < 24; i++) {
+      const zOff = (rand() - 0.5) * (caveLen - 18);
+      const xOff = (rand() - 0.5) * 28;
+      const sc = 0.65 + rand() * 0.75;
+      const st = new THREE.Mesh(spikeGeo, spikeMat);
+      st.position.set(xOff, 19.5 - (xOff * xOff) * 0.015, zOff);
+      st.rotation.x = Math.PI;
+      st.scale.set(sc * 0.8, sc * 0.95, sc * 0.8);
+      caveGroup.add(st);
+    }
+    for (let i = 0; i < 18; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const zOff = (rand() - 0.5) * (caveLen - 16);
+      const xOff = side * (17 + rand() * 7.5);
+      const sc = 0.7 + rand() * 0.85;
+      const sm = new THREE.Mesh(spikeGeo, spikeMat);
+      sm.position.set(xOff, -14.2, zOff);
+      sm.scale.set(sc * 0.9, sc * 1.1, sc * 0.9);
+      caveGroup.add(sm);
+    }
+
+    // Glowing Bioluminescent Cave Crystal Clusters & Sea Anemones illuminating the cavern interior!
+    const crysGeo = new THREE.OctahedronGeometry(1.6, 0);
+    crysGeo.scale(0.55, 2.35, 0.55);
+    const caveGlowCols = [0x42ffe8, 0xff70d4, 0x52c8ff, 0xffe066, 0x72ffb8];
+    const caveGlowMats = caveGlowCols.map((hex) => {
+      const m = new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 1.05,
+        roughness: 0.16,
+        metalness: 0.25,
+        flatShading: true
+      });
+      this.emissivePulses.push({ mat: m, base: 1.0, amp: 0.35, speed: 1.6 + rand() * 1.1, phase: rand() * 6.28 });
+      return m;
+    });
+
+    for (let i = 0; i < 28; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      const zOff = (rand() - 0.5) * (caveLen - 8);
+      const ang = side > 0 ? (-0.42 + rand() * 0.95) : (Math.PI - 0.53 + rand() * 0.95);
+      const cl = new THREE.Group();
+      const mat = caveGlowMats[i % caveGlowMats.length];
+      for (let k = 0; k < 3; k++) {
+        const sp = new THREE.Mesh(crysGeo, mat);
+        sp.rotation.set((rand() - 0.5) * 0.6, rand() * 3.14, (rand() - 0.5) * 0.7);
+        sp.scale.setScalar(0.65 + rand() * 0.9);
+        cl.add(sp);
+      }
+      cl.position.set(Math.cos(ang) * 24.5, Math.sin(ang) * 16.0 - 2.0, zOff);
+      cl.rotation.z = ang + Math.PI * 0.5;
+      caveGroup.add(cl);
+    }
+
+    // Inviting luminous coral-aqua glow beacons hovering softly in both Sea Cave mouths!
+    const mouthBeaconMat = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0x5effea,
+      transparent: true,
+      opacity: 0.48,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const frontBeacon = new THREE.Sprite(mouthBeaconMat);
+    frontBeacon.position.set(0, 2, caveLen * 0.5 - 4);
+    frontBeacon.scale.set(58, 44, 1);
+    const backBeacon = new THREE.Sprite(mouthBeaconMat);
+    backBeacon.position.set(0, 2, -caveLen * 0.5 + 4);
+    backBeacon.scale.set(58, 44, 1);
+    caveGroup.add(frontBeacon, backBeacon);
+
+    // Subtle rocky sea-cave support pillars descending cleanly toward the seabed
+    const legGeo = new THREE.CylinderGeometry(14, 24, 92, 12, 4);
+    for (let side of [-1, 1]) {
+      for (let zl of [-38, 38]) {
+        const leg = new THREE.Mesh(legGeo, spikeMat);
+        leg.position.set(side * 34, -56, zl);
+        caveGroup.add(leg);
+      }
+    }
+
+    this.root.add(caveGroup);
+
+    // Safe perimeter rock colliders on left/right walls & roof ridge ONLY — interior tunnel stays 100% open!
+    for (let k = -2; k <= 2; k++) {
+      const wz = cz + k * 28;
+      this.islandColliders.push({ x: cx - 37, y: cy, z: wz, rx: 11, ry: 26, rz: 19 });
+      this.islandColliders.push({ x: cx + 37, y: cy, z: wz, rx: 11, ry: 26, rz: 19 });
+      this.islandColliders.push({ x: cx, y: cy + 32, z: wz, rx: 32, ry: 10, rz: 19 });
+    }
+
+    // Expose 5 guaranteed glowing Abyssal Pearl coordinates right inside the Sea Cave tunnel!
+    this.seaCave = {
+      center: new THREE.Vector3(cx, cy, cz),
+      orbSpots: [
+        new THREE.Vector3(cx + 0, cy + 1, cz + 56),  // Front sunlit mouth
+        new THREE.Vector3(cx - 8, cy + 4, cz + 28),  // Left bioluminescent crystal alcove
+        new THREE.Vector3(cx + 2, cy - 1, cz + 0),   // Heart of the Sea Cave grotto
+        new THREE.Vector3(cx + 8, cy + 3, cz - 28),  // Right glowing anemone curve
+        new THREE.Vector3(cx + 0, cy + 1, cz - 56)   // Far glowing cavern arch exit
+      ]
+    };
+  }
+
+  _buildWhales(rand, auraTex) {
+    // 5 MAJESTIC ARTICULATED 3D HUMPBACK / BLUE WHALES CRUISING SERENELY THROUGH THE OCEAN!
+    const bodyProfile = [
+      new THREE.Vector2(0.01,  15.2), // rounded snout tip
+      new THREE.Vector2(2.6,   14.2),
+      new THREE.Vector2(4.2,   11.6),
+      new THREE.Vector2(5.1,    7.4), // broad head & shoulders
+      new THREE.Vector2(4.8,    2.2),
+      new THREE.Vector2(3.9,   -3.4),
+      new THREE.Vector2(2.6,   -8.6),
+      new THREE.Vector2(1.45, -12.6), // tail stock joint
+      new THREE.Vector2(0.01, -13.2)
+    ];
+    const whaleBodyGeo = new THREE.LatheGeometry(bodyProfile, 22);
+    whaleBodyGeo.rotateX(Math.PI * 0.5); // Nose faces +Z
+    whaleBodyGeo.scale(0.92, 0.84, 1.0);
+
+    // Paint authentic countershading: deep indigo-blue dorsal back & pearlescent pleated pale underside!
+    const bp = whaleBodyGeo.attributes.position;
+    const bCols = new Float32Array(bp.count * 3);
+    const dorsalCol = new THREE.Color(0x16446b);
+    const flankCol = new THREE.Color(0x286b8e);
+    const bellyCol = new THREE.Color(0xcceef5);
+    const spotCol = new THREE.Color(0x74f5f0);
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < bp.count; i++) {
+      const vx = bp.getX(i), vy = bp.getY(i), vz = bp.getZ(i);
+      const bellyMix = smoothstep(0.6, -2.8, vy);
+      cTmp.copy(dorsalCol).lerp(flankCol, smoothstep(3.2, -0.2, vy)).lerp(bellyCol, bellyMix * 0.88);
+      // Subtle ventral throat pleats
+      if (vy < -1.0 && vz > 2.0) {
+        const pleat = 0.92 + 0.08 * Math.sin(vx * 6.5);
+        cTmp.multiplyScalar(pleat);
+      }
+      // Faint bioluminescent oceanic markings along flanks
+      if (Math.abs(vy) < 1.6 && Math.sin(vz * 0.9 + vx * 1.4) > 0.82) {
+        cTmp.lerp(spotCol, 0.35);
+      }
+      bCols[i * 3] = cTmp.r;
+      bCols[i * 3 + 1] = cTmp.g;
+      bCols[i * 3 + 2] = cTmp.b;
+    }
+    whaleBodyGeo.setAttribute('color', new THREE.BufferAttribute(bCols, 3));
+    whaleBodyGeo.computeVertexNormals();
+
+    const whaleMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.32,
+      metalness: 0.14
+    });
+    const finMat = new THREE.MeshStandardMaterial({
+      color: 0x225d82,
+      emissive: 0x0b354f,
+      emissiveIntensity: 0.25,
+      roughness: 0.36,
+      metalness: 0.12
+    });
+    const whaleEyeMat = new THREE.MeshBasicMaterial({ color: 0x07131f });
+
+    // Sculpted long humpback pectoral flipper geometry
+    const flipperShape = new THREE.Shape();
+    flipperShape.moveTo(0, 0);
+    flipperShape.quadraticCurveTo(3.8, 1.4, 9.8, -1.6);
+    flipperShape.quadraticCurveTo(10.8, -2.5, 9.6, -3.2);
+    flipperShape.quadraticCurveTo(4.2, -3.4, 0, -2.6);
+    flipperShape.closePath();
+    const flipperGeo = new THREE.ExtrudeGeometry(flipperShape, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.18, bevelSegments: 2 });
+    flipperGeo.rotateX(Math.PI * 0.5);
+
+    // Broad twin-lobed horizontal whale fluke
+    const flukeShape = new THREE.Shape();
+    flukeShape.moveTo(0, 0.4);
+    flukeShape.quadraticCurveTo(3.8, 0.9, 7.6, -1.8);
+    flukeShape.quadraticCurveTo(5.2, -3.4, 0.4, -1.6);
+    flukeShape.lineTo(0, -1.1);
+    flukeShape.lineTo(-0.4, -1.6);
+    flukeShape.quadraticCurveTo(-5.2, -3.4, -7.6, -1.8);
+    flukeShape.quadraticCurveTo(-3.8, 0.9, 0, 0.4);
+    const flukeGeo = new THREE.ExtrudeGeometry(flukeShape, { depth: 0.38, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 2 });
+    flukeGeo.rotateX(Math.PI * 0.5);
+
+    const tailStockGeo = new THREE.CylinderGeometry(0.72, 1.58, 7.4, 12);
+    tailStockGeo.rotateX(Math.PI * 0.5);
+    tailStockGeo.translate(0, 0, -3.7);
+    const dorsalGeo = new THREE.ConeGeometry(1.1, 2.8, 6);
+    dorsalGeo.scale(0.35, 1.0, 1.65);
+
+    const whaleOrbits = [
+      { cx: 18,  cy: 76, cz: 35,  rx: 215, rz: 175, speed: 0.085, scale: 1.85, fig8: false, ampY: 16 },
+      { cx: -24, cy: 112, cz: 14, rx: 245, rz: 195, speed: -0.072, scale: 2.1,  fig8: true,  ampY: 18 },
+      { cx: 40,  cy: 34, cz: 110, rx: 175, rz: 145, speed: 0.095, scale: 1.55, fig8: false, ampY: 12 },
+      { cx: -45, cy: 52, cz: 45,  rx: 265, rz: 225, speed: 0.068, scale: 1.95, fig8: false, ampY: 20 },
+      { cx: 10,  cy: 92, cz: -40, rx: 295, rz: 255, speed: -0.062, scale: 2.25, fig8: false, ampY: 15 }
+    ];
+
+    whaleOrbits.forEach((orb, idx) => {
+      const rootG = new THREE.Group();
+      const bodyTilt = new THREE.Group();
+
+      const body = new THREE.Mesh(whaleBodyGeo, whaleMat);
+      bodyTilt.add(body);
+
+      const dorsal = new THREE.Mesh(dorsalGeo, finMat);
+      dorsal.position.set(0, 3.6, -2.5);
+      dorsal.rotation.x = -0.35;
+      bodyTilt.add(dorsal);
+
+      const eyeGeo = new THREE.SphereGeometry(0.42, 8, 6);
+      const eyeL = new THREE.Mesh(eyeGeo, whaleEyeMat);
+      eyeL.position.set(3.55, 0.35, 10.6);
+      const eyeR = new THREE.Mesh(eyeGeo, whaleEyeMat);
+      eyeR.position.set(-3.55, 0.35, 10.6);
+      bodyTilt.add(eyeL, eyeR);
+
+      const flipL = new THREE.Group();
+      flipL.position.set(4.1, -1.1, 4.8);
+      const flMeshL = new THREE.Mesh(flipperGeo, finMat);
+      flipL.add(flMeshL);
+
+      const flipR = new THREE.Group();
+      flipR.position.set(-4.1, -1.1, 4.8);
+      const flMeshR = new THREE.Mesh(flipperGeo, finMat);
+      flMeshR.scale.x = -1;
+      flipR.add(flMeshR);
+      bodyTilt.add(flipL, flipR);
+
+      // Articulated 2-joint undulating whale tail & horizontal fluke
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0.1, -12.0);
+      const stockMesh = new THREE.Mesh(tailStockGeo, finMat);
+      tailPivot.add(stockMesh);
+
+      const flukePivot = new THREE.Group();
+      flukePivot.position.set(0, 0, -7.2);
+      const flukeMesh = new THREE.Mesh(flukeGeo, finMat);
+      flukePivot.add(flukeMesh);
+      tailPivot.add(flukePivot);
+      bodyTilt.add(tailPivot);
+
+      // Subtle bioluminescent water halo gliding softly around each great whale
+      const aura = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: auraTex,
+          color: 0x6ef8ff,
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      aura.scale.set(28, 16, 1);
+      bodyTilt.add(aura);
+
+      rootG.add(bodyTilt);
+      rootG.scale.setScalar(orb.scale);
+      this.root.add(rootG);
+
+      this.whales.push({
+        rootG,
+        bodyTilt,
+        tailPivot,
+        flukePivot,
+        flipL,
+        flipR,
+        ...orb,
+        phase: (idx / whaleOrbits.length) * Math.PI * 2 + rand() * 0.8,
+        swimSpeed: 1.45 + rand() * 0.35
+      });
+    });
+  }
+
+  _buildDeepSeaFish(rand, auraTex) {
+    // 1. 8 BIOLUMINESCENT DEEP-SEA ANGLERFISH (glowing forehead lure + fanged underbite jaw!)
+    const angBodyGeo = new THREE.SphereGeometry(2.6, 16, 12);
+    angBodyGeo.scale(0.86, 0.96, 1.25);
+    const angJawGeo = new THREE.SphereGeometry(2.15, 14, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
+    angJawGeo.scale(0.88, 0.8, 1.15);
+    const fangGeo = new THREE.ConeGeometry(0.16, 0.92, 5);
+    const angTailGeo = new THREE.ConeGeometry(1.85, 3.2, 4);
+    angTailGeo.rotateX(Math.PI * 0.5);
+    angTailGeo.scale(0.22, 1.15, 1.0);
+    const angFinGeo = new THREE.ConeGeometry(1.1, 2.2, 4);
+    angFinGeo.scale(0.18, 1.0, 0.9);
+    const stalkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.9, 1.4),
+      new THREE.Vector3(0, 3.6, 2.6),
+      new THREE.Vector3(0, 3.3, 4.4),
+      new THREE.Vector3(0, 1.9, 5.1)
+    ]);
+    const stalkGeo = new THREE.TubeGeometry(stalkCurve, 10, 0.11, 5, false);
+    const lureGeo = new THREE.SphereGeometry(0.58, 10, 8);
+
+    const angMat = new THREE.MeshStandardMaterial({
+      color: 0x1e1b3b,
+      emissive: 0x10183a,
+      emissiveIntensity: 0.45,
+      roughness: 0.42,
+      metalness: 0.22
+    });
+    const angFinMat = new THREE.MeshStandardMaterial({
+      color: 0x2c4b6e,
+      emissive: 0x165e78,
+      emissiveIntensity: 0.4,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.82
+    });
+    const fangMat = new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x4ad4e6, emissiveIntensity: 0.32, roughness: 0.2 });
+    const angEyeMat = new THREE.MeshBasicMaterial({ color: 0xffe44d });
+
+    for (let i = 0; i < 8; i++) {
+      const rootG = new THREE.Group();
+      const lureHex = i % 2 === 0 ? 0x5effea : 0xffe45c;
+      const lureMat = new THREE.MeshBasicMaterial({ color: lureHex });
+
+      const body = new THREE.Mesh(angBodyGeo, angMat);
+      const jaw = new THREE.Mesh(angJawGeo, angMat);
+      jaw.position.set(0, -0.45, 0.85);
+      jaw.rotation.x = 0.28;
+      rootG.add(body, jaw);
+
+      // Gleaming needle fangs around the anglerfish's lower underbite
+      for (let f = -3; f <= 3; f++) {
+        const fa = f * 0.28;
+        const fang = new THREE.Mesh(fangGeo, fangMat);
+        fang.position.set(Math.sin(fa) * 1.65, -0.42, 1.85 + Math.cos(fa) * 1.45);
+        fang.rotation.x = -0.18;
+        rootG.add(fang);
+      }
+
+      // Eerie glowing deep-sea eyes
+      const eGeo = new THREE.SphereGeometry(0.38, 8, 6);
+      const eL = new THREE.Mesh(eGeo, angEyeMat);
+      eL.position.set(1.55, 0.85, 2.05);
+      const eR = new THREE.Mesh(eGeo, angEyeMat);
+      eR.position.set(-1.55, 0.85, 2.05);
+      rootG.add(eL, eR);
+
+      // Sweeping tail fin + side pectoral fins
+      const tailPivot = new THREE.Group();
+      tailPivot.position.set(0, 0, -2.9);
+      const tailMesh = new THREE.Mesh(angTailGeo, angFinMat);
+      tailMesh.position.z = -1.4;
+      tailPivot.add(tailMesh);
+      rootG.add(tailPivot);
+
+      const finL = new THREE.Mesh(angFinGeo, angFinMat);
+      finL.position.set(2.15, -0.2, 0.1);
+      finL.rotation.z = -1.15;
+      const finR = new THREE.Mesh(angFinGeo, angFinMat);
+      finR.position.set(-2.15, -0.2, 0.1);
+      finR.rotation.z = 1.15;
+      rootG.add(finL, finR);
+
+      // Curved bioluminescent fishing-rod lure dangling in front of the jaws!
+      const stalk = new THREE.Mesh(stalkGeo, angFinMat);
+      const lure = new THREE.Mesh(lureGeo, lureMat);
+      lure.position.set(0, 1.9, 5.1);
+      const lureGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: auraTex,
+          color: lureHex,
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      lureGlow.position.copy(lure.position);
+      lureGlow.scale.set(6.8, 6.8, 1);
+      rootG.add(stalk, lure, lureGlow);
+
+      const sc = 1.55 + rand() * 0.75;
+      rootG.scale.setScalar(sc);
+      this.root.add(rootG);
+
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      const rad = 115 + rand() * 145;
+      this.anglerfish.push({
+        rootG,
+        tailPivot,
+        lureGlow,
+        cx: Math.cos(a) * rad,
+        cy: -10 + rand() * 52,
+        cz: Math.sin(a) * rad,
+        rx: 26 + rand() * 24,
+        rz: 24 + rand() * 26,
+        speed: (i % 2 === 0 ? 1 : -1) * (0.22 + rand() * 0.14),
+        phase: rand() * Math.PI * 2
+      });
+    }
+
+    // 2. 6 GRACEFUL GIANT MANTA RAYS GLIDING THROUGH MID-WATER!
+    const mantaBodyGeo = new THREE.SphereGeometry(2.2, 12, 8);
+    mantaBodyGeo.scale(1.15, 0.34, 2.05);
+    const mantaWingShape = new THREE.Shape();
+    mantaWingShape.moveTo(0, 2.2);
+    mantaWingShape.quadraticCurveTo(3.5, 1.6, 8.2, -0.6);
+    mantaWingShape.quadraticCurveTo(4.2, -2.5, 0, -2.4);
+    mantaWingShape.closePath();
+    const mantaWingGeo = new THREE.ExtrudeGeometry(mantaWingShape, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 });
+    mantaWingGeo.rotateX(Math.PI * 0.5);
+    const mantaTailGeo = new THREE.CylinderGeometry(0.14, 0.03, 9.5, 6);
+    mantaTailGeo.rotateX(Math.PI * 0.5);
+    mantaTailGeo.translate(0, 0, -6.5);
+
+    const mantaMat = new THREE.MeshStandardMaterial({
+      color: 0x183c5e,
+      emissive: 0x104c6e,
+      emissiveIntensity: 0.35,
+      roughness: 0.28,
+      metalness: 0.18
+    });
+    const mantaBellyMat = new THREE.MeshStandardMaterial({ color: 0xbef6fc, roughness: 0.4 });
+
+    for (let i = 0; i < 6; i++) {
+      const rootG = new THREE.Group();
+      const body = new THREE.Mesh(mantaBodyGeo, mantaMat);
+      const belly = new THREE.Mesh(mantaBodyGeo, mantaBellyMat);
+      belly.position.y = -0.18;
+      belly.scale.set(0.86, 0.65, 0.88);
+      const tail = new THREE.Mesh(mantaTailGeo, mantaMat);
+      rootG.add(body, belly, tail);
+
+      const wingL = new THREE.Group();
+      wingL.position.set(1.2, 0, 0);
+      wingL.add(new THREE.Mesh(mantaWingGeo, mantaMat));
+      const wingR = new THREE.Group();
+      wingR.position.set(-1.2, 0, 0);
+      const wRm = new THREE.Mesh(mantaWingGeo, mantaMat);
+      wRm.scale.x = -1;
+      wingR.add(wRm);
+      rootG.add(wingL, wingR);
+
+      rootG.scale.setScalar(1.35 + rand() * 0.55);
+      this.root.add(rootG);
+
+      this.mantaRays.push({
+        rootG,
+        wingL,
+        wingR,
+        cx: (rand() - 0.5) * 140,
+        cy: 34 + rand() * 72,
+        cz: 40 + (rand() - 0.5) * 160,
+        rx: 95 + rand() * 75,
+        rz: 85 + rand() * 75,
+        speed: (i % 2 === 0 ? 1 : -1) * (0.16 + rand() * 0.08),
+        phase: rand() * Math.PI * 2,
+        ampY: 9 + rand() * 8
+      });
+    }
+
+    // 3. 160 SHIMMERING SCHOOLING DEEP-SEA & REEF FISH (5 swirling coordinated schools!)
+    const fishBody = new THREE.OctahedronGeometry(0.95, 1);
+    fishBody.scale(0.32, 0.58, 1.45);
+    const fishTail = new THREE.ConeGeometry(0.62, 1.05, 4);
+    fishTail.rotateX(-Math.PI * 0.5);
+    fishTail.scale(0.18, 1.0, 1.0);
+    fishTail.translate(0, 0, -1.35);
+    const fishGeo = mergeLocalGeometries([fishBody, fishTail]);
+    const fishMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x246b82,
+      emissiveIntensity: 0.55,
+      roughness: 0.2,
+      metalness: 0.45
+    });
+
+    const totalFish = 160;
+    const fishInst = new THREE.InstancedMesh(fishGeo, fishMat, totalFish);
+    fishInst.frustumCulled = false;
+    const fishCols = [0x4cfaff, 0xff924c, 0xffe65c, 0xff6ee0, 0x52ffb8].map((h) => new THREE.Color(h));
+    const schoolSpecs = [
+      { cx: 52, cy: 26, cz: -45, r: 44, speed: 0.48 },
+      { cx: -64, cy: 48, cz: 58, r: 52, speed: -0.44 },
+      { cx: 120, cy: 62, cz: 32, r: 58, speed: 0.42 },
+      { cx: -22, cy: 20, cz: -84, r: 38, speed: 0.54 }, // Dancing right outside the Sea Cave mouth!
+      { cx: 14, cy: 74, cz: 126, r: 62, speed: -0.38 }
+    ];
+    const fishMeta = [];
+    for (let i = 0; i < totalFish; i++) {
+      const sIdx = i % schoolSpecs.length;
+      fishInst.setColorAt(i, fishCols[sIdx]);
+      fishMeta.push({
+        schoolIdx: sIdx,
+        angOff: (Math.floor(i / schoolSpecs.length) / 32) * Math.PI * 2 + (rand() - 0.5) * 0.45,
+        radOff: (rand() - 0.5) * 18,
+        yOff: (rand() - 0.5) * 14,
+        scale: 0.85 + rand() * 0.72,
+        wobblePhase: rand() * Math.PI * 2
+      });
+    }
+    if (fishInst.instanceColor) fishInst.instanceColor.needsUpdate = true;
+    this.root.add(fishInst);
+    this.fishSchools.push({ inst: fishInst, specs: schoolSpecs, meta: fishMeta, dummy: new THREE.Object3D() });
+
+    // 4. 14 TRANSLUCENT BIOLUMINESCENT ABYSSAL JELLYFISH!
+    const jBellGeo = new THREE.SphereGeometry(2.6, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const jTentGeo = new THREE.CylinderGeometry(0.11, 0.03, 6.8, 5);
+    const jCols = [0x4cfaff, 0xff62d8, 0x9e7aff, 0x62ffbe, 0xffa65c];
+    for (let i = 0; i < 14; i++) {
+      const hex = jCols[i % jCols.length];
+      const jGroup = new THREE.Group();
+      const jMat = new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.85,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.66,
+        side: THREE.DoubleSide
+      });
+      const bell = new THREE.Mesh(jBellGeo, jMat);
+      jGroup.add(bell);
+      for (let t = 0; t < 6; t++) {
+        const ta = (t / 6) * Math.PI * 2;
+        const tent = new THREE.Mesh(jTentGeo, jMat);
+        tent.position.set(Math.cos(ta) * 1.35, -3.3, Math.sin(ta) * 1.35);
+        jGroup.add(tent);
+      }
+      const ja = (i / 14) * Math.PI * 2 + rand() * 0.4;
+      const jd = 68 + rand() * 195;
+      const jy = 14 + rand() * 98;
+      jGroup.position.set(Math.cos(ja) * jd, jy, Math.sin(ja) * jd);
+      jGroup.scale.setScalar(0.85 + rand() * 0.85);
+      this.root.add(jGroup);
+      this.jellyfish.push({
+        group: jGroup,
+        bell,
+        baseY: jy,
+        phase: rand() * Math.PI * 2,
+        speed: 1.15 + rand() * 0.65
+      });
+    }
+  }
+
+  _buildMermaids(rand, auraTex) {
+    // 7 GRACEFUL LUMINOUS 3D MERMAIDS SWIMMING AROUND THE REEF, BUDDHA & SEA CAVE ENTRANCE!
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d8c4, emissive: 0x3b2620, emissiveIntensity: 0.18, roughness: 0.42 });
+    const headGeo = new THREE.SphereGeometry(0.72, 14, 12);
+    const torsoGeo = new THREE.CylinderGeometry(0.66, 0.48, 2.0, 12);
+    const armGeo = new THREE.CylinderGeometry(0.17, 0.13, 2.35, 8);
+    armGeo.translate(0, -1.15, 0);
+    const shellTopGeo = new THREE.SphereGeometry(0.34, 8, 6);
+    shellTopGeo.scale(1.15, 0.82, 0.65);
+
+    // Sculpted iridescent mermaid upper tail, hinged lower stock & sweeping translucent dolphin caudal fin!
+    const tailUpperGeo = new THREE.CylinderGeometry(0.54, 0.34, 2.55, 14);
+    tailUpperGeo.translate(0, -1.25, 0);
+    const tailLowerGeo = new THREE.CylinderGeometry(0.34, 0.15, 2.35, 12);
+    tailLowerGeo.translate(0, -1.15, 0);
+
+    const mFinShape = new THREE.Shape();
+    mFinShape.moveTo(0, 0);
+    mFinShape.quadraticCurveTo(1.3, -0.5, 2.35, -2.15);
+    mFinShape.quadraticCurveTo(1.25, -2.45, 0.12, -1.1);
+    mFinShape.lineTo(0, -0.85);
+    mFinShape.lineTo(-0.12, -1.1);
+    mFinShape.quadraticCurveTo(-1.25, -2.45, -2.35, -2.15);
+    mFinShape.quadraticCurveTo(-1.3, -0.5, 0, 0);
+    const mFinGeo = new THREE.ExtrudeGeometry(mFinShape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 });
+    mFinGeo.translate(0, 0, -0.05);
+
+    const hairStrandGeo = new THREE.ConeGeometry(0.34, 3.1, 7);
+    hairStrandGeo.translate(0, -1.5, 0);
+
+    const mermaidThemes = [
+      { tail: 0x26e8c8, fin: 0x7effec, hair: 0xff6b82, shell: 0xffd57a }, // Coral & Emerald Siren
+      { tail: 0x4ca8ff, fin: 0x9cf4ff, hair: 0xffe48a, shell: 0xff9ae0 }, // Golden-Haired Sapphire Mermaid
+      { tail: 0xa66eff, fin: 0xe6b8ff, hair: 0x62fff0, shell: 0xffe69c }, // Amethyst Deep-Sea Nymph
+      { tail: 0xff6eb8, fin: 0xffb8e6, hair: 0xfff0cc, shell: 0x62ffea }, // Pearl-Rose Mermaid
+      { tail: 0x32f0a8, fin: 0x9effdf, hair: 0xff8c52, shell: 0xfff2a8 }  // Seafoam & Auburn Siren
+    ];
+
+    const mermaidRoutes = [
+      { cx: -28, cy: 28, cz: -72, rx: 32, rz: 24, speed: 0.34, scale: 2.35 },  // Welcoming near Sea Cave mouth!
+      { cx: 34,  cy: 32, cz: -84, rx: 28, rz: 26, speed: -0.32, scale: 2.25 }, // Right flank of Sea Cave mouth
+      { cx: 78,  cy: 52, cz: 18,  rx: 42, rz: 36, speed: 0.28, scale: 2.45 },  // Near opening flight orbit
+      { cx: -92, cy: 44, cz: 46,  rx: 46, rz: 38, speed: -0.26, scale: 2.4 },
+      { cx: 18,  cy: 38, cz: 96,  rx: 48, rz: 40, speed: 0.3, scale: 2.5 },
+      { cx: 124, cy: 58, cz: -102, rx: 40, rz: 36, speed: -0.29, scale: 2.35 },
+      { cx: -115, cy: 62, cz: -118, rx: 44, rz: 34, speed: 0.27, scale: 2.4 }
+    ];
+
+    mermaidRoutes.forEach((rt, idx) => {
+      const th = mermaidThemes[idx % mermaidThemes.length];
+      const tailMat = new THREE.MeshStandardMaterial({
+        color: th.tail,
+        emissive: th.tail,
+        emissiveIntensity: 0.42,
+        roughness: 0.18,
+        metalness: 0.52
+      });
+      const finMat = new THREE.MeshStandardMaterial({
+        color: th.fin,
+        emissive: th.fin,
+        emissiveIntensity: 0.55,
+        roughness: 0.16,
+        transparent: true,
+        opacity: 0.84,
+        side: THREE.DoubleSide
+      });
+      const hairMat = new THREE.MeshStandardMaterial({
+        color: th.hair,
+        emissive: th.hair,
+        emissiveIntensity: 0.24,
+        roughness: 0.42
+      });
+      const shellMat = new THREE.MeshStandardMaterial({
+        color: th.shell,
+        emissive: th.shell,
+        emissiveIntensity: 0.35,
+        roughness: 0.24,
+        metalness: 0.4
+      });
+
+      const rootG = new THREE.Group();
+      // Tilt mermaid horizontally along her forward swimming path (+Z)!
+      const swimBody = new THREE.Group();
+      swimBody.rotation.x = Math.PI * 0.42;
+
+      const torso = new THREE.Mesh(torsoGeo, skinMat);
+      torso.position.y = 1.0;
+      const head = new THREE.Mesh(headGeo, skinMat);
+      head.position.y = 2.65;
+      const crownHair = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
+      crownHair.position.set(0, 2.74, -0.06);
+
+      const shellL = new THREE.Mesh(shellTopGeo, shellMat);
+      shellL.position.set(0.28, 1.38, 0.52);
+      const shellR = new THREE.Mesh(shellTopGeo, shellMat);
+      shellR.position.set(-0.28, 1.38, 0.52);
+      swimBody.add(torso, head, crownHair, shellL, shellR);
+
+      // Flowing long mermaid hair streaming gracefully back in the ocean current
+      const hairPivot = new THREE.Group();
+      hairPivot.position.set(0, 2.68, -0.45);
+      for (let h = -1; h <= 1; h++) {
+        const strand = new THREE.Mesh(hairStrandGeo, hairMat);
+        strand.position.set(h * 0.32, 0, -Math.abs(h) * 0.12);
+        strand.rotation.x = -0.35;
+        strand.rotation.z = h * 0.18;
+        hairPivot.add(strand);
+      }
+      swimBody.add(hairPivot);
+
+      // Graceful expressive swimming arms
+      const armL = new THREE.Group();
+      armL.position.set(0.74, 1.78, 0.08);
+      armL.rotation.set(0.65, 0, 0.42);
+      armL.add(new THREE.Mesh(armGeo, skinMat));
+      const armR = new THREE.Group();
+      armR.position.set(-0.74, 1.78, 0.08);
+      armR.rotation.set(0.65, 0, -0.42);
+      armR.add(new THREE.Mesh(armGeo, skinMat));
+      swimBody.add(armL, armR);
+
+      // 2-stage articulated dolphin-kick mermaid tail + sweeping forked translucent tail fin!
+      const tailUpper = new THREE.Group();
+      tailUpper.position.set(0, 0.05, 0);
+      tailUpper.add(new THREE.Mesh(tailUpperGeo, tailMat));
+
+      const tailLower = new THREE.Group();
+      tailLower.position.set(0, -2.45, 0);
+      tailLower.add(new THREE.Mesh(tailLowerGeo, tailMat));
+
+      const tailFin = new THREE.Group();
+      tailFin.position.set(0, -2.3, 0);
+      tailFin.add(new THREE.Mesh(mFinGeo, finMat));
+      tailLower.add(tailFin);
+      tailUpper.add(tailLower);
+      swimBody.add(tailUpper);
+
+      const aura = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: auraTex,
+          color: th.fin,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      aura.position.set(0, 0.5, 0);
+      aura.scale.set(7.5, 7.5, 1);
+      swimBody.add(aura);
+
+      rootG.add(swimBody);
+      rootG.scale.setScalar(rt.scale);
+      this.root.add(rootG);
+
+      this.mermaids.push({
+        rootG,
+        swimBody,
+        tailUpper,
+        tailLower,
+        tailFin,
+        hairPivot,
+        armL,
+        armR,
+        ...rt,
+        phase: rand() * Math.PI * 2,
+        ampY: 6 + rand() * 5,
+        kickSpeed: 2.6 + rand() * 0.7
+      });
+    });
+  }
+
+  _buildWhirlpools(rand) {
+    // 4 COLOSSAL SPINNING 3D UNDERWATER WHIRLPOOLS WITH INTERACTIVE SWIRLING CURRENTS!
+    const candidates = [
+      { x: -170, z: 96,  dir: 1 },
+      { x: 178,  z: -68, dir: -1 },
+      { x: 136,  z: 172, dir: 1 },
+      { x: -186, z: -48, dir: -1 }
+    ];
+
+    const funnelH = 148;
+    const funnelGeo = new THREE.CylinderGeometry(36, 7.5, funnelH, 36, 20, true);
+    const ringGeo = new THREE.TorusGeometry(1.0, 0.055, 8, 36);
+    ringGeo.rotateX(Math.PI * 0.5);
+    const bubbleOrbGeo = new THREE.SphereGeometry(0.95, 8, 6);
+    const foamBubbleMat = new THREE.MeshBasicMaterial({
+      color: 0xbefeff,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    candidates.forEach((cand, idx) => {
+      let wx = cand.x;
+      let wz = cand.z;
+      // Nudge gently outward if an island sits nearby so every whirlpool spins in clear open water
+      for (let attempt = 0; attempt < 8; attempt++) {
+        if (this.isClearOfIslands(wx, 38, wz, 34)) break;
+        const a = Math.atan2(wz, wx) + 0.35;
+        const d = Math.hypot(wx, wz) + 22;
+        wx = Math.cos(a) * d;
+        wz = Math.sin(a) * d;
+      }
+
+      const baseY = 18;
+      const group = new THREE.Group();
+      group.position.set(wx, baseY, wz);
+
+      const uniforms = {
+        uTime: { value: 0 },
+        uDir: { value: cand.dir }
+      };
+      const funnelMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        uniforms,
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uDir;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            // Subtle organic swirling wobble along the vortex funnel
+            float wave = sin(uv.y * 12.0 - uTime * 3.4) * 1.4;
+            p.x += wave * (0.4 + uv.y * 0.6);
+            p.z += cos(uv.y * 11.0 - uTime * 3.1) * 1.4 * (0.4 + uv.y * 0.6);
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uDir;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          void main() {
+            float angle = vUv.x * 6.28318;
+            float spiral1 = pow(0.5 + 0.5 * sin(angle * 4.0 + vUv.y * 18.0 * uDir - uTime * 5.2 * uDir), 3.0);
+            float spiral2 = pow(0.5 + 0.5 * cos(angle * 7.0 + vUv.y * 26.0 * uDir - uTime * 7.4 * uDir), 4.0);
+            float vFade = smoothstep(0.0, 0.18, vUv.y) * (1.0 - smoothstep(0.84, 1.0, vUv.y));
+            vec3 tealCol = vec3(0.18, 0.88, 0.96);
+            vec3 foamCol = vec3(0.84, 1.0, 1.0);
+            vec3 col = mix(tealCol, foamCol, clamp(spiral1 * 0.6 + spiral2 * 0.7, 0.0, 1.0));
+            float alpha = (0.14 + spiral1 * 0.34 + spiral2 * 0.32) * vFade;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+      const funnel = new THREE.Mesh(funnelGeo, funnelMat);
+      group.add(funnel);
+
+      // 6 luminous spinning foam vortex rings descending down the whirlpool throat
+      const rings = [];
+      for (let r = 0; r < 6; r++) {
+        const frac = r / 5;
+        const rad = lerp(9.5, 34.5, frac);
+        const rm = new THREE.Mesh(ringGeo, foamBubbleMat);
+        rm.position.y = lerp(-funnelH * 0.42, funnelH * 0.42, frac);
+        rm.scale.setScalar(rad);
+        group.add(rm);
+        rings.push({ mesh: rm, baseY: rm.position.y, speed: (2.8 - frac * 1.4) * cand.dir, phase: r * 1.1 });
+      }
+
+      // 22 churning bubble droplets whipping around the whirlpool helix!
+      const wBubbles = [];
+      for (let b = 0; b < 22; b++) {
+        const frac = rand();
+        const bm = new THREE.Mesh(bubbleOrbGeo, foamBubbleMat);
+        bm.scale.setScalar(0.55 + rand() * 0.9);
+        group.add(bm);
+        wBubbles.push({
+          mesh: bm,
+          frac,
+          ang: rand() * Math.PI * 2,
+          speed: (1.8 + (1 - frac) * 2.4) * cand.dir
+        });
+      }
+
+      this.root.add(group);
+      this.whirlpools.push({
+        x: wx,
+        z: wz,
+        baseY,
+        yMin: baseY - funnelH * 0.48,
+        yMax: baseY + funnelH * 0.5,
+        pullRadius: 48,
+        dir: cand.dir,
+        group,
+        uniforms,
+        rings,
+        bubbles: wBubbles,
+        funnelH
+      });
+    });
+  }
+
+  _updateUndersea(dt, elapsed, birdPos) {
+    // 1. Gently sway volumetric sunbeams
+    for (let i = 0; i < this.underseaShafts.length; i++) {
+      const sh = this.underseaShafts[i];
+      sh.uniforms.uTime.value = elapsed;
+      for (let j = 0; j < sh.meshes.length; j++) {
+        const item = sh.meshes[j];
+        item.mesh.position.x = item.baseX + Math.sin(elapsed * 0.35 + item.phase) * 5.5;
+      }
+    }
+
+    // 2. Animate 5 majestic articulated Whales
+    for (let i = 0; i < this.whales.length; i++) {
+      const w = this.whales[i];
+      const t = elapsed * w.speed + w.phase;
+      let x, z, vx, vz;
+      if (w.fig8) {
+        x = w.cx + Math.sin(t) * w.rx;
+        z = w.cz + Math.sin(t * 2.0) * (w.rz * 0.58);
+        vx = Math.cos(t) * w.rx * w.speed;
+        vz = Math.cos(t * 2.0) * 2.0 * (w.rz * 0.58) * w.speed;
+      } else {
+        x = w.cx + Math.cos(t) * w.rx;
+        z = w.cz + Math.sin(t) * w.rz;
+        vx = -Math.sin(t) * w.rx * w.speed;
+        vz = Math.cos(t) * w.rz * w.speed;
+      }
+      const y = w.cy + Math.sin(t * 1.4 + w.phase) * w.ampY;
+      const vy = Math.cos(t * 1.4 + w.phase) * w.ampY * 1.4 * Math.abs(w.speed);
+      w.rootG.position.set(x, y, z);
+      w.rootG.rotation.y = Math.atan2(vx, vz);
+      w.bodyTilt.rotation.x = clamp(-vy * 0.045, -0.24, 0.24);
+      w.bodyTilt.rotation.z = w.speed > 0 ? -0.12 : 0.12;
+
+      const stroke = Math.sin(elapsed * w.swimSpeed + w.phase);
+      const strokeLag = Math.sin(elapsed * w.swimSpeed + w.phase - 0.85);
+      w.tailPivot.rotation.x = stroke * 0.26;
+      w.flukePivot.rotation.x = strokeLag * 0.34;
+      w.flipL.rotation.z = -0.18 + stroke * 0.14;
+      w.flipR.rotation.z = 0.18 - stroke * 0.14;
+    }
+
+    // 3. Animate Deep-Sea Anglerfish
+    for (let i = 0; i < this.anglerfish.length; i++) {
+      const a = this.anglerfish[i];
+      const t = elapsed * a.speed + a.phase;
+      const x = a.cx + Math.cos(t) * a.rx;
+      const z = a.cz + Math.sin(t) * a.rz;
+      const y = a.cy + Math.sin(t * 2.1 + a.phase) * 5.2;
+      const vx = -Math.sin(t) * a.rx * a.speed;
+      const vz = Math.cos(t) * a.rz * a.speed;
+      a.rootG.position.set(x, y, z);
+      a.rootG.rotation.y = Math.atan2(vx, vz);
+      a.tailPivot.rotation.y = Math.sin(elapsed * 4.8 + a.phase) * 0.42;
+      const pulse = 6.2 + Math.sin(elapsed * 5.2 + a.phase) * 1.8;
+      a.lureGlow.scale.set(pulse, pulse, 1);
+    }
+
+    // 4. Animate Giant Manta Rays
+    for (let i = 0; i < this.mantaRays.length; i++) {
+      const m = this.mantaRays[i];
+      const t = elapsed * m.speed + m.phase;
+      const x = m.cx + Math.cos(t) * m.rx;
+      const z = m.cz + Math.sin(t) * m.rz;
+      const y = m.cy + Math.sin(t * 1.6 + m.phase) * m.ampY;
+      const vx = -Math.sin(t) * m.rx * m.speed;
+      const vz = Math.cos(t) * m.rz * m.speed;
+      m.rootG.position.set(x, y, z);
+      m.rootG.rotation.y = Math.atan2(vx, vz);
+      const wingWave = Math.sin(elapsed * 2.3 + m.phase) * 0.36;
+      m.wingL.rotation.z = wingWave;
+      m.wingR.rotation.z = -wingWave;
+    }
+
+    // 5. Animate 160 Schooling Fish
+    for (let s = 0; s < this.fishSchools.length; s++) {
+      const fs = this.fishSchools[s];
+      const d = fs.dummy;
+      for (let i = 0; i < fs.meta.length; i++) {
+        const fm = fs.meta[i];
+        const sp = fs.specs[fm.schoolIdx];
+        const t = elapsed * sp.speed + fm.angOff;
+        const r = sp.r + fm.radOff + Math.sin(elapsed * 1.5 + fm.wobblePhase) * 3.0;
+        const x = sp.cx + Math.cos(t) * r;
+        const z = sp.cz + Math.sin(t) * r;
+        const y = sp.cy + fm.yOff + Math.sin(t * 2.0 + fm.wobblePhase) * 3.6;
+        const vx = -Math.sin(t) * r * sp.speed;
+        const vz = Math.cos(t) * r * sp.speed;
+        d.position.set(x, y, z);
+        d.rotation.set(0, Math.atan2(vx, vz) + Math.sin(elapsed * 8.5 + fm.wobblePhase) * 0.14, 0);
+        d.scale.setScalar(fm.scale);
+        d.updateMatrix();
+        fs.inst.setMatrixAt(i, d.matrix);
+      }
+      fs.inst.instanceMatrix.needsUpdate = true;
+    }
+
+    // 6. Animate Abyssal Jellyfish
+    for (let i = 0; i < this.jellyfish.length; i++) {
+      const j = this.jellyfish[i];
+      const pulse = Math.sin(elapsed * j.speed + j.phase);
+      j.group.position.y = j.baseY + Math.sin(elapsed * j.speed * 0.5 + j.phase) * 4.5;
+      j.bell.scale.set(1.0 + pulse * 0.14, 1.0 - pulse * 0.12, 1.0 + pulse * 0.14);
+      j.group.rotation.y += dt * 0.22;
+    }
+
+    // 7. Animate 7 Graceful Mermaids (dolphin-kick swimming + flowing hair!)
+    for (let i = 0; i < this.mermaids.length; i++) {
+      const mm = this.mermaids[i];
+      const t = elapsed * mm.speed + mm.phase;
+      const x = mm.cx + Math.cos(t) * mm.rx;
+      const z = mm.cz + Math.sin(t) * mm.rz;
+      const y = mm.cy + Math.sin(t * 1.8 + mm.phase) * mm.ampY;
+      const vx = -Math.sin(t) * mm.rx * mm.speed;
+      const vz = Math.cos(t) * mm.rz * mm.speed;
+      mm.rootG.position.set(x, y, z);
+      mm.rootG.rotation.y = Math.atan2(vx, vz);
+
+      const k1 = Math.sin(elapsed * mm.kickSpeed + mm.phase);
+      const k2 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 0.85);
+      const k3 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.55);
+      mm.swimBody.rotation.x = Math.PI * 0.42 + k1 * 0.08;
+      mm.tailUpper.rotation.x = k1 * 0.28;
+      mm.tailLower.rotation.x = k2 * 0.36;
+      mm.tailFin.rotation.x = k3 * 0.46;
+      mm.hairPivot.rotation.x = -0.22 + k2 * 0.16;
+      mm.armL.rotation.z = 0.42 + k1 * 0.18;
+      mm.armR.rotation.z = -0.42 - k1 * 0.18;
+    }
+
+    // 8. Animate 4 Spinning Volumetric Whirlpools
+    for (let i = 0; i < this.whirlpools.length; i++) {
+      const wp = this.whirlpools[i];
+      wp.uniforms.uTime.value = elapsed;
+      for (let r = 0; r < wp.rings.length; r++) {
+        const rg = wp.rings[r];
+        rg.mesh.rotation.y += rg.speed * dt;
+        rg.mesh.position.y = rg.baseY + Math.sin(elapsed * 2.2 + rg.phase) * 1.8;
+      }
+      for (let b = 0; b < wp.bubbles.length; b++) {
+        const bb = wp.bubbles[b];
+        bb.ang += bb.speed * dt;
+        bb.frac = (bb.frac - dt * 0.14 + 1) % 1;
+        const rad = lerp(8.5, 35.0, bb.frac);
+        bb.mesh.position.set(
+          Math.cos(bb.ang) * rad,
+          lerp(-wp.funnelH * 0.46, wp.funnelH * 0.46, bb.frac),
+          Math.sin(bb.ang) * rad
+        );
       }
     }
   }

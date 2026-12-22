@@ -984,7 +984,15 @@ function createRealisticBird(scene) {
       beakColor: 0x72f8ff, eyeColor: 0x5effea,
       accentColor: 0x62fcff, accentEmissive: 0xff48d8, ribbonColor: 0xff7ae8, haloColor: 0x5efcff
     },
-    // Stage 6: Celestial Seraph (Astral Infinite)
+    // Stage 6: Tide Weaver (Abyssal Deep)
+    {
+      bodyTint: 0x72f0e6, bodyEmissive: 0x0b4c6e, bodyEmissiveInt: 0.52,
+      headColor: 0xdffef9, maskColor: 0x0b3a59,
+      wingTint: 0x4de2dc, featherTint: 0xbefcf5, tailTint: 0x8ef0ff,
+      beakColor: 0xffe296, eyeColor: 0x6effea,
+      accentColor: 0xffe38f, accentEmissive: 0x22e8d8, ribbonColor: 0x6ef8ff, haloColor: 0x8cfcf0
+    },
+    // Stage 7: Celestial Seraph (Astral Infinite)
     {
       bodyTint: 0xfff9eb, bodyEmissive: 0x5c4b22, bodyEmissiveInt: 0.55,
       headColor: 0xffffff, maskColor: 0xd9b86c,
@@ -1052,7 +1060,7 @@ function createRealisticBird(scene) {
     haloRing3.visible = s >= 5;
 
     evoSpiritWings.forEach(({ group }) => {
-      group.visible = s >= 6;
+      group.visible = s >= 7;
     });
   }
 
@@ -1287,7 +1295,7 @@ function createRealisticBird(scene) {
       }
     }
 
-    if (currentEvolutionStage >= 6) {
+    if (currentEvolutionStage >= 7) {
       const spiritFlap = Math.sin(elapsed * 3.4) * 0.16 + finalShZ * 0.62;
       evoSpiritWingMat.opacity = 0.22 + 0.12 * Math.sin(elapsed * 4.2) + flapTimer * 0.16;
       for (let i = 0; i < evoSpiritWings.length; i++) {

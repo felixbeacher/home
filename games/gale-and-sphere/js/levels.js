@@ -1006,9 +1006,173 @@
   },
 
   {
-    id: 'astral-infinite',
+    id: 'abyssal-deep',
     index: 6,
     numeral: 'VII',
+    name: 'Abyssal Deep',
+    themeTag: 'Undersea',
+    description: 'Glide beneath sunlit ocean waves beside migrating whales, bioluminescent deep-sea fish, singing mermaids, swirling whirlpools, and a glowing sea cave.',
+    accentHex: '#5ef5e8',
+    accentGlow: 'rgba(94, 245, 232, 0.64)',
+    seed: 7134289,
+    isUndersea: true,
+    hasWhales: true,
+    hasDeepSeaFish: true,
+    hasMermaids: true,
+    hasSeaCave: true,
+    hasWhirlpools: true,
+    disableWindRings: true,
+    objective: {
+      targetStyle: 'seaPearl',
+      targetLabel: 'Abyssal Pearls',
+      targetShort: 'Abyssal Pearls',
+      targetIcon: '◉',
+      targetRadius: 6.8,
+      count: 12,
+      minTier: 2,
+      summary: 'Clear all 12 Abyssal Pearls (check the Sea Cave!)'
+    },
+    evolution: {
+      stage: 6,
+      formName: 'Tide Weaver',
+      visualSummary: 'Bioluminescent pelagic plumes & pearl halo'
+    },
+    mechanics: {
+      type: 'underseaCurrents',
+      dragScale: 0.92,
+      gravityScale: 0.36,
+      label: 'Oceanic Buoyancy & Whirlpools'
+    },
+    conundrums: [
+      {
+        title: 'Riddle of the Sea Cave',
+        question: 'Even in the darkest sea cave, glowing pearls wait quietly to be found. What does the deep teach you?',
+        choices: [
+          {
+            label: 'Light shines brightest when we enter the unknown without fear.',
+            insight: 'Luminous Depth',
+            reflection: 'What hides in deep shadow often holds the clearest stillness.',
+            ep: 2,
+            deepest: true
+          },
+          {
+            label: 'Treasures always hide farthest from the sunlit surface.',
+            insight: 'Deep Seeker',
+            reflection: 'Venturing below the surface brings rare wonder.',
+            ep: 1,
+            deepest: false
+          },
+          {
+            label: 'It is safer to stay on the surface and never look inside.',
+            insight: 'Surface',
+            reflection: 'The calmest pearls rest below the waves.',
+            ep: 0,
+            deepest: false
+          }
+        ]
+      },
+      {
+        title: 'Riddle of the Whirlpool',
+        question: 'When a spinning whirlpool tugs at your wings, how does a wise swimmer find freedom?',
+        choices: [
+          {
+            label: 'Ride the curve of its current until it launches you gently outward.',
+            insight: 'Yielding Current',
+            reflection: 'Moving with the water turns fierce force into effortless grace.',
+            ep: 2,
+            deepest: true
+          },
+          {
+            label: 'Notice the spinning water early and steer calmly around its edge.',
+            insight: 'Clear Waters',
+            reflection: 'Mindful eyes read every current before it pulls.',
+            ep: 1,
+            deepest: false
+          },
+          {
+            label: 'Fight straight against the center until exhausted.',
+            insight: 'Struggle',
+            reflection: 'Water yields to softness, never to rigid force.',
+            ep: 0,
+            deepest: false
+          }
+        ]
+      }
+    ],
+    skyType: 'undersea',
+    sunDir: new THREE.Vector3(0.28, 0.88, -0.38).normalize(),
+    fogColor: 0x093c54,
+    fogDensity: 0.00148,
+    exposure: 1.12,
+    lights: {
+      hemiSky: 0x7ef2f5,
+      hemiGround: 0x0a2442,
+      hemiInt: 1.15,
+      sunColor: 0xc2fff8,
+      sunInt: 2.15,
+      rimColor: 0x44f0ff,
+      rimInt: 1.08,
+      bounceColor: 0x168099,
+      bounceInt: 0.72
+    },
+    seaType: 'underseaFloor',
+    seaColors: [0x062038, 0x1c7b8c],
+    mountains: {
+      enabled: true,
+      inner: [0x0b3a54, 0x1e6b7c],
+      outer: [0x062138, 0x11495e]
+    },
+    celestial: { enabled: false },
+    islandShape: 'floating',
+    islandPalette: {
+      tops: [0x1c7d7a, 0x268576, 0x236a85],
+      topSun: 0x62d9c6,
+      cliffA: 0x1b5263,
+      cliffB: 0x10354a,
+      cliffC: 0x071d30,
+      hasPools: false
+    },
+    floraType: 'coral',
+    floraColors: [0xff6b9d, 0xff9a52, 0x42f5d8, 0xc27aff, 0xffe46b],
+    buddhaStyle: {
+      islandIdx: 2,
+      body: 0x79b8a8,
+      robe: 0x2b6e6c,
+      hair: 0x12383b,
+      pedestal: 0x23525e,
+      halo: 0x6efce8,
+      emissive: 0x229994,
+      metalness: 0.42,
+      roughness: 0.36
+    },
+    archStyle: 'ruin',
+    archColors: { main: 0x245b69, trim: 0x52b8a8, rune: 0x5effe8 },
+    windRingColors: { a: [0.38, 0.96, 0.92], b: [1.0, 0.88, 0.56], wisp: 0xbefcf8 },
+    cloudStyle: { enabled: false, count: 0, shadowCol: [0, 0, 0], midCol: [0, 0, 0], litCol: [0, 0, 0], rimCol: [0, 0, 0], opacity: 0, speedMult: 1 },
+    weatherType: 'underseaBubbles',
+    weatherColor: [0.78, 0.98, 1.0],
+    bubblePalettes: {
+      // Glowing warm coral-gold, radiant pearl-amber & sunlit rose stand out vividly in the deep ocean teal!
+      pastel: [0xffe066, 0xff8c66, 0xfff5c4, 0xff7ad4],
+      medium: [0xffd84d, 0xff8052, 0xfff2a8, 0xff6ec7],
+      crystal: [0xffe46b, 0xff9d5c, 0xfff7cc],
+      bonus: [0xffea80, 0xffa870, 0xffffff, 0xff94dc]
+    },
+    audio: {
+      // Serene D-major/Lydian aquatic sanctuary — liquid glass-harp, bubbling marimba & distant whale song
+      musicStyle: 'undersea',
+      scaleFreqs: [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25, 739.99, 880.0, 1174.66],
+      zenNotes: [146.83, 185.0, 220.0, 246.94, 293.66, 329.63, 369.99, 440.0, 587.33],
+      padFreqs: [73.42, 110.0],
+      windBaseFreq: 195,
+      lightning: false
+    }
+  },
+
+  {
+    id: 'astral-infinite',
+    index: 7,
+    numeral: 'VIII',
     name: 'Astral Infinite',
     themeTag: 'Celestial Finale',
     description: 'Beyond time and gravity — soaring angels, sweeping rainbows, giant confections, alabaster sanctuaries, twin golden suns, and an endless sovereign sky.',
@@ -1026,7 +1190,7 @@
       summary: 'Clear all 12 Starlight Spheres'
     },
     evolution: {
-      stage: 6,
+      stage: 7,
       formName: 'Celestial Seraph',
       visualSummary: 'Triple sacred halo & spirit-wings'
     },
@@ -1039,7 +1203,7 @@
     conundrums: [
       {
         title: 'The Final Riddle',
-        question: 'At the summit of seven realms, what is true wisdom?',
+        question: 'At the summit of eight realms, what is true wisdom?',
         choices: [
           {
             label: 'Staying humble, curious, and at home in every sky.',

@@ -218,16 +218,18 @@
       this.targetRingMat2.color.setHex(
         this.targetStyle === 'vortex'
           ? 0xffe84d
-          : this.targetStyle === 'orbital'
-            ? 0x6ef6ff
-            : this.targetStyle === 'starlight'
-              ? 0xfff6d2
-              : 0xffc670
+          : this.targetStyle === 'seaPearl'
+            ? 0xffe484
+            : this.targetStyle === 'orbital'
+              ? 0x6ef6ff
+              : this.targetStyle === 'starlight'
+                ? 0xfff6d2
+                : 0xffc670
       );
-      if (this.targetStyle === 'vortex') {
-        this.ornamentGemMat.color.setHex(0xfff6c4);
-        this.ornamentGemMat.emissive.setHex(0xffc938);
-        this.ornamentGemMat.emissiveIntensity = 1.2;
+      if (this.targetStyle === 'vortex' || this.targetStyle === 'seaPearl') {
+        this.ornamentGemMat.color.setHex(0xfff6d4);
+        this.ornamentGemMat.emissive.setHex(this.targetStyle === 'seaPearl' ? 0xffa85c : 0xffc938);
+        this.ornamentGemMat.emissiveIntensity = 1.18;
       } else {
         this.ornamentGemMat.color.copy(accentColor).lerp(new THREE.Color(0xffffff), 0.4);
         this.ornamentGemMat.emissive.copy(accentColor);
@@ -279,10 +281,28 @@
       const pad = targetRadius + 10;
       let spawned = 0;
 
-      // First place a welcoming arc of 4 target spheres along the opening sky ring so you spot them right away
-      const introCount = Math.min(4, this.targetTotal);
+      // In Abyssal Deep, nestle 5 luminous Abyssal Pearls directly inside the fly-through Sea Cave!
+      if (world.seaCave && world.seaCave.orbSpots && world.seaCave.orbSpots.length) {
+        const caveSpots = world.seaCave.orbSpots;
+        for (let i = 0; i < caveSpots.length && spawned < this.targetTotal; i++) {
+          const sp = caveSpots[i];
+          this.spawnBubble({
+            isTarget: true,
+            style: this.targetStyle,
+            radius: targetRadius * 0.96,
+            x: sp.x,
+            y: sp.y,
+            z: sp.z,
+            instant: true
+          });
+          spawned++;
+        }
+      }
+
+      // First place a welcoming arc of target spheres along the opening ring so you spot them right away
+      const introCount = Math.min(world.seaCave ? 3 : 4, this.targetTotal - spawned);
       for (let i = 0; i < introCount; i++) {
-        const a = 0.65 + (i / introCount) * Math.PI * 1.45;
+        const a = 0.65 + (i / Math.max(1, introCount)) * Math.PI * 1.45;
         const r = 84 + (i % 2) * 20;
         let px = Math.cos(a) * r;
         let py = 46 + Math.sin(a * 2) * 14;
@@ -537,8 +557,24 @@
           ornamentB = new THREE.Mesh(this.orbitalRingGeo2, this.targetRingMat);
           ornamentB.rotation.set(Math.PI * 0.45, 0.45, 0.2);
           group.add(ornamentA, ornamentB);
+        } else if (style === 'seaPearl') {
+          // Level VII · Abyssal Pearls: lustrous ocean-gold halo studded with 6 orbiting pearl droplets + seafoam ring
+          ornamentA = new THREE.Group();
+          const pRing1 = new THREE.Mesh(this.orbitalRingGeo1, this.targetRingMat2);
+          for (let g = 0; g < 6; g++) {
+            const a = (g / 6) * Math.PI * 2;
+            const bead = new THREE.Mesh(this.moonletGeo, this.ornamentGemMat);
+            bead.position.set(Math.cos(a) * 1.38, Math.sin(a) * 1.38, 0);
+            bead.scale.setScalar(1.25);
+            pRing1.add(bead);
+          }
+          ornamentA.add(pRing1);
+
+          ornamentB = new THREE.Mesh(this.pearlRingGeo, this.targetRingMat);
+          ornamentB.rotation.set(Math.PI * 0.48, 0.42, 0.15);
+          group.add(ornamentA, ornamentB);
         } else if (style === 'starlight') {
-          // Level VII · Starlight Spheres: sacred double orthogonal halos + 8 orbiting star gems
+          // Level VIII · Starlight Spheres: sacred double orthogonal halos + 8 orbiting star gems
           ornamentA = new THREE.Group();
           const sRing1 = new THREE.Mesh(this.starRingGeo, this.targetRingMat);
           for (let g = 0; g < 8; g++) {
