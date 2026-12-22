@@ -20,6 +20,25 @@
     const TIERS = createTiers(THREE);
     const LEVELS = createLevels(THREE);
 
+    // Build lookup of genuine wisdom insights (1- & 2-point riddle answers only) for clear Codex display
+    const INSIGHT_CATALOG = new Map();
+    LEVELS.forEach((lvl) => {
+      (lvl.conundrums || []).forEach((con) => {
+        (con.choices || []).forEach((ch) => {
+          if (ch.ep >= 1 && ch.insight) {
+            INSIGHT_CATALOG.set(ch.insight, {
+              insight: ch.insight,
+              reflection: ch.reflection,
+              ep: ch.ep,
+              realmNumeral: lvl.numeral,
+              realmName: lvl.name,
+              accentHex: lvl.accentHex
+            });
+          }
+        });
+      });
+    });
+
     window.__GALE_BOOTED = true;
 
     /* ========================================================================
@@ -711,10 +730,17 @@
     }
 
     function renderCodex() {
+      // Filter out any legacy 0-point tags so Collected Insights strictly holds real wisdom from passed riddles
+      const validInsights = saveData.insights.filter((name) => INSIGHT_CATALOG.has(name));
+      if (validInsights.length !== saveData.insights.length) {
+        saveData.insights = validInsights;
+        persistSave();
+      }
+
       const bestEP = Math.min(ENLIGHTENMENT_MAX, Math.max(saveData.enlightenment, state.enlightenment));
       dom.codexRank.textContent = getWisdomRank(bestEP);
       dom.codexEp.textContent = `✦ ${bestEP} / ${ENLIGHTENMENT_MAX}`;
-      dom.codexCount.textContent = `${saveData.insights.length}`;
+      dom.codexCount.textContent = `${validInsights.length}`;
 
       dom.codexEvoList.innerHTML = '';
       LEVELS.forEach((lvl) => {
@@ -735,14 +761,24 @@
       });
 
       dom.codexInsights.innerHTML = '';
-      if (saveData.insights.length === 0) {
-        dom.codexInsights.innerHTML = '<span class="insight-empty">Complete a realm to gather your first insight.</span>';
+      if (validInsights.length === 0) {
+        dom.codexInsights.innerHTML =
+          '<span class="insight-empty">Give good or reasonable answers to the Buddha’s riddles to collect their wisdom here.</span>';
       } else {
-        saveData.insights.forEach((name) => {
-          const pill = document.createElement('span');
-          pill.className = 'insight-tag';
-          pill.textContent = `✦ ${name}`;
-          dom.codexInsights.appendChild(pill);
+        validInsights.forEach((name) => {
+          const entry = INSIGHT_CATALOG.get(name);
+          const card = document.createElement('div');
+          card.className = 'insight-card';
+          card.style.setProperty('--insight-accent', entry.accentHex);
+          const stars = entry.ep >= 2 ? '✦✦' : '✦';
+          card.innerHTML = `
+            <div class="insight-card-head">
+              <span class="insight-card-title">✦ ${entry.insight}</span>
+              <span class="insight-card-meta">${entry.realmNumeral} · ${entry.realmName} · ${stars}</span>
+            </div>
+            <div class="insight-card-quote">“${entry.reflection}”</div>
+          `;
+          dom.codexInsights.appendChild(card);
         });
       }
     }
@@ -824,13 +860,15 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
 
-          if (!saveData.solvedTitles.includes(con.title)) saveData.solvedTitles.push(con.title);
-          if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
-          saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
-
           const earnedEP = choice.ep; // 2 (good), 1 (reasonable), or 0 (must try again to progress)
           const passed = earnedEP >= 1;
           state.riddlePassed = passed;
+
+          if (passed) {
+            if (!saveData.solvedTitles.includes(con.title)) saveData.solvedTitles.push(con.title);
+            if (!saveData.insights.includes(choice.insight)) saveData.insights.push(choice.insight);
+          }
+          saveData.riddleCounts[state.levelIndex] = visitIdx + 1;
 
           const prevEP = state.enlightenment;
           addEnlightenment(earnedEP, state.levelIndex);
@@ -881,7 +919,9 @@
                 ? '+1 Enlightenment Point'
                 : '0 Enlightenment Points';
           dom.outcomeReflection.textContent = buddhaGuidance;
-          dom.outcomeRankLine.textContent = `Enlightenment Points: ${state.enlightenment} / ${ENLIGHTENMENT_MAX} ✦`;
+          dom.outcomeRankLine.textContent = passed
+            ? `Insight gained: ✦ ${choice.insight} · ${state.enlightenment} / ${ENLIGHTENMENT_MAX} Points`
+            : `Enlightenment Points: ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
 
           if (passed) {
             dom.completeStayBtn.textContent = 'Stay';

@@ -1950,8 +1950,10 @@ kbd {
   color: var(--accent);
   margin-bottom: 8px;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
+  gap: 3px 10px;
 }
 
 .codex-subhead small {
@@ -1997,21 +1999,56 @@ kbd {
 
 .codex-insights {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.insight-tag {
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(255, 244, 218, 0.09);
-  border: 1px solid rgba(255, 236, 190, 0.24);
-  font-size: 0.7rem;
-  color: #fff6e0;
+.insight-card {
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: rgba(255, 246, 224, 0.065);
+  border: 1px solid rgba(255, 236, 190, 0.2);
+  border-left: 2.5px solid var(--insight-accent, var(--accent));
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.insight-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+}
+
+.insight-card-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #fff8e4;
+}
+
+.insight-card-meta {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--insight-accent, var(--accent));
+  white-space: nowrap;
+  opacity: 0.88;
+}
+
+.insight-card-quote {
+  font-size: 0.72rem;
+  line-height: 1.42;
+  color: var(--text-soft);
+  font-style: italic;
 }
 
 .insight-empty {
   font-size: 0.74rem;
+  line-height: 1.45;
   color: var(--text-muted);
 }
 

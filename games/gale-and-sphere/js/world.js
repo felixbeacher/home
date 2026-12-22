@@ -1,5 +1,5 @@
 (function (G) {
-  const { mulberry32, clamp, smoothstep, damp } = G;
+  const { mulberry32, clamp, lerp, smoothstep, damp } = G;
 
   function mergeLocalGeometries(geos) {
     const nonIdx = geos.map((g) => (g.index ? g.toNonIndexed() : g));
@@ -408,32 +408,120 @@
 
   function createBuddhaHairTexture() {
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#484848';
-    ctx.fillRect(0, 0, 128, 128);
-    // Classic sculpted snail-shell curls pattern (bump & subtle shading)
-    const step = 16;
-    for (let row = 0; row < 8; row++) {
+    ctx.fillStyle = '#3a3a3a';
+    ctx.fillRect(0, 0, 256, 256);
+    // High-detail sculpted Dakshinavarta snail-shell spiral curls
+    const step = 24;
+    for (let row = 0; row < 12; row++) {
       const ox = (row % 2) * (step * 0.5);
-      for (let col = -1; col < 9; col++) {
-        const cx = col * step + ox + 8;
-        const cy = row * step + 8;
-        const g = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, 7.2);
-        g.addColorStop(0.0, '#eaeaea');
-        g.addColorStop(0.65, '#8c8c8c');
-        g.addColorStop(1.0, '#2a2a2a');
+      for (let col = -1; col < 12; col++) {
+        const cx = col * step + ox + 12;
+        const cy = row * step + 12;
+        const g = ctx.createRadialGradient(cx - 2.5, cy - 2.5, 1.2, cx, cy, 10.6);
+        g.addColorStop(0.0, '#f4f4f4');
+        g.addColorStop(0.55, '#9c9c9c');
+        g.addColorStop(0.88, '#424242');
+        g.addColorStop(1.0, '#1e1e1e');
         ctx.fillStyle = g;
         ctx.beginPath();
-        ctx.arc(cx, cy, 7.2, 0, Math.PI * 2);
+        ctx.arc(cx, cy, 10.6, 0, Math.PI * 2);
         ctx.fill();
+
+        // Fine carved concentric spiral whorl inside each curl
+        ctx.strokeStyle = 'rgba(26, 26, 26, 0.55)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let a = 0; a < Math.PI * 3.2; a += 0.35) {
+          const r = 1.2 + a * 0.72;
+          const px = cx + Math.cos(a) * r;
+          const py = cy + Math.sin(a) * r;
+          if (a === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
       }
     }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(3, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createBuddhaPatinaTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#e6e2da';
+    ctx.fillRect(0, 0, 256, 256);
+    const rand = mulberry32(3191);
+    // Subtle carved temple stone / aged bronze hammered patina & mineral mottling
+    for (let i = 0; i < 240; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 4 + rand() * 18;
+      const v = Math.floor(204 + rand() * 44);
+      ctx.fillStyle = `rgba(${v}, ${v - 2}, ${v - 6}, 0.14)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 180; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const len = 8 + rand() * 22;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 252, 244, 0.16)' : 'rgba(92, 82, 70, 0.12)';
+      ctx.lineWidth = 1.0;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + len, y + (rand() - 0.5) * 4);
+      ctx.stroke();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createBuddhaAuraTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(128, 128, 6, 128, 128, 126);
+    g.addColorStop(0.0, 'rgba(255, 252, 232, 0.92)');
+    g.addColorStop(0.26, 'rgba(255, 234, 174, 0.52)');
+    g.addColorStop(0.58, 'rgba(255, 212, 124, 0.16)');
+    g.addColorStop(1.0, 'rgba(255, 200, 100, 0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Soft subtle 16-ray lotus sunburst glow
+    ctx.save();
+    ctx.translate(128, 128);
+    for (let i = 0; i < 16; i++) {
+      ctx.rotate((Math.PI * 2) / 16);
+      const rg = ctx.createLinearGradient(0, 18, 0, 118);
+      rg.addColorStop(0.0, 'rgba(255, 248, 218, 0.24)');
+      rg.addColorStop(1.0, 'rgba(255, 230, 150, 0.0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(-4, 18);
+      ctx.lineTo(4, 18);
+      ctx.lineTo(0, 118);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -3295,7 +3383,7 @@ class LevelWorld {
     });
   }
 
-  /* Sculpted Monumental Seated Meditating Buddha Statue placed in every realm's landscape */
+  /* Master-Sculpted Monumental Seated Meditating Buddha Statue placed in every realm's landscape */
   _buildLandscapeBuddha(cfg) {
     const bs = cfg.buddhaStyle;
     if (!bs || !this.islandSpecs || !this.islandSpecs[bs.islandIdx]) return;
@@ -3308,285 +3396,662 @@ class LevelWorld {
     statue.position.copy(basePos);
     // Face peacefully toward the open central sky valley
     statue.rotation.y = Math.atan2(-spec.x, -spec.z);
-    const statScale = 1.38;
+    const statScale = 1.44;
     statue.scale.setScalar(statScale);
 
+    const patinaTex = createBuddhaPatinaTexture();
     const hairTex = createBuddhaHairTexture();
+    const auraTex = createBuddhaAuraTexture();
+
+    const colBody = new THREE.Color(bs.body);
+    const colRobe = new THREE.Color(bs.robe);
+
     const bodyMat = new THREE.MeshStandardMaterial({
       color: bs.body,
+      map: patinaTex,
+      bumpMap: patinaTex,
+      bumpScale: 0.05,
       roughness: bs.roughness,
       metalness: bs.metalness
     });
+    const sculptedFaceMat = new THREE.MeshStandardMaterial({
+      color: bs.body,
+      vertexColors: true,
+      map: patinaTex,
+      bumpMap: patinaTex,
+      bumpScale: 0.03,
+      roughness: Math.max(0.22, bs.roughness - 0.06),
+      metalness: bs.metalness
+    });
+    const sculptedTorsoMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: patinaTex,
+      bumpMap: patinaTex,
+      bumpScale: 0.07,
+      roughness: bs.roughness + 0.04,
+      metalness: bs.metalness * 0.88
+    });
     const robeMat = new THREE.MeshStandardMaterial({
       color: bs.robe,
-      roughness: Math.min(0.88, bs.roughness + 0.12),
-      metalness: bs.metalness * 0.75
+      map: patinaTex,
+      bumpMap: patinaTex,
+      bumpScale: 0.09,
+      roughness: Math.min(0.86, bs.roughness + 0.1),
+      metalness: bs.metalness * 0.72,
+      side: THREE.DoubleSide
     });
     const hairMat = new THREE.MeshStandardMaterial({
       color: bs.hair,
+      map: hairTex,
       bumpMap: hairTex,
-      bumpScale: 0.16,
-      roughness: 0.76,
-      metalness: bs.metalness * 0.5
+      bumpScale: 0.24,
+      roughness: 0.72,
+      metalness: bs.metalness * 0.45
     });
     const pedMat = new THREE.MeshStandardMaterial({
       color: bs.pedestal,
-      roughness: 0.78,
-      metalness: 0.1
+      map: patinaTex,
+      bumpMap: patinaTex,
+      bumpScale: 0.12,
+      roughness: 0.76,
+      metalness: 0.12
+    });
+    const petalMat = new THREE.MeshStandardMaterial({
+      color: bs.pedestal,
+      vertexColors: true,
+      map: patinaTex,
+      roughness: 0.62,
+      metalness: 0.2,
+      side: THREE.DoubleSide
     });
     const haloMat = new THREE.MeshStandardMaterial({
       color: bs.halo,
       emissive: bs.emissive,
-      emissiveIntensity: 0.92,
+      emissiveIntensity: 0.94,
       roughness: 0.22,
-      metalness: 0.62
+      metalness: 0.68
     });
     const orbMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       emissive: bs.halo,
-      emissiveIntensity: 1.5,
-      roughness: 0.12,
-      metalness: 0.1
+      emissiveIntensity: 1.55,
+      roughness: 0.1,
+      metalness: 0.12
     });
-    this.emissivePulses.push({ mat: haloMat, base: 0.9, amp: 0.24, speed: 1.35, phase: cfg.index * 0.9 });
-    this.emissivePulses.push({ mat: orbMat, base: 1.45, amp: 0.4, speed: 1.9, phase: 0.4 });
+    this.emissivePulses.push({ mat: haloMat, base: 0.92, amp: 0.24, speed: 1.35, phase: cfg.index * 0.9 });
+    this.emissivePulses.push({ mat: orbMat, base: 1.5, amp: 0.42, speed: 1.9, phase: 0.4 });
 
-    const UP = new THREE.Vector3(0, 1, 0);
-    const qTmp = new THREE.Quaternion();
-    const vDir = new THREE.Vector3();
-    const vMid = new THREE.Vector3();
-
-    const addLimb = (p0, p1, radius, mat) => {
-      vDir.subVectors(p1, p0);
-      const len = vDir.length();
-      if (len < 0.05) return;
-      vDir.divideScalar(len);
-      const capLen = Math.max(0.05, len - radius * 1.4);
-      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, capLen, 6, 12), mat);
-      qTmp.setFromUnitVectors(UP, vDir);
-      mesh.quaternion.copy(qTmp);
-      vMid.addVectors(p0, p1).multiplyScalar(0.5);
-      mesh.position.copy(vMid);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      statue.add(mesh);
-      return mesh;
+    // Helper: smooth continuously tapered organic spline limb/drapery (zero seam joints!)
+    const buildTaperedTube = (pts, rFn, tubularSegs, radialSegs, closed = false, foldAmp = 0) => {
+      const curve = new THREE.CatmullRomCurve3(pts, closed);
+      const geo = new THREE.TubeGeometry(curve, tubularSegs, 1.0, radialSegs, closed);
+      const p = geo.attributes.position;
+      const ringSize = radialSegs + 1;
+      const center = new THREE.Vector3();
+      const off = new THREE.Vector3();
+      for (let ti = 0; ti <= tubularSegs; ti++) {
+        const t = ti / tubularSegs;
+        curve.getPointAt(closed ? (t % 1) : t, center);
+        const rad = rFn(t);
+        for (let ri = 0; ri < ringSize; ri++) {
+          const idx = ti * ringSize + ri;
+          const phi = (ri / radialSegs) * Math.PI * 2;
+          const fold = foldAmp > 0 ? 1.0 + foldAmp * Math.sin(phi * 5 + t * 14) : 1.0;
+          off.set(p.getX(idx) - center.x, p.getY(idx) - center.y, p.getZ(idx) - center.z);
+          p.setXYZ(idx, center.x + off.x * rad * fold, center.y + off.y * rad * fold, center.z + off.z * rad * fold);
+        }
+      }
+      geo.computeVertexNormals();
+      return geo;
     };
 
-    // 1. Stepped Sacred Dais & Double-Ring Sculpted Lotus Throne (Padmasana)
-    const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.9, 2.2, 14), pedMat);
-    dais1.position.y = -0.5;
-    dais1.receiveShadow = true;
-    statue.add(dais1);
+    // Helper: sculpted concave pointed temple lotus petal with raised center midrib & AO gradient
+    const buildLotusPetalGeo = (width, length, cupDepth) => {
+      const g = new THREE.PlaneGeometry(width, length, 8, 10);
+      const p = g.attributes.position;
+      const cArr = new Float32Array(p.count * 3);
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i);
+        const y = p.getY(i);
+        const u = clamp((x / (width * 0.5)), -1, 1); // -1..+1 across width
+        const v = clamp((y + length * 0.5) / length, 0, 1); // 0 = base, 1 = pointed tip
+        // Classic broad lotus silhouette tapering to a delicate recurved acuminate tip
+        const widthProfile = Math.sin(Math.pow(v, 0.66) * Math.PI) * (1.0 - 0.18 * smoothstep(0.75, 1.0, v));
+        const nx = x * widthProfile;
+        const ny = v * length;
+        // Concave cupped belly + raised central lotus midrib + gentle outward recurved tip
+        const cup = (1.0 - u * u) * Math.sin(v * Math.PI) * cupDepth;
+        const midrib = Math.exp(-u * u * 16.0) * 0.1 * Math.sin(v * Math.PI);
+        const curlTip = -Math.pow(smoothstep(0.68, 1.0, v), 1.8) * 0.36;
+        p.setXYZ(i, nx, ny, cup + midrib + curlTip);
 
-    const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.5, 0.95, 18), pedMat);
-    dais2.position.y = 0.95;
-    dais2.receiveShadow = true;
-    statue.add(dais2);
+        const ao = 0.72 + v * 0.36 + (1.0 - Math.abs(u)) * 0.08;
+        cArr[i * 3] = Math.min(1.16, ao * 1.04);
+        cArr[i * 3 + 1] = Math.min(1.14, ao * 1.01);
+        cArr[i * 3 + 2] = Math.min(1.08, ao * 0.94);
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cArr, 3));
+      g.computeVertexNormals();
+      return g;
+    };
 
-    const seatCushion = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.9, 0.65, 22), robeMat);
-    seatCushion.position.y = 1.95;
-    statue.add(seatCushion);
+    // 1. TIERED OCTAGONAL SANCTUARY PLINTH & 20-PETAL DOUBLE-LOTUS THRONE (PADMASANA)
+    const plinthBase = new THREE.Mesh(new THREE.CylinderGeometry(8.1, 8.9, 2.3, 8), pedMat);
+    plinthBase.position.y = -0.85;
+    plinthBase.receiveShadow = true;
+    statue.add(plinthBase);
 
-    const petalGeo = new THREE.SphereGeometry(1.0, 10, 8);
-    petalGeo.scale(0.82, 1.38, 0.28);
-    // 16 sculpted outer lotus petals cradling the base
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      const p = new THREE.Mesh(petalGeo, i % 2 === 0 ? pedMat : haloMat);
-      p.position.set(Math.cos(a) * 5.35, 1.55, Math.sin(a) * 5.35);
-      p.rotation.y = -a + Math.PI * 0.5;
-      p.rotation.x = 0.52;
-      statue.add(p);
+    const plinthMid = new THREE.Mesh(new THREE.CylinderGeometry(6.7, 7.4, 0.95, 16), pedMat);
+    plinthMid.position.y = 0.72;
+    plinthMid.receiveShadow = true;
+    statue.add(plinthMid);
+
+    const goldMolding = new THREE.Mesh(new THREE.TorusGeometry(6.55, 0.16, 8, 36), haloMat);
+    goldMolding.rotation.x = Math.PI * 0.5;
+    goldMolding.position.y = 1.24;
+    statue.add(goldMolding);
+
+    const seatDrum = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.65, 1.35, 28), pedMat);
+    seatDrum.position.y = 1.82;
+    seatDrum.receiveShadow = true;
+    statue.add(seatDrum);
+
+    const cushion = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 5.05, 0.52, 28), robeMat);
+    cushion.position.y = 2.58;
+    statue.add(cushion);
+
+    // Double-ring carved concave lotus petals (20 lower downturned + 18 upper cradling petals)
+    const lowerPetalGeo = buildLotusPetalGeo(1.75, 2.15, 0.36);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      const pet = new THREE.Mesh(lowerPetalGeo, petalMat);
+      pet.position.set(Math.cos(a) * 5.62, 1.82, Math.sin(a) * 5.62);
+      pet.rotation.order = 'YXZ';
+      pet.rotation.y = -a + Math.PI * 0.5;
+      pet.rotation.x = 2.28; // graceful downturned lotus skirt
+      statue.add(pet);
     }
-    // 12 upright inner lotus petals
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2 + 0.14;
-      const p = new THREE.Mesh(petalGeo, robeMat);
-      p.scale.setScalar(0.84);
-      p.position.set(Math.cos(a) * 4.55, 2.05, Math.sin(a) * 4.55);
-      p.rotation.y = -a + Math.PI * 0.5;
-      p.rotation.x = -0.22;
-      statue.add(p);
+    const upperPetalGeo = buildLotusPetalGeo(1.68, 2.25, 0.42);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + Math.PI / 18;
+      const pet = new THREE.Mesh(upperPetalGeo, i % 3 === 0 ? haloMat : petalMat);
+      pet.position.set(Math.cos(a) * 5.15, 1.48, Math.sin(a) * 5.15);
+      pet.rotation.order = 'YXZ';
+      pet.rotation.y = -a + Math.PI * 0.5;
+      pet.rotation.x = 0.44; // cradling upturned lotus crown
+      statue.add(pet);
     }
 
-    // 2. Crossed Padmasana (Full Lotus) Legs & Pleated Monastic Robe Skirt
-    const skirtGeo = new THREE.CylinderGeometry(3.2, 4.45, 2.1, 24, 4);
-    const skp = skirtGeo.attributes.position;
-    for (let i = 0; i < skp.count; i++) {
-      const x = skp.getX(i), y = skp.getY(i), z = skp.getZ(i);
+    // 4 serene glowing sanctuary lotus lanterns framing the four diagonal corners of the plinth
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const lx = Math.cos(a) * 7.25;
+      const lz = Math.sin(a) * 7.25;
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.42, 2.1, 8), pedMat);
+      post.position.set(lx, 1.15, lz);
+      const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 1), orbMat);
+      lamp.position.set(lx, 2.48, lz);
+      statue.add(post, lamp);
+    }
+
+    // 2. UNIFIED SCULPTED PADMASANA (FULL LOTUS) BASE & WATERFALL ROBE DRAPERY
+    const lapBaseGeo = new THREE.CylinderGeometry(2.9, 4.6, 2.2, 32, 8);
+    const lbp = lapBaseGeo.attributes.position;
+    for (let i = 0; i < lbp.count; i++) {
+      const x = lbp.getX(i), y = lbp.getY(i), z = lbp.getZ(i);
+      const t = clamp((y + 1.1) / 2.2, 0, 1);
       const ang = Math.atan2(z, x);
-      const fold = 1.0 + 0.048 * Math.sin(ang * 11 + y * 1.4);
-      skp.setXYZ(i, x * fold, y, z * fold * 0.88);
+      // Natural broad seated hip & folded drapery pleats
+      const broad = 1.0 + 0.14 * Math.pow(Math.cos(ang), 2) * (1 - t * 0.5);
+      const pleat = 1.0 + 0.042 * Math.sin(ang * 14 + t * 3.5);
+      lbp.setXYZ(i, x * broad * pleat, y, z * 0.86 * pleat);
     }
-    skirtGeo.computeVertexNormals();
-    const skirtMesh = new THREE.Mesh(skirtGeo, robeMat);
-    skirtMesh.position.set(0, 3.15, 0.15);
-    skirtMesh.castShadow = true;
-    statue.add(skirtMesh);
+    lapBaseGeo.computeVertexNormals();
+    const lapBase = new THREE.Mesh(lapBaseGeo, robeMat);
+    lapBase.position.set(0, 3.65, 0.05);
+    lapBase.castShadow = true;
+    statue.add(lapBase);
 
-    // Crossed thighs & folded shins creating the iconic broad meditative triangle
-    const lHip = new THREE.Vector3(-1.35, 3.35, -0.4);
-    const rHip = new THREE.Vector3(1.35, 3.35, -0.4);
-    const lKnee = new THREE.Vector3(-4.05, 3.05, 0.95);
-    const rKnee = new THREE.Vector3(4.05, 3.05, 0.95);
-    const frontMid = new THREE.Vector3(0, 2.9, 2.55);
-    addLimb(lHip, lKnee, 1.18, robeMat);
-    addLimb(rHip, rKnee, 1.18, robeMat);
-    addLimb(lKnee, frontMid, 1.02, robeMat);
-    addLimb(rKnee, frontMid, 1.02, robeMat);
-
-    // 3. Serene Upright Sculpted Torso + Diagonal Kasaya Monastic Robe Sash
-    const torsoGeo = new THREE.CylinderGeometry(1, 1, 6.7, 24, 12, false);
-    const tp = torsoGeo.attributes.position;
-    for (let i = 0; i < tp.count; i++) {
-      const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i);
-      const t = clamp((y + 3.35) / 6.7, 0, 1); // 0 = hips, 1 = neck base
-      // Sculpted seated Buddha torso profile: grounded hips -> calm waist -> broad tranquil shoulders
-      const rx =
-        t < 0.35
-          ? 2.65 - (t / 0.35) * 0.5
-          : t < 0.82
-            ? 2.15 + ((t - 0.35) / 0.47) * 1.08
-            : 3.23 * (1 - ((t - 0.82) / 0.18) * 0.7);
-      const rz =
-        t < 0.35
-          ? 1.95 - (t / 0.35) * 0.25
-          : t < 0.82
-            ? 1.7 + Math.sin(((t - 0.35) / 0.47) * Math.PI) * 0.35
-            : 1.7 * (1 - ((t - 0.82) / 0.18) * 0.46);
-      tp.setXYZ(i, x * rx, y + 7.55, z * rz);
-    }
-    torsoGeo.computeVertexNormals();
-    const torsoMesh = new THREE.Mesh(torsoGeo, bodyMat);
-    torsoMesh.castShadow = true;
-    statue.add(torsoMesh);
-
-    // Draped diagonal Kasaya monastic sash sweeping from left shoulder across chest to right hip
-    const sash = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.46, 10, 28), robeMat);
-    sash.position.set(0.15, 7.6, 0.05);
-    sash.scale.set(1.02, 1.16, 0.78);
-    sash.rotation.set(0.12, 0.08, -0.78);
-    statue.add(sash);
-
-    // 4. Calm Draped Arms & Dhyana Mudra Meditative Hands holding a Glowing Light Orb
+    // Smooth continuous Catmull-Rom crossed lotus legs (hips -> broad grounded knees -> tucked ankles)
     [-1, 1].forEach((side) => {
-      const shoulder = new THREE.Vector3(side * 2.95, 9.75, -0.15);
-      const elbow = new THREE.Vector3(side * 3.15, 6.25, 0.35);
-      const wrist = new THREE.Vector3(side * 1.05, 5.05, 2.08);
-      const shCap = new THREE.Mesh(new THREE.SphereGeometry(1.06, 12, 10), side < 0 ? robeMat : bodyMat);
-      shCap.position.copy(shoulder);
-      statue.add(shCap);
-      addLimb(shoulder, elbow, 0.86, side < 0 ? robeMat : bodyMat);
-      addLimb(elbow, wrist, 0.72, robeMat);
+      const legGeo = buildTaperedTube(
+        [
+          new THREE.Vector3(side * 1.48, 3.95, -0.35),
+          new THREE.Vector3(side * 4.05, 3.62, 0.65),
+          new THREE.Vector3(side * 4.65, 3.28, 1.85),
+          new THREE.Vector3(side * 2.25, 3.22, 3.15),
+          new THREE.Vector3(-side * 0.92, 3.45, 2.38)
+        ],
+        (t) => 1.26 - t * 0.34 + Math.sin(t * Math.PI) * 0.14,
+        28, 14, false, 0.032
+      );
+      const leg = new THREE.Mesh(legGeo, robeMat);
+      leg.castShadow = true;
+      leg.receiveShadow = true;
+      statue.add(leg);
+
+      // Sculpted serene upturned foot resting on the opposite thigh (classic Padmasana posture)
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), bodyMat);
+      foot.scale.set(1.42, 0.46, 0.88);
+      foot.position.set(-side * 1.18, 3.84, 2.24);
+      foot.rotation.set(0.28, side * 0.36, -side * 0.18);
+      statue.add(foot);
     });
 
-    // Resting upturned Dhyana Mudra hands in the lap
-    const palmL = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10), bodyMat);
-    palmL.scale.set(1.35, 0.36, 0.92);
-    palmL.position.set(0, 4.92, 2.38);
-    statue.add(palmL);
+    // Iconic carved Gandharan cascading waterfall robe fold draping cleanly over the front lotus rim
+    const cascadeGeo = new THREE.PlaneGeometry(4.6, 2.7, 22, 12);
+    const csp = cascadeGeo.attributes.position;
+    for (let i = 0; i < csp.count; i++) {
+      const x = csp.getX(i), y = csp.getY(i);
+      const u = x / 2.3; // -1..+1
+      const v = clamp((y + 1.35) / 2.7, 0, 1); // 0 = scalloped lower hem, 1 = lap tuck
+      const fanW = 1.0 + (1.0 - v) * 0.14;
+      const waveFold = Math.cos(u * Math.PI * 3.5) * 0.24 * (1.0 - v * 0.45);
+      // Curves smoothly forward from lap (z ~ 3.9) out over the cushion & lotus petals (z ~ 5.95)
+      const drapeSweep = (1.0 - v) * 1.42 - Math.pow(v, 1.5) * 0.85;
+      const archCurve = Math.cos(u * Math.PI * 0.5) * 0.68;
+      const scallopedHem = v < 0.28 ? Math.cos(u * Math.PI * 3.5) * 0.2 * (1 - v / 0.28) : 0;
+      csp.setXYZ(i, x * fanW, y + scallopedHem, drapeSweep + archCurve + waveFold);
+    }
+    cascadeGeo.computeVertexNormals();
+    const cascadeMesh = new THREE.Mesh(cascadeGeo, robeMat);
+    cascadeMesh.position.set(0, 2.25, 4.18);
+    statue.add(cascadeMesh);
 
-    const palmR = new THREE.Mesh(new THREE.SphereGeometry(0.84, 12, 10), bodyMat);
-    palmR.scale.set(1.22, 0.32, 0.84);
-    palmR.position.set(0, 5.18, 2.42);
-    statue.add(palmR);
+    // 3. CONTINUOUS SCULPTED TORSO WITH CARVED DIAGONAL GANDHARAN ROBE FOLDS (ZERO FLOATING TORUS!)
+    const torsoGeo = new THREE.CylinderGeometry(1, 1, 7.1, 36, 26, false);
+    const tp = torsoGeo.attributes.position;
+    const tc = new Float32Array(tp.count * 3);
+    const tmpC = new THREE.Color();
+    for (let i = 0; i < tp.count; i++) {
+      const ux = tp.getX(i), uy = tp.getY(i), uz = tp.getZ(i);
+      const t = clamp((uy + 3.55) / 7.1, 0, 1); // 0 = seated hips, 1 = neck base
+      const ang = Math.atan2(uz, ux);
 
-    // Softly glowing serene light orb nestled in the Buddha's hands
-    const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.64, 18, 14), orbMat);
-    orbMesh.position.set(0, 5.88, 2.46);
+      // Classical tranquil seated Buddha proportions (graceful waist -> noble broad shoulders -> slender neck)
+      let rx, rz;
+      if (t < 0.34) {
+        const u = t / 0.34;
+        rx = lerp(2.75, 2.08, smoothstep(0, 1, u));
+        rz = lerp(2.05, 1.66, smoothstep(0, 1, u));
+      } else if (t < 0.80) {
+        const u = (t - 0.34) / 0.46;
+        rx = lerp(2.08, 3.26, smoothstep(0, 1, u));
+        rz = 1.66 + Math.sin(u * Math.PI) * 0.42;
+      } else {
+        const u = (t - 0.80) / 0.20;
+        rx = lerp(3.26, 0.94, Math.pow(u, 0.82));
+        rz = lerp(1.66, 0.92, Math.pow(u, 0.85));
+      }
+
+      // Authentic ekamsam Kasaya robe: drapes Buddha's anatomical LEFT shoulder (+X) down across chest to RIGHT waist (-X)
+      const diag = t * 1.05 - ux * 0.42;
+      const robeMask = 1.0 - smoothstep(0.68, 0.77, diag);
+      const borderRidge = Math.exp(-Math.pow((diag - 0.72) / 0.042, 2)) * 0.15;
+      const drapeFolds =
+        robeMask * (0.072 * Math.pow(Math.sin(diag * 25.0 + Math.sin(ang * 2) * 0.5) * 0.5 + 0.5, 1.4));
+      const chestContour = (1 - robeMask) * smoothstep(0.2, 0.85, uz) * Math.sin(clamp((t - 0.48) / 0.32, 0, 1) * Math.PI) * 0.12;
+
+      const radBoost = 1.0 + (borderRidge + drapeFolds + chestContour) / Math.max(1.0, rx);
+      tp.setXYZ(i, ux * rx * radBoost, uy + 7.9, uz * rz * radBoost);
+
+      // Seamless vertex-color transition between bare sculpted right shoulder/chest (-X) & draped robe (+X) + crease AO
+      tmpC.copy(colBody).lerp(colRobe, robeMask);
+      const foldShade = 0.84 + 0.18 * t - 0.08 * robeMask * (1.0 - Math.sin(diag * 25.0) * 0.5) + borderRidge * 0.55;
+      tc[i * 3] = Math.min(1.15, tmpC.r * foldShade);
+      tc[i * 3 + 1] = Math.min(1.15, tmpC.g * foldShade);
+      tc[i * 3 + 2] = Math.min(1.15, tmpC.b * foldShade);
+    }
+    torsoGeo.setAttribute('color', new THREE.BufferAttribute(tc, 3));
+    torsoGeo.computeVertexNormals();
+    const torsoMesh = new THREE.Mesh(torsoGeo, sculptedTorsoMat);
+    torsoMesh.castShadow = true;
+    torsoMesh.receiveShadow = true;
+    statue.add(torsoMesh);
+
+    // Sculpted flush Sanghati folded cloth lapel hugging Buddha's draped LEFT shoulder (+X) into the lap
+    const lapelGeo = buildTaperedTube(
+      [
+        new THREE.Vector3(1.88, 9.85, -1.25),
+        new THREE.Vector3(1.98, 10.56, 0.04),
+        new THREE.Vector3(1.78, 9.25, 1.62),
+        new THREE.Vector3(1.32, 7.15, 1.46),
+        new THREE.Vector3(1.12, 5.25, 1.74)
+      ],
+      (t) => 0.36 * (0.76 + 0.24 * Math.sin(t * Math.PI)),
+      20, 10, false, 0.04
+    );
+    const lapel = new THREE.Mesh(lapelGeo, robeMat);
+    statue.add(lapel);
+
+    // 4. SEAMLESS CONTINUOUS CURVED DRAPED ARMS & SERENE DHYANA MUDRA HANDS
+    // Buddha's anatomical left arm (+X) wears the draped Kasaya sleeve; right arm (-X) is smoothly sculpted bare
+    [-1, 1].forEach((side) => {
+      const isDrapedArm = side > 0;
+      const armGeo = buildTaperedTube(
+        [
+          new THREE.Vector3(side * 2.65, 10.15, -0.15),
+          new THREE.Vector3(side * 3.22, 8.25, 0.08),
+          new THREE.Vector3(side * 3.12, 6.28, 0.62),
+          new THREE.Vector3(side * 2.12, 5.42, 1.72),
+          new THREE.Vector3(side * 0.92, 5.22, 2.38)
+        ],
+        (t) => {
+          // Gentle fuller draped sleeve on left arm (+X), tapering gracefully to calm wrists
+          const base = lerp(0.96, 0.54, t);
+          const sleeve = isDrapedArm ? Math.sin(t * Math.PI) * 0.22 : Math.sin(smoothstep(0.3, 0.9, t) * Math.PI) * 0.12;
+          return base + sleeve;
+        },
+        26, 14, false, isDrapedArm ? 0.045 : 0.022
+      );
+      const arm = new THREE.Mesh(armGeo, isDrapedArm ? robeMat : bodyMat);
+      arm.castShadow = true;
+      statue.add(arm);
+    });
+
+    // Serene overlapping upturned Dhyana Mudra palms, tapered fingers & arched thumbs
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.96, 16, 12), bodyMat);
+    handL.scale.set(1.42, 0.34, 0.96);
+    handL.position.set(0, 5.04, 2.55);
+    statue.add(handL);
+
+    const handR = new THREE.Mesh(new THREE.SphereGeometry(0.86, 16, 12), bodyMat);
+    handR.scale.set(1.28, 0.3, 0.86);
+    handR.position.set(0, 5.28, 2.58);
+    statue.add(handR);
+
+    // Gently arched meditation thumbs meeting softly above the palms
+    const thumbArch = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.14, 8, 16, Math.PI), bodyMat);
+    thumbArch.position.set(0, 5.36, 2.26);
+    thumbArch.rotation.x = 0.35;
+    statue.add(thumbArch);
+
+    // Luminous floating meditation orb nestled gently above the Buddha's hands + soft glow sprite
+    const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 16), orbMat);
+    orbMesh.position.set(0, 6.08, 2.58);
     statue.add(orbMesh);
 
-    // 5. Graceful Neck, Serene Sculpted Head, Elongated Earlobes, Hair Curls & Ushnisha
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.02, 1.55, 16), bodyMat);
-    neck.position.set(0, 11.4, -0.05);
+    const orbAura = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: auraTex,
+        color: bs.halo,
+        transparent: true,
+        opacity: 0.72,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    orbAura.position.copy(orbMesh.position);
+    orbAura.scale.set(3.8, 3.8, 1);
+    statue.add(orbAura);
+
+    // 5. GRACEFUL THREE-FOLD NECK & TRUE VERTEX-SCULPTED CLASSICAL PEACEFUL BUDDHA FACE
+    const neckGeo = new THREE.CylinderGeometry(0.82, 1.06, 1.75, 22, 8);
+    const np = neckGeo.attributes.position;
+    for (let i = 0; i < np.count; i++) {
+      const x = np.getX(i), y = np.getY(i), z = np.getZ(i);
+      const t = (y + 0.875) / 1.75;
+      // Auspicious classical triple neck folds (trivali) on the front throat
+      const fold = 1.0 + 0.032 * Math.sin(t * Math.PI * 6) * smoothstep(0.0, 0.6, z);
+      np.setXYZ(i, x * fold, y, z * fold);
+    }
+    neckGeo.computeVertexNormals();
+    const neck = new THREE.Mesh(neckGeo, bodyMat);
+    neck.position.set(0, 11.75, -0.04);
     statue.add(neck);
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(1.66, 22, 16), bodyMat);
-    head.scale.set(0.96, 1.18, 1.02);
-    head.position.set(0, 13.2, 0.02);
-    head.castShadow = true;
-    statue.add(head);
+    // True high-resolution vertex-sculpted head & serene meditative facial relief (ZERO glued cones/toruses!)
+    const headGeo = new THREE.SphereGeometry(1.0, 44, 34);
+    const hp = headGeo.attributes.position;
+    const hc = new Float32Array(hp.count * 3);
+    const headR = 1.68;
+    for (let i = 0; i < hp.count; i++) {
+      const ux = hp.getX(i), uy = hp.getY(i), uz = hp.getZ(i);
+      const absX = Math.abs(ux);
+      const front = smoothstep(0.22, 0.72, uz);
 
-    // Refined peaceful nose bridge, serene closed eyelids, gentle smile & golden Urna jewel
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.76, 6), bodyMat);
-    nose.position.set(0, 13.12, 1.66);
-    nose.rotation.x = 0.24;
-    statue.add(nose);
+      // Noble classical oval cranium tapering smoothly toward a soft rounded chin
+      const jawTaper = 1.0 - 0.16 * (1.0 - smoothstep(-0.88, -0.08, uy));
+      let sx = ux * jawTaper;
+      let sy = uy * 1.24;
+      let sz = uz * (1.03 - 0.08 * (1.0 - smoothstep(-0.88, -0.18, uy)));
 
+      let relief = 0;
+      let shade = 0.96 + uy * 0.08;
+
+      if (front > 0.001) {
+        // Arched calm brow ridge sweeping cleanly above each eye into the nose bridge
+        const browArcY = 0.21 - 0.3 * Math.pow(absX - 0.26, 2);
+        const brow = Math.exp(-Math.pow((uy - browArcY) / 0.052, 2)) * (1 - smoothstep(0.14, 0.56, absX));
+        relief += brow * 0.046;
+
+        // Soft recessed orbital eye hollows
+        const socket = Math.exp(-(Math.pow((absX - 0.30) / 0.155, 2) + Math.pow((uy - 0.065) / 0.095, 2)));
+        relief -= socket * 0.072;
+        shade -= socket * 0.14;
+
+        // Smooth downcast half-closed lotus-petal eyelids + gentle lash crease
+        const lidY = 0.072 - 0.18 * Math.pow(absX - 0.30, 2);
+        const eyelid = Math.exp(-(Math.pow((absX - 0.30) / 0.115, 2) + Math.pow((uy - lidY) / 0.048, 2)));
+        const lidCrease = Math.exp(-(Math.pow((absX - 0.30) / 0.105, 2) + Math.pow((uy - (lidY - 0.042)) / 0.016, 2)));
+        relief += eyelid * 0.06 - lidCrease * 0.026;
+        shade += eyelid * 0.06 - lidCrease * 0.14;
+
+        // Integrated straight noble nose bridge widening gently to a softly contoured tip & nostrils
+        const noseYMask = (1.0 - smoothstep(0.14, 0.24, uy)) * smoothstep(-0.22, -0.10, uy);
+        const noseW = 0.072 + (1.0 - smoothstep(-0.15, 0.16, uy)) * 0.052;
+        const noseRidge = Math.exp(-Math.pow(ux / noseW, 2)) * noseYMask;
+        const noseElev = 0.088 + (1.0 - smoothstep(-0.13, 0.18, uy)) * 0.125;
+        const nostril = Math.exp(-(Math.pow((absX - 0.102) / 0.048, 2) + Math.pow((uy + 0.145) / 0.036, 2)));
+        const underNoseShadow = Math.exp(-(Math.pow(ux / 0.11, 2) + Math.pow((uy + 0.21) / 0.032, 2)));
+        relief += noseRidge * noseElev + nostril * 0.042 - underNoseShadow * 0.02;
+        shade += noseRidge * 0.07 - underNoseShadow * 0.14;
+
+        // Full serene cheekbones
+        const cheek = Math.exp(-(Math.pow((absX - 0.42) / 0.18, 2) + Math.pow((uy + 0.08) / 0.16, 2)));
+        relief += cheek * 0.046;
+        shade += cheek * 0.04;
+
+        // Calm full meditative lips with a faint peaceful upward corner smile
+        const smileY = -0.335 + 0.28 * ux * ux;
+        const lipSpan = 1.0 - smoothstep(0.08, 0.26, absX);
+        const upperLip = Math.exp(-Math.pow((uy - (smileY + 0.03)) / 0.024, 2)) * lipSpan;
+        const lowerLip = Math.exp(-Math.pow((uy - (smileY - 0.034)) / 0.03, 2)) * lipSpan;
+        const lipLine = Math.exp(-Math.pow((uy - smileY) / 0.011, 2)) * lipSpan;
+        const chinCleft = Math.exp(-(Math.pow(ux / 0.14, 2) + Math.pow((uy + 0.445) / 0.035, 2)));
+        relief += upperLip * 0.052 + lowerLip * 0.062 - lipLine * 0.026 - chinCleft * 0.024;
+        shade += (upperLip + lowerLip) * 0.05 - lipLine * 0.15 - chinCleft * 0.09;
+
+        // Soft rounded chin
+        const chin = Math.exp(-(Math.pow(ux / 0.24, 2) + Math.pow((uy + 0.56) / 0.16, 2)));
+        relief += chin * 0.044;
+      }
+
+      // Subtle under-jaw shading for sculptural depth
+      shade -= (1.0 - smoothstep(-0.95, -0.55, uy)) * 0.16;
+      sz += relief * front;
+      hp.setXYZ(i, sx * headR, sy * headR, sz * headR);
+
+      const cl = clamp(shade, 0.66, 1.12);
+      hc[i * 3] = cl;
+      hc[i * 3 + 1] = cl * 0.99;
+      hc[i * 3 + 2] = cl * 0.97;
+    }
+    headGeo.setAttribute('color', new THREE.BufferAttribute(hc, 3));
+    headGeo.computeVertexNormals();
+    const headMesh = new THREE.Mesh(headGeo, sculptedFaceMat);
+    headMesh.position.set(0, 13.55, 0.04);
+    headMesh.castShadow = true;
+    statue.add(headMesh);
+
+    // Delicate recessed golden Urna jewel between the brows
+    const urna = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), haloMat);
+    urna.position.set(0, 14.08, 1.72);
+    statue.add(urna);
+
+    // Sculpted classical curved ears with gracefully tapered elongated earlobes
     [-1, 1].forEach((side) => {
-      // Calm arched closed meditative eyelids
-      const lid = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 6, 12, Math.PI), bodyMat);
-      lid.position.set(side * 0.56, 13.48, 1.5);
-      lid.rotation.set(0.15, side * -0.22, Math.PI);
-      statue.add(lid);
-
-      // Iconic gracefully elongated earlobes
-      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.05, 5, 8), bodyMat);
-      ear.position.set(side * 1.64, 12.78, -0.04);
-      ear.rotation.z = side * 0.08;
+      const earGeo = buildTaperedTube(
+        [
+          new THREE.Vector3(side * 1.54, 14.05, -0.08),
+          new THREE.Vector3(side * 1.82, 13.62, -0.18),
+          new THREE.Vector3(side * 1.86, 12.88, -0.12),
+          new THREE.Vector3(side * 1.74, 12.16, -0.02),
+          new THREE.Vector3(side * 1.56, 12.02, 0.04)
+        ],
+        (t) => 0.18 + 0.12 * Math.sin(t * Math.PI) + (t > 0.72 ? 0.06 : 0),
+        16, 10, false, 0
+      );
+      const ear = new THREE.Mesh(earGeo, bodyMat);
       statue.add(ear);
     });
 
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 6, 12, Math.PI * 0.78), bodyMat);
-    smile.position.set(0, 12.56, 1.54);
-    smile.rotation.z = Math.PI * 1.11;
-    statue.add(smile);
+    // Ellipsoid-conformal classical hairline cap with snail-shell spiral curls + Ushnisha + gilded Ketumala finial
+    // Remaps a unit hemisphere so the front forehead hairline stays cleanly above the Urna (y ~ 14.50)
+    // while dipping around the temples and hugging down to the nape behind the head
+    const hairGeo = new THREE.SphereGeometry(1.0, 36, 22, 0, Math.PI * 2, 0, Math.PI * 0.5);
+    const hrp = hairGeo.attributes.position;
+    for (let i = 0; i < hrp.count; i++) {
+      const ox = hrp.getX(i), oy = hrp.getY(i), oz = hrp.getZ(i);
+      const rXZ = Math.hypot(ox, oz);
+      const thetaRaw = Math.acos(clamp(oy, -1, 1)); // 0 (crown) .. PI/2 (hairline rim)
+      const rimT = thetaRaw / (Math.PI * 0.5); // 0..1
+      const azX = rXZ > 1e-4 ? ox / rXZ : 0;
+      const azZ = rXZ > 1e-4 ? oz / rXZ : 1; // +1 = front forehead, 0 = sides, -1 = back nape
 
-    const urna = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), haloMat);
-    urna.position.set(0, 13.78, 1.64);
-    statue.add(urna);
+      // Target rim elevation uy_rim: +0.46 at front brow, +0.16 at temples, -0.34 at back nape
+      const frontSide = smoothstep(-0.15, 1.0, azZ);
+      const backSide = smoothstep(-0.15, 1.0, -azZ);
+      // Slight gentle classical peak curve across temples
+      const uyRim = 0.16 + frontSide * 0.30 - backSide * 0.50;
+      const thetaMax = Math.acos(clamp(uyRim, -0.95, 0.95));
+      const theta = rimT * thetaMax;
 
-    // Sculpted snail-shell curl hair cap + classic rounded Ushnisha topknot crown
-    const hairCap = new THREE.Mesh(
-      new THREE.SphereGeometry(1.74, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      hairMat
-    );
-    hairCap.scale.set(0.98, 1.16, 1.04);
-    hairCap.position.set(0, 13.28, -0.06);
-    hairCap.rotation.x = -0.26;
+      const sinT = Math.sin(theta);
+      const cosT = Math.cos(theta);
+      const nx = sinT * azX;
+      const ny = cosT;
+      const nz = sinT * azZ;
+
+      const ang = Math.atan2(nz, nx);
+      // Sculpted spiral curl relief that softly tapers flush into the skull right at the hairline rim
+      const curlBump = 1.0 + 0.022 * Math.sin(ang * 18) * Math.cos(theta * 14) * (1.0 - smoothstep(0.86, 1.0, rimT));
+      const rimTuck = 1.0 - 0.032 * smoothstep(0.85, 1.0, rimT);
+      const hRx = headR * 1.055 * curlBump * rimTuck;
+      const hRy = headR * 1.24 * 1.045 * curlBump * rimTuck;
+      const hRz = headR * 1.03 * 1.052 * curlBump * rimTuck;
+
+      hrp.setXYZ(i, nx * hRx, ny * hRy, nz * hRz);
+    }
+    hairGeo.computeVertexNormals();
+    const hairCap = new THREE.Mesh(hairGeo, hairMat);
+    hairCap.position.set(0, 13.55, 0.04); // exact same center as headMesh for zero forehead clipping
     statue.add(hairCap);
 
-    const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.86, 18, 14), hairMat);
-    ushnisha.scale.set(1.0, 0.84, 1.0);
-    ushnisha.position.set(0, 15.22, -0.14);
+    const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.86, 22, 16), hairMat);
+    ushnisha.scale.set(1.04, 0.84, 1.02);
+    ushnisha.position.set(0, 15.72, -0.04);
     statue.add(ushnisha);
 
-    // 6. Radiant Sacred Aureole / Halo (Prabhamandala) behind the head
+    // Gilded Ketumala sacred lotus-bud / flame finial crowning the Ushnisha
+    const ketuPts = [
+      new THREE.Vector2(0.02, 0.0),
+      new THREE.Vector2(0.32, 0.14),
+      new THREE.Vector2(0.36, 0.42),
+      new THREE.Vector2(0.24, 0.82),
+      new THREE.Vector2(0.1,  1.22),
+      new THREE.Vector2(0.015, 1.48)
+    ];
+    const ketumala = new THREE.Mesh(new THREE.LatheGeometry(ketuPts, 16), haloMat);
+    ketumala.position.set(0, 16.38, -0.04);
+    statue.add(ketumala);
+
+    // 6. MAJESTIC POINTED SACRED MANDORLA (BODY AUREOLE), FILIGREE HEAD HALO & GOLDEN RADIANCE
     const haloGroup = new THREE.Group();
-    haloGroup.position.set(0, 13.45, -1.65);
+    haloGroup.position.set(0, 13.85, -2.08);
 
-    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.22, 10, 42), haloMat);
-    const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.1, 8, 34), haloMat);
-    haloGroup.add(outerHalo, innerHalo);
+    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(3.65, 0.2, 10, 48), haloMat);
+    const midHalo = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.09, 8, 40), haloMat);
+    const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.07, 8, 34), haloMat);
+    haloGroup.add(outerHalo, midHalo, innerHalo);
 
-    for (let r = 0; r < 12; r++) {
-      const a = (r / 12) * Math.PI * 2;
-      const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.92, 6), haloMat);
-      ray.position.set(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0);
+    // 16 delicate filigree lotus-petal spokes radiating across the head halo
+    for (let r = 0; r < 16; r++) {
+      const a = (r / 16) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.075, 1.48, 6), haloMat);
+      ray.position.set(Math.cos(a) * 2.9, Math.sin(a) * 2.9, 0);
       ray.rotation.z = a - Math.PI * 0.5;
       haloGroup.add(ray);
+
+      const bead = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), haloMat);
+      bead.position.set(Math.cos(a) * 3.88, Math.sin(a) * 3.88, 0);
+      bead.rotation.z = a;
+      haloGroup.add(bead);
     }
     statue.add(haloGroup);
+
+    // Pointed sacred body Mandorla arch framing the entire seated monument
+    const mandorlaPts = [
+      new THREE.Vector3(0, 2.8, -2.55),
+      new THREE.Vector3(4.2, 4.4, -2.55),
+      new THREE.Vector3(5.35, 8.6, -2.55),
+      new THREE.Vector3(4.55, 13.8, -2.55),
+      new THREE.Vector3(2.35, 17.6, -2.55),
+      new THREE.Vector3(0, 19.8, -2.55),
+      new THREE.Vector3(-2.35, 17.6, -2.55),
+      new THREE.Vector3(-4.55, 13.8, -2.55),
+      new THREE.Vector3(-5.35, 8.6, -2.55),
+      new THREE.Vector3(-4.2, 4.4, -2.55)
+    ];
+    const mandorlaOuter = new THREE.Mesh(
+      buildTaperedTube(mandorlaPts, () => 0.24, 64, 10, true, 0),
+      haloMat
+    );
+    const mandorlaInner = new THREE.Mesh(
+      buildTaperedTube(
+        mandorlaPts.map((v) => new THREE.Vector3(v.x * 0.89, 2.8 + (v.y - 2.8) * 0.91, -2.48)),
+        () => 0.1,
+        56, 8, true, 0
+      ),
+      haloMat
+    );
+    statue.add(mandorlaOuter, mandorlaInner);
+
+    // Soft glowing volumetric golden aura behind the Buddha's head & mandorla
+    const headAura = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: auraTex,
+        color: bs.halo,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      })
+    );
+    headAura.position.set(0, 13.6, -2.75);
+    headAura.scale.set(16.5, 16.5, 1);
+    statue.add(headAura);
 
     this.root.add(statue);
 
     // Smooth protective collider around the monument so the bird glides cleanly around it
     this.islandColliders.push({
       x: basePos.x,
-      y: basePos.y + 8.5 * statScale,
+      y: basePos.y + 9.2 * statScale,
       z: basePos.z,
-      rx: 8.6 * statScale,
-      ry: 11.2 * statScale,
-      rz: 8.6 * statScale
+      rx: 9.2 * statScale,
+      ry: 12.4 * statScale,
+      rz: 9.2 * statScale
     });
 
     this.buddhaLandmark = {
       group: statue,
       haloGroup,
       orbMesh,
-      pos: new THREE.Vector3(basePos.x, basePos.y + 10.5 * statScale, basePos.z),
-      blessRadius: 42,
+      orbAura,
+      pos: new THREE.Vector3(basePos.x, basePos.y + 11.2 * statScale, basePos.z),
+      blessRadius: 44,
       blessed: false
     };
   }
@@ -3826,7 +4291,9 @@ class LevelWorld {
     if (this.buddhaLandmark) {
       const bl = this.buddhaLandmark;
       bl.haloGroup.rotation.z = Math.sin(elapsed * 0.25) * 0.14;
-      bl.orbMesh.position.y = 5.88 + Math.sin(elapsed * 1.8) * 0.12;
+      const orbY = 6.08 + Math.sin(elapsed * 1.8) * 0.12;
+      bl.orbMesh.position.y = orbY;
+      if (bl.orbAura) bl.orbAura.position.y = orbY;
     }
 
     // Floating Hot Air Balloons: calm sky bobbing, burner flicker & elastic bounce wobble!
