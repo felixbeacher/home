@@ -1144,6 +1144,9 @@ class LevelWorld {
     this.thermals = [];
     this.emissivePulses = [];
     this.balloons = [];
+    this.angels = [];
+    this.rainbowUniforms = [];
+    this.floatingCandies = [];
     this.buddhaLandmark = null;
 
     this.skyMat = null;
@@ -1194,6 +1197,9 @@ class LevelWorld {
     this.thermals = [];
     this.emissivePulses = [];
     this.balloons = [];
+    this.angels = [];
+    this.rainbowUniforms = [];
+    this.floatingCandies = [];
     this.buddhaLandmark = null;
     this.skyMat = null;
     this.seaUniforms = null;
@@ -1253,13 +1259,25 @@ class LevelWorld {
 
     // 4. Procedural Islands / Asteroids + Flora + Waterfalls + Landscape Buddha Statue
     const floraPlacements = [];
-    this._buildAllIslands(levelCfg, rand, floraPlacements);
+    const candyPlacements = [];
+    this._buildAllIslands(levelCfg, rand, floraPlacements, candyPlacements);
     this._buildFloraInstances(levelCfg, floraPlacements);
     this._buildLandscapeBuddha(levelCfg);
 
     // 4B. Painterly Floating Hot Air Balloons (Sunlit Sanctuary)
     if (levelCfg.hasBalloons) {
       this._buildHotAirBalloons(levelCfg, rand);
+    }
+
+    // 4C. Celestial Finale Wonders: Giant Candy, Sweeping Rainbows & Radiant Angels (Astral Infinite)
+    if (levelCfg.hasGiantCandy) {
+      this._buildGiantCandy(levelCfg, candyPlacements, rand);
+    }
+    if (levelCfg.hasRainbows) {
+      this._buildRainbows(levelCfg, rand);
+    }
+    if (levelCfg.hasAngels) {
+      this._buildCelestialAngels(levelCfg, rand);
     }
 
     // 5. Themed Ancient Arches / Crystal Gates / Sci-Fi Warp Gates
@@ -1807,7 +1825,7 @@ class LevelWorld {
     this.rotatingProps.push({ obj: moon, speedY: -0.02 });
   }
 
-  _buildAllIslands(cfg, rand, floraPlacements) {
+  _buildAllIslands(cfg, rand, floraPlacements, candyPlacements = []) {
     // Distinct island layout gently varied by level seed while keeping central orbit clear & scenic!
     const baseSpecs = [
       { x: 0, y: 10, z: 0, r: 44, d: 46 },
@@ -1931,14 +1949,14 @@ class LevelWorld {
     this.islandSpecs.forEach((spec, idx) => {
       this._buildSingleIsland(
         spec.x, spec.y, spec.z, spec.r, spec.d, idx, cfg, rand,
-        floraPlacements, boulderPlacements, detailPlacements, mats
+        floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements
       );
     });
 
     this._buildIslandGroundDetails(cfg, boulderPlacements, detailPlacements, mats, rand);
   }
 
-  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements, boulderPlacements, detailPlacements, mats) {
+  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements, boulderPlacements, detailPlacements, mats, candyPlacements = []) {
     const group = new THREE.Group();
     group.position.set(cx, cy, cz);
 
@@ -2559,8 +2577,46 @@ class LevelWorld {
       });
     }
 
-    // 6. QUEUE GROUNDED FLORA, BOULDERS & MICRO-LANDSCAPE DETAILS ON THE ISLAND TOP!
-    const propCount = Math.floor(radius * (cfg.floraType === 'deadTrees' ? 0.28 : 0.44));
+    // 6. QUEUE GROUNDED GIANT CANDY (Astral Infinite), FLORA, BOULDERS & MICRO-LANDSCAPE DETAILS ON THE ISLAND TOP!
+    const localCandies = [];
+    if (cfg.hasGiantCandy) {
+      const candyTarget = isBuddhaIsland ? 2 : Math.max(2, Math.min(4, Math.floor(radius * 0.1)));
+      for (let c = 0; c < candyTarget; c++) {
+        for (let attempt = 0; attempt < 16; attempt++) {
+          const ca = (c / candyTarget) * Math.PI * 2 + rand() * 1.15;
+          const cd = isBuddhaIsland
+            ? radius * (0.62 + rand() * 0.14)
+            : radius * (0.14 + Math.sqrt(rand()) * 0.56);
+          const lx = Math.cos(ca) * cd;
+          const lz = Math.sin(ca) * cd;
+          if (hasIslandPool && Math.hypot(lx - poolX, lz - poolZ) < poolRadius * 1.24) continue;
+          let tooClose = false;
+          for (let k = 0; k < localCandies.length; k++) {
+            if (Math.hypot(lx - localCandies[k].lx, lz - localCandies[k].lz) < 11.5) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
+          const surfY = getSurfaceY(lx, lz);
+          localCandies.push({ lx, lz });
+          candyPlacements.push({
+            x: cx + lx,
+            y: cy + surfY - 0.25,
+            z: cz + lz,
+            scale: 0.92 + rand() * 0.52,
+            rotY: Math.atan2(-(cx + lx), -(cz + lz)) + (rand() - 0.5) * 1.4,
+            kind: (idx * 3 + c) % 5,
+            variant: Math.floor(rand() * 100),
+            islandIdx: idx
+          });
+          break;
+        }
+      }
+    }
+
+    const propDensity = cfg.hasGiantCandy ? 0.22 : cfg.floraType === 'deadTrees' ? 0.28 : 0.44;
+    const propCount = Math.floor(radius * propDensity);
     for (let t = 0; t < propCount; t++) {
       const ta = rand() * Math.PI * 2;
       const td = Math.sqrt(rand()) * radius * 0.74;
@@ -2568,6 +2624,7 @@ class LevelWorld {
       const tz = Math.sin(ta) * td;
       if (isBuddhaIsland && td < radius * 0.56) continue;
       if (hasIslandPool && Math.hypot(tx - poolX, tz - poolZ) < poolRadius * 1.18) continue;
+      if (localCandies.some((lc) => Math.hypot(tx - lc.lx, tz - lc.lz) < 9.5)) continue;
       const surfY = getSurfaceY(tx, tz);
 
       floraPlacements.push({
@@ -5595,6 +5652,1050 @@ class LevelWorld {
     });
   }
 
+  /* ==========================================================================
+     REALM VI CELESTIAL FINALE WONDERS: GIANT CANDY, SWEEPING RAINBOWS & ANGELS
+     ========================================================================== */
+
+  _buildGiantCandy(cfg, placements, rand) {
+    // 1. Procedural High-Gloss Confection Textures (spiral lollipops, helical candy canes, fruit bonbons)
+    const makeSwirlTex = (palette) => {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const img = ctx.createImageData(size, size);
+      const data = img.data;
+      const cols = palette.map((hex) => [
+        (hex >> 16) & 255,
+        (hex >> 8) & 255,
+        hex & 255
+      ]);
+      const n = cols.length;
+      const half = size * 0.5;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const dx = (x - half) / half;
+          const dy = (y - half) / half;
+          const r = Math.hypot(dx, dy);
+          const ang = Math.atan2(dy, dx);
+          // Crisp glossy Archimedean candy swirl
+          const spiral = ((ang / (Math.PI * 2) + r * 2.75) % 1 + 1) % 1;
+          const bandF = spiral * n;
+          const idx0 = Math.floor(bandF) % n;
+          const idx1 = (idx0 + 1) % n;
+          const frac = bandF - Math.floor(bandF);
+          const edge = smoothstep(0.86, 0.99, frac);
+          const c0 = cols[idx0];
+          const c1 = cols[idx1];
+          // Subtle glossy radial candy highlight
+          const sheen = 1.0 + Math.max(0, 1.0 - r * 1.15) * 0.14;
+          const p = (y * size + x) * 4;
+          data[p] = Math.min(255, (c0[0] + (c1[0] - c0[0]) * edge) * sheen);
+          data[p + 1] = Math.min(255, (c0[1] + (c1[1] - c0[1]) * edge) * sheen);
+          data[p + 2] = Math.min(255, (c0[2] + (c1[2] - c0[2]) * edge) * sheen);
+          data[p + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const makeCaneTex = (mainHex, pinHex) => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fffaf4';
+      ctx.fillRect(0, 0, size, size);
+      const toCss = (h) => '#' + h.toString(16).padStart(6, '0');
+      ctx.strokeStyle = toCss(mainHex);
+      ctx.lineWidth = 46;
+      for (let i = -size; i < size * 2; i += 128) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + size, size);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = toCss(pinHex);
+      ctx.lineWidth = 11;
+      for (let i = -size + 52; i < size * 2; i += 128) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + size, size);
+        ctx.stroke();
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(6.5, 1.0);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    const makeBonbonTex = (hexA, hexB) => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const toCss = (h) => '#' + h.toString(16).padStart(6, '0');
+      ctx.fillStyle = toCss(hexA);
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#fff9f2';
+      for (let y = 0; y < size; y += 64) {
+        ctx.fillRect(0, y, size, 18);
+      }
+      ctx.fillStyle = toCss(hexB);
+      for (let y = 26; y < size; y += 64) {
+        ctx.fillRect(0, y, size, 12);
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    // Shared Glossy Confection Materials
+    const swirlMats = [
+      [0xff4c7c, 0xfff8f0, 0xffc83d, 0x45e3c2, 0x8b6eff],
+      [0xff568f, 0xfff8f2, 0xff9f45, 0xfff8f2],
+      [0x3be0c4, 0xfffbf0, 0xff69b4, 0xffe259]
+    ].map((pal) =>
+      new THREE.MeshStandardMaterial({
+        map: makeSwirlTex(pal),
+        roughness: 0.15,
+        metalness: 0.06,
+        emissive: pal[0],
+        emissiveIntensity: 0.08
+      })
+    );
+
+    const lolliRimMats = [0xff5284, 0xff8b4a, 0x3edfc4].map((hex) =>
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.16, metalness: 0.05 })
+    );
+
+    const caneMats = [
+      makeCaneTex(0xe82545, 0x40d9a8),
+      makeCaneTex(0xff52a1, 0x52e5ff),
+      makeCaneTex(0x36cca8, 0xff7eb6)
+    ].map((tex) =>
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.16,
+        metalness: 0.06,
+        emissive: 0x301218,
+        emissiveIntensity: 0.08
+      })
+    );
+
+    const bonbonMats = [
+      [0xff4a8d, 0xffd24a],
+      [0x3adcc8, 0x846bff],
+      [0xff853d, 0xff52a8],
+      [0x9a6bff, 0x54f0d0]
+    ].map(([a, b]) =>
+      new THREE.MeshStandardMaterial({
+        map: makeBonbonTex(a, b),
+        roughness: 0.15,
+        metalness: 0.08,
+        emissive: a,
+        emissiveIntensity: 0.1
+      })
+    );
+
+    const stickMat = new THREE.MeshStandardMaterial({ color: 0xfff9f0, roughness: 0.42, metalness: 0.02 });
+    const bowMat = new THREE.MeshStandardMaterial({
+      color: 0xffd46b,
+      emissive: 0xb87a1c,
+      emissiveIntensity: 0.25,
+      roughness: 0.28,
+      metalness: 0.35
+    });
+    const wrapperMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xffeef8,
+      emissiveIntensity: 0.22,
+      roughness: 0.12,
+      metalness: 0.15,
+      transparent: true,
+      opacity: 0.62,
+      side: THREE.DoubleSide
+    });
+    const doughMat = new THREE.MeshStandardMaterial({ color: 0xe6a85c, roughness: 0.64, metalness: 0.02 });
+    const icingMats = [0xff6cb4, 0x72e2ff, 0xc38cff, 0xfff078, 0x5ef0be].map((hex) =>
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.08,
+        roughness: 0.16,
+        metalness: 0.06
+      })
+    );
+    const sprinkleMats = [0xff3b72, 0xffe44d, 0x38e8ff, 0x5eff88, 0xffffff, 0xff8a38].map((hex) =>
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.22, metalness: 0.05 })
+    );
+    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff8eb, roughness: 0.52, metalness: 0.02 });
+    const macaronMats = [0xff85b8, 0x73e8c4, 0xffe06e, 0xb896ff, 0xffaa70].map((hex) =>
+      new THREE.MeshStandardMaterial({ color: hex, roughness: 0.34, metalness: 0.04 })
+    );
+    const gumdropMats = [0xff3d77, 0xffbf2e, 0x2de0a8, 0x5e9aff, 0xc966ff].map((hex) =>
+      new THREE.MeshStandardMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.16,
+        roughness: 0.28,
+        metalness: 0.04
+      })
+    );
+
+    // Shared Sculpted Candy Geometries
+    const stickGeo = new THREE.CylinderGeometry(0.46, 0.54, 11.2, 12);
+    const lolliDiscGeo = new THREE.CylinderGeometry(4.5, 4.5, 1.55, 36);
+    lolliDiscGeo.rotateX(Math.PI * 0.5);
+    const lolliRimGeo = new THREE.TorusGeometry(4.42, 0.78, 12, 36);
+    const bowLoopGeo = new THREE.TorusGeometry(0.85, 0.24, 8, 18);
+
+    const caneCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0, 6.2, 0),
+      new THREE.Vector3(0, 12.0, 0),
+      new THREE.Vector3(0.95, 14.9, 0),
+      new THREE.Vector3(3.35, 15.9, 0),
+      new THREE.Vector3(5.45, 14.5, 0),
+      new THREE.Vector3(5.85, 11.9, 0)
+    ]);
+    const caneGeo = new THREE.TubeGeometry(caneCurve, 44, 1.28, 16, false);
+    const caneCapGeo = new THREE.SphereGeometry(1.28, 12, 10);
+
+    const donutDoughGeo = new THREE.TorusGeometry(4.2, 1.62, 16, 36);
+    const donutIcingGeo = new THREE.TorusGeometry(4.2, 1.58, 16, 36);
+    const dip = donutIcingGeo.attributes.position;
+    for (let i = 0; i < dip.count; i++) {
+      const vx = dip.getX(i), vy = dip.getY(i), vz = dip.getZ(i);
+      const ang = Math.atan2(vy, vx);
+      const drip = 1.0 + 0.055 * Math.sin(ang * 9.0) + 0.035 * Math.cos(ang * 13.0);
+      dip.setXYZ(i, vx * drip, vy * drip, vz * 0.92);
+    }
+    donutIcingGeo.computeVertexNormals();
+    const sprinkleGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.78, 6);
+
+    const bonbonBodyGeo = new THREE.SphereGeometry(2.65, 22, 16);
+    bonbonBodyGeo.scale(1.52, 0.98, 0.98);
+    const wrapperConeGeo = new THREE.ConeGeometry(2.35, 3.1, 14, 1, true);
+    const wcp = wrapperConeGeo.attributes.position;
+    for (let i = 0; i < wcp.count; i++) {
+      const vx = wcp.getX(i), vy = wcp.getY(i), vz = wcp.getZ(i);
+      if (vy < 0) {
+        const ang = Math.atan2(vz, vx);
+        const pleat = 1.0 + 0.18 * Math.sin(ang * 7.0);
+        wcp.setXYZ(i, vx * pleat, vy, vz * pleat);
+      }
+    }
+    wrapperConeGeo.computeVertexNormals();
+
+    const macShellGeo = new THREE.SphereGeometry(3.2, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.54);
+    macShellGeo.scale(1, 0.44, 1);
+    const macCreamGeo = new THREE.CylinderGeometry(3.05, 3.05, 0.95, 24);
+    const macPiedGeo = new THREE.TorusGeometry(3.08, 0.24, 8, 26);
+    macPiedGeo.rotateX(Math.PI * 0.5);
+
+    const gumPts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14;
+      const r = Math.max(0.02, Math.cos(t * Math.PI * 0.5) * 2.55 * (1.0 - 0.12 * t));
+      const y = Math.pow(t, 0.85) * 3.8;
+      gumPts.push(new THREE.Vector2(r, y));
+    }
+    const gumdropGeo = new THREE.LatheGeometry(gumPts, 20);
+
+    // Builders for each giant confection type
+    const makeLollipop = (vIdx) => {
+      const g = new THREE.Group();
+      const stick = new THREE.Mesh(stickGeo, stickMat);
+      stick.position.y = 5.4;
+      stick.castShadow = true;
+      g.add(stick);
+
+      const sMat = swirlMats[vIdx % swirlMats.length];
+      const rMat = lolliRimMats[vIdx % lolliRimMats.length];
+      const disc = new THREE.Mesh(lolliDiscGeo, [rMat, sMat, sMat]);
+      disc.position.y = 14.8;
+      disc.castShadow = true;
+      g.add(disc);
+
+      const rim = new THREE.Mesh(lolliRimGeo, rMat);
+      rim.position.y = 14.8;
+      g.add(rim);
+
+      [-1, 1].forEach((side) => {
+        const bow = new THREE.Mesh(bowLoopGeo, bowMat);
+        bow.position.set(side * 0.95, 10.1, 0);
+        bow.rotation.set(0.25, 0, side * 0.35);
+        g.add(bow);
+      });
+      return g;
+    };
+
+    const makeCandyCane = (vIdx) => {
+      const g = new THREE.Group();
+      const mat = caneMats[vIdx % caneMats.length];
+      const tube = new THREE.Mesh(caneGeo, mat);
+      tube.castShadow = true;
+      g.add(tube);
+      const capStart = new THREE.Mesh(caneCapGeo, stickMat);
+      capStart.position.set(0, 0, 0);
+      const capEnd = new THREE.Mesh(caneCapGeo, stickMat);
+      capEnd.position.set(5.85, 11.9, 0);
+      g.add(capStart, capEnd);
+      return g;
+    };
+
+    const makeFrostedDonut = (vIdx, doubleFrosted = false) => {
+      const g = new THREE.Group();
+      const dough = new THREE.Mesh(donutDoughGeo, doughMat);
+      dough.castShadow = true;
+      g.add(dough);
+
+      const iMat = icingMats[vIdx % icingMats.length];
+      const icingF = new THREE.Mesh(donutIcingGeo, iMat);
+      icingF.position.z = 0.28;
+      g.add(icingF);
+
+      if (doubleFrosted) {
+        const icingB = new THREE.Mesh(donutIcingGeo, iMat);
+        icingB.position.z = -0.28;
+        g.add(icingB);
+      }
+
+      const spCount = doubleFrosted ? 36 : 24;
+      for (let s = 0; s < spCount; s++) {
+        const a = (s / spCount) * Math.PI * 2 + (s % 3) * 0.14;
+        const tubeOff = ((s % 5) - 2) * 0.34;
+        const r = 4.2 + tubeOff;
+        const zSide = doubleFrosted && s % 2 === 1 ? -1 : 1;
+        const sp = new THREE.Mesh(sprinkleGeo, sprinkleMats[(s + vIdx) % sprinkleMats.length]);
+        sp.position.set(Math.cos(a) * r, Math.sin(a) * r, zSide * (1.76 - Math.abs(tubeOff) * 0.22));
+        sp.rotation.set(0.25 * zSide, 0.2, a + (s % 4) * 0.7);
+        g.add(sp);
+      }
+      return g;
+    };
+
+    const makeBonbon = (vIdx) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(bonbonBodyGeo, bonbonMats[vIdx % bonbonMats.length]);
+      body.castShadow = true;
+      g.add(body);
+      [-1, 1].forEach((side) => {
+        const wrap = new THREE.Mesh(wrapperConeGeo, wrapperMat);
+        wrap.position.set(side * 4.85, 0, 0);
+        wrap.rotation.z = side * Math.PI * 0.5;
+        g.add(wrap);
+      });
+      return g;
+    };
+
+    const makeMacaronCluster = (vIdx) => {
+      const g = new THREE.Group();
+      // 3-tier stacked giant pastel macarons
+      for (let tier = 0; tier < 3; tier++) {
+        const sc = 1.0 - tier * 0.15;
+        const yBase = tier * 3.1;
+        const mMat = macaronMats[(vIdx + tier) % macaronMats.length];
+        const tierG = new THREE.Group();
+        tierG.position.set((tier === 1 ? 0.35 : -0.2) * tier, yBase + 1.35, (tier % 2 === 0 ? 0.2 : -0.25));
+        tierG.rotation.y = tier * 0.85;
+        tierG.scale.setScalar(sc);
+
+        const botShell = new THREE.Mesh(macShellGeo, mMat);
+        botShell.rotation.x = Math.PI;
+        botShell.position.y = -0.35;
+        const piedB = new THREE.Mesh(macPiedGeo, mMat);
+        piedB.position.y = -0.45;
+        const cream = new THREE.Mesh(macCreamGeo, creamMat);
+        const piedT = new THREE.Mesh(macPiedGeo, mMat);
+        piedT.position.y = 0.45;
+        const topShell = new THREE.Mesh(macShellGeo, mMat);
+        topShell.position.y = 0.35;
+        topShell.castShadow = true;
+
+        tierG.add(botShell, piedB, cream, piedT, topShell);
+        g.add(tierG);
+      }
+      // Flanked by two jewel-bright sugar gumdrops
+      [-1, 1].forEach((side, k) => {
+        const gd = new THREE.Mesh(gumdropGeo, gumdropMats[(vIdx + k * 2) % gumdropMats.length]);
+        gd.position.set(side * 4.6, -0.1, k === 0 ? 1.8 : -1.5);
+        gd.scale.setScalar(0.85 + k * 0.25);
+        gd.castShadow = true;
+        g.add(gd);
+      });
+      return g;
+    };
+
+    // Plant grounded Giant Candies on the floating alabaster islands!
+    placements.forEach((p) => {
+      let meshGroup;
+      if (p.kind === 0) {
+        meshGroup = makeLollipop(p.variant);
+        meshGroup.position.set(p.x, p.y, p.z);
+        meshGroup.rotation.set((rand() - 0.5) * 0.14, p.rotY, (rand() - 0.5) * 0.14);
+        meshGroup.scale.setScalar(p.scale * 1.08);
+      } else if (p.kind === 1) {
+        meshGroup = makeCandyCane(p.variant);
+        meshGroup.position.set(p.x, p.y, p.z);
+        meshGroup.rotation.set((rand() - 0.5) * 0.1, p.rotY, (rand() - 0.5) * 0.12);
+        meshGroup.scale.setScalar(p.scale * 1.05);
+      } else if (p.kind === 2) {
+        meshGroup = makeFrostedDonut(p.variant, true);
+        const sc = p.scale * 1.15;
+        meshGroup.position.set(p.x, p.y + 4.9 * sc, p.z);
+        meshGroup.rotation.set(-0.18, p.rotY, 0.12);
+        meshGroup.scale.setScalar(sc);
+      } else if (p.kind === 3) {
+        meshGroup = makeBonbon(p.variant);
+        const sc = p.scale * 1.05;
+        meshGroup.position.set(p.x, p.y + 2.45 * sc, p.z);
+        meshGroup.rotation.set(0.1, p.rotY, 0.18);
+        meshGroup.scale.setScalar(sc);
+      } else {
+        meshGroup = makeMacaronCluster(p.variant);
+        meshGroup.position.set(p.x, p.y, p.z);
+        meshGroup.rotation.y = p.rotY;
+        meshGroup.scale.setScalar(p.scale * 1.02);
+      }
+      this.root.add(meshGroup);
+    });
+
+    // Whimsical Floating Giant Sky Confections (including colossal fly-through Sky Donuts!)
+    const skyTreats = [
+      { kind: 'skyDonut', x: 138,  y: 86,  z: 24,   s: 3.1, v: 0 },
+      { kind: 'skyDonut', x: -146, y: 94,  z: 18,   s: 3.2, v: 1 },
+      { kind: 'skyDonut', x: 14,   y: 112, z: -142, s: 3.3, v: 2 },
+      { kind: 'bonbon',   x: -88,  y: 76,  z: 122,  s: 2.2, v: 0 },
+      { kind: 'bonbon',   x: 94,   y: 96,  z: -118, s: 2.1, v: 1 },
+      { kind: 'bonbon',   x: -188, y: 122, z: -98,  s: 2.4, v: 2 },
+      { kind: 'lollipop', x: 196,  y: 108, z: -92,  s: 1.55, v: 0 },
+      { kind: 'lollipop', x: -58,  y: 126, z: 192,  s: 1.65, v: 2 }
+    ];
+
+    skyTreats.forEach((st) => {
+      let bx = st.x, by = st.y, bz = st.z;
+      if (!this.isClearOfIslands(bx, by, bz, 18)) by += 32;
+
+      const g =
+        st.kind === 'skyDonut'
+          ? makeFrostedDonut(st.v, true)
+          : st.kind === 'bonbon'
+            ? makeBonbon(st.v)
+            : makeLollipop(st.v);
+      g.position.set(bx, by, bz);
+      g.scale.setScalar(st.s);
+      g.rotation.set(rand() * 0.4 - 0.2, rand() * Math.PI * 2, rand() * 0.4 - 0.2);
+      this.root.add(g);
+
+      this.floatingCandies.push({
+        group: g,
+        basePos: new THREE.Vector3(bx, by, bz),
+        phase: rand() * Math.PI * 2,
+        bobAmp: 2.8 + rand() * 2.4,
+        bobSpeed: 0.42 + rand() * 0.25,
+        spinY: (st.kind === 'skyDonut' ? 0.16 : 0.28) * (rand() < 0.5 ? 1 : -1),
+        spinZ: st.kind === 'bonbon' ? 0.14 : 0.04
+      });
+    });
+  }
+
+  _buildRainbows(cfg, rand) {
+    // Sweeping Luminous 3D Spectral Rainbows arching across Astral Infinite (including a Grand Double Rainbow!)
+    const rainbowSpecs = [
+      { cx: 0,    baseY: -6,  cz: -42,  radius: 252, width: 26, rotY: 0.22,  tiltZ: 0.03,  opacity: 0.80, reverse: 0.0, withClouds: true },
+      // Authentic outer secondary double-rainbow bow (reversed spectrum, softer ethereal glow!)
+      { cx: 0,    baseY: -6,  cz: -42,  radius: 290, width: 18, rotY: 0.22,  tiltZ: 0.03,  opacity: 0.36, reverse: 1.0, withClouds: false },
+      { cx: 158,  baseY: 6,   cz: 74,   radius: 152, width: 18, rotY: -0.78, tiltZ: -0.04, opacity: 0.74, reverse: 0.0, withClouds: true },
+      { cx: -168, baseY: 14,  cz: -82,  radius: 162, width: 19, rotY: 0.96,  tiltZ: 0.05,  opacity: 0.74, reverse: 0.0, withClouds: true },
+      { cx: -22,  baseY: 18,  cz: -230, radius: 192, width: 22, rotY: -0.14, tiltZ: -0.02, opacity: 0.72, reverse: 0.0, withClouds: true },
+      { cx: 52,   baseY: 2,   cz: 198,  radius: 146, width: 17, rotY: 2.38,  tiltZ: 0.04,  opacity: 0.70, reverse: 0.0, withClouds: true }
+    ];
+
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+    const puffMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff0d8,
+      emissiveIntensity: 0.38,
+      roughness: 0.78,
+      metalness: 0.0,
+      transparent: true,
+      opacity: 0.86
+    });
+
+    const buildRainbowRibbonGeo = (radius, width) => {
+      const segs = 72;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const rInner = radius - width * 0.5;
+      const rOuter = radius + width * 0.5;
+
+      for (let i = 0; i <= segs; i++) {
+        const u = i / segs;
+        const ang = lerp(-0.04 * Math.PI, 1.04 * Math.PI, u);
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        positions.push(ca * rInner, sa * rInner, 0);
+        uvs.push(u, 0);
+        positions.push(ca * rOuter, sa * rOuter, 0);
+        uvs.push(u, 1);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 2;
+        indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    rainbowSpecs.forEach((sp) => {
+      const uniforms = {
+        uTime: { value: 0 },
+        uOpacity: { value: sp.opacity },
+        uReverse: { value: sp.reverse },
+        uFogColor: { value: new THREE.Color(cfg.fogColor) },
+        uFogDensity: { value: cfg.fogDensity * 0.55 }
+      };
+      this.rainbowUniforms.push(uniforms);
+
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying float vFogDepth;
+          void main() {
+            vUv = uv;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vFogDepth = -mv.z;
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uOpacity;
+          uniform float uReverse;
+          uniform vec3 uFogColor;
+          uniform float uFogDensity;
+          varying vec2 vUv;
+          varying float vFogDepth;
+
+          vec3 spectralColor(float t) {
+            // Vivid luminous 7-band rainbow (Violet -> Indigo -> Blue -> Mint -> Yellow -> Orange -> Red)
+            vec3 c0 = vec3(0.62, 0.24, 0.96); // Violet
+            vec3 c1 = vec3(0.28, 0.42, 0.98); // Indigo-Blue
+            vec3 c2 = vec3(0.14, 0.84, 0.98); // Sky Cyan
+            vec3 c3 = vec3(0.22, 0.92, 0.46); // Vivid Emerald
+            vec3 c4 = vec3(1.00, 0.92, 0.20); // Radiant Yellow
+            vec3 c5 = vec3(1.00, 0.54, 0.16); // Warm Orange
+            vec3 c6 = vec3(0.98, 0.20, 0.34); // Luminous Crimson Red
+            float s = clamp(t, 0.0, 1.0) * 6.0;
+            if (s < 1.0) return mix(c0, c1, s);
+            if (s < 2.0) return mix(c1, c2, s - 1.0);
+            if (s < 3.0) return mix(c2, c3, s - 2.0);
+            if (s < 4.0) return mix(c3, c4, s - 3.0);
+            if (s < 5.0) return mix(c4, c5, s - 4.0);
+            return mix(c5, c6, s - 5.0);
+          }
+
+          void main() {
+            float v = uReverse > 0.5 ? (1.0 - vUv.y) : vUv.y;
+            float bandEdge = smoothstep(0.0, 0.14, vUv.y) * (1.0 - smoothstep(0.86, 1.0, vUv.y));
+            float footFade = smoothstep(0.0, 0.11, vUv.x) * (1.0 - smoothstep(0.89, 1.0, vUv.x));
+            float shimmer = 0.92 + 0.12 * sin(vUv.x * 22.0 - uTime * 1.2 + vUv.y * 5.0);
+
+            vec3 col = spectralColor(v) * shimmer;
+            // Delicate pearlescent center gleam
+            col += vec3(0.14, 0.13, 0.10) * smoothstep(0.35, 0.65, sin(vUv.y * 3.14159));
+
+            float fogF = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+            col = mix(col, uFogColor, clamp(fogF * 0.48, 0.0, 0.55));
+            float alpha = bandEdge * footFade * uOpacity * (1.0 - fogF * 0.45);
+            if (alpha < 0.004) discard;
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+
+      const archGroup = new THREE.Group();
+      archGroup.position.set(sp.cx, sp.baseY, sp.cz);
+      archGroup.rotation.y = sp.rotY;
+      archGroup.rotation.z = sp.tiltZ;
+
+      const archMesh = new THREE.Mesh(buildRainbowRibbonGeo(sp.radius, sp.width), mat);
+      archMesh.renderOrder = -4;
+      archGroup.add(archMesh);
+
+      // Fluffy luminous cloud puffs cradling both feet of each rainbow
+      if (sp.withClouds) {
+        [-1, 1].forEach((side) => {
+          const footGroup = new THREE.Group();
+          footGroup.position.set(side * sp.radius, 0, 0);
+          for (let p = 0; p < 5; p++) {
+            const puff = new THREE.Mesh(puffGeo, puffMat);
+            const pr = (sp.width * 0.46) * (0.65 + (p % 3) * 0.25);
+            puff.scale.set(pr * 1.45, pr * 0.78, pr * 1.2);
+            puff.position.set((p - 2) * (sp.width * 0.32), (p % 2) * 3.2 - 1.5, ((p * 7) % 5 - 2) * 3.6);
+            footGroup.add(puff);
+          }
+          archGroup.add(footGroup);
+        });
+      }
+
+      this.root.add(archGroup);
+    });
+  }
+
+  _buildCelestialAngels(cfg, rand) {
+    // 22 Radiant Angels across Astral Infinite:
+    // 16 Soaring Sky Choir Angels gracefully gliding & beating feathered wings + 6 Monumental Sanctuary Herald Angels!
+    const auraTex = createBuddhaAuraTexture();
+
+    // Shared Sculpted Angel Geometries
+    // 1. Flowing pleated celestial gown (LatheGeometry with sinusoidal drapery folds!)
+    const gownPts = [
+      new THREE.Vector2(1.58, -3.75),
+      new THREE.Vector2(1.26, -2.55),
+      new THREE.Vector2(0.88, -1.15),
+      new THREE.Vector2(0.50,  0.15), // graceful waist
+      new THREE.Vector2(0.58,  0.95), // chest
+      new THREE.Vector2(0.62,  1.48), // shoulders
+      new THREE.Vector2(0.24,  1.78)  // collar
+    ];
+    const gownGeo = new THREE.LatheGeometry(gownPts, 28);
+    const gp = gownGeo.attributes.position;
+    for (let i = 0; i < gp.count; i++) {
+      const vx = gp.getX(i), vy = gp.getY(i), vz = gp.getZ(i);
+      const ang = Math.atan2(vz, vx);
+      const skirtFrac = clamp((0.35 - vy) / 4.1, 0, 1);
+      const pleat = 1.0 + skirtFrac * (0.095 * Math.sin(ang * 10.0) + 0.04 * Math.cos(ang * 5.0));
+      // Gentle flowing trailing skirt sweep behind the angel (-Z)
+      const trailZ = -skirtFrac * skirtFrac * 0.55;
+      gp.setXYZ(i, vx * pleat, vy, vz * pleat + trailZ);
+    }
+    gownGeo.computeVertexNormals();
+
+    const sashBeltGeo = new THREE.TorusGeometry(0.53, 0.085, 8, 24);
+    sashBeltGeo.rotateX(Math.PI * 0.5);
+    const collarGeo = new THREE.TorusGeometry(0.32, 0.06, 8, 18);
+    collarGeo.rotateX(Math.PI * 0.5);
+
+    const neckGeo = new THREE.CylinderGeometry(0.16, 0.2, 0.36, 12);
+    const headGeo = new THREE.SphereGeometry(0.45, 18, 14);
+    headGeo.scale(0.92, 1.04, 0.96);
+
+    // Sweeping sculpted golden hair crown + cascading curls
+    const hairCapGeo = new THREE.SphereGeometry(0.485, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62);
+    const hairFlowCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 2.38, -0.18),
+      new THREE.Vector3(0, 1.95, -0.52),
+      new THREE.Vector3(0, 1.25, -0.78),
+      new THREE.Vector3(0, 0.45, -1.02)
+    ]);
+    const hairFlowGeo = new THREE.TubeGeometry(hairFlowCurve, 14, 0.28, 10, false);
+    const hfp = hairFlowGeo.attributes.position;
+    for (let i = 0; i < hfp.count; i++) {
+      const y = hfp.getY(i);
+      const t = clamp((2.38 - y) / 1.93, 0, 1);
+      hfp.setX(i, hfp.getX(i) * (1.35 - t * 0.55));
+    }
+    hairFlowGeo.computeVertexNormals();
+
+    const haloGeo = new THREE.TorusGeometry(0.72, 0.062, 10, 32);
+    haloGeo.rotateX(Math.PI * 0.5 - 0.18);
+
+    // Graceful curved sleeves + hands
+    const makeSleeveGeo = (side, raised = false) => {
+      const curve = raised
+        ? new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.52, 1.38, 0.02),
+            new THREE.Vector3(side * 1.12, 1.26, 0.38),
+            new THREE.Vector3(side * 1.56, 1.52, 0.82)
+          ])
+        : new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * 0.52, 1.38, 0.04),
+            new THREE.Vector3(side * 0.88, 0.96, 0.46),
+            new THREE.Vector3(side * 0.36, 0.86, 0.96)
+          ]);
+      return new THREE.TubeGeometry(curve, 12, 0.16, 8, false);
+    };
+    const sleeveOpenL = makeSleeveGeo(-1, true);
+    const sleeveOpenR = makeSleeveGeo(1, true);
+    const sleeveCradleL = makeSleeveGeo(-1, false);
+    const sleeveCradleR = makeSleeveGeo(1, false);
+    const handGeo = new THREE.SphereGeometry(0.14, 8, 8);
+
+    // Sculpted Golden Celestial Harp (for musical choir & herald angels!)
+    const harpPillarGeo = new THREE.CylinderGeometry(0.055, 0.075, 1.48, 8);
+    const harpArchCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, -0.72, 0),
+      new THREE.Vector3(0, -0.35, 0.62),
+      new THREE.Vector3(0, 0.38, 0.72),
+      new THREE.Vector3(0, 0.76, 0.02)
+    ]);
+    const harpArchGeo = new THREE.TubeGeometry(harpArchCurve, 16, 0.06, 8, false);
+    const harpStringGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.0, 4);
+    const starOrbGeo = new THREE.OctahedronGeometry(0.32, 1);
+
+    // Sculpted Feathered Angel Wing Geometry (arched covert + 8 sweeping outer primaries + 6 inner secondaries!)
+    const buildAngelFeather = (side, width, length, archZ = 0.22) => {
+      // Feather blade extending along side * +X from root (0,0,0) to tip (side * length, 0, -archZ) with consistent +Z normals
+      const segs = 7;
+      const pos = [];
+      const idx = [];
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const halfW = Math.max(0.018, width * 0.5 * Math.sin(Math.pow(t, 0.68) * Math.PI) * (1.0 - 0.14 * t));
+        const x = side * t * length;
+        const z = -Math.pow(t, 1.9) * archZ;
+        pos.push(x, -halfW, z);
+        pos.push(x, 0, z + 0.04 * (1 - t));
+        pos.push(x, halfW, z);
+      }
+      for (let i = 0; i < segs; i++) {
+        const a = i * 3;
+        if (side > 0) {
+          idx.push(a, a + 3, a + 1, a + 1, a + 3, a + 4);
+          idx.push(a + 1, a + 4, a + 2, a + 2, a + 4, a + 5);
+        } else {
+          idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+          idx.push(a + 1, a + 2, a + 4, a + 2, a + 5, a + 4);
+        }
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      return g;
+    };
+
+    const buildAngelWingGeo = (side) => {
+      // Sweeping seraphim arch wing merged into 1 single crisp BufferGeometry per side!
+      const parts = [];
+      // Upper feathered shoulder arch bone
+      const archCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(side * 1.1, 1.35, -0.18),
+        new THREE.Vector3(side * 2.75, 1.85, -0.45),
+        new THREE.Vector3(side * 4.2, 1.32, -0.82)
+      ]);
+      parts.push(new THREE.TubeGeometry(archCurve, 14, 0.19, 8, false));
+
+      // 8 sweeping outer primary flight plumes radiating in a lush angel-wing fan
+      for (let p = 0; p < 8; p++) {
+        const frac = p / 7; // 0 = high outer wingtip, 1 = lower inner wing
+        const pt = archCurve.getPoint(lerp(0.98, 0.22, frac));
+        const fLen = lerp(3.45, 2.55, frac) + Math.sin(frac * Math.PI) * 0.72;
+        const fWidth = lerp(0.54, 0.72, frac);
+        const fGeo = buildAngelFeather(side, fWidth, fLen, 0.42);
+        // Aim feather outward & sweeping gracefully downward along the wing silhouette
+        const fanAngle = lerp(-0.18, -1.36, frac);
+        fGeo.rotateZ(side > 0 ? fanAngle : -fanAngle);
+        fGeo.rotateY(side * (0.18 + frac * 0.14));
+        fGeo.translate(pt.x, pt.y, pt.z);
+        parts.push(fGeo);
+      }
+
+      // 6 lush overlapping inner secondary covert plumes filling the upper/inner wing
+      for (let s = 0; s < 6; s++) {
+        const frac = s / 5;
+        const pt = archCurve.getPoint(lerp(0.84, 0.12, frac));
+        const fLen = lerp(2.15, 1.45, frac);
+        const fGeo = buildAngelFeather(side, 0.62, fLen, 0.22);
+        const fanAngle = lerp(-0.32, -1.42, frac);
+        fGeo.rotateZ(side > 0 ? fanAngle : -fanAngle);
+        fGeo.rotateY(side * 0.08);
+        fGeo.translate(pt.x, pt.y - 0.1, pt.z + 0.12);
+        parts.push(fGeo);
+      }
+
+      // Normalize all parts to non-indexed & merge cleanly
+      const nonIdx = parts.map((g) => {
+        const out = g.index ? g.toNonIndexed() : g;
+        if (out !== g) g.dispose();
+        out.computeVertexNormals();
+        return out;
+      });
+      return mergeLocalGeometries(nonIdx);
+    };
+
+    const wingGeoRight = buildAngelWingGeo(1);
+    const wingGeoLeft = buildAngelWingGeo(-1);
+
+    // Shared Celestial Angel Materials
+    const robePalettes = [
+      { col: 0xfffcf5, em: 0xffeec4 }, // Pure Alabaster Pearl
+      { col: 0xffe6f2, em: 0xffb8dc }, // Seraphim Rose Blush
+      { col: 0xe3f6ff, em: 0x9ce2ff }, // Celestial Sky Azure
+      { col: 0xf1e8ff, em: 0xcfb8ff }, // Astral Lavender Silk
+      { col: 0xfff5db, em: 0xffd98a }  // Sunlit Golden Cream
+    ];
+    const robeMats = robePalettes.map((p) =>
+      new THREE.MeshStandardMaterial({
+        color: p.col,
+        emissive: p.em,
+        emissiveIntensity: 0.24,
+        roughness: 0.36,
+        metalness: 0.08,
+        side: THREE.DoubleSide
+      })
+    );
+    const wingMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xfff0c6,
+      emissiveIntensity: 0.48,
+      roughness: 0.28,
+      metalness: 0.06,
+      side: THREE.DoubleSide
+    });
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xfff1e2,
+      emissive: 0xffe2c4,
+      emissiveIntensity: 0.16,
+      roughness: 0.44,
+      metalness: 0.04
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: 0xf5cc73,
+      emissive: 0xd49b35,
+      emissiveIntensity: 0.26,
+      roughness: 0.34,
+      metalness: 0.32
+    });
+    const goldHaloMat = new THREE.MeshStandardMaterial({
+      color: 0xfff2b0,
+      emissive: 0xffcf52,
+      emissiveIntensity: 1.35,
+      roughness: 0.16,
+      metalness: 0.65
+    });
+    const harpStringMat = new THREE.MeshBasicMaterial({ color: 0xfff9de });
+    const starOrbMat = new THREE.MeshBasicMaterial({ color: 0xdcfbff });
+    const haloGlowMat = new THREE.SpriteMaterial({
+      map: auraTex,
+      color: 0xffe896,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+
+    const createAngelRig = (variantIdx, propKind) => {
+      const rootG = new THREE.Group();
+      const bodyTilt = new THREE.Group();
+      rootG.add(bodyTilt);
+
+      const rMat = robeMats[variantIdx % robeMats.length];
+      const gown = new THREE.Mesh(gownGeo, rMat);
+      gown.castShadow = true;
+      bodyTilt.add(gown);
+
+      const belt = new THREE.Mesh(sashBeltGeo, goldHaloMat);
+      belt.position.y = 0.22;
+      const collar = new THREE.Mesh(collarGeo, goldHaloMat);
+      collar.position.y = 1.66;
+      const neck = new THREE.Mesh(neckGeo, skinMat);
+      neck.position.y = 1.92;
+      const head = new THREE.Mesh(headGeo, skinMat);
+      head.position.y = 2.38;
+      const hairCap = new THREE.Mesh(hairCapGeo, hairMat);
+      hairCap.position.set(0, 2.42, -0.04);
+      const hairFlow = new THREE.Mesh(hairFlowGeo, hairMat);
+      bodyTilt.add(belt, collar, neck, head, hairCap, hairFlow);
+
+      // Floating Golden Halo + Radiant Celestial Aura
+      const halo = new THREE.Mesh(haloGeo, goldHaloMat);
+      halo.position.set(0, 3.06, -0.08);
+      const haloGlow = new THREE.Sprite(haloGlowMat);
+      haloGlow.position.set(0, 2.95, -0.05);
+      haloGlow.scale.set(4.2, 4.2, 1);
+      bodyTilt.add(halo, haloGlow);
+
+      // Arms + Celestial Harp or Glowing Starlight Orb
+      const isCradle = propKind === 'harp' || propKind === 'orb';
+      const sL = new THREE.Mesh(isCradle ? sleeveCradleL : sleeveOpenL, rMat);
+      const sR = new THREE.Mesh(isCradle ? sleeveCradleR : sleeveOpenR, rMat);
+      const hL = new THREE.Mesh(handGeo, skinMat);
+      const hR = new THREE.Mesh(handGeo, skinMat);
+      if (isCradle) {
+        hL.position.set(-0.36, 0.86, 0.98);
+        hR.position.set(0.36, 0.86, 0.98);
+      } else {
+        hL.position.set(-1.58, 1.54, 0.84);
+        hR.position.set(1.58, 1.54, 0.84);
+      }
+      bodyTilt.add(sL, sR, hL, hR);
+
+      if (propKind === 'harp') {
+        const harp = new THREE.Group();
+        harp.position.set(0, 1.05, 1.02);
+        harp.rotation.y = 0.22;
+        const pillar = new THREE.Mesh(harpPillarGeo, goldHaloMat);
+        const arch = new THREE.Mesh(harpArchGeo, goldHaloMat);
+        harp.add(pillar, arch);
+        for (let st = 1; st <= 4; st++) {
+          const str = new THREE.Mesh(harpStringGeo, harpStringMat);
+          str.position.set(0, 0.04, st * 0.14);
+          str.scale.y = 1.18 - st * 0.14;
+          harp.add(str);
+        }
+        bodyTilt.add(harp);
+      } else if (propKind === 'orb') {
+        const orb = new THREE.Mesh(starOrbGeo, starOrbMat);
+        orb.position.set(0, 0.96, 1.04);
+        const orbGlow = new THREE.Sprite(haloGlowMat);
+        orbGlow.position.copy(orb.position);
+        orbGlow.scale.set(2.4, 2.4, 1);
+        bodyTilt.add(orb, orbGlow);
+      }
+
+      // Articulated Left & Right Sweeping Feathered Wings!
+      const leftWing = new THREE.Group();
+      leftWing.position.set(-0.38, 1.24, -0.34);
+      const lwMesh = new THREE.Mesh(wingGeoLeft, wingMat);
+      leftWing.add(lwMesh);
+
+      const rightWing = new THREE.Group();
+      rightWing.position.set(0.38, 1.24, -0.34);
+      const rwMesh = new THREE.Mesh(wingGeoRight, wingMat);
+      rightWing.add(rwMesh);
+
+      bodyTilt.add(leftWing, rightWing);
+      return { rootG, bodyTilt, leftWing, rightWing, halo };
+    };
+
+    // A) 16 SOARING SKY CHOIR ANGELS gracefully gliding across the valley, rainbows & heavens!
+    const soaringSpecs = [
+      // Inner greeting choir near opening valley so you soar alongside radiant angels right away
+      { cx: 0,    cy: 64,  cz: 0,    rx: 78,  rz: 72,  ampY: 10, spd: 0.20, dir:  1, s: 1.95, prop: 'open' },
+      { cx: 0,    cy: 76,  cz: 0,    rx: 102, rz: 94,  ampY: 14, spd: 0.16, dir: -1, s: 2.05, prop: 'harp' },
+      { cx: 18,   cy: 92,  cz: -18,  rx: 128, rz: 112, ampY: 15, spd: 0.15, dir:  1, s: 2.15, prop: 'orb'  },
+      { cx: -24,  cy: 56,  cz: 20,   rx: 115, rz: 122, ampY: 12, spd: 0.18, dir: -1, s: 1.85, prop: 'open' },
+      // Mid-valley angelic choir gliding under & around the colossal grand rainbow
+      { cx: 65,   cy: 108, cz: -55,  rx: 148, rz: 105, ampY: 18, spd: 0.14, dir:  1, s: 2.25, prop: 'harp' },
+      { cx: -75,  cy: 114, cz: -45,  rx: 136, rz: 118, ampY: 16, spd: 0.15, dir: -1, s: 2.15, prop: 'open' },
+      { cx: 88,   cy: 68,  cz: 82,   rx: 92,  rz: 84,  ampY: 13, spd: 0.19, dir:  1, s: 1.90, prop: 'orb'  },
+      { cx: -92,  cy: 74,  cz: 76,   rx: 96,  rz: 88,  ampY: 14, spd: 0.18, dir: -1, s: 1.95, prop: 'harp' },
+      { cx: 0,    cy: 132, cz: -38,  rx: 172, rz: 142, ampY: 20, spd: 0.12, dir:  1, s: 2.40, prop: 'open' },
+      { cx: 0,    cy: 144, cz: -38,  rx: 196, rz: 164, ampY: 18, spd: 0.11, dir: -1, s: 2.35, prop: 'harp' },
+      // Outer celestial choirs & soaring pairs across distant sanctuaries
+      { cx: 168,  cy: 98,  cz: -102, rx: 86,  rz: 78,  ampY: 15, spd: 0.17, dir:  1, s: 2.10, prop: 'open' },
+      { cx: -175, cy: 106, cz: -108, rx: 94,  rz: 82,  ampY: 14, spd: 0.16, dir: -1, s: 2.15, prop: 'orb'  },
+      { cx: 152,  cy: 84,  cz: 148,  rx: 88,  rz: 76,  ampY: 12, spd: 0.18, dir: -1, s: 2.00, prop: 'harp' },
+      { cx: -158, cy: 88,  cz: 144,  rx: 92,  rz: 80,  ampY: 13, spd: 0.17, dir:  1, s: 2.00, prop: 'open' },
+      // High heavenly choir circling directly above the golden Buddha Sanctuary
+      { cx: 0,    cy: 118, cz: -180, rx: 110, rz: 96,  ampY: 14, spd: 0.16, dir:  1, s: 2.25, prop: 'harp' },
+      { cx: 0,    cy: 102, cz: 172,  rx: 108, rz: 92,  ampY: 15, spd: 0.17, dir: -1, s: 2.10, prop: 'orb'  }
+    ];
+
+    soaringSpecs.forEach((sp, i) => {
+      const rig = createAngelRig(i, sp.prop);
+      rig.rootG.scale.setScalar(sp.s);
+      rig.bodyTilt.rotation.x = 0.38; // Serene classic soaring lean
+      const initPhase = (i / soaringSpecs.length) * Math.PI * 2 + rand() * 0.6;
+      const fig8 = i % 3 === 1;
+      const spd = sp.spd * sp.dir;
+      const ix = fig8 ? sp.cx + Math.sin(initPhase) * sp.rx : sp.cx + Math.cos(initPhase) * sp.rx;
+      const iz = fig8 ? sp.cz + Math.sin(initPhase * 2.0) * (sp.rz * 0.56) : sp.cz + Math.sin(initPhase) * sp.rz;
+      const ivx = fig8 ? Math.cos(initPhase) * sp.rx * spd : -Math.sin(initPhase) * sp.rx * spd;
+      const ivz = fig8 ? Math.cos(initPhase * 2.0) * 2.0 * (sp.rz * 0.56) * spd : Math.cos(initPhase) * sp.rz * spd;
+      rig.rootG.position.set(ix, sp.cy + Math.sin(initPhase * 2.5) * sp.ampY, iz);
+      rig.rootG.rotation.y = Math.atan2(ivx, ivz);
+      this.root.add(rig.rootG);
+      this.angels.push({
+        mode: 'soar',
+        ...rig,
+        cx: sp.cx,
+        cy: sp.cy,
+        cz: sp.cz,
+        rx: sp.rx,
+        rz: sp.rz,
+        ampY: sp.ampY,
+        speed: spd,
+        phase: initPhase,
+        flapSpeed: 2.35 + rand() * 0.65,
+        flapPhase: rand() * Math.PI * 2,
+        fig8
+      });
+    });
+
+    // B) 6 MONUMENTAL SANCTUARY HERALD ANGELS poised above major alabaster islands & flanking the Buddha!
+    const buddhaIdx = cfg.buddhaStyle ? cfg.buddhaStyle.islandIdx : 4;
+    const heraldIslands = [0, 1, 2, 5, 6].filter((id) => id < this.islandSpecs.length && id !== buddhaIdx);
+
+    // 2 Radiant Guardian Angels hovering serenely on either side of the Landscape Buddha!
+    if (this.islandSpecs[buddhaIdx]) {
+      const bSpec = this.islandSpecs[buddhaIdx];
+      const faceYaw = Math.atan2(-bSpec.x, -bSpec.z);
+      const rightX = Math.cos(faceYaw);
+      const rightZ = -Math.sin(faceYaw);
+      [-1, 1].forEach((side, idx) => {
+        const rig = createAngelRig(idx === 0 ? 0 : 4, 'harp');
+        const bx = bSpec.x + rightX * side * (bSpec.r * 0.66);
+        const by = bSpec.y + bSpec.r * 0.14 + 19.5;
+        const bz = bSpec.z + rightZ * side * (bSpec.r * 0.66);
+        rig.rootG.position.set(bx, by, bz);
+        rig.rootG.rotation.y = faceYaw - side * 0.25;
+        rig.rootG.scale.setScalar(2.65);
+        this.root.add(rig.rootG);
+        this.angels.push({
+          mode: 'hover',
+          ...rig,
+          basePos: new THREE.Vector3(bx, by, bz),
+          baseYaw: faceYaw - side * 0.25,
+          ampY: 2.1,
+          bobSpeed: 0.85,
+          phase: side > 0 ? 0 : Math.PI,
+          flapSpeed: 1.55,
+          flapPhase: rand() * Math.PI * 2
+        });
+      });
+    }
+
+    // 4 Monumental Herald Angels hovering gracefully over major floating islands
+    heraldIslands.slice(0, 4).forEach((islIdx, k) => {
+      const spec = this.islandSpecs[islIdx];
+      const rig = createAngelRig(k + 1, k % 2 === 0 ? 'orb' : 'harp');
+      const bx = spec.x;
+      const by = spec.y + spec.r * 0.14 + 24.5;
+      const bz = spec.z;
+      const baseYaw = Math.atan2(-bx, -bz);
+      rig.rootG.position.set(bx, by, bz);
+      rig.rootG.rotation.y = baseYaw;
+      rig.rootG.scale.setScalar(2.45 + (k % 2) * 0.35);
+      this.root.add(rig.rootG);
+      this.angels.push({
+        mode: 'hover',
+        ...rig,
+        basePos: new THREE.Vector3(bx, by, bz),
+        baseYaw,
+        ampY: 2.4,
+        bobSpeed: 0.78 + k * 0.08,
+        phase: rand() * Math.PI * 2,
+        flapSpeed: 1.48 + k * 0.1,
+        flapPhase: rand() * Math.PI * 2
+      });
+    });
+  }
+
   isClearOfIslands(x, y, z, pad) {
     for (let i = 0; i < this.islandColliders.length; i++) {
       const c = this.islandColliders[i];
@@ -5694,6 +6795,67 @@ class LevelWorld {
         b.envMesh.scale.set(1 + sWave, 1 - sWave * 0.85, 1 + sWave);
       } else if (b.envMesh.scale.x !== 1) {
         b.envMesh.scale.set(1, 1, 1);
+      }
+    }
+
+    // Realm VI: Shimmering Rainbows, Dreamy Floating Giant Candies & Soaring Celestial Angels!
+    for (let i = 0; i < this.rainbowUniforms.length; i++) {
+      this.rainbowUniforms[i].uTime.value = elapsed;
+    }
+
+    for (let i = 0; i < this.floatingCandies.length; i++) {
+      const fc = this.floatingCandies[i];
+      fc.group.position.y = fc.basePos.y + Math.sin(elapsed * fc.bobSpeed + fc.phase) * fc.bobAmp;
+      fc.group.rotation.y += fc.spinY * dt;
+      fc.group.rotation.z += fc.spinZ * dt;
+    }
+
+    for (let i = 0; i < this.angels.length; i++) {
+      const a = this.angels[i];
+      const flap = Math.sin(elapsed * a.flapSpeed + a.flapPhase);
+
+      if (a.mode === 'soar') {
+        const t = elapsed * a.speed + a.phase;
+        let x, z, vx, vz;
+        if (a.fig8) {
+          x = a.cx + Math.sin(t) * a.rx;
+          z = a.cz + Math.sin(t * 2.0) * (a.rz * 0.56);
+          vx = Math.cos(t) * a.rx * a.speed;
+          vz = Math.cos(t * 2.0) * 2.0 * (a.rz * 0.56) * a.speed;
+        } else {
+          x = a.cx + Math.cos(t) * a.rx;
+          z = a.cz + Math.sin(t) * a.rz;
+          vx = -Math.sin(t) * a.rx * a.speed;
+          vz = Math.cos(t) * a.rz * a.speed;
+        }
+        const y = a.cy + Math.sin(t * 1.5 + a.phase) * a.ampY;
+        a.rootG.position.set(x, y, z);
+        a.rootG.rotation.y = Math.atan2(vx, vz);
+
+        const bank = a.fig8 ? Math.sin(t * 2.0) * 0.24 : (a.speed > 0 ? -0.2 : 0.2);
+        a.bodyTilt.rotation.z = bank;
+        a.bodyTilt.rotation.x = 0.36 + Math.cos(t * 1.5 + a.phase) * 0.08;
+
+        const sweep = 0.32 + flap * 0.34;
+        a.rightWing.rotation.y = -sweep;
+        a.leftWing.rotation.y = sweep;
+        a.rightWing.rotation.z = flap * 0.25;
+        a.leftWing.rotation.z = -flap * 0.25;
+      } else {
+        const bob = Math.sin(elapsed * a.bobSpeed + a.phase);
+        a.rootG.position.y = a.basePos.y + bob * a.ampY;
+        a.rootG.rotation.y = a.baseYaw + Math.sin(elapsed * 0.35 + a.phase) * 0.14;
+        a.bodyTilt.rotation.x = 0.06 + bob * 0.04;
+
+        const sweep = 0.26 + flap * 0.2;
+        a.rightWing.rotation.y = -sweep;
+        a.leftWing.rotation.y = sweep;
+        a.rightWing.rotation.z = flap * 0.14;
+        a.leftWing.rotation.z = -flap * 0.14;
+      }
+
+      if (a.halo) {
+        a.halo.position.y = 3.06 + Math.sin(elapsed * 2.2 + a.phase) * 0.06;
       }
     }
 

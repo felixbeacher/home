@@ -856,7 +856,7 @@
     numeral: 'VI',
     name: 'Astral Infinite',
     themeTag: 'Celestial Finale',
-    description: 'Beyond time and gravity — alabaster marble sanctuaries, twin golden suns, opalescent auroras, and an endless sovereign sky.',
+    description: 'Beyond time and gravity — soaring angels, sweeping rainbows, giant confections, alabaster sanctuaries, twin golden suns, and an endless sovereign sky.',
     accentHex: '#fff3c4',
     accentGlow: 'rgba(255, 240, 185, 0.72)',
     seed: 9998887,
@@ -984,6 +984,9 @@
     },
     floraType: 'celestial',
     floraColors: [0xffe08a, 0x8ef7f0, 0xd4c2ff, 0xfff5d4],
+    hasAngels: true,
+    hasRainbows: true,
+    hasGiantCandy: true,
     buddhaStyle: {
       islandIdx: 4,
       body: 0xfff7e6,
