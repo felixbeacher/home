@@ -518,6 +518,18 @@ kbd {
   color: var(--text-muted);
 }
 
+.rules-detail {
+  margin-top: 12px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.rules-detail strong {
+  color: #ffffff;
+  font-weight: 600;
+}
+
 .tier-tag {
   font-family: 'Cinzel', Georgia, serif;
   color: var(--accent);
