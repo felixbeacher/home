@@ -533,7 +533,7 @@
     evolution: {
       stage: 3,
       formName: 'Astral Voyager',
-      visualSummary: 'Sapphire plumage & wisdom halo'
+      visualSummary: 'Sapphire plumage & luminous plumes'
     },
     mechanics: {
       type: 'lowGravity',
@@ -706,7 +706,7 @@
     evolution: {
       stage: 4,
       formName: 'Solar Phoenix',
-      visualSummary: 'Molten gold plumes & dual solar halos'
+      visualSummary: 'Molten gold plumes & flame streamers'
     },
     mechanics: {
       type: 'magmaThermals',
@@ -876,7 +876,7 @@
     evolution: {
       stage: 5,
       formName: 'Rift Weaver',
-      visualSummary: 'Triple cosmic rift halo & neon plumes'
+      visualSummary: 'Neon cosmic plumes & violet streamers'
     },
     mechanics: {
       type: 'wormhole',
@@ -1035,7 +1035,7 @@
     evolution: {
       stage: 6,
       formName: 'Tide Weaver',
-      visualSummary: 'Bioluminescent pelagic plumes & pearl halo'
+      visualSummary: 'Bioluminescent pelagic plumes & pearl ribbons'
     },
     mechanics: {
       type: 'underseaCurrents',
@@ -1192,7 +1192,7 @@
     evolution: {
       stage: 7,
       formName: 'Celestial Seraph',
-      visualSummary: 'Triple sacred halo & spirit-wings'
+      visualSummary: 'Radiant celestial plumage & spirit-wings'
     },
     mechanics: {
       type: 'resonance',

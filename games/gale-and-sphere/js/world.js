@@ -9370,158 +9370,643 @@ class LevelWorld {
     };
   }
 
-  _buildWhales(rand, auraTex) {
-    // 5 MAJESTIC ARTICULATED 3D HUMPBACK / BLUE WHALES CRUISING SERENELY THROUGH THE OCEAN!
-    const bodyProfile = [
-      new THREE.Vector2(0.01,  15.2), // rounded snout tip
-      new THREE.Vector2(2.6,   14.2),
-      new THREE.Vector2(4.2,   11.6),
-      new THREE.Vector2(5.1,    7.4), // broad head & shoulders
-      new THREE.Vector2(4.8,    2.2),
-      new THREE.Vector2(3.9,   -3.4),
-      new THREE.Vector2(2.6,   -8.6),
-      new THREE.Vector2(1.45, -12.6), // tail stock joint
-      new THREE.Vector2(0.01, -13.2)
-    ];
-    const whaleBodyGeo = new THREE.LatheGeometry(bodyProfile, 22);
-    whaleBodyGeo.rotateX(Math.PI * 0.5); // Nose faces +Z
-    whaleBodyGeo.scale(0.92, 0.84, 1.0);
+  /* Reusable Smooth Organic Cross-Sectional Loft & Hydrofoil Builders for Realistic Marine Life */
+  _loftBodyZ(stations, radialSegs = 20, shapeMod = null) {
+    const ringStride = radialSegs + 1;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
 
-    // Paint authentic countershading: deep indigo-blue dorsal back & pearlescent pleated pale underside!
-    const bp = whaleBodyGeo.attributes.position;
-    const bCols = new Float32Array(bp.count * 3);
-    const dorsalCol = new THREE.Color(0x16446b);
-    const flankCol = new THREE.Color(0x286b8e);
-    const bellyCol = new THREE.Color(0xcceef5);
-    const spotCol = new THREE.Color(0x74f5f0);
-    const cTmp = new THREE.Color();
-    for (let i = 0; i < bp.count; i++) {
-      const vx = bp.getX(i), vy = bp.getY(i), vz = bp.getZ(i);
-      const bellyMix = smoothstep(0.6, -2.8, vy);
-      cTmp.copy(dorsalCol).lerp(flankCol, smoothstep(3.2, -0.2, vy)).lerp(bellyCol, bellyMix * 0.88);
-      // Subtle ventral throat pleats
-      if (vy < -1.0 && vz > 2.0) {
-        const pleat = 0.92 + 0.08 * Math.sin(vx * 6.5);
-        cTmp.multiplyScalar(pleat);
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i];
+      const v = i / Math.max(1, stations.length - 1);
+      const cx = s.cx || 0;
+      const cy = s.cy || 0;
+      for (let r = 0; r <= radialSegs; r++) {
+        const u = r / radialSegs;
+        const ang = u * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        let rx = s.rx;
+        let ry = s.ry;
+        if (s.topFlat && sa > 0) ry *= 1 - s.topFlat * sa * sa;
+        if (s.botFlat && sa < 0) ry *= 1 - s.botFlat * sa * sa;
+        if (s.topPinch && sa > 0) rx *= 1 - s.topPinch * sa;
+        if (s.botPinch && sa < 0) rx *= 1 - s.botPinch * (-sa);
+        let x = cx + ca * rx;
+        let y = cy + sa * ry;
+        let z = s.z;
+        if (shapeMod) {
+          const m = shapeMod(x, y, z, ang, v, s);
+          if (m) {
+            x = m[0];
+            y = m[1];
+            z = m[2];
+          }
+        }
+        positions.push(x, y, z);
+        uvs.push(u, v);
       }
-      // Faint bioluminescent oceanic markings along flanks
-      if (Math.abs(vy) < 1.6 && Math.sin(vz * 0.9 + vx * 1.4) > 0.82) {
-        cTmp.lerp(spotCol, 0.35);
-      }
-      bCols[i * 3] = cTmp.r;
-      bCols[i * 3 + 1] = cTmp.g;
-      bCols[i * 3 + 2] = cTmp.b;
     }
-    whaleBodyGeo.setAttribute('color', new THREE.BufferAttribute(bCols, 3));
-    whaleBodyGeo.computeVertexNormals();
 
-    const whaleMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.32,
-      metalness: 0.14
+    for (let i = 0; i < stations.length - 1; i++) {
+      const row0 = i * ringStride;
+      const row1 = (i + 1) * ringStride;
+      for (let r = 0; r < radialSegs; r++) {
+        const a = row0 + r;
+        const b = row0 + r + 1;
+        const c = row1 + r;
+        const d = row1 + r + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+
+    // Smooth watertight back (-Z) & front (+Z) nose caps
+    const first = stations[0];
+    const backIdx = positions.length / 3;
+    positions.push(first.cx || 0, first.cy || 0, first.z - (first.capBack || 0.08));
+    uvs.push(0.5, 0);
+    for (let r = 0; r < radialSegs; r++) indices.push(backIdx, r + 1, r);
+
+    const last = stations[stations.length - 1];
+    const lastRow = (stations.length - 1) * ringStride;
+    const frontIdx = positions.length / 3;
+    positions.push(last.cx || 0, last.cy || 0, last.z + (last.capFront || 0.08));
+    uvs.push(0.5, 1);
+    for (let r = 0; r < radialSegs; r++) indices.push(lastRow + r, lastRow + r + 1, frontIdx);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  _loftBodyY(stations, radialSegs = 18) {
+    const ringStride = radialSegs + 1;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    for (let i = 0; i < stations.length; i++) {
+      const s = stations[i];
+      const v = i / Math.max(1, stations.length - 1);
+      const cx = s.cx || 0;
+      const cz = s.cz || 0;
+      for (let r = 0; r <= radialSegs; r++) {
+        const u = r / radialSegs;
+        const ang = u * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        let rx = s.rx;
+        let rz = s.rz;
+        if (s.frontBulge && sa > 0) rz *= 1 + s.frontBulge * sa;
+        if (s.backIndent && sa < 0) rz *= 1 - s.backIndent * (-sa);
+        positions.push(cx + ca * rx, s.y, cz + sa * rz);
+        uvs.push(u, v);
+      }
+    }
+
+    for (let i = 0; i < stations.length - 1; i++) {
+      const row0 = i * ringStride;
+      const row1 = (i + 1) * ringStride;
+      for (let r = 0; r < radialSegs; r++) {
+        const a = row0 + r;
+        const b = row0 + r + 1;
+        const c = row1 + r;
+        const d = row1 + r + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const first = stations[0];
+    const botIdx = positions.length / 3;
+    positions.push(first.cx || 0, first.y - 0.03, first.cz || 0);
+    uvs.push(0.5, 0);
+    for (let r = 0; r < radialSegs; r++) indices.push(botIdx, r, r + 1);
+
+    const last = stations[stations.length - 1];
+    const lastRow = (stations.length - 1) * ringStride;
+    const topIdx = positions.length / 3;
+    positions.push(last.cx || 0, last.y + 0.03, last.cz || 0);
+    uvs.push(0.5, 1);
+    for (let r = 0; r < radialSegs; r++) indices.push(lastRow + r, topIdx, lastRow + r + 1);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  _buildHydrofoilBlade(spanStations, profileSegs = 14) {
+    // Cambered 3D hydrofoil wing/flipper/fluke extending along +X (leading edge +Z, trailing edge -Z)
+    const ringStride = profileSegs + 1;
+    const positions = [];
+    const uvs = [];
+    const indices = [];
+
+    for (let i = 0; i < spanStations.length; i++) {
+      const st = spanStations[i];
+      const uSpan = i / Math.max(1, spanStations.length - 1);
+      const twist = st.twist || 0;
+      const ct = Math.cos(twist);
+      const stw = Math.sin(twist);
+      const yc = st.y || 0;
+      const zc = st.z || 0;
+      for (let r = 0; r <= profileSegs; r++) {
+        const vProf = r / profileSegs;
+        const ang = vProf * Math.PI * 2;
+        const zl0 = 0.5 * st.chord * Math.cos(ang);
+        // Rounded hydrofoil leading edge tapering gracefully to sharp trailing edge
+        const camber = 0.72 + 0.28 * Math.cos(ang * 0.5);
+        const yl0 = 0.5 * st.thick * Math.sin(ang) * camber;
+        const yl = yc + yl0 * ct - zl0 * stw;
+        const zl = zc + yl0 * stw + zl0 * ct;
+        positions.push(st.x, yl, zl);
+        uvs.push(uSpan, vProf);
+      }
+    }
+
+    for (let i = 0; i < spanStations.length - 1; i++) {
+      const row0 = i * ringStride;
+      const row1 = (i + 1) * ringStride;
+      for (let r = 0; r < profileSegs; r++) {
+        const a = row0 + r;
+        const b = row0 + r + 1;
+        const c = row1 + r;
+        const d = row1 + r + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const last = spanStations[spanStations.length - 1];
+    const lastRow = (spanStations.length - 1) * ringStride;
+    const tipIdx = positions.length / 3;
+    positions.push(last.x + 0.08, last.y || 0, last.z || 0);
+    uvs.push(1, 0.5);
+    for (let r = 0; r < profileSegs; r++) indices.push(lastRow + r, tipIdx, lastRow + r + 1);
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  _createWhaleSkinTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(9103);
+
+    // U wraps around circumference: 0 = right flank, 0.25 = dorsal back, 0.5 = left flank, 0.75 = ventral belly!
+    // V runs from tail (0) to snout (1)
+    for (let x = 0; x < 512; x++) {
+      const u = x / 512;
+      const sinA = Math.sin(u * Math.PI * 2); // +1 on dorsal back, -1 on ventral belly
+      const belly = smoothstep(0.08, -0.68, sinA);
+      const dorsal = smoothstep(-0.15, 0.72, sinA);
+      const r = Math.round(lerp(lerp(36, 18, dorsal), 196, belly));
+      const g = Math.round(lerp(lerp(66, 42, dorsal), 214, belly));
+      const b = Math.round(lerp(lerp(94, 68, dorsal), 224, belly));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(x, 0, 1, 512);
+    }
+
+    // Mottled natural blue-whale/humpback dappled patches along dorsal & flanks
+    for (let i = 0; i < 420; i++) {
+      const x = rand() * 512;
+      const y = rand() * 512;
+      const rx = 5 + rand() * 18;
+      const ry = 8 + rand() * 28;
+      const light = rand() < 0.55;
+      ctx.fillStyle = light ? 'rgba(135, 178, 204, 0.10)' : 'rgba(10, 24, 42, 0.14)';
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, (rand() - 0.5) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp parallel ventral rorqual throat grooves along the belly (u ~ 0.60..0.90, front half v ~ 0.48..0.95)
+    ctx.strokeStyle = 'rgba(22, 46, 68, 0.42)';
+    ctx.lineWidth = 2.0;
+    for (let g = 0; g < 26; g++) {
+      const gx = (0.61 + (g / 25) * 0.28) * 512;
+      ctx.beginPath();
+      ctx.moveTo(gx, 22);
+      ctx.lineTo(gx, 295);
+      ctx.stroke();
+    }
+
+    // Subtle pale rake scars & white barnacle encrustations near chin/jaw
+    ctx.strokeStyle = 'rgba(218, 232, 240, 0.22)';
+    ctx.lineWidth = 1.2;
+    for (let s = 0; s < 35; s++) {
+      const sx = rand() * 512;
+      const sy = rand() * 512;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + (rand() - 0.5) * 34, sy + (rand() - 0.5) * 44);
+      ctx.stroke();
+    }
+    for (let bn = 0; bn < 55; bn++) {
+      const bx = (0.55 + rand() * 0.4) * 512;
+      const by = 14 + rand() * 90;
+      ctx.fillStyle = 'rgba(232, 236, 228, 0.65)';
+      ctx.beginPath();
+      ctx.arc(bx, by, 1.5 + rand() * 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createAnglerSkinTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(6619);
+
+    const grad = ctx.createLinearGradient(0, 0, 256, 256);
+    grad.addColorStop(0, '#16111c');
+    grad.addColorStop(0.5, '#251a22');
+    grad.addColorStop(1, '#120f1a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Mottled wet abyssal leathery skin & sensory lateral-line pores
+    for (let i = 0; i < 380; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 2 + rand() * 9;
+      ctx.fillStyle = rand() < 0.5 ? 'rgba(58, 38, 46, 0.24)' : 'rgba(8, 6, 12, 0.34)';
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let p = 0; p < 90; p++) {
+      ctx.fillStyle = 'rgba(130, 165, 185, 0.35)';
+      ctx.beginPath();
+      ctx.arc(rand() * 256, rand() * 256, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createMantaSkinTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(7411);
+
+    // U wraps airfoil: 0..0.5 top dorsal back, 0.5..1.0 ventral creamy belly!
+    for (let y = 0; y < 512; y++) {
+      const v = y / 512;
+      const isBelly = v > 0.5;
+      if (!isBelly) {
+        const edge = Math.abs(v - 0.25) * 4.0;
+        const r = Math.round(lerp(18, 30, edge));
+        const g = Math.round(lerp(28, 48, edge));
+        const b = Math.round(lerp(42, 68, edge));
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+      } else {
+        const edge = Math.abs(v - 0.75) * 4.0;
+        const darkTrim = smoothstep(0.62, 1.0, edge);
+        const r = Math.round(lerp(222, 46, darkTrim));
+        const g = Math.round(lerp(236, 66, darkTrim));
+        const b = Math.round(lerp(240, 86, darkTrim));
+        ctx.fillStyle = `rgb(${r},${g},${b})`;
+      }
+      ctx.fillRect(0, y, 512, 1);
+    }
+
+    // Iconic pale oceanic manta ray white shoulder chevron patch near the inner leading dorsal surface
+    const chevGrad = ctx.createRadialGradient(90, 118, 12, 115, 124, 105);
+    chevGrad.addColorStop(0, 'rgba(218, 236, 242, 0.72)');
+    chevGrad.addColorStop(0.6, 'rgba(182, 212, 224, 0.28)');
+    chevGrad.addColorStop(1, 'rgba(182, 212, 224, 0)');
+    ctx.fillStyle = chevGrad;
+    ctx.beginPath();
+    ctx.ellipse(105, 118, 95, 58, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle dark ventral spots & 5 gill-slit markings near inner underbelly
+    ctx.strokeStyle = 'rgba(42, 62, 78, 0.58)';
+    ctx.lineWidth = 3;
+    for (let g = 0; g < 5; g++) {
+      ctx.beginPath();
+      ctx.moveTo(18 + g * 14, 342);
+      ctx.lineTo(28 + g * 14, 386);
+      ctx.stroke();
+    }
+    for (let s = 0; s < 50; s++) {
+      ctx.fillStyle = 'rgba(42, 62, 78, 0.24)';
+      ctx.beginPath();
+      ctx.arc(30 + rand() * 240, 320 + rand() * 140, 2 + rand() * 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.flipY = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createFishScaleTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // Countershaded silvery-iridescent fish body (dorsal slightly deeper, ventral silver-white)
+    for (let x = 0; x < 256; x++) {
+      const sinA = Math.sin((x / 256) * Math.PI * 2);
+      const belly = smoothstep(0.1, -0.7, sinA);
+      const dorsal = smoothstep(-0.1, 0.8, sinA);
+      const v = Math.round(lerp(lerp(220, 145, dorsal), 252, belly));
+      ctx.fillStyle = `rgb(${v},${Math.min(255, v + 6)},${Math.min(255, v + 10)})`;
+      ctx.fillRect(x, 0, 1, 256);
+    }
+
+    // Crisp shimmering overlapping fish scales
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+    ctx.lineWidth = 1.0;
+    const step = 12;
+    for (let row = 0; row < 24; row++) {
+      const y = row * (step * 0.85);
+      const xOff = (row % 2) * (step * 0.5);
+      for (let col = -1; col < 24; col++) {
+        ctx.beginPath();
+        ctx.arc(col * step + xOff, y, step * 0.56, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+    }
+
+    // Subtle organic reef bars & dark curved operculum gill line near front (v ~ 0.72 -> y ~ 72)
+    for (let b = 0; b < 4; b++) {
+      ctx.fillStyle = 'rgba(20, 40, 62, 0.16)';
+      ctx.fillRect(0, 75 + b * 36, 256, 14);
+    }
+    ctx.strokeStyle = 'rgba(12, 24, 38, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 64);
+    ctx.lineTo(256, 64);
+    ctx.stroke();
+
+    // Realistic glossy dark eye with golden iris ring on left & right flanks (u = 0 & u = 0.5, near snout y ~ 36)
+    [0, 128, 256].forEach((ex) => {
+      ctx.fillStyle = '#ffe082';
+      ctx.beginPath();
+      ctx.arc(ex, 38, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#071019';
+      ctx.beginPath();
+      ctx.arc(ex, 38, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 2, 36, 1.8, 0, Math.PI * 2);
+      ctx.fill();
     });
-    const finMat = new THREE.MeshStandardMaterial({
-      color: 0x225d82,
-      emissive: 0x0b354f,
-      emissiveIntensity: 0.25,
-      roughness: 0.36,
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createMermaidScaleTexture(baseHex, finHex) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const cA = new THREE.Color(baseHex);
+    const cB = new THREE.Color(finHex);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, '#' + cA.getHexString());
+    bg.addColorStop(1, '#' + cB.getHexString());
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 256, 256);
+
+    const step = 16;
+    for (let row = 0; row < 22; row++) {
+      const y = row * 12;
+      const xOff = (row % 2) * (step * 0.5);
+      for (let col = -1; col < 18; col++) {
+        const cx = col * step + xOff;
+        const g = ctx.createRadialGradient(cx, y - 2, 1, cx, y, step * 0.62);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
+        g.addColorStop(0.65, 'rgba(255, 255, 255, 0.05)');
+        g.addColorStop(1, 'rgba(8, 22, 36, 0.42)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, y, step * 0.56, 0, Math.PI);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(220, 255, 250, 0.48)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.arc(cx, y, step * 0.56, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _buildWhales(rand) {
+    // 5 REALISTIC ARTICULATED 3D HUMPBACK & BLUE WHALES WITH SCULPTED ANATOMY & RORQUAL PLEATS!
+    const whaleSkinTex = this._createWhaleSkinTexture();
+    const whaleMat = new THREE.MeshStandardMaterial({
+      map: whaleSkinTex,
+      bumpMap: whaleSkinTex,
+      bumpScale: 0.08,
+      roughness: 0.28,
       metalness: 0.12
     });
-    const whaleEyeMat = new THREE.MeshBasicMaterial({ color: 0x07131f });
+    const finDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x1e4a6b,
+      map: whaleSkinTex,
+      roughness: 0.3,
+      metalness: 0.12
+    });
+    const flukeMat = new THREE.MeshStandardMaterial({
+      color: 0x265476,
+      map: whaleSkinTex,
+      roughness: 0.28,
+      metalness: 0.14
+    });
+    const whaleEyeMat = new THREE.MeshStandardMaterial({ color: 0x050d16, roughness: 0.06, metalness: 0.3 });
+    const tubercleMat = new THREE.MeshStandardMaterial({ color: 0x2b5572, roughness: 0.45 });
 
-    // Sculpted long humpback pectoral flipper geometry
-    const flipperShape = new THREE.Shape();
-    flipperShape.moveTo(0, 0);
-    flipperShape.quadraticCurveTo(3.8, 1.4, 9.8, -1.6);
-    flipperShape.quadraticCurveTo(10.8, -2.5, 9.6, -3.2);
-    flipperShape.quadraticCurveTo(4.2, -3.4, 0, -2.6);
-    flipperShape.closePath();
-    const flipperGeo = new THREE.ExtrudeGeometry(flipperShape, { depth: 0.45, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.18, bevelSegments: 2 });
-    flipperGeo.rotateX(Math.PI * 0.5);
+    // Main sculpted whale torso from tail-peduncle joint (-11.6) forward to broad arched rostrum (+15.4)
+    const whaleBodyStations = [
+      { z: -11.6, cy:  0.15, rx: 1.05, ry: 1.65, topPinch: 0.22, botPinch: 0.22 }, // laterally compressed caudal peduncle!
+      { z:  -9.0, cy:  0.22, rx: 1.75, ry: 2.35, topPinch: 0.18, botPinch: 0.18 },
+      { z:  -5.6, cy:  0.28, rx: 2.85, ry: 3.15, topPinch: 0.12, botPinch: 0.10 },
+      { z:  -1.8, cy:  0.22, rx: 3.85, ry: 3.78, topPinch: 0.06 },
+      { z:   2.4, cy:  0.08, rx: 4.45, ry: 4.18, topFlat: 0.06 },                  // broad muscular thorax
+      { z:   6.4, cy: -0.08, rx: 4.55, ry: 4.05, topFlat: 0.12 },                  // deep pleated throat pouch
+      { z:   9.8, cy: -0.14, rx: 4.05, ry: 3.25, topFlat: 0.22 },                  // eye & brow region
+      { z:  12.6, cy: -0.06, rx: 3.10, ry: 2.15, topFlat: 0.30, botFlat: 0.10 },   // flat broad upper rostrum
+      { z:  14.6, cy:  0.04, rx: 1.85, ry: 1.15, topFlat: 0.35 },
+      { z:  15.5, cy:  0.08, rx: 0.72, ry: 0.48, capFront: 0.38 }
+    ];
+    const whaleBodyGeo = this._loftBodyZ(whaleBodyStations, 26, (x, y, z, ang, v) => {
+      // Sculpt realistic subtle mouthline crease along the jawsides & blowhole splashguard bump!
+      let ny = y;
+      let nx = x;
+      if (v > 0.62 && v < 0.96 && Math.abs(Math.sin(ang) + 0.08) < 0.14) {
+        nx *= 0.965; // curved baleen mouth-seam indentation
+      }
+      if (v > 0.64 && v < 0.74 && Math.sin(ang) > 0.88) {
+        ny += 0.28 * Math.sin(((v - 0.64) / 0.1) * Math.PI); // twin blowhole splashguard ridge
+      }
+      return [nx, ny, z];
+    });
 
-    // Broad twin-lobed horizontal whale fluke
-    const flukeShape = new THREE.Shape();
-    flukeShape.moveTo(0, 0.4);
-    flukeShape.quadraticCurveTo(3.8, 0.9, 7.6, -1.8);
-    flukeShape.quadraticCurveTo(5.2, -3.4, 0.4, -1.6);
-    flukeShape.lineTo(0, -1.1);
-    flukeShape.lineTo(-0.4, -1.6);
-    flukeShape.quadraticCurveTo(-5.2, -3.4, -7.6, -1.8);
-    flukeShape.quadraticCurveTo(-3.8, 0.9, 0, 0.4);
-    const flukeGeo = new THREE.ExtrudeGeometry(flukeShape, { depth: 0.38, bevelEnabled: true, bevelThickness: 0.14, bevelSize: 0.14, bevelSegments: 2 });
-    flukeGeo.rotateX(Math.PI * 0.5);
+    // Sculpted falcate (curved) dorsal hump & fin
+    const dorsalGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z:  0.0, chord: 3.8, thick: 0.85 },
+      { x: 0.7, y: 0.0, z: -0.5, chord: 2.4, thick: 0.46 },
+      { x: 1.5, y: 0.0, z: -1.35, chord: 1.35, thick: 0.24 },
+      { x: 2.1, y: 0.0, z: -2.1, chord: 0.45, thick: 0.09 }
+    ], 12);
+    dorsalGeo.rotateZ(Math.PI * 0.5); // Stand vertically upward (+Y)
 
-    const tailStockGeo = new THREE.CylinderGeometry(0.72, 1.58, 7.4, 12);
-    tailStockGeo.rotateX(Math.PI * 0.5);
-    tailStockGeo.translate(0, 0, -3.7);
-    const dorsalGeo = new THREE.ConeGeometry(1.1, 2.8, 6);
-    dorsalGeo.scale(0.35, 1.0, 1.65);
+    // Sculpted 2-segment muscular laterally-compressed caudal peduncle (tail stock)
+    const ped1Geo = this._loftBodyZ([
+      { z: -5.4, cy: 0.0, rx: 0.68, ry: 1.28, topPinch: 0.24, botPinch: 0.24 },
+      { z: -2.8, cy: 0.0, rx: 0.92, ry: 1.55, topPinch: 0.22, botPinch: 0.22 },
+      { z:  0.4, cy: 0.0, rx: 1.15, ry: 1.72, topPinch: 0.20, botPinch: 0.20 }
+    ], 16);
+    const ped2Geo = this._loftBodyZ([
+      { z: -4.4, cy: 0.0, rx: 0.46, ry: 0.72, topPinch: 0.22, botPinch: 0.22 },
+      { z: -2.2, cy: 0.0, rx: 0.60, ry: 1.02, topPinch: 0.22, botPinch: 0.22 },
+      { z:  0.4, cy: 0.0, rx: 0.74, ry: 1.30, topPinch: 0.22, botPinch: 0.22 }
+    ], 14);
+
+    // Authentic sweeping 3D hydrofoil half-fluke (mirrored cleanly on both sides with central V-notch!)
+    const halfFlukeGeo = this._buildHydrofoilBlade([
+      { x: 0.15, y: 0.0, z:  0.5, chord: 2.2, thick: 0.62 },
+      { x: 1.6,  y: 0.0, z:  0.15, chord: 3.1, thick: 0.48 },
+      { x: 3.6,  y: 0.0, z: -0.65, chord: 2.8, thick: 0.34 },
+      { x: 5.8,  y: 0.0, z: -1.65, chord: 2.0, thick: 0.22 },
+      { x: 7.7,  y: 0.0, z: -2.75, chord: 0.95, thick: 0.12 },
+      { x: 8.6,  y: 0.0, z: -3.45, chord: 0.28, thick: 0.06 }
+    ], 14);
+
+    // Realistic long cambered Humpback pectoral flipper with scalloped leading-edge tubercles!
+    const humpFlipperGeo = this._buildHydrofoilBlade([
+      { x:  0.0, y:  0.0, z:  0.2, chord: 2.9, thick: 0.82, twist: 0.05 },
+      { x:  2.4, y: -0.2, z:  0.55, chord: 3.2, thick: 0.64, twist: 0.02 },
+      { x:  5.2, y: -0.45, z: -0.15, chord: 2.65, thick: 0.46, twist: -0.04 },
+      { x:  8.0, y: -0.65, z: -1.15, chord: 1.95, thick: 0.30, twist: -0.08 },
+      { x: 10.6, y: -0.78, z: -2.25, chord: 1.15, thick: 0.18, twist: -0.10 },
+      { x: 12.0, y: -0.82, z: -3.05, chord: 0.38, thick: 0.08, twist: -0.12 }
+    ], 14);
+    const knobGeo = new THREE.SphereGeometry(0.28, 7, 6);
 
     const whaleOrbits = [
-      { cx: 18,  cy: 76, cz: 35,  rx: 215, rz: 175, speed: 0.085, scale: 1.85, fig8: false, ampY: 16 },
-      { cx: -24, cy: 112, cz: 14, rx: 245, rz: 195, speed: -0.072, scale: 2.1,  fig8: true,  ampY: 18 },
-      { cx: 40,  cy: 34, cz: 110, rx: 175, rz: 145, speed: 0.095, scale: 1.55, fig8: false, ampY: 12 },
-      { cx: -45, cy: 52, cz: 45,  rx: 265, rz: 225, speed: 0.068, scale: 1.95, fig8: false, ampY: 20 },
-      { cx: 10,  cy: 92, cz: -40, rx: 295, rz: 255, speed: -0.062, scale: 2.25, fig8: false, ampY: 15 }
+      { cx: 18,  cy: 76, cz: 35,  rx: 215, rz: 175, speed: 0.082, scale: 1.85, fig8: false, ampY: 16 },
+      { cx: -24, cy: 112, cz: 14, rx: 245, rz: 195, speed: -0.070, scale: 2.15, fig8: true,  ampY: 18 },
+      { cx: 40,  cy: 34, cz: 110, rx: 175, rz: 145, speed: 0.092, scale: 1.58, fig8: false, ampY: 12 },
+      { cx: -45, cy: 52, cz: 45,  rx: 265, rz: 225, speed: 0.066, scale: 1.98, fig8: false, ampY: 20 },
+      { cx: 10,  cy: 92, cz: -40, rx: 295, rz: 255, speed: -0.060, scale: 2.28, fig8: false, ampY: 15 }
     ];
 
     whaleOrbits.forEach((orb, idx) => {
       const rootG = new THREE.Group();
       const bodyTilt = new THREE.Group();
 
-      const body = new THREE.Mesh(whaleBodyGeo, whaleMat);
-      bodyTilt.add(body);
+      bodyTilt.add(new THREE.Mesh(whaleBodyGeo, whaleMat));
 
-      const dorsal = new THREE.Mesh(dorsalGeo, finMat);
-      dorsal.position.set(0, 3.6, -2.5);
-      dorsal.rotation.x = -0.35;
+      // Humpback sensory tubercle bumps along top of rostrum & chin
+      for (let t = 0; t < 5; t++) {
+        const tz = 10.6 + t * 0.95;
+        const tx = 2.6 - t * 0.42;
+        for (const side of [-1, 1]) {
+          const kn = new THREE.Mesh(knobGeo, tubercleMat);
+          kn.position.set(side * tx, 1.38 - t * 0.22, tz);
+          kn.scale.set(1.0, 0.55, 1.1);
+          bodyTilt.add(kn);
+        }
+      }
+
+      const dorsal = new THREE.Mesh(dorsalGeo, finDarkMat);
+      dorsal.position.set(0, 3.1, -3.4);
       bodyTilt.add(dorsal);
 
-      const eyeGeo = new THREE.SphereGeometry(0.42, 8, 6);
-      const eyeL = new THREE.Mesh(eyeGeo, whaleEyeMat);
-      eyeL.position.set(3.55, 0.35, 10.6);
-      const eyeR = new THREE.Mesh(eyeGeo, whaleEyeMat);
-      eyeR.position.set(-3.55, 0.35, 10.6);
-      bodyTilt.add(eyeL, eyeR);
+      // Glossy realistic whale eyes set just above the jaw corner
+      const eyeGeo = new THREE.SphereGeometry(0.32, 10, 8);
+      for (const side of [-1, 1]) {
+        const eye = new THREE.Mesh(eyeGeo, whaleEyeMat);
+        eye.position.set(side * 3.85, -0.08, 9.6);
+        bodyTilt.add(eye);
+      }
 
+      // Sculpted scalloped left & right pectoral flippers
       const flipL = new THREE.Group();
-      flipL.position.set(4.1, -1.1, 4.8);
-      const flMeshL = new THREE.Mesh(flipperGeo, finMat);
-      flipL.add(flMeshL);
+      flipL.position.set(4.05, -1.25, 4.6);
+      flipL.add(new THREE.Mesh(humpFlipperGeo, finDarkMat));
+      for (let k = 0; k < 5; k++) {
+        const tk = new THREE.Mesh(knobGeo, tubercleMat);
+        tk.position.set(2.2 + k * 1.95, -0.25 - k * 0.12, 1.85 - k * 0.62);
+        flipL.add(tk);
+      }
 
       const flipR = new THREE.Group();
-      flipR.position.set(-4.1, -1.1, 4.8);
-      const flMeshR = new THREE.Mesh(flipperGeo, finMat);
-      flMeshR.scale.x = -1;
-      flipR.add(flMeshR);
+      flipR.position.set(-4.05, -1.25, 4.6);
+      const flipRInner = new THREE.Group();
+      flipRInner.scale.x = -1;
+      flipRInner.add(new THREE.Mesh(humpFlipperGeo, finDarkMat));
+      for (let k = 0; k < 5; k++) {
+        const tk = new THREE.Mesh(knobGeo, tubercleMat);
+        tk.position.set(2.2 + k * 1.95, -0.25 - k * 0.12, 1.85 - k * 0.62);
+        flipRInner.add(tk);
+      }
+      flipR.add(flipRInner);
       bodyTilt.add(flipL, flipR);
 
-      // Articulated 2-joint undulating whale tail & horizontal fluke
+      // Articulated 3-segment smooth cetacean tail wave: ped1 -> ped2 -> twin hydrofoil fluke!
       const tailPivot = new THREE.Group();
-      tailPivot.position.set(0, 0.1, -12.0);
-      const stockMesh = new THREE.Mesh(tailStockGeo, finMat);
-      tailPivot.add(stockMesh);
+      tailPivot.position.set(0, 0.15, -11.2);
+      tailPivot.add(new THREE.Mesh(ped1Geo, whaleMat));
+
+      const tailMidPivot = new THREE.Group();
+      tailMidPivot.position.set(0, 0, -5.0);
+      tailMidPivot.add(new THREE.Mesh(ped2Geo, whaleMat));
 
       const flukePivot = new THREE.Group();
-      flukePivot.position.set(0, 0, -7.2);
-      const flukeMesh = new THREE.Mesh(flukeGeo, finMat);
-      flukePivot.add(flukeMesh);
-      tailPivot.add(flukePivot);
+      flukePivot.position.set(0, 0, -4.1);
+      const flukeL = new THREE.Mesh(halfFlukeGeo, flukeMat);
+      const flukeR = new THREE.Mesh(halfFlukeGeo, flukeMat);
+      flukeR.scale.x = -1;
+      flukePivot.add(flukeL, flukeR);
+      tailMidPivot.add(flukePivot);
+      tailPivot.add(tailMidPivot);
       bodyTilt.add(tailPivot);
-
-      // Subtle bioluminescent water halo gliding softly around each great whale
-      const aura = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: auraTex,
-          color: 0x6ef8ff,
-          transparent: true,
-          opacity: 0.22,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      aura.scale.set(28, 16, 1);
-      bodyTilt.add(aura);
 
       rootG.add(bodyTilt);
       rootG.scale.setScalar(orb.scale);
@@ -9531,118 +10016,229 @@ class LevelWorld {
         rootG,
         bodyTilt,
         tailPivot,
+        tailMidPivot,
         flukePivot,
         flipL,
         flipR,
         ...orb,
         phase: (idx / whaleOrbits.length) * Math.PI * 2 + rand() * 0.8,
-        swimSpeed: 1.45 + rand() * 0.35
+        swimSpeed: 1.38 + rand() * 0.32
       });
     });
   }
 
   _buildDeepSeaFish(rand, auraTex) {
-    // 1. 8 BIOLUMINESCENT DEEP-SEA ANGLERFISH (glowing forehead lure + fanged underbite jaw!)
-    const angBodyGeo = new THREE.SphereGeometry(2.6, 16, 12);
-    angBodyGeo.scale(0.86, 0.96, 1.25);
-    const angJawGeo = new THREE.SphereGeometry(2.15, 14, 10, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55);
-    angJawGeo.scale(0.88, 0.8, 1.15);
-    const fangGeo = new THREE.ConeGeometry(0.16, 0.92, 5);
-    const angTailGeo = new THREE.ConeGeometry(1.85, 3.2, 4);
-    angTailGeo.rotateX(Math.PI * 0.5);
-    angTailGeo.scale(0.22, 1.15, 1.0);
-    const angFinGeo = new THREE.ConeGeometry(1.1, 2.2, 4);
-    angFinGeo.scale(0.18, 1.0, 0.9);
-    const stalkCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 1.9, 1.4),
-      new THREE.Vector3(0, 3.6, 2.6),
-      new THREE.Vector3(0, 3.3, 4.4),
-      new THREE.Vector3(0, 1.9, 5.1)
-    ]);
-    const stalkGeo = new THREE.TubeGeometry(stalkCurve, 10, 0.11, 5, false);
-    const lureGeo = new THREE.SphereGeometry(0.58, 10, 8);
-
+    // 1. 8 REALISTIC ABYSSAL HUMPBACK ANGLERFISH (Melanocetus — cavernous jaws, 22 curved fangs, rayed fins & pulsing esca!)
+    const anglerSkinTex = this._createAnglerSkinTexture();
     const angMat = new THREE.MeshStandardMaterial({
-      color: 0x1e1b3b,
-      emissive: 0x10183a,
-      emissiveIntensity: 0.45,
-      roughness: 0.42,
-      metalness: 0.22
+      color: 0xffffff,
+      map: anglerSkinTex,
+      bumpMap: anglerSkinTex,
+      bumpScale: 0.12,
+      roughness: 0.24,
+      metalness: 0.15
     });
-    const angFinMat = new THREE.MeshStandardMaterial({
-      color: 0x2c4b6e,
-      emissive: 0x165e78,
-      emissiveIntensity: 0.4,
-      roughness: 0.35,
+    const angMouthMat = new THREE.MeshStandardMaterial({
+      color: 0x3b0c18,
+      roughness: 0.2,
+      side: THREE.DoubleSide
+    });
+    const angFinWebMat = new THREE.MeshStandardMaterial({
+      color: 0x384d5e,
+      emissive: 0x0e2a38,
+      emissiveIntensity: 0.28,
+      roughness: 0.25,
       transparent: true,
-      opacity: 0.82
+      opacity: 0.62,
+      side: THREE.DoubleSide
     });
-    const fangMat = new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x4ad4e6, emissiveIntensity: 0.32, roughness: 0.2 });
-    const angEyeMat = new THREE.MeshBasicMaterial({ color: 0xffe44d });
+    const angRayMat = new THREE.MeshStandardMaterial({ color: 0x222c38, roughness: 0.4 });
+    const fangMat = new THREE.MeshStandardMaterial({
+      color: 0xdff4f8,
+      emissive: 0x2a6678,
+      emissiveIntensity: 0.25,
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.92
+    });
+    const angEyeIrisMat = new THREE.MeshStandardMaterial({ color: 0x8cc2d4, emissive: 0x265e70, emissiveIntensity: 0.4, roughness: 0.08 });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x05080f });
+
+    // Sculpted asymmetric bulbous abyssal anglerfish body
+    const angBodyGeo = this._loftBodyZ([
+      { z: -3.2, cy: -0.1, rx: 0.35, ry: 0.62 },
+      { z: -2.0, cy: -0.05, rx: 0.95, ry: 1.35 },
+      { z: -0.6, cy:  0.1, rx: 1.85, ry: 2.25 },
+      { z:  0.8, cy:  0.22, rx: 2.38, ry: 2.55, topPinch: 0.12 },
+      { z:  2.0, cy:  0.42, rx: 2.15, ry: 1.95, botFlat: 0.45 },
+      { z:  2.95, cy: 0.68, rx: 1.45, ry: 0.85, botFlat: 0.55, capFront: 0.25 }
+    ], 22);
+
+    // Sculpted upturned underbite mandible jaw
+    const angJawGeo = this._loftBodyZ([
+      { z:  0.0, cy: 0.0, rx: 2.05, ry: 0.95, topFlat: 0.55 },
+      { z:  1.1, cy: 0.12, rx: 1.92, ry: 0.78, topFlat: 0.65 },
+      { z:  2.2, cy: 0.38, rx: 1.52, ry: 0.52, topFlat: 0.72 },
+      { z:  2.75, cy: 0.62, rx: 0.88, ry: 0.30, capFront: 0.18 }
+    ], 18);
+
+    // Curved inward-pointing translucent needle fang
+    const makeCurvedFang = (len, rad) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, len * 0.55, -len * 0.08),
+        new THREE.Vector3(0, len, -len * 0.28)
+      ]);
+      const g = new THREE.TubeGeometry(curve, 6, rad, 5, false);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const t = clamp(p.getY(i) / Math.max(0.01, len), 0, 1);
+        const pt = curve.getPointAt(t);
+        const s = Math.max(0.06, 1.0 - t * 0.94);
+        p.setXYZ(i, pt.x + (p.getX(i) - pt.x) * s, p.getY(i), pt.z + (p.getZ(i) - pt.z) * s);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    const fangLongGeo = makeCurvedFang(1.18, 0.11);
+    const fangShortGeo = makeCurvedFang(0.68, 0.08);
+
+    // Helper: realistic translucent webbed rayed fin fan
+    const buildRayedFin = (rayCount, len, spreadRad) => {
+      const fg = new THREE.Group();
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      for (let k = 0; k <= rayCount; k++) {
+        const a = -spreadRad * 0.5 + (k / rayCount) * spreadRad;
+        const r = len * (0.86 + 0.14 * Math.sin((k / rayCount) * Math.PI));
+        shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      shape.closePath();
+      const web = new THREE.Mesh(new THREE.ShapeGeometry(shape), angFinWebMat);
+      fg.add(web);
+      const rayGeo = new THREE.CylinderGeometry(0.03, 0.055, 1, 4);
+      rayGeo.rotateZ(-Math.PI * 0.5);
+      rayGeo.translate(0.5, 0, 0);
+      for (let k = 0; k <= rayCount; k++) {
+        const a = -spreadRad * 0.5 + (k / rayCount) * spreadRad;
+        const r = len * (0.88 + 0.12 * Math.sin((k / rayCount) * Math.PI));
+        const ray = new THREE.Mesh(rayGeo, angRayMat);
+        ray.scale.x = r;
+        ray.rotation.z = a;
+        fg.add(ray);
+      }
+      return fg;
+    };
+
+    const stalkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 1.85, 1.55),
+      new THREE.Vector3(0, 3.65, 2.75),
+      new THREE.Vector3(0, 3.55, 4.55),
+      new THREE.Vector3(0, 2.15, 5.25)
+    ]);
+    const stalkGeo = new THREE.TubeGeometry(stalkCurve, 12, 0.08, 6, false);
+    const escaGeo = new THREE.SphereGeometry(0.46, 12, 10);
+    escaGeo.scale(0.82, 1.25, 0.82);
 
     for (let i = 0; i < 8; i++) {
       const rootG = new THREE.Group();
       const lureHex = i % 2 === 0 ? 0x5effea : 0xffe45c;
-      const lureMat = new THREE.MeshBasicMaterial({ color: lureHex });
+      const lureMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: lureHex,
+        emissiveIntensity: 1.6,
+        roughness: 0.15,
+        transparent: true,
+        opacity: 0.92
+      });
 
-      const body = new THREE.Mesh(angBodyGeo, angMat);
-      const jaw = new THREE.Mesh(angJawGeo, angMat);
-      jaw.position.set(0, -0.45, 0.85);
-      jaw.rotation.x = 0.28;
-      rootG.add(body, jaw);
+      rootG.add(new THREE.Mesh(angBodyGeo, angMat));
 
-      // Gleaming needle fangs around the anglerfish's lower underbite
-      for (let f = -3; f <= 3; f++) {
-        const fa = f * 0.28;
-        const fang = new THREE.Mesh(fangGeo, fangMat);
-        fang.position.set(Math.sin(fa) * 1.65, -0.42, 1.85 + Math.cos(fa) * 1.45);
-        fang.rotation.x = -0.18;
+      // Dark cavernous mouth interior
+      const cavity = new THREE.Mesh(new THREE.SphereGeometry(1.55, 12, 10), angMouthMat);
+      cavity.position.set(0, 0.05, 1.55);
+      cavity.scale.set(0.95, 0.72, 0.85);
+      rootG.add(cavity);
+
+      // Upper jaw irregular translucent fangs pointing downward & inward
+      for (let f = -4; f <= 4; f++) {
+        const fa = f * 0.24;
+        const fg = Math.abs(f) % 2 === 0 ? fangLongGeo : fangShortGeo;
+        const fang = new THREE.Mesh(fg, fangMat);
+        fang.position.set(Math.sin(fa) * 1.48, 0.36, 1.65 + Math.cos(fa) * 1.38);
+        fang.rotation.set(Math.PI + 0.18, fa * 0.5, 0);
         rootG.add(fang);
       }
 
-      // Eerie glowing deep-sea eyes
-      const eGeo = new THREE.SphereGeometry(0.38, 8, 6);
-      const eL = new THREE.Mesh(eGeo, angEyeMat);
-      eL.position.set(1.55, 0.85, 2.05);
-      const eR = new THREE.Mesh(eGeo, angEyeMat);
-      eR.position.set(-1.55, 0.85, 2.05);
-      rootG.add(eL, eR);
+      // Articulated hinged lower mandible jaw with 11 long asymmetrical fangs!
+      const jawPivot = new THREE.Group();
+      jawPivot.position.set(0, -1.05, 0.65);
+      jawPivot.add(new THREE.Mesh(angJawGeo, angMat));
+      for (let f = -5; f <= 5; f++) {
+        const fa = f * 0.22;
+        const fg = Math.abs(f) % 2 === 1 ? fangLongGeo : fangShortGeo;
+        const fang = new THREE.Mesh(fg, fangMat);
+        fang.position.set(Math.sin(fa) * 1.52, 0.42 + Math.cos(fa) * 0.18, 0.95 + Math.cos(fa) * 1.45);
+        fang.rotation.set(-0.22, fa * 0.4, 0);
+        jawPivot.add(fang);
+      }
+      rootG.add(jawPivot);
 
-      // Sweeping tail fin + side pectoral fins
+      // Small glassy deep-sea eyes with dark pupils
+      for (const side of [-1, 1]) {
+        const eyeG = new THREE.Group();
+        eyeG.position.set(side * 1.58, 1.12, 2.02);
+        eyeG.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), angEyeIrisMat));
+        const pup = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), pupilMat);
+        pup.position.set(side * 0.16, 0.02, 0.16);
+        eyeG.add(pup);
+        rootG.add(eyeG);
+      }
+
+      // Translucent rayed dorsal, anal, caudal & fluttering pectoral fins!
+      const dorsalFin = buildRayedFin(5, 1.9, 0.9);
+      dorsalFin.rotation.set(0, Math.PI * 0.5, 0.55);
+      dorsalFin.position.set(0, 1.35, -1.65);
+      rootG.add(dorsalFin);
+
       const tailPivot = new THREE.Group();
-      tailPivot.position.set(0, 0, -2.9);
-      const tailMesh = new THREE.Mesh(angTailGeo, angFinMat);
-      tailMesh.position.z = -1.4;
-      tailPivot.add(tailMesh);
+      tailPivot.position.set(0, -0.08, -3.05);
+      const caudal = buildRayedFin(7, 2.9, 1.15);
+      caudal.rotation.y = Math.PI * 0.5;
+      tailPivot.add(caudal);
       rootG.add(tailPivot);
 
-      const finL = new THREE.Mesh(angFinGeo, angFinMat);
-      finL.position.set(2.15, -0.2, 0.1);
-      finL.rotation.z = -1.15;
-      const finR = new THREE.Mesh(angFinGeo, angFinMat);
-      finR.position.set(-2.15, -0.2, 0.1);
-      finR.rotation.z = 1.15;
-      rootG.add(finL, finR);
+      const pecL = new THREE.Group();
+      pecL.position.set(1.85, -0.35, -0.35);
+      const pFinL = buildRayedFin(5, 1.75, 0.85);
+      pFinL.rotation.y = 0.85;
+      pecL.add(pFinL);
+      const pecR = new THREE.Group();
+      pecR.position.set(-1.85, -0.35, -0.35);
+      const pFinR = buildRayedFin(5, 1.75, 0.85);
+      pFinR.rotation.y = Math.PI - 0.85;
+      pecR.add(pFinR);
+      rootG.add(pecL, pecR);
 
-      // Curved bioluminescent fishing-rod lure dangling in front of the jaws!
-      const stalk = new THREE.Mesh(stalkGeo, angFinMat);
-      const lure = new THREE.Mesh(lureGeo, lureMat);
-      lure.position.set(0, 1.9, 5.1);
+      // Arching dorsal illicium spine & glowing bioluminescent esca lantern with dangling tendrils
+      const stalk = new THREE.Mesh(stalkGeo, angRayMat);
+      const lure = new THREE.Mesh(escaGeo, lureMat);
+      lure.position.set(0, 2.15, 5.25);
       const lureGlow = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: auraTex,
           color: lureHex,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.88,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         })
       );
       lureGlow.position.copy(lure.position);
-      lureGlow.scale.set(6.8, 6.8, 1);
+      lureGlow.scale.set(5.8, 5.8, 1);
       rootG.add(stalk, lure, lureGlow);
 
-      const sc = 1.55 + rand() * 0.75;
+      const sc = 1.55 + rand() * 0.72;
       rootG.scale.setScalar(sc);
       this.root.add(rootG);
 
@@ -9650,61 +10246,136 @@ class LevelWorld {
       const rad = 115 + rand() * 145;
       this.anglerfish.push({
         rootG,
+        jawPivot,
         tailPivot,
+        pecL,
+        pecR,
         lureGlow,
         cx: Math.cos(a) * rad,
-        cy: -10 + rand() * 52,
+        cy: -14 + rand() * 52,
         cz: Math.sin(a) * rad,
         rx: 26 + rand() * 24,
         rz: 24 + rand() * 26,
-        speed: (i % 2 === 0 ? 1 : -1) * (0.22 + rand() * 0.14),
+        speed: (i % 2 === 0 ? 1 : -1) * (0.20 + rand() * 0.12),
         phase: rand() * Math.PI * 2
       });
     }
 
-    // 2. 6 GRACEFUL GIANT MANTA RAYS GLIDING THROUGH MID-WATER!
-    const mantaBodyGeo = new THREE.SphereGeometry(2.2, 12, 8);
-    mantaBodyGeo.scale(1.15, 0.34, 2.05);
-    const mantaWingShape = new THREE.Shape();
-    mantaWingShape.moveTo(0, 2.2);
-    mantaWingShape.quadraticCurveTo(3.5, 1.6, 8.2, -0.6);
-    mantaWingShape.quadraticCurveTo(4.2, -2.5, 0, -2.4);
-    mantaWingShape.closePath();
-    const mantaWingGeo = new THREE.ExtrudeGeometry(mantaWingShape, { depth: 0.24, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 1 });
-    mantaWingGeo.rotateX(Math.PI * 0.5);
-    const mantaTailGeo = new THREE.CylinderGeometry(0.14, 0.03, 9.5, 6);
-    mantaTailGeo.rotateX(Math.PI * 0.5);
-    mantaTailGeo.translate(0, 0, -6.5);
-
+    // 2. 6 REALISTIC GIANT OCEANIC MANTA RAYS (3-segment hydrofoil waving wings, white chevrons & cephalic lobes!)
+    const mantaTex = this._createMantaSkinTexture();
     const mantaMat = new THREE.MeshStandardMaterial({
-      color: 0x183c5e,
-      emissive: 0x104c6e,
-      emissiveIntensity: 0.35,
-      roughness: 0.28,
-      metalness: 0.18
+      map: mantaTex,
+      roughness: 0.24,
+      metalness: 0.14
     });
-    const mantaBellyMat = new THREE.MeshStandardMaterial({ color: 0xbef6fc, roughness: 0.4 });
+    const mantaDarkMat = new THREE.MeshStandardMaterial({ color: 0x152232, roughness: 0.26, metalness: 0.16 });
+    const mantaEyeMat = new THREE.MeshBasicMaterial({ color: 0x050a12 });
+
+    // Sculpted central hydrodynamic manta disc with countershaded dorsal/ventral vertex colors
+    const mantaDiscGeo = this._loftBodyZ([
+      { z: -4.2, cy: 0.0, rx: 0.42, ry: 0.26 },
+      { z: -2.4, cy: 0.0, rx: 1.55, ry: 0.56, botFlat: 0.35 },
+      { z:  0.0, cy: 0.04, rx: 2.35, ry: 0.78, botFlat: 0.38 },
+      { z:  2.2, cy: 0.02, rx: 2.15, ry: 0.68, botFlat: 0.45 },
+      { z:  3.3, cy: -0.02, rx: 1.48, ry: 0.42, topFlat: 0.35, botFlat: 0.45 }
+    ], 22);
+    const mdp = mantaDiscGeo.attributes.position;
+    const mdCols = new Float32Array(mdp.count * 3);
+    const mdTop = new THREE.Color(0x162436);
+    const mdBot = new THREE.Color(0xdcf0f4);
+    const mdTmp = new THREE.Color();
+    for (let i = 0; i < mdp.count; i++) {
+      const mBelly = smoothstep(0.08, -0.26, mdp.getY(i));
+      mdTmp.copy(mdTop).lerp(mdBot, mBelly);
+      mdCols[i * 3] = mdTmp.r;
+      mdCols[i * 3 + 1] = mdTmp.g;
+      mdCols[i * 3 + 2] = mdTmp.b;
+    }
+    mantaDiscGeo.setAttribute('color', new THREE.BufferAttribute(mdCols, 3));
+    const mantaBodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.24, metalness: 0.14 });
+
+    // 3-Segment articulated cambered manta pectoral wing (inner -> mid -> swept pointed tip!)
+    const mWingInGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z:  0.1, chord: 5.8, thick: 0.92 },
+      { x: 1.6, y: 0.0, z: -0.1, chord: 5.1, thick: 0.68 },
+      { x: 3.2, y: 0.0, z: -0.35, chord: 4.15, thick: 0.46 }
+    ], 16);
+    const mWingMidGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z:  0.0, chord: 4.15, thick: 0.46 },
+      { x: 1.6, y: 0.0, z: -0.35, chord: 3.15, thick: 0.30 },
+      { x: 3.2, y: 0.0, z: -0.78, chord: 2.15, thick: 0.18 }
+    ], 16);
+    const mWingTipGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z:  0.0, chord: 2.15, thick: 0.18 },
+      { x: 1.5, y: 0.0, z: -0.55, chord: 1.15, thick: 0.10 },
+      { x: 2.9, y: 0.0, z: -1.25, chord: 0.25, thick: 0.04 }
+    ], 14);
+
+    // Forward-curled cephalic feeding lobes flanking the wide terminal mouth
+    const cephGeo = this._loftBodyZ([
+      { z: 0.0, cy: 0.0, rx: 0.36, ry: 0.28 },
+      { z: 1.1, cy: -0.04, rx: 0.28, ry: 0.34 },
+      { z: 2.1, cy: -0.12, rx: 0.16, ry: 0.22 },
+      { z: 2.55, cy: -0.15, rx: 0.08, ry: 0.10 }
+    ], 10);
+    const mantaTailGeo = new THREE.CylinderGeometry(0.14, 0.025, 10.8, 7);
+    mantaTailGeo.rotateX(Math.PI * 0.5);
+    mantaTailGeo.translate(0, 0, -9.2);
+    const mantaDorsalGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z: 0.0, chord: 1.2, thick: 0.28 },
+      { x: 0.72, y: 0.0, z: -0.45, chord: 0.35, thick: 0.08 }
+    ], 10);
+    mantaDorsalGeo.rotateZ(Math.PI * 0.5);
 
     for (let i = 0; i < 6; i++) {
       const rootG = new THREE.Group();
-      const body = new THREE.Mesh(mantaBodyGeo, mantaMat);
-      const belly = new THREE.Mesh(mantaBodyGeo, mantaBellyMat);
-      belly.position.y = -0.18;
-      belly.scale.set(0.86, 0.65, 0.88);
-      const tail = new THREE.Mesh(mantaTailGeo, mantaMat);
-      rootG.add(body, belly, tail);
+      rootG.add(new THREE.Mesh(mantaDiscGeo, mantaBodyMat));
+      rootG.add(new THREE.Mesh(mantaTailGeo, mantaDarkMat));
+      const dFin = new THREE.Mesh(mantaDorsalGeo, mantaDarkMat);
+      dFin.position.set(0, 0.22, -3.5);
+      rootG.add(dFin);
 
-      const wingL = new THREE.Group();
-      wingL.position.set(1.2, 0, 0);
-      wingL.add(new THREE.Mesh(mantaWingGeo, mantaMat));
-      const wingR = new THREE.Group();
-      wingR.position.set(-1.2, 0, 0);
-      const wRm = new THREE.Mesh(mantaWingGeo, mantaMat);
-      wRm.scale.x = -1;
-      wingR.add(wRm);
-      rootG.add(wingL, wingR);
+      for (const side of [-1, 1]) {
+        const lobe = new THREE.Mesh(cephGeo, mantaDarkMat);
+        lobe.position.set(side * 1.42, -0.02, 2.85);
+        lobe.rotation.y = -side * 0.16;
+        lobe.rotation.z = side * 0.35;
+        rootG.add(lobe);
 
-      rootG.scale.setScalar(1.35 + rand() * 0.55);
+        const mEye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), mantaEyeMat);
+        mEye.position.set(side * 1.62, 0.08, 3.02);
+        rootG.add(mEye);
+      }
+
+      // 3-Segment Left & Right Articulated Waving Wings!
+      const buildMantaWing = (side) => {
+        const wIn = new THREE.Group();
+        wIn.position.set(side * 1.45, 0.02, 0.25);
+        const m1 = new THREE.Mesh(mWingInGeo, mantaMat);
+        if (side < 0) m1.scale.x = -1;
+        wIn.add(m1);
+
+        const wMid = new THREE.Group();
+        wMid.position.set(side * 3.1, 0, -0.34);
+        const m2 = new THREE.Mesh(mWingMidGeo, mantaMat);
+        if (side < 0) m2.scale.x = -1;
+        wMid.add(m2);
+
+        const wTip = new THREE.Group();
+        wTip.position.set(side * 3.1, 0, -0.76);
+        const m3 = new THREE.Mesh(mWingTipGeo, mantaMat);
+        if (side < 0) m3.scale.x = -1;
+        wTip.add(m3);
+
+        wMid.add(wTip);
+        wIn.add(wMid);
+        rootG.add(wIn);
+        return { wIn, wMid, wTip };
+      };
+      const wingL = buildMantaWing(1);
+      const wingR = buildMantaWing(-1);
+
+      rootG.scale.setScalar(1.32 + rand() * 0.55);
       this.root.add(rootG);
 
       this.mantaRays.push({
@@ -9716,32 +10387,68 @@ class LevelWorld {
         cz: 40 + (rand() - 0.5) * 160,
         rx: 95 + rand() * 75,
         rz: 85 + rand() * 75,
-        speed: (i % 2 === 0 ? 1 : -1) * (0.16 + rand() * 0.08),
+        speed: (i % 2 === 0 ? 1 : -1) * (0.15 + rand() * 0.08),
         phase: rand() * Math.PI * 2,
         ampY: 9 + rand() * 8
       });
     }
 
-    // 3. 160 SHIMMERING SCHOOLING DEEP-SEA & REEF FISH (5 swirling coordinated schools!)
-    const fishBody = new THREE.OctahedronGeometry(0.95, 1);
-    fishBody.scale(0.32, 0.58, 1.45);
-    const fishTail = new THREE.ConeGeometry(0.62, 1.05, 4);
-    fishTail.rotateX(-Math.PI * 0.5);
-    fishTail.scale(0.18, 1.0, 1.0);
-    fishTail.translate(0, 0, -1.35);
-    const fishGeo = mergeLocalGeometries([fishBody, fishTail]);
+    // 3. 180 REALISTIC SCULPTED SCHOOLING REEF & LANTERNFISH (fusiform body, dorsal/pectoral fins & forked crescent tail!)
+    const fishScaleTex = this._createFishScaleTexture();
+    const fishBodyGeo = this._loftBodyZ([
+      { z: -1.45, cy: 0.0, rx: 0.06, ry: 0.14 },
+      { z: -0.95, cy: 0.0, rx: 0.15, ry: 0.34 },
+      { z: -0.35, cy: 0.02, rx: 0.28, ry: 0.56 },
+      { z:  0.25, cy: 0.03, rx: 0.34, ry: 0.64 },
+      { z:  0.85, cy: 0.01, rx: 0.27, ry: 0.48 },
+      { z:  1.35, cy: -0.02, rx: 0.14, ry: 0.22 },
+      { z:  1.58, cy: -0.03, rx: 0.05, ry: 0.09, capFront: 0.06 }
+    ], 12);
+
+    const makeFlatFin = (pts) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(pts[0][0], pts[0][1]);
+      for (let k = 1; k < pts.length; k++) sh.lineTo(pts[k][0], pts[k][1]);
+      sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false });
+      g.translate(0, 0, -0.015);
+      return g;
+    };
+    // Deeply forked crescent caudal tail fin in YZ plane
+    const fTailGeo = makeFlatFin([
+      [0, 0.14], [-0.95, 0.68], [-0.52, 0.0], [-0.95, -0.68], [0, -0.14]
+    ]);
+    fTailGeo.rotateY(-Math.PI * 0.5);
+    fTailGeo.translate(0, 0, -1.38);
+
+    // Swept dorsal & anal fins
+    const fDorsalGeo = makeFlatFin([[0.55, 0.56], [-0.25, 0.92], [-0.85, 0.42], [-0.65, 0.28]]);
+    fDorsalGeo.rotateY(-Math.PI * 0.5);
+    const fAnalGeo = makeFlatFin([[-0.2, -0.46], [-0.75, -0.76], [-0.95, -0.22]]);
+    fAnalGeo.rotateY(-Math.PI * 0.5);
+
+    // Paired swept pectoral fins
+    const fPecL = makeFlatFin([[0, 0], [0.55, -0.12], [0.35, -0.34], [0, -0.2]]);
+    fPecL.rotateY(0.55);
+    fPecL.translate(0.28, -0.12, 0.42);
+    const fPecR = makeFlatFin([[0, 0], [-0.55, -0.12], [-0.35, -0.34], [0, -0.2]]);
+    fPecR.rotateY(-0.55);
+    fPecR.translate(-0.28, -0.12, 0.42);
+
+    const fishGeo = mergeLocalGeometries([fishBodyGeo, fTailGeo, fDorsalGeo, fAnalGeo, fPecL, fPecR]);
     const fishMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      emissive: 0x246b82,
-      emissiveIntensity: 0.55,
-      roughness: 0.2,
-      metalness: 0.45
+      map: fishScaleTex,
+      emissive: 0x164a5e,
+      emissiveIntensity: 0.35,
+      roughness: 0.18,
+      metalness: 0.52
     });
 
-    const totalFish = 160;
+    const totalFish = 180;
     const fishInst = new THREE.InstancedMesh(fishGeo, fishMat, totalFish);
     fishInst.frustumCulled = false;
-    const fishCols = [0x4cfaff, 0xff924c, 0xffe65c, 0xff6ee0, 0x52ffb8].map((h) => new THREE.Color(h));
+    const fishCols = [0x4cfaff, 0xff924c, 0xffe65c, 0xff78d8, 0x52ffb8].map((h) => new THREE.Color(h));
     const schoolSpecs = [
       { cx: 52, cy: 26, cz: -45, r: 44, speed: 0.48 },
       { cx: -64, cy: 48, cz: 58, r: 52, speed: -0.44 },
@@ -9755,10 +10462,10 @@ class LevelWorld {
       fishInst.setColorAt(i, fishCols[sIdx]);
       fishMeta.push({
         schoolIdx: sIdx,
-        angOff: (Math.floor(i / schoolSpecs.length) / 32) * Math.PI * 2 + (rand() - 0.5) * 0.45,
+        angOff: (Math.floor(i / schoolSpecs.length) / 36) * Math.PI * 2 + (rand() - 0.5) * 0.42,
         radOff: (rand() - 0.5) * 18,
         yOff: (rand() - 0.5) * 14,
-        scale: 0.85 + rand() * 0.72,
+        scale: 0.92 + rand() * 0.68,
         wobblePhase: rand() * Math.PI * 2
       });
     }
@@ -9766,39 +10473,101 @@ class LevelWorld {
     this.root.add(fishInst);
     this.fishSchools.push({ inst: fishInst, specs: schoolSpecs, meta: fishMeta, dummy: new THREE.Object3D() });
 
-    // 4. 14 TRANSLUCENT BIOLUMINESCENT ABYSSAL JELLYFISH!
-    const jBellGeo = new THREE.SphereGeometry(2.6, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58);
-    const jTentGeo = new THREE.CylinderGeometry(0.11, 0.03, 6.8, 5);
+    // 4. 14 REALISTIC SCALLOPED SEA-NETTLE JELLYFISH (translucent umbrella bell, inner gonads, frilled oral arms & 12 silky tentacles!)
+    const jBellGeo = new THREE.SphereGeometry(2.65, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    const jPos = jBellGeo.attributes.position;
+    for (let i = 0; i < jPos.count; i++) {
+      const vx = jPos.getX(i), vy = jPos.getY(i), vz = jPos.getZ(i);
+      const a = Math.atan2(vz, vx);
+      const rimMask = smoothstep(0.9, -0.3, vy);
+      const scallop = 1.0 + 0.08 * Math.sin(a * 12) * rimMask;
+      jPos.setXYZ(i, vx * scallop, vy * 0.88 - 0.16 * Math.abs(Math.sin(a * 6)) * rimMask, vz * scallop);
+    }
+    jBellGeo.computeVertexNormals();
+
+    // Frilled ribbon oral arm
+    const oralGeo = new THREE.PlaneGeometry(0.85, 6.2, 2, 16);
+    const op = oralGeo.attributes.position;
+    for (let i = 0; i < op.count; i++) {
+      const ox = op.getX(i), oy = op.getY(i);
+      const t = (oy + 3.1) / 6.2;
+      const taper = 0.25 + t * 0.85;
+      const ruffle = Math.sin(oy * 3.4) * 0.34;
+      op.setXYZ(i, ox * taper + ruffle, oy - 3.1, Math.cos(oy * 2.8) * 0.28);
+    }
+    oralGeo.computeVertexNormals();
+
+    // Hair-thin sinuous marginal tentacle
+    const makeTentacleGeo = (seed) => {
+      const pts = [];
+      for (let k = 0; k <= 6; k++) {
+        const f = k / 6;
+        pts.push(new THREE.Vector3(Math.sin(f * 4.5 + seed) * 0.45 * f, -f * 8.2, Math.cos(f * 3.8 + seed) * 0.45 * f));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.045, 4, false);
+    };
+    const tentGeos = [makeTentacleGeo(0.2), makeTentacleGeo(2.1), makeTentacleGeo(4.3)];
+
     const jCols = [0x4cfaff, 0xff62d8, 0x9e7aff, 0x62ffbe, 0xffa65c];
     for (let i = 0; i < 14; i++) {
       const hex = jCols[i % jCols.length];
       const jGroup = new THREE.Group();
-      const jMat = new THREE.MeshStandardMaterial({
+      const jBellMat = new THREE.MeshPhysicalMaterial({
         color: hex,
         emissive: hex,
-        emissiveIntensity: 0.85,
-        roughness: 0.15,
+        emissiveIntensity: 0.55,
+        roughness: 0.12,
         transparent: true,
-        opacity: 0.66,
+        opacity: 0.46,
         side: THREE.DoubleSide
       });
-      const bell = new THREE.Mesh(jBellGeo, jMat);
+      const jCoreMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: hex,
+        emissiveIntensity: 1.15,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.78,
+        side: THREE.DoubleSide
+      });
+
+      const bell = new THREE.Mesh(jBellGeo, jBellMat);
       jGroup.add(bell);
-      for (let t = 0; t < 6; t++) {
-        const ta = (t / 6) * Math.PI * 2;
-        const tent = new THREE.Mesh(jTentGeo, jMat);
-        tent.position.set(Math.cos(ta) * 1.35, -3.3, Math.sin(ta) * 1.35);
-        jGroup.add(tent);
+
+      // Glowing clover-shaped inner medusa core inside translucent umbrella
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), jCoreMat);
+      core.position.y = 0.72;
+      core.scale.set(1.1, 0.65, 1.1);
+      bell.add(core);
+
+      // 4 flowing ruffled central oral arms
+      const tentGroup = new THREE.Group();
+      for (let o = 0; o < 4; o++) {
+        const oa = (o / 4) * Math.PI * 2;
+        const arm = new THREE.Mesh(oralGeo, jCoreMat);
+        arm.position.set(Math.cos(oa) * 0.42, 0.2, Math.sin(oa) * 0.42);
+        arm.rotation.y = oa;
+        tentGroup.add(arm);
       }
+      // 12 delicate sinuous marginal tentacles ringing the scalloped bell rim
+      for (let t = 0; t < 12; t++) {
+        const ta = (t / 12) * Math.PI * 2;
+        const tent = new THREE.Mesh(tentGeos[t % tentGeos.length], jBellMat);
+        tent.position.set(Math.cos(ta) * 2.15, -0.25, Math.sin(ta) * 2.15);
+        tentGroup.add(tent);
+      }
+      jGroup.add(tentGroup);
+
       const ja = (i / 14) * Math.PI * 2 + rand() * 0.4;
       const jd = 68 + rand() * 195;
       const jy = 14 + rand() * 98;
       jGroup.position.set(Math.cos(ja) * jd, jy, Math.sin(ja) * jd);
-      jGroup.scale.setScalar(0.85 + rand() * 0.85);
+      jGroup.scale.setScalar(0.85 + rand() * 0.82);
       this.root.add(jGroup);
       this.jellyfish.push({
         group: jGroup,
         bell,
+        tentGroup,
         baseY: jy,
         phase: rand() * Math.PI * 2,
         speed: 1.15 + rand() * 0.65
@@ -9806,156 +10575,280 @@ class LevelWorld {
     }
   }
 
-  _buildMermaids(rand, auraTex) {
-    // 7 GRACEFUL LUMINOUS 3D MERMAIDS SWIMMING AROUND THE REEF, BUDDHA & SEA CAVE ENTRANCE!
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf7d8c4, emissive: 0x3b2620, emissiveIntensity: 0.18, roughness: 0.42 });
-    const headGeo = new THREE.SphereGeometry(0.72, 14, 12);
-    const torsoGeo = new THREE.CylinderGeometry(0.66, 0.48, 2.0, 12);
-    const armGeo = new THREE.CylinderGeometry(0.17, 0.13, 2.35, 8);
-    armGeo.translate(0, -1.15, 0);
-    const shellTopGeo = new THREE.SphereGeometry(0.34, 8, 6);
-    shellTopGeo.scale(1.15, 0.82, 0.65);
+  _buildMermaids(rand) {
+    // 7 GRACEFUL REALISTICALLY SCULPTED 3D MERMAIDS WITH OVERLAPPING SCALES, ARTICULATED ARMS & VEINED FLUKES!
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xf0c9b0,
+      emissive: 0x261510,
+      emissiveIntensity: 0.14,
+      roughness: 0.36,
+      metalness: 0.04
+    });
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf7fbff });
+    const eyeIrisMat = new THREE.MeshBasicMaterial({ color: 0x165e6b });
+    const lipMat = new THREE.MeshStandardMaterial({ color: 0xd9847c, roughness: 0.32 });
 
-    // Sculpted iridescent mermaid upper tail, hinged lower stock & sweeping translucent dolphin caudal fin!
-    const tailUpperGeo = new THREE.CylinderGeometry(0.54, 0.34, 2.55, 14);
-    tailUpperGeo.translate(0, -1.25, 0);
-    const tailLowerGeo = new THREE.CylinderGeometry(0.34, 0.15, 2.35, 12);
-    tailLowerGeo.translate(0, -1.15, 0);
+    // Continuous anatomically sculpted human torso (hips -> waist -> ribcage -> shoulders -> slender neck!)
+    const torsoGeo = this._loftBodyY([
+      { y: 0.00, rx: 0.58, rz: 0.44, cz: -0.02 },               // sculpted hips joining scaly tail
+      { y: 0.42, rx: 0.46, rz: 0.36, cz:  0.00 },               // slender waist
+      { y: 0.88, rx: 0.52, rz: 0.40, cz:  0.03 },               // ribcage
+      { y: 1.32, rx: 0.60, rz: 0.46, cz:  0.06, frontBulge: 0.24 }, // sculpted bust & upper back
+      { y: 1.72, rx: 0.72, rz: 0.38, cz:  0.00 },               // graceful collarbones & shoulders
+      { y: 1.94, rx: 0.30, rz: 0.26, cz:  0.00 },               // base of neck
+      { y: 2.28, rx: 0.22, rz: 0.22, cz:  0.02 }                // top of slender neck
+    ], 22);
 
-    const mFinShape = new THREE.Shape();
-    mFinShape.moveTo(0, 0);
-    mFinShape.quadraticCurveTo(1.3, -0.5, 2.35, -2.15);
-    mFinShape.quadraticCurveTo(1.25, -2.45, 0.12, -1.1);
-    mFinShape.lineTo(0, -0.85);
-    mFinShape.lineTo(-0.12, -1.1);
-    mFinShape.quadraticCurveTo(-1.25, -2.45, -2.35, -2.15);
-    mFinShape.quadraticCurveTo(-1.3, -0.5, 0, 0);
-    const mFinGeo = new THREE.ExtrudeGeometry(mFinShape, { depth: 0.1, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1 });
-    mFinGeo.translate(0, 0, -0.05);
+    // Anatomically sculpted head with natural jawline, brow, cheeks & delicate chin
+    const headGeo = this._loftBodyY([
+      { y: -0.48, rx: 0.24, rz: 0.28, cz:  0.08 }, // delicate chin
+      { y: -0.26, rx: 0.44, rz: 0.48, cz:  0.06 }, // jaw & cheeks
+      { y:  0.02, rx: 0.54, rz: 0.58, cz:  0.02 }, // temples & brow
+      { y:  0.30, rx: 0.55, rz: 0.60, cz: -0.02 }, // upper cranium
+      { y:  0.54, rx: 0.42, rz: 0.48, cz: -0.04 },
+      { y:  0.66, rx: 0.16, rz: 0.18, cz: -0.04 }
+    ], 20);
+    const noseGeo = new THREE.ConeGeometry(0.08, 0.24, 6);
+    noseGeo.rotateX(Math.PI * 0.42);
+    const lipGeo = new THREE.SphereGeometry(0.11, 8, 6);
+    lipGeo.scale(1.45, 0.52, 0.65);
 
-    const hairStrandGeo = new THREE.ConeGeometry(0.34, 3.1, 7);
-    hairStrandGeo.translate(0, -1.5, 0);
+    // 2-Joint sculpted upper arm, tapered forearm & slender hand
+    const upperArmGeo = this._loftBodyY([
+      { y: -1.12, rx: 0.13, rz: 0.13 },
+      { y: -0.55, rx: 0.16, rz: 0.16 },
+      { y:  0.04, rx: 0.20, rz: 0.19 }
+    ], 12);
+    const foreArmGeo = this._loftBodyY([
+      { y: -1.32, rx: 0.05, rz: 0.11 }, // slender outstretched palm/fingers
+      { y: -1.04, rx: 0.09, rz: 0.11 }, // delicate wrist
+      { y: -0.52, rx: 0.12, rz: 0.12 },
+      { y:  0.04, rx: 0.13, rz: 0.13 }
+    ], 12);
+
+    // Sculpted scalloped seashell cups
+    const shellCupGeo = new THREE.SphereGeometry(0.32, 12, 8);
+    shellCupGeo.scale(1.12, 0.9, 0.58);
+
+    // 3-Segment continuous anatomically tapered scaly mermaid tail!
+    const tailSeg1Geo = this._loftBodyY([
+      { y: -1.72, rx: 0.44, rz: 0.36 },
+      { y: -0.85, rx: 0.54, rz: 0.43 },
+      { y:  0.08, rx: 0.60, rz: 0.46 }
+    ], 20);
+    const tailSeg2Geo = this._loftBodyY([
+      { y: -1.65, rx: 0.28, rz: 0.24 },
+      { y: -0.82, rx: 0.37, rz: 0.31 },
+      { y:  0.08, rx: 0.45, rz: 0.36 }
+    ], 18);
+    const tailSeg3Geo = this._loftBodyY([
+      { y: -1.45, rx: 0.13, rz: 0.12 },
+      { y: -0.70, rx: 0.21, rz: 0.18 },
+      { y:  0.08, rx: 0.29, rz: 0.24 }
+    ], 16);
+
+    // Sweeping translucent 3D hydrofoil half-fluke for mermaid caudal fin (mirrored symmetrically!)
+    const mHalfFlukeGeo = this._buildHydrofoilBlade([
+      { x: 0.04, y: 0.0, z:  0.15, chord: 0.72, thick: 0.16 },
+      { x: 0.65, y: 0.0, z: -0.35, chord: 1.45, thick: 0.12 },
+      { x: 1.45, y: 0.0, z: -1.05, chord: 1.72, thick: 0.09 },
+      { x: 2.25, y: 0.0, z: -1.88, chord: 1.15, thick: 0.06 },
+      { x: 2.82, y: 0.0, z: -2.52, chord: 0.32, thick: 0.03 }
+    ], 12);
+    mHalfFlukeGeo.rotateX(-Math.PI * 0.5); // Orient downward along -Y tail axis!
+
+    // Translucent graceful hip-peplum fin & delicate ankle fins
+    const hipFinGeo = this._buildHydrofoilBlade([
+      { x: 0.0, y: 0.0, z: 0.0, chord: 0.95, thick: 0.09 },
+      { x: 0.55, y: 0.0, z: -0.25, chord: 0.75, thick: 0.05 },
+      { x: 1.05, y: 0.0, z: -0.58, chord: 0.22, thick: 0.02 }
+    ], 10);
+    hipFinGeo.rotateX(-Math.PI * 0.5);
+
+    // Sinuous tapered curved hair locks
+    const makeHairLockGeo = (curveX, curveZ, len, rad) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(curveX * 0.45, -len * 0.32, -0.28 + curveZ * 0.3),
+        new THREE.Vector3(curveX * 0.85, -len * 0.68, -0.52 + curveZ * 0.7),
+        new THREE.Vector3(curveX * 0.65, -len, -0.38 + curveZ)
+      ]);
+      const g = new THREE.TubeGeometry(curve, 12, rad, 6, false);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const t = clamp(-p.getY(i) / Math.max(0.01, len), 0, 1);
+        const pt = curve.getPointAt(t);
+        const s = Math.max(0.12, 1.0 - t * 0.85);
+        p.setXYZ(i, pt.x + (p.getX(i) - pt.x) * s, p.getY(i), pt.z + (p.getZ(i) - pt.z) * s);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+    const hairLocks = [
+      makeHairLockGeo( 0.0, -0.15, 3.6, 0.22),
+      makeHairLockGeo( 0.38, -0.22, 3.4, 0.19),
+      makeHairLockGeo(-0.38, -0.22, 3.4, 0.19),
+      makeHairLockGeo( 0.72, -0.08, 3.1, 0.16),
+      makeHairLockGeo(-0.72, -0.08, 3.1, 0.16),
+      makeHairLockGeo( 0.22, -0.45, 3.8, 0.17),
+      makeHairLockGeo(-0.22, -0.45, 3.8, 0.17)
+    ];
 
     const mermaidThemes = [
-      { tail: 0x26e8c8, fin: 0x7effec, hair: 0xff6b82, shell: 0xffd57a }, // Coral & Emerald Siren
-      { tail: 0x4ca8ff, fin: 0x9cf4ff, hair: 0xffe48a, shell: 0xff9ae0 }, // Golden-Haired Sapphire Mermaid
-      { tail: 0xa66eff, fin: 0xe6b8ff, hair: 0x62fff0, shell: 0xffe69c }, // Amethyst Deep-Sea Nymph
-      { tail: 0xff6eb8, fin: 0xffb8e6, hair: 0xfff0cc, shell: 0x62ffea }, // Pearl-Rose Mermaid
-      { tail: 0x32f0a8, fin: 0x9effdf, hair: 0xff8c52, shell: 0xfff2a8 }  // Seafoam & Auburn Siren
+      { tail: 0x16a89c, fin: 0x62f8e8, hair: 0xb83b36, shell: 0xf7d694 }, // Deep Emerald & Auburn Siren
+      { tail: 0x266ecc, fin: 0x7ce6ff, hair: 0xe6c278, shell: 0xf2a8cf }, // Oceanic Sapphire & Honey-Blonde Mermaid
+      { tail: 0x6d42b8, fin: 0xc99eff, hair: 0x1f2b42, shell: 0xf5dfa0 }, // Deep Twilight Amethyst Nymph
+      { tail: 0xc9427e, fin: 0xffa6d4, hair: 0xe8d5b8, shell: 0x7efce8 }, // Coral-Pearl Mermaid
+      { tail: 0x1f9e82, fin: 0x80ffe0, hair: 0x6e3528, shell: 0xffe49e }  // Sea-Jade & Chestnut Siren
     ];
 
     const mermaidRoutes = [
-      { cx: -28, cy: 28, cz: -72, rx: 32, rz: 24, speed: 0.34, scale: 2.35 },  // Welcoming near Sea Cave mouth!
-      { cx: 34,  cy: 32, cz: -84, rx: 28, rz: 26, speed: -0.32, scale: 2.25 }, // Right flank of Sea Cave mouth
-      { cx: 78,  cy: 52, cz: 18,  rx: 42, rz: 36, speed: 0.28, scale: 2.45 },  // Near opening flight orbit
-      { cx: -92, cy: 44, cz: 46,  rx: 46, rz: 38, speed: -0.26, scale: 2.4 },
-      { cx: 18,  cy: 38, cz: 96,  rx: 48, rz: 40, speed: 0.3, scale: 2.5 },
-      { cx: 124, cy: 58, cz: -102, rx: 40, rz: 36, speed: -0.29, scale: 2.35 },
-      { cx: -115, cy: 62, cz: -118, rx: 44, rz: 34, speed: 0.27, scale: 2.4 }
+      { cx: -28, cy: 28, cz: -72, rx: 32, rz: 24, speed: 0.32, scale: 2.35 },
+      { cx: 34,  cy: 32, cz: -84, rx: 28, rz: 26, speed: -0.30, scale: 2.25 },
+      { cx: 78,  cy: 52, cz: 18,  rx: 42, rz: 36, speed: 0.26, scale: 2.45 },
+      { cx: -92, cy: 44, cz: 46,  rx: 46, rz: 38, speed: -0.25, scale: 2.4 },
+      { cx: 18,  cy: 38, cz: 96,  rx: 48, rz: 40, speed: 0.28, scale: 2.5 },
+      { cx: 124, cy: 58, cz: -102, rx: 40, rz: 36, speed: -0.27, scale: 2.35 },
+      { cx: -115, cy: 62, cz: -118, rx: 44, rz: 34, speed: 0.26, scale: 2.4 }
     ];
 
     mermaidRoutes.forEach((rt, idx) => {
       const th = mermaidThemes[idx % mermaidThemes.length];
+      const scaleTex = this._createMermaidScaleTexture(th.tail, th.fin);
       const tailMat = new THREE.MeshStandardMaterial({
-        color: th.tail,
+        color: 0xffffff,
+        map: scaleTex,
+        bumpMap: scaleTex,
+        bumpScale: 0.06,
         emissive: th.tail,
-        emissiveIntensity: 0.42,
-        roughness: 0.18,
-        metalness: 0.52
+        emissiveIntensity: 0.24,
+        roughness: 0.2,
+        metalness: 0.48
       });
-      const finMat = new THREE.MeshStandardMaterial({
+      const finMat = new THREE.MeshPhysicalMaterial({
         color: th.fin,
-        emissive: th.fin,
-        emissiveIntensity: 0.55,
-        roughness: 0.16,
+        emissive: th.tail,
+        emissiveIntensity: 0.35,
+        roughness: 0.14,
+        metalness: 0.18,
         transparent: true,
-        opacity: 0.84,
+        opacity: 0.78,
         side: THREE.DoubleSide
       });
       const hairMat = new THREE.MeshStandardMaterial({
         color: th.hair,
-        emissive: th.hair,
-        emissiveIntensity: 0.24,
-        roughness: 0.42
+        roughness: 0.38,
+        metalness: 0.12
       });
       const shellMat = new THREE.MeshStandardMaterial({
         color: th.shell,
         emissive: th.shell,
-        emissiveIntensity: 0.35,
-        roughness: 0.24,
-        metalness: 0.4
+        emissiveIntensity: 0.18,
+        roughness: 0.22,
+        metalness: 0.42
       });
 
       const rootG = new THREE.Group();
-      // Tilt mermaid horizontally along her forward swimming path (+Z)!
       const swimBody = new THREE.Group();
-      swimBody.rotation.x = Math.PI * 0.42;
+      swimBody.rotation.x = Math.PI * 0.44;
 
-      const torso = new THREE.Mesh(torsoGeo, skinMat);
-      torso.position.y = 1.0;
-      const head = new THREE.Mesh(headGeo, skinMat);
-      head.position.y = 2.65;
-      const crownHair = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.65), hairMat);
-      crownHair.position.set(0, 2.74, -0.06);
+      // Sculpted torso, shell bodice, head & refined facial features
+      swimBody.add(new THREE.Mesh(torsoGeo, skinMat));
 
-      const shellL = new THREE.Mesh(shellTopGeo, shellMat);
-      shellL.position.set(0.28, 1.38, 0.52);
-      const shellR = new THREE.Mesh(shellTopGeo, shellMat);
-      shellR.position.set(-0.28, 1.38, 0.52);
-      swimBody.add(torso, head, crownHair, shellL, shellR);
+      const shellL = new THREE.Mesh(shellCupGeo, shellMat);
+      shellL.position.set(0.25, 1.32, 0.38);
+      shellL.rotation.y = 0.22;
+      const shellR = new THREE.Mesh(shellCupGeo, shellMat);
+      shellR.position.set(-0.25, 1.32, 0.38);
+      shellR.rotation.y = -0.22;
+      swimBody.add(shellL, shellR);
 
-      // Flowing long mermaid hair streaming gracefully back in the ocean current
-      const hairPivot = new THREE.Group();
-      hairPivot.position.set(0, 2.68, -0.45);
-      for (let h = -1; h <= 1; h++) {
-        const strand = new THREE.Mesh(hairStrandGeo, hairMat);
-        strand.position.set(h * 0.32, 0, -Math.abs(h) * 0.12);
-        strand.rotation.x = -0.35;
-        strand.rotation.z = h * 0.18;
-        hairPivot.add(strand);
+      // Sculpted head + eyes, nose, lips & hair crown
+      const headG = new THREE.Group();
+      headG.position.set(0, 2.72, 0.02);
+      headG.rotation.x = -0.35; // Gently gazes ahead as she swims!
+      headG.add(new THREE.Mesh(headGeo, skinMat));
+
+      const nose = new THREE.Mesh(noseGeo, skinMat);
+      nose.position.set(0, -0.02, 0.57);
+      const lips = new THREE.Mesh(lipGeo, lipMat);
+      lips.position.set(0, -0.22, 0.50);
+      headG.add(nose, lips);
+
+      for (const side of [-1, 1]) {
+        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), eyeWhiteMat);
+        ew.position.set(side * 0.20, 0.06, 0.50);
+        const ei = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), eyeIrisMat);
+        ei.position.set(side * 0.205, 0.06, 0.55);
+        headG.add(ew, ei);
       }
-      swimBody.add(hairPivot);
 
-      // Graceful expressive swimming arms
-      const armL = new THREE.Group();
-      armL.position.set(0.74, 1.78, 0.08);
-      armL.rotation.set(0.65, 0, 0.42);
-      armL.add(new THREE.Mesh(armGeo, skinMat));
-      const armR = new THREE.Group();
-      armR.position.set(-0.74, 1.78, 0.08);
-      armR.rotation.set(0.65, 0, -0.42);
-      armR.add(new THREE.Mesh(armGeo, skinMat));
-      swimBody.add(armL, armR);
+      const crownHair = new THREE.Mesh(new THREE.SphereGeometry(0.60, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
+      crownHair.position.set(0, 0.08, -0.05);
+      crownHair.scale.set(1.02, 1.08, 1.06);
+      headG.add(crownHair);
 
-      // 2-stage articulated dolphin-kick mermaid tail + sweeping forked translucent tail fin!
+      // Layered silky flowing hair locks trailing organically behind the head
+      const hairPivot = new THREE.Group();
+      hairPivot.position.set(0, 0.22, -0.36);
+      hairLocks.forEach((hg, hi) => {
+        const lock = new THREE.Mesh(hg, hairMat);
+        lock.position.set((hi % 2 === 0 ? 1 : -1) * 0.08 * Math.floor((hi + 1) / 2), 0, -0.05);
+        hairPivot.add(lock);
+      });
+      headG.add(hairPivot);
+      swimBody.add(headG);
+
+      // 2-Joint Articulated Graceful Swimming Arms (upper arm + bent forearm/hand)
+      const buildArm = (side) => {
+        const sh = new THREE.Group();
+        sh.position.set(side * 0.74, 1.70, 0.02);
+        sh.rotation.set(0.55, 0, side * 0.36);
+        sh.add(new THREE.Mesh(upperArmGeo, skinMat));
+        const el = new THREE.Group();
+        el.position.set(0, -1.08, 0);
+        el.rotation.set(0.45, 0, -side * 0.18);
+        el.add(new THREE.Mesh(foreArmGeo, skinMat));
+        sh.add(el);
+        swimBody.add(sh);
+        return { sh, el };
+      };
+      const armL = buildArm(1);
+      const armR = buildArm(-1);
+
+      // Iridescent scalloped translucent hip-fin peplum blending waist smoothly into scaly tail!
+      for (const side of [-1, 1]) {
+        const hf = new THREE.Mesh(hipFinGeo, finMat);
+        hf.position.set(side * 0.44, 0.02, -0.04);
+        if (side < 0) hf.scale.x = -1;
+        hf.rotation.z = side * 0.22;
+        swimBody.add(hf);
+      }
+
+      // 3-Segment continuous scaly mermaid tail + translucent hydrofoil bilobed caudal fluke!
       const tailUpper = new THREE.Group();
-      tailUpper.position.set(0, 0.05, 0);
-      tailUpper.add(new THREE.Mesh(tailUpperGeo, tailMat));
+      tailUpper.position.set(0, 0.02, 0);
+      tailUpper.add(new THREE.Mesh(tailSeg1Geo, tailMat));
+
+      const tailMid = new THREE.Group();
+      tailMid.position.set(0, -1.68, 0);
+      tailMid.add(new THREE.Mesh(tailSeg2Geo, tailMat));
 
       const tailLower = new THREE.Group();
-      tailLower.position.set(0, -2.45, 0);
-      tailLower.add(new THREE.Mesh(tailLowerGeo, tailMat));
+      tailLower.position.set(0, -1.60, 0);
+      tailLower.add(new THREE.Mesh(tailSeg3Geo, tailMat));
 
       const tailFin = new THREE.Group();
-      tailFin.position.set(0, -2.3, 0);
-      tailFin.add(new THREE.Mesh(mFinGeo, finMat));
-      tailLower.add(tailFin);
-      tailUpper.add(tailLower);
-      swimBody.add(tailUpper);
+      tailFin.position.set(0, -1.42, 0);
+      const flL = new THREE.Mesh(mHalfFlukeGeo, finMat);
+      const flR = new THREE.Mesh(mHalfFlukeGeo, finMat);
+      flR.scale.x = -1;
+      tailFin.add(flL, flR);
 
-      const aura = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: auraTex,
-          color: th.fin,
-          transparent: true,
-          opacity: 0.42,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      aura.position.set(0, 0.5, 0);
-      aura.scale.set(7.5, 7.5, 1);
-      swimBody.add(aura);
+      tailLower.add(tailFin);
+      tailMid.add(tailLower);
+      tailUpper.add(tailMid);
+      swimBody.add(tailUpper);
 
       rootG.add(swimBody);
       rootG.scale.setScalar(rt.scale);
@@ -9965,6 +10858,7 @@ class LevelWorld {
         rootG,
         swimBody,
         tailUpper,
+        tailMid,
         tailLower,
         tailFin,
         hairPivot,
@@ -9973,7 +10867,7 @@ class LevelWorld {
         ...rt,
         phase: rand() * Math.PI * 2,
         ampY: 6 + rand() * 5,
-        kickSpeed: 2.6 + rand() * 0.7
+        kickSpeed: 2.35 + rand() * 0.55
       });
     });
   }
@@ -10124,7 +11018,7 @@ class LevelWorld {
       }
     }
 
-    // 2. Animate 5 majestic articulated Whales
+    // 2. Animate 5 realistic articulated Whales (3-joint travelling cetacean tail wave!)
     for (let i = 0; i < this.whales.length; i++) {
       const w = this.whales[i];
       const t = elapsed * w.speed + w.phase;
@@ -10147,15 +11041,19 @@ class LevelWorld {
       w.bodyTilt.rotation.x = clamp(-vy * 0.045, -0.24, 0.24);
       w.bodyTilt.rotation.z = w.speed > 0 ? -0.12 : 0.12;
 
-      const stroke = Math.sin(elapsed * w.swimSpeed + w.phase);
-      const strokeLag = Math.sin(elapsed * w.swimSpeed + w.phase - 0.85);
-      w.tailPivot.rotation.x = stroke * 0.26;
-      w.flukePivot.rotation.x = strokeLag * 0.34;
-      w.flipL.rotation.z = -0.18 + stroke * 0.14;
-      w.flipR.rotation.z = 0.18 - stroke * 0.14;
+      const s1 = Math.sin(elapsed * w.swimSpeed + w.phase);
+      const s2 = Math.sin(elapsed * w.swimSpeed + w.phase - 0.72);
+      const s3 = Math.sin(elapsed * w.swimSpeed + w.phase - 1.42);
+      w.tailPivot.rotation.x = s1 * 0.20;
+      if (w.tailMidPivot) w.tailMidPivot.rotation.x = s2 * 0.26;
+      w.flukePivot.rotation.x = s3 * 0.34;
+      w.flipL.rotation.z = -0.16 + s1 * 0.12;
+      w.flipR.rotation.z = 0.16 - s1 * 0.12;
+      w.flipL.rotation.x = s2 * 0.08;
+      w.flipR.rotation.x = s2 * 0.08;
     }
 
-    // 3. Animate Deep-Sea Anglerfish
+    // 3. Animate Realistic Deep-Sea Anglerfish (breathing jaws, fluttering rayed fins & pulsing esca!)
     for (let i = 0; i < this.anglerfish.length; i++) {
       const a = this.anglerfish[i];
       const t = elapsed * a.speed + a.phase;
@@ -10166,12 +11064,15 @@ class LevelWorld {
       const vz = Math.cos(t) * a.rz * a.speed;
       a.rootG.position.set(x, y, z);
       a.rootG.rotation.y = Math.atan2(vx, vz);
-      a.tailPivot.rotation.y = Math.sin(elapsed * 4.8 + a.phase) * 0.42;
-      const pulse = 6.2 + Math.sin(elapsed * 5.2 + a.phase) * 1.8;
+      a.tailPivot.rotation.y = Math.sin(elapsed * 4.4 + a.phase) * 0.38;
+      if (a.jawPivot) a.jawPivot.rotation.x = 0.16 + Math.sin(elapsed * 1.9 + a.phase) * 0.14;
+      if (a.pecL) a.pecL.rotation.y = Math.sin(elapsed * 5.5 + a.phase) * 0.32;
+      if (a.pecR) a.pecR.rotation.y = -Math.sin(elapsed * 5.5 + a.phase) * 0.32;
+      const pulse = 5.4 + Math.sin(elapsed * 4.8 + a.phase) * 1.6;
       a.lureGlow.scale.set(pulse, pulse, 1);
     }
 
-    // 4. Animate Giant Manta Rays
+    // 4. Animate Giant Oceanic Manta Rays (travelling 3-segment fluid hydrofoil wing ripple!)
     for (let i = 0; i < this.mantaRays.length; i++) {
       const m = this.mantaRays[i];
       const t = elapsed * m.speed + m.phase;
@@ -10182,12 +11083,19 @@ class LevelWorld {
       const vz = Math.cos(t) * m.rz * m.speed;
       m.rootG.position.set(x, y, z);
       m.rootG.rotation.y = Math.atan2(vx, vz);
-      const wingWave = Math.sin(elapsed * 2.3 + m.phase) * 0.36;
-      m.wingL.rotation.z = wingWave;
-      m.wingR.rotation.z = -wingWave;
+
+      const w1 = Math.sin(elapsed * 2.05 + m.phase) * 0.26;
+      const w2 = Math.sin(elapsed * 2.05 + m.phase - 0.75) * 0.32;
+      const w3 = Math.sin(elapsed * 2.05 + m.phase - 1.45) * 0.38;
+      m.wingL.wIn.rotation.z = w1;
+      m.wingL.wMid.rotation.z = w2;
+      m.wingL.wTip.rotation.z = w3;
+      m.wingR.wIn.rotation.z = -w1;
+      m.wingR.wMid.rotation.z = -w2;
+      m.wingR.wTip.rotation.z = -w3;
     }
 
-    // 5. Animate 160 Schooling Fish
+    // 5. Animate 180 Schooling Fish
     for (let s = 0; s < this.fishSchools.length; s++) {
       const fs = this.fishSchools[s];
       const d = fs.dummy;
@@ -10210,16 +11118,21 @@ class LevelWorld {
       fs.inst.instanceMatrix.needsUpdate = true;
     }
 
-    // 6. Animate Abyssal Jellyfish
+    // 6. Animate Realistic Abyssal Sea-Nettle Jellyfish
     for (let i = 0; i < this.jellyfish.length; i++) {
       const j = this.jellyfish[i];
       const pulse = Math.sin(elapsed * j.speed + j.phase);
+      const trail = Math.sin(elapsed * j.speed + j.phase - 1.0);
       j.group.position.y = j.baseY + Math.sin(elapsed * j.speed * 0.5 + j.phase) * 4.5;
-      j.bell.scale.set(1.0 + pulse * 0.14, 1.0 - pulse * 0.12, 1.0 + pulse * 0.14);
-      j.group.rotation.y += dt * 0.22;
+      j.bell.scale.set(1.0 + pulse * 0.16, 1.0 - pulse * 0.14, 1.0 + pulse * 0.16);
+      if (j.tentGroup) {
+        j.tentGroup.scale.set(1.0 + trail * 0.08, 1.0 - trail * 0.06, 1.0 + trail * 0.08);
+        j.tentGroup.rotation.z = trail * 0.08;
+      }
+      j.group.rotation.y += dt * 0.18;
     }
 
-    // 7. Animate 7 Graceful Mermaids (dolphin-kick swimming + flowing hair!)
+    // 7. Animate 7 Realistic Mermaids (3-segment silky dolphin-kick tail + sweeping 2-joint arms + flowing hair!)
     for (let i = 0; i < this.mermaids.length; i++) {
       const mm = this.mermaids[i];
       const t = elapsed * mm.speed + mm.phase;
@@ -10232,15 +11145,19 @@ class LevelWorld {
       mm.rootG.rotation.y = Math.atan2(vx, vz);
 
       const k1 = Math.sin(elapsed * mm.kickSpeed + mm.phase);
-      const k2 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 0.85);
-      const k3 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.55);
-      mm.swimBody.rotation.x = Math.PI * 0.42 + k1 * 0.08;
-      mm.tailUpper.rotation.x = k1 * 0.28;
-      mm.tailLower.rotation.x = k2 * 0.36;
-      mm.tailFin.rotation.x = k3 * 0.46;
-      mm.hairPivot.rotation.x = -0.22 + k2 * 0.16;
-      mm.armL.rotation.z = 0.42 + k1 * 0.18;
-      mm.armR.rotation.z = -0.42 - k1 * 0.18;
+      const k2 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 0.68);
+      const k3 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.32);
+      const k4 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.95);
+      mm.swimBody.rotation.x = Math.PI * 0.44 + k1 * 0.06;
+      mm.tailUpper.rotation.x = k1 * 0.22;
+      if (mm.tailMid) mm.tailMid.rotation.x = k2 * 0.28;
+      mm.tailLower.rotation.x = k3 * 0.34;
+      mm.tailFin.rotation.x = k4 * 0.42;
+      mm.hairPivot.rotation.x = -0.18 + k2 * 0.15;
+      mm.armL.sh.rotation.z = 0.34 + k1 * 0.22;
+      mm.armL.el.rotation.x = 0.42 + k2 * 0.24;
+      mm.armR.sh.rotation.z = -0.34 - k1 * 0.22;
+      mm.armR.el.rotation.x = 0.42 + k2 * 0.24;
     }
 
     // 8. Animate 4 Spinning Volumetric Whirlpools

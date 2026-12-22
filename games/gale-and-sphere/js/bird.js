@@ -803,15 +803,6 @@ function createRealisticBird(scene) {
     side: THREE.DoubleSide
   });
 
-  const evoHaloMat = new THREE.MeshBasicMaterial({
-    color: 0xfff0c2,
-    transparent: true,
-    opacity: 0.78,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.DoubleSide
-  });
-
   const evoSpiritWingMat = new THREE.MeshBasicMaterial({
     color: 0xfff4cf,
     transparent: true,
@@ -892,31 +883,7 @@ function createRealisticBird(scene) {
     evoTailStreamers.push({ ...spec, seg1, seg2, seg3 });
   });
 
-  // D) Stage 3+ (Single), Stage 4+ (Dual Solar), Stage 5 (Triple Sacred): Rotating Wisdom Halos
-  const evoHaloGroup = new THREE.Group();
-  evoHaloGroup.position.set(0, 0.65, -0.85);
-  evoHaloGroup.visible = false;
-
-  const haloRing1 = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.038, 8, 42), evoHaloMat);
-  const haloRing2 = new THREE.Mesh(new THREE.TorusGeometry(1.42, 0.032, 8, 48), evoHaloMat);
-  haloRing2.visible = false;
-  const haloRing3 = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.026, 8, 56), evoHaloMat);
-  haloRing3.visible = false;
-
-  // Orbiting radiant wisdom diamond nodes along the halo
-  const haloGems = new THREE.Group();
-  const gemGeo = new THREE.OctahedronGeometry(0.12, 0);
-  for (let g = 0; g < 6; g++) {
-    const a = (g / 6) * Math.PI * 2;
-    const gem = new THREE.Mesh(gemGeo, evoAccentMat);
-    gem.position.set(Math.cos(a) * 1.42, Math.sin(a) * 1.42, 0);
-    haloGems.add(gem);
-  }
-  haloRing2.add(haloGems);
-  evoHaloGroup.add(haloRing1, haloRing2, haloRing3);
-  bodyGroup.add(evoHaloGroup);
-
-  // E) Stage 5 (Celestial Seraph): Ethereal Glowing Spirit-Wings trailing behind physical wings!
+  // D) Stage 7 (Celestial Seraph): Ethereal Glowing Spirit-Wings trailing behind physical wings!
   const evoSpiritWings = [];
   [-1, 1].forEach((side) => {
     const swGroup = new THREE.Group();
@@ -1036,7 +1003,6 @@ function createRealisticBird(scene) {
     evoRibbonMat.emissive.setHex(p.ribbonColor);
     evoRibbonMat.emissiveIntensity = 0.55 + s * 0.18;
 
-    evoHaloMat.color.setHex(p.haloColor);
     evoSpiritWingMat.color.setHex(p.haloColor);
 
     // Progressive physical anatomy unlocks per level!
@@ -1053,11 +1019,6 @@ function createRealisticBird(scene) {
       const lenScale = s >= 4 ? 1.25 : 1.0;
       ts.seg1.scale.set(1, 1, lenScale);
     });
-
-    evoHaloGroup.visible = s >= 3;
-    haloRing1.visible = s >= 3;
-    haloRing2.visible = s >= 4;
-    haloRing3.visible = s >= 5;
 
     evoSpiritWings.forEach(({ group }) => {
       group.visible = s >= 7;
@@ -1278,20 +1239,6 @@ function createRealisticBird(scene) {
         ts.seg2.rotation.x = Math.sin(elapsed * freq - 1.0 + ts.side) * amp * 1.45;
         ts.seg2.rotation.y = -yawVel * 0.08;
         ts.seg3.rotation.x = Math.sin(elapsed * freq - 2.0 + ts.side) * amp * 1.85;
-      }
-    }
-
-    if (currentEvolutionStage >= 3) {
-      evoHaloGroup.position.y = 0.65 + Math.sin(elapsed * 2.4) * 0.07;
-      haloRing1.rotation.z = elapsed * 0.65;
-      haloRing1.rotation.x = 0.22 + Math.sin(elapsed * 1.3) * 0.14;
-      if (haloRing2.visible) {
-        haloRing2.rotation.z = -elapsed * 0.45;
-        haloRing2.rotation.y = Math.cos(elapsed * 0.9) * 0.24;
-      }
-      if (haloRing3.visible) {
-        haloRing3.rotation.z = elapsed * 0.28;
-        haloRing3.rotation.x = -0.25 + Math.sin(elapsed * 0.8) * 0.18;
       }
     }
 
