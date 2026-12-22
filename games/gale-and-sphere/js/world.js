@@ -622,6 +622,262 @@
     return tex;
   }
 
+  function createIslandCliffTexture(skyType) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(4177 + (skyType ? skyType.length * 37 : 0));
+
+    ctx.fillStyle = '#dcd9d2';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Layered horizontal sedimentary rock strata with organic wave undulation
+    for (let s = 0; s < 26; s++) {
+      const y0 = (s / 26) * 256;
+      const bandH = 6 + rand() * 11;
+      const lum = Math.floor(194 + rand() * 54);
+      const warm = skyType === 'volcanic' ? 8 : skyType === 'golden' ? 6 : 0;
+      ctx.fillStyle = `rgba(${Math.min(255, lum + warm)}, ${lum}, ${Math.max(150, lum - 6)}, 0.42)`;
+      ctx.beginPath();
+      ctx.moveTo(0, y0);
+      for (let x = 0; x <= 256; x += 16) {
+        const wy = y0 + Math.sin((x / 256) * Math.PI * 2 * (1 + (s % 2)) + s) * 3.2;
+        ctx.lineTo(x, wy);
+      }
+      ctx.lineTo(256, y0 + bandH);
+      ctx.lineTo(0, y0 + bandH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crisp shadowed crevice line between strata
+      ctx.strokeStyle = 'rgba(72, 64, 58, 0.24)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let x = 0; x <= 256; x += 16) {
+        const wy = y0 + Math.sin((x / 256) * Math.PI * 2 * (1 + (s % 2)) + s) * 3.2;
+        if (x === 0) ctx.moveTo(x, wy);
+        else ctx.lineTo(x, wy);
+      }
+      ctx.stroke();
+    }
+
+    // Vertical cliff fractures, columnar basalt joints & weathered rock grain
+    const crackCount = skyType === 'volcanic' || skyType === 'bleak' ? 44 : 28;
+    for (let i = 0; i < crackCount; i++) {
+      let cx = rand() * 256;
+      let cy = rand() * 256;
+      const steps = 4 + Math.floor(rand() * 5);
+      ctx.strokeStyle = i % 3 === 0 ? 'rgba(255, 250, 240, 0.24)' : 'rgba(62, 54, 48, 0.28)';
+      ctx.lineWidth = 0.9 + rand() * 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      for (let k = 0; k < steps; k++) {
+        cx += (rand() - 0.5) * 9;
+        cy += 8 + rand() * 14;
+        ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+    }
+
+    // Painterly rock mineral flecks
+    for (let i = 0; i < 320; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 1.5 + rand() * 5.5;
+      const v = Math.floor(178 + rand() * 72);
+      ctx.fillStyle = `rgba(${v}, ${v}, ${v}, 0.14)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(4, 2.5);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createGrassTurfTexture(skyType) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(5283 + (skyType ? skyType.length * 19 : 0));
+
+    ctx.fillStyle = '#e5e8df';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Painterly dappled sunlight patches across meadow / moss / alabaster terrain
+    for (let i = 0; i < 150; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 6 + rand() * 22;
+      const v = Math.floor(204 + rand() * 48);
+      ctx.fillStyle = `rgba(${v}, ${Math.min(255, v + 4)}, ${Math.max(185, v - 4)}, 0.18)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Fine organic meadow grass strokes / moss tufts / surface patina
+    const strokeCount = skyType === 'astral' ? 280 : 620;
+    for (let i = 0; i < strokeCount; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const len = 4 + rand() * 9;
+      const ang = -Math.PI * 0.5 + (rand() - 0.5) * 1.1;
+      const bright = rand() > 0.45;
+      ctx.strokeStyle = bright ? 'rgba(255, 255, 245, 0.28)' : 'rgba(110, 118, 102, 0.20)';
+      ctx.lineWidth = 1.0 + rand() * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createAsteroidRegolithTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(7321);
+
+    ctx.fillStyle = '#cfccd6';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Fine cosmic dust mottling
+    for (let i = 0; i < 280; i++) {
+      const x = rand() * 256;
+      const y = rand() * 256;
+      const r = 2 + rand() * 12;
+      const v = Math.floor(175 + rand() * 72);
+      ctx.fillStyle = `rgba(${v}, ${v}, ${Math.min(255, v + 8)}, 0.16)`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Crisp multi-scale lunar impact micro-craters with sunlit rim & shadowed floor
+    for (let i = 0; i < 42; i++) {
+      const cx = rand() * 256;
+      const cy = rand() * 256;
+      const r = 3.5 + rand() * 14;
+      const g = ctx.createRadialGradient(cx - r * 0.25, cy - r * 0.25, r * 0.1, cx, cy, r);
+      g.addColorStop(0.0, 'rgba(95, 92, 110, 0.48)');
+      g.addColorStop(0.72, 'rgba(130, 128, 146, 0.22)');
+      g.addColorStop(0.92, 'rgba(248, 248, 255, 0.42)');
+      g.addColorStop(1.0, 'rgba(205, 204, 214, 0.0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 3);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createArchStoneTexture(archStyle) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    const rand = mulberry32(8419 + (archStyle ? archStyle.length * 29 : 0));
+
+    ctx.fillStyle = '#e2ddd4';
+    ctx.fillRect(0, 0, 256, 256);
+
+    if (archStyle === 'warpGate') {
+      // Brushed aerospace alloy panels & etched astrolabe seams
+      for (let y = 0; y < 256; y += 32) {
+        ctx.fillStyle = y % 64 === 0 ? 'rgba(245, 252, 255, 0.18)' : 'rgba(140, 165, 190, 0.14)';
+        ctx.fillRect(0, y, 256, 30);
+        ctx.strokeStyle = 'rgba(70, 95, 125, 0.42)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(256, y);
+        ctx.stroke();
+      }
+      for (let x = 0; x < 256; x += 64) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, 256);
+        ctx.stroke();
+      }
+    } else if (archStyle === 'marble') {
+      // Veined white celestial marble with delicate golden mineral rivers
+      for (let i = 0; i < 24; i++) {
+        let mx = rand() * 256;
+        let my = rand() * 256;
+        ctx.strokeStyle = i % 3 === 0 ? 'rgba(218, 188, 122, 0.34)' : 'rgba(165, 170, 195, 0.24)';
+        ctx.lineWidth = 0.8 + rand() * 2.0;
+        ctx.beginPath();
+        ctx.moveTo(mx, my);
+        for (let s = 0; s < 8; s++) {
+          mx += 14 + rand() * 22;
+          my += (rand() - 0.5) * 26;
+          ctx.lineTo(mx, my);
+        }
+        ctx.stroke();
+      }
+    } else {
+      // Carved ancient temple ashlar stone blocks with mortar lines & chisel weathering
+      const rows = 8;
+      const rowH = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rowH;
+        const offset = (r % 2) * 32;
+        for (let b = -1; b < 5; b++) {
+          const x = b * 64 + offset;
+          const tone = Math.floor(202 + rand() * 44);
+          ctx.fillStyle = `rgb(${tone}, ${tone - 3}, ${tone - 8})`;
+          ctx.fillRect(x + 2, y + 2, 60, rowH - 4);
+          ctx.strokeStyle = 'rgba(255, 250, 242, 0.24)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x + 3, y + 3, 58, rowH - 6);
+        }
+        ctx.strokeStyle = 'rgba(60, 52, 46, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(256, y);
+        ctx.stroke();
+      }
+      // Weathered stone pitting & chisel flecks
+      for (let i = 0; i < 220; i++) {
+        const x = rand() * 256;
+        const y = rand() * 256;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 252, 245, 0.16)' : 'rgba(65, 58, 52, 0.16)';
+        ctx.fillRect(x, y, 2 + rand() * 4, 1.5 + rand() * 3);
+      }
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
 function createSkyShaderMaterial(levelCfg) {
   const modeMap = {
     golden: 0,
@@ -983,10 +1239,13 @@ class LevelWorld {
     // 2. Horizon Sea / Lava / Nebula Abyss
     this._buildHorizonSea(levelCfg);
 
-    // 3. Distant Mountains OR Celestial Ringed Planets & Moons
+    // 3. Distant 3D Sculpted Mountain Ranges OR Celestial Ringed Planets & Moons
     if (levelCfg.mountains && levelCfg.mountains.enabled) {
-      this._buildMountainRing(840, -18, 178, 110, levelCfg.mountains.inner[0], levelCfg.mountains.inner[1], 1.3 + levelCfg.index, levelCfg.sunDir);
-      this._buildMountainRing(1260, 15, 295, 130, levelCfg.mountains.outer[0], levelCfg.mountains.outer[1], 4.7 + levelCfg.index * 1.4, levelCfg.sunDir);
+      const midColA = new THREE.Color(levelCfg.mountains.inner[0]).lerp(new THREE.Color(levelCfg.mountains.outer[0]), 0.45).getHex();
+      const midColB = new THREE.Color(levelCfg.mountains.inner[1]).lerp(new THREE.Color(levelCfg.mountains.outer[1]), 0.45).getHex();
+      this._buildMountainRing(740, -34, 152, 144, levelCfg.mountains.inner[0], levelCfg.mountains.inner[1], 1.3 + levelCfg.index, levelCfg, 0.22);
+      this._buildMountainRing(1060, -8, 246, 168, midColA, midColB, 3.1 + levelCfg.index * 1.2, levelCfg, 0.48);
+      this._buildMountainRing(1440, 26, 360, 184, levelCfg.mountains.outer[0], levelCfg.mountains.outer[1], 5.9 + levelCfg.index * 1.7, levelCfg, 0.72);
     }
     if (levelCfg.celestial && levelCfg.celestial.enabled) {
       this._buildCelestialBodies(levelCfg);
@@ -1028,37 +1287,51 @@ class LevelWorld {
   _buildHorizonSea(cfg) {
     const cA = new THREE.Color(cfg.seaColors[0]);
     const cB = new THREE.Color(cfg.seaColors[1]);
-    const isLava = cfg.seaType === 'lavaSea';
-    const isPrism = cfg.seaType === 'prismSea';
+    const styleMap = {
+      cloudSea: 0,
+      lavaSea: 1,
+      prismSea: 2,
+      nebulaVoid: 3,
+      stormSea: 4,
+      mirrorSea: 5
+    };
+    const styleVal = styleMap[cfg.seaType] !== undefined ? styleMap[cfg.seaType] : 0;
     const isVoid = cfg.seaType === 'nebulaVoid';
 
     this.seaUniforms = {
       uTime: { value: 0 },
       uColA: { value: cA },
       uColB: { value: cB },
+      uSunDir: { value: cfg.sunDir.clone().normalize() },
+      uSunCol: { value: new THREE.Color(cfg.lights.sunColor) },
       uFogColor: { value: new THREE.Color(cfg.fogColor) },
-      uFogDensity: { value: cfg.fogDensity * 0.92 },
-      uStyle: { value: isLava ? 1 : isPrism ? 2 : isVoid ? 3 : 0 }
+      uFogDensity: { value: cfg.fogDensity * 0.9 },
+      uStyle: { value: styleVal }
     };
 
     const sea = new THREE.Mesh(
-      new THREE.PlaneGeometry(3600, 3600, 64, 64),
+      new THREE.PlaneGeometry(3800, 3800, 96, 96),
       new THREE.ShaderMaterial({
         transparent: isVoid,
         depthWrite: !isVoid,
         uniforms: this.seaUniforms,
         vertexShader: /* glsl */ `
           uniform float uTime;
-          varying vec2 vWorldXZ;
+          uniform float uStyle;
+          varying vec3 vWorldPos;
           varying float vWave;
           varying float vFogDepth;
           void main() {
             vec3 p = position;
-            float w = sin(p.x * 0.009 + uTime * 0.42) * 8.0 + cos(p.y * 0.011 - uTime * 0.34) * 7.0;
+            float w1 = sin(p.x * 0.0085 + uTime * 0.36) * cos(p.y * 0.0075 - uTime * 0.28) * 11.5;
+            float w2 = sin(p.x * 0.019 - p.y * 0.015 + uTime * 0.62) * 4.8;
+            float w3 = cos(p.x * 0.031 + p.y * 0.024 - uTime * 0.85) * 2.1;
+            float amp = uStyle > 4.5 ? 0.32 : (uStyle > 3.5 ? 1.25 : 1.0);
+            float w = (w1 + w2 + w3) * amp;
             p.z += w;
             vWave = w;
             vec4 wp = modelMatrix * vec4(p, 1.0);
-            vWorldXZ = wp.xz;
+            vWorldPos = wp.xyz;
             vec4 mv = viewMatrix * wp;
             vFogDepth = -mv.z;
             gl_Position = projectionMatrix * mv;
@@ -1068,32 +1341,118 @@ class LevelWorld {
           uniform float uTime;
           uniform vec3 uColA;
           uniform vec3 uColB;
+          uniform vec3 uSunDir;
+          uniform vec3 uSunCol;
           uniform vec3 uFogColor;
           uniform float uFogDensity;
           uniform float uStyle;
-          varying vec2 vWorldXZ;
+          varying vec3 vWorldPos;
           varying float vWave;
           varying float vFogDepth;
+
+          float hash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+
+          float vnoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = hash21(i);
+            float b = hash21(i + vec2(1.0, 0.0));
+            float c = hash21(i + vec2(0.0, 1.0));
+            float d = hash21(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+          }
+
+          float fbm(vec2 p) {
+            float v = 0.0;
+            float a = 0.5;
+            mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+            for (int i = 0; i < 4; i++) {
+              v += a * vnoise(p);
+              p = rot * p * 2.04 + vec2(17.1, 31.7);
+              a *= 0.5;
+            }
+            return v;
+          }
+
           void main() {
-            float t = clamp(vWave * 0.042 + 0.5, 0.0, 1.0);
+            vec2 xz = vWorldPos.xz;
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = normalize(uSunDir);
+            vec3 H = normalize(V + L);
+            float t = clamp(vWave * 0.035 + 0.5, 0.0, 1.0);
             vec3 base = mix(uColA, uColB, t);
 
-            if (uStyle > 0.5 && uStyle < 1.5) {
-              // Molten glowing lava veins in volcanic caldera!
-              float vein = sin(vWorldXZ.x * 0.025 + sin(vWorldXZ.y * 0.02 + uTime * 0.4) * 2.5);
-              float glow = smoothstep(0.68, 0.98, abs(vein));
-              base = mix(uColA, uColB, glow * 0.92 + t * 0.25);
-              base += vec3(1.0, 0.82, 0.35) * smoothstep(0.88, 1.0, abs(vein)) * 0.65;
-            } else if (uStyle > 1.5 && uStyle < 2.5) {
-              // Iridescent rippling prism sea
-              float rip = sin(length(vWorldXZ) * 0.02 - uTime * 1.1) * 0.5 + 0.5;
-              vec3 irid = 0.5 + 0.5 * cos(rip * 5.2 + uTime * 0.4 + vec3(0.0, 2.094, 4.188));
-              base = mix(base, irid, 0.48);
+            if (uStyle < 0.5) {
+              // Lush sunlit golden-hour sea of billowing clouds
+              vec2 uv = xz * 0.0042 + vec2(uTime * 0.018, -uTime * 0.011);
+              float q = fbm(uv * 1.45);
+              float billow = fbm(uv * 2.3 + vec2(q * 1.15, -q * 0.85));
+              float ridge = smoothstep(0.28, 0.84, billow);
+              vec3 troughCol = uColA * 0.86;
+              vec3 crestCol = mix(uColB, vec3(1.0, 0.97, 0.90), 0.52);
+              base = mix(troughCol, crestCol, ridge * 0.78 + t * 0.22);
+              // Warm golden sun-path sheen across high cloud billows
+              vec3 cloudN = normalize(vec3((billow - 0.5) * 0.35, 1.0, (q - 0.5) * 0.35));
+              float spec = pow(max(0.0, dot(cloudN, H)), 14.0) * smoothstep(0.42, 0.82, billow);
+              base += uSunCol * spec * 0.42;
+            } else if (uStyle < 1.5) {
+              // Volcanic Caldera: fractured dark obsidian crust plates over molten glowing magma rivers
+              vec2 uv = xz * 0.0095;
+              float warp = fbm(uv * 1.4 + vec2(uTime * 0.04, -uTime * 0.03));
+              float cracks = abs(fbm(uv * 2.6 + vec2(warp * 2.1, -warp * 1.7)) - 0.5) * 2.0;
+              float lavaRiver = 1.0 - smoothstep(0.03, 0.24, cracks);
+              float hotCore = 1.0 - smoothstep(0.0, 0.07, cracks);
+              float pulse = 0.85 + 0.15 * sin(uTime * 2.1 + warp * 8.0);
+              vec3 crust = uColA * (0.78 + warp * 0.42);
+              base = mix(crust, uColB * 1.15, lavaRiver * pulse);
+              base += vec3(1.0, 0.88, 0.42) * hotCore * 0.95 * pulse;
+            } else if (uStyle < 2.5) {
+              // Prism Dreamscape: liquid iridescent aurora ocean with caustic ripples
+              vec2 uv = xz * 0.0065;
+              float flow = fbm(uv * 1.8 + vec2(uTime * 0.05, uTime * 0.03));
+              float rip = sin(length(xz) * 0.016 - uTime * 0.95 + flow * 4.5) * 0.5 + 0.5;
+              vec3 irid = 0.5 + 0.5 * cos(rip * 5.2 + flow * 3.8 + uTime * 0.35 + vec3(0.0, 2.094, 4.188));
+              base = mix(base, irid, 0.56);
+              float caustic = pow(smoothstep(0.55, 0.98, fbm(uv * 4.2 - uTime * 0.12)), 2.0);
+              base += vec3(0.75, 0.98, 1.0) * caustic * 0.38;
+            } else if (uStyle < 3.5) {
+              // Saturnine Drift: swirling deep cosmic nebula current
+              vec2 uv = xz * 0.0038;
+              float neb1 = fbm(uv * 1.8 + vec2(uTime * 0.015, 0.0));
+              float neb2 = fbm(uv * 3.6 - vec2(0.0, uTime * 0.012) + neb1);
+              base = mix(uColA, uColB, smoothstep(0.28, 0.78, neb2));
+              base += vec3(0.45, 0.75, 1.0) * pow(smoothstep(0.62, 0.95, neb1 * neb2 * 2.2), 2.0) * 0.55;
+            } else if (uStyle < 4.5) {
+              // Ashen Bastion: moody storm-whipped ocean swells with silver-grey seafoam crests
+              vec2 uv = xz * 0.011 + vec2(uTime * 0.08, uTime * 0.03);
+              float swell = fbm(uv * 2.1);
+              float chop = fbm(uv * 5.2 + vec2(swell * 1.6, -uTime * 0.15));
+              base = mix(uColA * 0.8, uColB, smoothstep(0.25, 0.85, swell * 0.65 + t * 0.35));
+              float foam = smoothstep(0.68, 0.88, chop * 0.6 + t * 0.45);
+              base = mix(base, vec3(0.72, 0.78, 0.84), foam * 0.55);
+              vec3 waveN = normalize(vec3((chop - 0.5) * 0.55, 1.0, (swell - 0.5) * 0.55));
+              float spec = pow(max(0.0, dot(waveN, H)), 24.0);
+              base += uSunCol * spec * 0.35;
+            } else {
+              // Astral Infinite: serene golden-pearl celestial mirror sea with concentric lotus ripples
+              vec2 uv = xz * 0.005;
+              float mist = fbm(uv * 1.6 + vec2(uTime * 0.02, -uTime * 0.015));
+              float ring = sin(length(xz) * 0.022 - uTime * 0.85) * 0.5 + 0.5;
+              base = mix(uColA, uColB, smoothstep(0.25, 0.85, mist * 0.65 + ring * 0.35));
+              vec3 mirN = normalize(vec3((mist - 0.5) * 0.18, 1.0, (ring - 0.5) * 0.14));
+              float spec = pow(max(0.0, dot(mirN, H)), 32.0);
+              float fres = pow(1.0 - max(0.0, dot(vec3(0.0, 1.0, 0.0), V)), 3.0);
+              base = mix(base, vec3(1.0, 0.96, 0.86), fres * 0.42) + uSunCol * spec * 0.72;
             }
 
             float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
             vec3 col = mix(base, uFogColor, clamp(fogFactor, 0.0, 1.0));
-            float alpha = uStyle > 2.5 ? (0.35 * (1.0 - clamp(fogFactor, 0.0, 1.0))) : 1.0;
+            float alpha = (uStyle > 2.5 && uStyle < 3.5) ? (0.42 * (1.0 - clamp(fogFactor, 0.0, 1.0))) : 1.0;
             gl_FragColor = vec4(col, alpha);
           }
         `
@@ -1105,53 +1464,148 @@ class LevelWorld {
     this.root.add(sea);
   }
 
-  _buildMountainRing(radius, baseHeight, peakScale, segments, colorBase, colorPeak, seedOffset, sunDir) {
-    const geo = new THREE.BufferGeometry();
+  /* Volumetric 3D Sculpted Mountain Massif Range with Directional Sunlight & Atmospheric Depth */
+  _buildMountainRing(radius, baseHeight, peakScale, segments, colorBase, colorPeak, seedOffset, cfg, hazeAmt) {
+    const radialSteps = 4; // 5 radial rings: inner foot -> inner shoulder -> summit ridge -> outer shoulder -> outer foot
+    const bandWidth = radius * 0.28;
     const positions = [];
-    const colors = [];
+    const elevs = [];
     const indices = [];
-    const cBase = new THREE.Color(colorBase);
-    const cPeak = new THREE.Color(colorPeak);
-    const cTmp = new THREE.Color();
+
+    const ridgeHeightAt = (theta, seed) => {
+      const r1 = 1.0 - Math.abs(Math.sin(theta * 4.0 + seed));
+      const r2 = 1.0 - Math.abs(Math.sin(theta * 9.0 - seed * 1.6));
+      const r3 = 1.0 - Math.abs(Math.cos(theta * 17.0 + seed * 0.8));
+      const r4 = Math.sin(theta * 29.0 - seed * 2.3) * 0.5 + 0.5;
+      const mountain = Math.pow(r1, 1.35) * 0.52 + Math.pow(r2, 1.45) * 0.34 + r3 * 0.19 + r4 * 0.09;
+      // Carve sweeping valley passes between towering massifs
+      const massifMask = 0.42 + 0.58 * (Math.sin(theta * 3.0 + seed * 0.7) * 0.5 + 0.5);
+      return clamp(mountain * massifMask, 0.05, 1.25);
+    };
+
+    const profileWeights = [0.0, 0.46, 1.0, 0.52, 0.0];
+    const radialOffsets = [-0.52, -0.22, 0.0, 0.24, 0.54];
 
     for (let i = 0; i <= segments; i++) {
       const theta = (i / segments) * Math.PI * 2;
-      const ridge = Math.max(
-        0.08,
-        0.5 +
-          Math.sin(theta * 5 + seedOffset) * 0.45 +
-          Math.sin(theta * 11 - seedOffset * 1.7) * 0.28 +
-          Math.cos(theta * 21 + seedOffset * 0.6) * 0.16 +
-          Math.abs(Math.sin(theta * 8.5 + seedOffset * 2.1)) * 0.38
-      );
-      const topY = baseHeight + ridge * peakScale;
-      const rJitter = radius + Math.sin(theta * 13 + seedOffset) * 45;
-      const x = Math.cos(theta) * rJitter;
-      const z = Math.sin(theta) * rJitter;
+      const mainRidge = ridgeHeightAt(theta, seedOffset);
+      const spurL = ridgeHeightAt(theta + 0.14, seedOffset + 2.7);
+      const spurR = ridgeHeightAt(theta - 0.12, seedOffset + 5.1);
+      const rMeander = Math.sin(theta * 7.0 + seedOffset) * 34 + Math.cos(theta * 13.0 - seedOffset) * 18;
 
-      positions.push(x, -165, z);
-      colors.push(cBase.r, cBase.g, cBase.b);
+      for (let r = 0; r <= radialSteps; r++) {
+        const w = profileWeights[r];
+        let hNorm = mainRidge * w;
+        if (r === 1) hNorm = Math.max(hNorm, spurL * 0.62);
+        if (r === 3) hNorm = Math.max(hNorm, spurR * 0.58);
 
-      positions.push(x, topY, z);
-      const sunFacing = clamp(Math.cos(theta - Math.atan2(sunDir.z, sunDir.x)) * 0.5 + 0.5, 0, 1);
-      cTmp.copy(cBase).lerp(cPeak, clamp(ridge * 0.72 + sunFacing * 0.28, 0, 1));
-      colors.push(cTmp.r, cTmp.g, cTmp.b);
+        const curR = radius + rMeander + radialOffsets[r] * bandWidth;
+        const y = r === 0 || r === radialSteps ? -175 : baseHeight + hNorm * peakScale;
+        positions.push(Math.cos(theta) * curR, y, Math.sin(theta) * curR);
+        elevs.push(r === 0 || r === radialSteps ? 0.0 : clamp(hNorm, 0.0, 1.0));
+      }
     }
 
+    const rowLen = radialSteps + 1;
     for (let i = 0; i < segments; i++) {
-      const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      for (let r = 0; r < radialSteps; r++) {
+        const a = i * rowLen + r;
+        const b = (i + 1) * rowLen + r;
+        const c = a + 1;
+        const d = b + 1;
+        indices.push(a, b, c, c, b, d);
+      }
     }
 
+    const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setAttribute('aElev', new THREE.Float32BufferAttribute(elevs, 1));
     geo.setIndex(indices);
     geo.computeVertexNormals();
 
-    const mesh = new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: true })
-    );
+    const peakCrownColor =
+      cfg.skyType === 'golden'
+        ? new THREE.Color(0xfff1dc)
+        : cfg.skyType === 'volcanic'
+        ? new THREE.Color(0xff7836)
+        : cfg.skyType === 'psychedelic'
+        ? new THREE.Color(0x9cfaff)
+        : cfg.skyType === 'astral'
+        ? new THREE.Color(0xffffff)
+        : new THREE.Color(0xc8d4de);
+
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.DoubleSide,
+      uniforms: {
+        uColBase: { value: new THREE.Color(colorBase) },
+        uColPeak: { value: new THREE.Color(colorPeak) },
+        uColCrown: { value: peakCrownColor },
+        uSunDir: { value: cfg.sunDir.clone().normalize() },
+        uSunCol: { value: new THREE.Color(cfg.lights.sunColor) },
+        uFogColor: { value: new THREE.Color(cfg.fogColor) },
+        uFogDensity: { value: cfg.fogDensity * 0.85 },
+        uHazeAmt: { value: hazeAmt || 0.35 }
+      },
+      vertexShader: /* glsl */ `
+        attribute float aElev;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vElev;
+        varying float vFogDepth;
+        void main() {
+          vElev = aElev;
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vec4 mv = viewMatrix * wp;
+          vFogDepth = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColBase;
+        uniform vec3 uColPeak;
+        uniform vec3 uColCrown;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunCol;
+        uniform vec3 uFogColor;
+        uniform float uFogDensity;
+        uniform float uHazeAmt;
+        varying vec3 vNormal;
+        varying vec3 vWorldPos;
+        varying float vElev;
+        varying float vFogDepth;
+
+        void main() {
+          vec3 N = normalize(gl_FrontFacing ? vNormal : -vNormal);
+          vec3 L = normalize(uSunDir);
+          float ndl = clamp(dot(N, L) * 0.65 + 0.35, 0.0, 1.0);
+
+          // Layered alpine geology: shadowed foothills -> rocky cliffs -> snow/sunlit peak crests
+          vec3 shadowSide = uColBase * 0.78;
+          vec3 litSide = mix(uColBase, uColPeak, smoothstep(0.12, 0.82, vElev));
+          vec3 col = mix(shadowSide, litSide, smoothstep(0.18, 0.88, ndl));
+
+          // Snowline / sunlit summit rim caught on high upward-sloping ridges
+          float snowMask = smoothstep(0.62, 0.94, vElev) * smoothstep(0.28, 0.78, N.y + ndl * 0.35);
+          col = mix(col, uColCrown, snowMask * 0.56);
+
+          // Golden-hour / atmospheric sunlight rim kiss on peaks facing the sun
+          float sunRim = smoothstep(0.55, 0.95, ndl) * smoothstep(0.35, 0.95, vElev);
+          col += uSunCol * sunRim * 0.16;
+
+          // Soft valley floor mist & layered horizon aerial perspective
+          float valleyMist = (1.0 - smoothstep(0.0, 0.42, vElev)) * 0.48;
+          float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
+          float totalMist = clamp(max(fogFactor, valleyMist) * 0.88 + uHazeAmt * 0.32, 0.0, 0.94);
+          col = mix(col, uFogColor, totalMist);
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+
+    const mesh = new THREE.Mesh(geo, mat);
     this.root.add(mesh);
   }
 
@@ -1159,13 +1613,13 @@ class LevelWorld {
     const cel = cfg.celestial;
     const isAstral = cfg.skyType === 'astral';
 
-    // Colossal Ringed Gas Giant Planet looming in the cosmic sky!
+    // Colossal Ringed Gas Giant Planet with Turbulent Atmospheric Bands & Ring Shadows!
     const planetGroup = new THREE.Group();
     planetGroup.position.set(cel.planetPos[0], cel.planetPos[1], cel.planetPos[2]);
 
     const planetMat = new THREE.ShaderMaterial({
       uniforms: {
-        uSunDir: { value: cfg.sunDir.clone() },
+        uSunDir: { value: cfg.sunDir.clone().normalize() },
         uAstral: { value: isAstral ? 1.0 : 0.0 }
       },
       vertexShader: /* glsl */ `
@@ -1191,31 +1645,40 @@ class LevelWorld {
           vec3 V = normalize(cameraPosition - vWorldPos);
           vec3 L = normalize(uSunDir);
 
+          float lon = atan(vLocalPos.z, vLocalPos.x);
           float lat = vLocalPos.y;
-          float band1 = sin(lat * 18.0 + sin(vLocalPos.x * 5.0) * 0.45) * 0.5 + 0.5;
-          float band2 = cos(lat * 32.0 - vLocalPos.z * 2.5) * 0.5 + 0.5;
+          float eddy = sin(lon * 4.0 + lat * 9.0) * 0.045 + cos(lon * 7.0 - lat * 15.0) * 0.025;
+          float band1 = sin((lat + eddy) * 20.0) * 0.5 + 0.5;
+          float band2 = cos((lat - eddy * 1.4) * 38.0 + sin(lon * 3.0) * 0.8) * 0.5 + 0.5;
+          // Great atmospheric storm oval
+          float stormD = length(vec2((lon - 0.6) * 1.6, (lat + 0.18) * 4.2));
+          float storm = exp(-stormD * stormD * 2.8);
 
-          vec3 colA = uAstral > 0.5 ? vec3(0.95, 0.88, 0.72) : vec3(0.22, 0.34, 0.62);
-          vec3 colB = uAstral > 0.5 ? vec3(0.72, 0.88, 0.98) : vec3(0.78, 0.56, 0.46);
-          vec3 colC = uAstral > 0.5 ? vec3(0.98, 0.96, 0.92) : vec3(0.32, 0.72, 0.82);
+          vec3 colA = uAstral > 0.5 ? vec3(0.96, 0.88, 0.70) : vec3(0.18, 0.30, 0.58);
+          vec3 colB = uAstral > 0.5 ? vec3(0.70, 0.86, 0.99) : vec3(0.84, 0.58, 0.44);
+          vec3 colC = uAstral > 0.5 ? vec3(1.0, 0.97, 0.92) : vec3(0.32, 0.74, 0.86);
+          vec3 stormCol = uAstral > 0.5 ? vec3(1.0, 0.92, 0.62) : vec3(0.94, 0.62, 0.48);
 
           vec3 albedo = mix(colA, colB, band1);
           albedo = mix(albedo, colC, band2 * 0.45);
+          albedo = mix(albedo, stormCol, storm * 0.65);
 
-          float diff = smoothstep(-0.18, 0.85, dot(N, L));
-          float fresnel = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.6);
-          vec3 rimCol = uAstral > 0.5 ? vec3(1.0, 0.95, 0.78) : vec3(0.38, 0.88, 1.0);
+          // Subtle equatorial ring shadow band across the planet's mid-latitudes
+          float ringShadow = 1.0 - (1.0 - smoothstep(0.0, 0.08, abs(lat - 0.06))) * 0.35;
+          float diff = smoothstep(-0.22, 0.82, dot(N, L)) * ringShadow;
+          float fresnel = pow(max(0.0, 1.0 - abs(dot(N, V))), 2.8);
+          vec3 rimCol = uAstral > 0.5 ? vec3(1.0, 0.95, 0.78) : vec3(0.42, 0.90, 1.0);
 
-          vec3 col = albedo * (0.14 + diff * 0.95) + rimCol * fresnel * (0.28 + diff * 0.65);
+          vec3 col = albedo * (0.12 + diff * 0.98) + rimCol * fresnel * (0.32 + diff * 0.72);
           gl_FragColor = vec4(col, 1.0);
         }
       `
     });
 
-    const planet = new THREE.Mesh(new THREE.SphereGeometry(cel.planetRadius, 40, 32), planetMat);
+    const planet = new THREE.Mesh(new THREE.SphereGeometry(cel.planetRadius, 56, 40), planetMat);
     planetGroup.add(planet);
 
-    // Translucent multi-band planetary ring system
+    // Translucent multi-band planetary ring system with Cassini division & planetary eclipse shadow
     const ringMat = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
@@ -1223,62 +1686,125 @@ class LevelWorld {
       uniforms: {
         uInner: { value: cel.ringInner },
         uOuter: { value: cel.ringOuter },
+        uPlanetR: { value: cel.planetRadius },
+        uPlanetPos: { value: new THREE.Vector3(cel.planetPos[0], cel.planetPos[1], cel.planetPos[2]) },
+        uSunDir: { value: cfg.sunDir.clone().normalize() },
         uAstral: { value: isAstral ? 1.0 : 0.0 }
       },
       vertexShader: /* glsl */ `
         varying float vDist;
+        varying vec3 vWorldPos;
         void main() {
           vDist = length(position.xy);
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float uInner;
         uniform float uOuter;
+        uniform float uPlanetR;
+        uniform vec3 uPlanetPos;
+        uniform vec3 uSunDir;
         uniform float uAstral;
         varying float vDist;
+        varying vec3 vWorldPos;
         void main() {
           float t = clamp((vDist - uInner) / (uOuter - uInner), 0.0, 1.0);
-          float stripes = 0.55 + 0.45 * sin(t * 48.0) * cos(t * 17.0);
-          float cassiniGap = 1.0 - smoothstep(0.56, 0.60, t) * (1.0 - smoothstep(0.64, 0.68, t)) * 0.85;
-          float edgeFade = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.88, 1.0, t));
-          vec3 colA = uAstral > 0.5 ? vec3(1.0, 0.94, 0.72) : vec3(0.55, 0.86, 0.98);
-          vec3 colB = uAstral > 0.5 ? vec3(0.85, 0.92, 1.0) : vec3(0.95, 0.76, 0.62);
-          vec3 col = mix(colA, colB, t);
-          gl_FragColor = vec4(col, edgeFade * cassiniGap * (0.25 + stripes * 0.48));
+          float stripes = 0.5 + 0.35 * sin(t * 58.0) + 0.15 * cos(t * 145.0);
+          float cassiniGap = 1.0 - smoothstep(0.54, 0.58, t) * (1.0 - smoothstep(0.63, 0.67, t)) * 0.88;
+          float enckeGap = 1.0 - smoothstep(0.81, 0.825, t) * (1.0 - smoothstep(0.835, 0.85, t)) * 0.65;
+          float edgeFade = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.89, 1.0, t));
+
+          // Cast realistic soft planet shadow across the back of the rings
+          vec3 rel = vWorldPos - uPlanetPos;
+          float proj = dot(rel, uSunDir);
+          float perpDist = length(rel - uSunDir * proj);
+          float shadow = proj < 0.0 ? smoothstep(uPlanetR * 0.88, uPlanetR * 1.05, perpDist) : 1.0;
+
+          vec3 colA = uAstral > 0.5 ? vec3(1.0, 0.94, 0.74) : vec3(0.56, 0.86, 0.99);
+          vec3 colB = uAstral > 0.5 ? vec3(0.86, 0.93, 1.0) : vec3(0.96, 0.76, 0.60);
+          vec3 col = mix(colA, colB, t) * (0.28 + 0.72 * shadow);
+          gl_FragColor = vec4(col, edgeFade * cassiniGap * enckeGap * (0.26 + stripes * 0.48));
         }
       `
     });
 
-    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(cel.ringInner, cel.ringOuter, 96), ringMat);
+    const ringMesh = new THREE.Mesh(new THREE.RingGeometry(cel.ringInner, cel.ringOuter, 128), ringMat);
     ringMesh.rotation.set(Math.PI * 0.42, 0.25, -0.35);
     ringMesh.renderOrder = -2;
     planetGroup.add(ringMesh);
-    this.root.add(planetGroup);
-    this.rotatingProps.push({ obj: planet, speedY: 0.016 });
 
-    // Distant Cratered Crescent Moon
-    const moonGeo = new THREE.IcosahedronGeometry(cel.moonRadius, 3);
-    const mpos = moonGeo.attributes.position;
-    for (let i = 0; i < mpos.count; i++) {
-      const vx = mpos.getX(i), vy = mpos.getY(i), vz = mpos.getZ(i);
-      const n = 1 + Math.sin(vx * 0.09) * Math.cos(vy * 0.11) * Math.sin(vz * 0.08) * 0.045;
-      mpos.setXYZ(i, vx * n, vy * n, vz * n);
-    }
-    moonGeo.computeVertexNormals();
-    const moon = new THREE.Mesh(
-      moonGeo,
-      new THREE.MeshStandardMaterial({
-        color: isAstral ? 0xf5edff : 0xb8c5d9,
-        roughness: 0.88,
-        metalness: 0.05,
-        flatShading: true,
+    // Soft atmospheric planet glow halo
+    const planetAura = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: createBuddhaAuraTexture(),
+        color: isAstral ? 0xfff2cc : 0x56c6ff,
+        transparent: true,
+        opacity: isAstral ? 0.34 : 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
         fog: false
       })
     );
+    planetAura.scale.set(cel.planetRadius * 3.1, cel.planetRadius * 3.1, 1);
+    planetAura.renderOrder = -3;
+    planetGroup.add(planetAura);
+
+    this.root.add(planetGroup);
+    this.rotatingProps.push({ obj: planet, speedY: 0.014 });
+
+    // Distant Cratered Crescent Moon with Smooth Lunar Mare & Crater Shader
+    const moonMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uSunDir: { value: cfg.sunDir.clone().normalize() },
+        uAstral: { value: isAstral ? 1.0 : 0.0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vNormal;
+        varying vec3 vLocal;
+        varying vec3 vWorldPos;
+        void main() {
+          vLocal = normalize(position);
+          vNormal = normalize(mat3(modelMatrix) * normal);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uSunDir;
+        uniform float uAstral;
+        varying vec3 vNormal;
+        varying vec3 vLocal;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vNormal);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+
+          // Lunar maria (dark basalt plains) + sculpted impact craters
+          float mare = sin(vLocal.x * 4.2 + vLocal.z * 2.5) * cos(vLocal.y * 3.6 - vLocal.x * 1.8) * 0.5 + 0.5;
+          float c1 = abs(sin(vLocal.x * 13.0) * cos(vLocal.y * 11.0 + vLocal.z * 9.0));
+          float c2 = abs(sin(vLocal.z * 23.0 - vLocal.x * 19.0) * cos(vLocal.y * 21.0));
+          float craterShade = 0.84 + 0.16 * smoothstep(0.15, 0.72, c1) + 0.08 * smoothstep(0.25, 0.8, c2);
+
+          vec3 highland = uAstral > 0.5 ? vec3(0.98, 0.95, 0.90) : vec3(0.80, 0.85, 0.94);
+          vec3 mariaCol = uAstral > 0.5 ? vec3(0.76, 0.78, 0.88) : vec3(0.46, 0.52, 0.64);
+          vec3 albedo = mix(mariaCol, highland, smoothstep(0.32, 0.72, mare)) * craterShade;
+
+          float diff = smoothstep(-0.14, 0.78, dot(N, L));
+          float earthshine = 0.09 + 0.16 * pow(max(0.0, 1.0 - abs(dot(N, V))), 2.2);
+          vec3 col = albedo * (earthshine + diff * 0.96);
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    });
+    const moon = new THREE.Mesh(new THREE.SphereGeometry(cel.moonRadius, 40, 32), moonMat);
     moon.position.set(cel.moonPos[0], cel.moonPos[1], cel.moonPos[2]);
     this.root.add(moon);
-    this.rotatingProps.push({ obj: moon, speedY: -0.025 });
+    this.rotatingProps.push({ obj: moon, speedY: -0.02 });
   }
 
   _buildAllIslands(cfg, rand, floraPlacements) {
@@ -1324,12 +1850,95 @@ class LevelWorld {
       return { x: rx, y: s.y + yOff, z: rz, r: s.r, d: s.d };
     });
 
+    // Shared high-craft terrain textures & materials created once per realm for silky performance
+    const cliffTex = createIslandCliffTexture(cfg.skyType);
+    const turfTex = createGrassTurfTexture(cfg.skyType);
+    const regolithTex = cfg.islandShape === 'asteroid' ? createAsteroidRegolithTexture() : null;
+    const auraTex = createBuddhaAuraTexture();
+
+    const mats = {
+      cliffTex,
+      turfTex,
+      auraTex,
+      cliffMat: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: cliffTex,
+        bumpMap: cliffTex,
+        bumpScale: cfg.islandShape === 'jagged' ? 0.55 : 0.38,
+        roughness: cfg.skyType === 'astral' ? 0.62 : 0.88,
+        metalness: cfg.skyType === 'astral' ? 0.14 : 0.04
+      }),
+      turfMat: new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        map: turfTex,
+        bumpMap: turfTex,
+        bumpScale: 0.18,
+        roughness: cfg.skyType === 'psychedelic' ? 0.58 : cfg.skyType === 'astral' ? 0.48 : 0.84,
+        metalness: cfg.skyType === 'astral' ? 0.12 : 0.02
+      }),
+      asteroidMat: regolithTex
+        ? new THREE.MeshStandardMaterial({
+            vertexColors: true,
+            map: regolithTex,
+            bumpMap: regolithTex,
+            bumpScale: 0.58,
+            roughness: 0.86,
+            metalness: 0.18
+          })
+        : null,
+      vineMat: new THREE.MeshStandardMaterial({
+        color:
+          cfg.skyType === 'golden'
+            ? 0x3b7a4c
+            : cfg.skyType === 'psychedelic'
+            ? 0x45f5dc
+            : cfg.skyType === 'bleak'
+            ? 0x323940
+            : cfg.skyType === 'volcanic'
+            ? 0x2b1818
+            : 0xf4dc96,
+        emissive:
+          cfg.skyType === 'psychedelic'
+            ? 0x168078
+            : cfg.skyType === 'volcanic'
+            ? 0x8f2908
+            : cfg.skyType === 'astral'
+            ? 0x8c6f28
+            : 0x000000,
+        emissiveIntensity: cfg.skyType === 'psychedelic' || cfg.skyType === 'astral' ? 0.65 : cfg.skyType === 'volcanic' ? 0.45 : 0,
+        roughness: cfg.skyType === 'astral' ? 0.3 : 0.78,
+        metalness: cfg.skyType === 'astral' ? 0.68 : 0.05
+      }),
+      satRockMat: new THREE.MeshStandardMaterial({
+        color: cfg.islandPalette.cliffA,
+        map: regolithTex || cliffTex,
+        bumpMap: regolithTex || cliffTex,
+        bumpScale: 0.35,
+        roughness: 0.88,
+        metalness: cfg.islandShape === 'asteroid' ? 0.16 : 0.05
+      }),
+      satCapMat: new THREE.MeshStandardMaterial({
+        color: cfg.islandPalette.tops[0],
+        map: turfTex,
+        roughness: 0.82,
+        metalness: 0.04
+      })
+    };
+
+    const boulderPlacements = [];
+    const detailPlacements = [];
+
     this.islandSpecs.forEach((spec, idx) => {
-      this._buildSingleIsland(spec.x, spec.y, spec.z, spec.r, spec.d, idx, cfg, rand, floraPlacements);
+      this._buildSingleIsland(
+        spec.x, spec.y, spec.z, spec.r, spec.d, idx, cfg, rand,
+        floraPlacements, boulderPlacements, detailPlacements, mats
+      );
     });
+
+    this._buildIslandGroundDetails(cfg, boulderPlacements, detailPlacements, mats, rand);
   }
 
-  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements) {
+  _buildSingleIsland(cx, cy, cz, radius, depth, idx, cfg, rand, floraPlacements, boulderPlacements, detailPlacements, mats) {
     const group = new THREE.Group();
     group.position.set(cx, cy, cz);
 
@@ -1341,137 +1950,507 @@ class LevelWorld {
     const cliffC = new THREE.Color(pal.cliffC);
     const cTmp = new THREE.Color();
 
-    let flatGeo;
-    if (cfg.islandShape === 'asteroid') {
-      // Sculpted craggy cosmic asteroid for Interplanetary realm!
-      const geo = new THREE.IcosahedronGeometry(radius * 0.78, 2);
+    const isBuddhaIsland = Boolean(cfg.buddhaStyle && cfg.buddhaStyle.islandIdx === idx);
+    const isJagged = cfg.islandShape === 'jagged';
+    const isAsteroid = cfg.islandShape === 'asteroid';
+    const p1 = rand() * Math.PI * 2;
+    const p2 = rand() * Math.PI * 2;
+    const p3 = rand() * Math.PI * 2;
+
+    // Decide sky-pool & connected cliffside waterfall placement BEFORE sculpting so terrain carves a real basin!
+    const hasIslandPool = !isBuddhaIsland && !isAsteroid && pal.hasPools && radius >= 28 && rand() < 0.62;
+    const wfAngle = rand() * Math.PI * 2;
+    const poolDist = radius * 0.28;
+    const poolX = Math.cos(wfAngle) * poolDist;
+    const poolZ = Math.sin(wfAngle) * poolDist;
+    const poolRadius = radius * 0.30;
+
+    // Shared deterministic organic silhouette radius factor
+    const lobeAt = (angle) =>
+      1.0 +
+      (isJagged ? 0.24 : 0.17) * Math.sin(angle * 3 + p1) +
+      (isJagged ? 0.14 : 0.10) * Math.cos(angle * 5 - p2) +
+      0.06 * Math.sin(angle * 7 + p3);
+
+    // Shared exact island top-surface height (relative to cy) so flora, Buddha, pools & boulders sit 100% grounded!
+    const getSurfaceY = (tx, tz) => {
+      const ang = Math.atan2(tz, tx);
+      const maxR = Math.max(1.0, radius * lobeAt(ang));
+      const rNorm = Math.hypot(tx, tz) / maxR;
+      if (isAsteroid) {
+        const plateau = isBuddhaIsland ? radius * 0.14 : radius * 0.13 * (1 - smoothstep(0.15, 0.92, rNorm));
+        return plateau;
+      }
+      let mound = (1.0 - smoothstep(0.14, 0.96, rNorm)) * (radius * (isJagged ? 0.16 : 0.135));
+      let undul =
+        Math.sin(tx * 0.13 + p1) * Math.cos(tz * 0.13 - p2) * (1.0 - smoothstep(0.55, 1.0, rNorm)) * (isJagged ? 1.15 : 0.82);
+      if (isBuddhaIsland) {
+        // Serene flat sanctuary hilltop plateau right under the monumental Buddha plinth
+        const flatBlend = 1.0 - smoothstep(0.28, 0.54, rNorm);
+        mound = lerp(mound, radius * 0.135, flatBlend);
+        undul *= 1.0 - flatBlend;
+      }
+      let y = mound + undul;
+      if (hasIslandPool) {
+        const dp = Math.hypot(tx - poolX, tz - poolZ) / poolRadius;
+        if (dp < 1.35) {
+          y -= (1.0 - smoothstep(0.25, 1.35, dp)) * (radius * 0.085);
+        }
+        // Subtle carved spillway groove leading straight from the pool to the waterfall cliff lip!
+        const angDiff = Math.abs(Math.atan2(Math.sin(ang - wfAngle), Math.cos(ang - wfAngle)));
+        if (angDiff < 0.24 && rNorm > 0.22) {
+          const chMask = (1.0 - smoothstep(0.06, 0.24, angDiff)) * smoothstep(0.22, 0.45, rNorm);
+          y -= chMask * 1.45;
+        }
+      }
+      return y;
+    };
+
+    if (isAsteroid) {
+      // HIGH-RESOLUTION MULTI-CRATERED COSMIC ASTEROID (Saturnine Drift)
+      const geo = new THREE.IcosahedronGeometry(radius * 0.82, 4);
       const pos = geo.attributes.position;
-      const colors = [];
-      const p1 = rand() * 6.28, p2 = rand() * 6.28;
+      const colors = new Float32Array(pos.count * 3);
+      const dir = new THREE.Vector3();
+
+      // Deterministic 3D impact craters with bowls & raised ejecta rims
+      const craters = [];
+      const cCount = 6 + Math.floor(rand() * 3);
+      for (let c = 0; c < cCount; c++) {
+        const ca = rand() * Math.PI * 2;
+        const ce = (rand() - 0.5) * 1.6;
+        craters.push({
+          nx: Math.cos(ca) * Math.cos(ce),
+          ny: Math.sin(ce),
+          nz: Math.sin(ca) * Math.cos(ce),
+          rad: 0.22 + rand() * 0.24,
+          depth: 0.07 + rand() * 0.08
+        });
+      }
+      const veinGlow = new THREE.Color(0x4be8ff);
 
       for (let i = 0; i < pos.count; i++) {
         let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-        const dir = new THREE.Vector3(vx, vy, vz).normalize();
-        const crater =
+        dir.set(vx, vy, vz).normalize();
+
+        // Organic craggy rock macro-shape
+        let disp =
           1.0 +
-          0.24 * Math.sin(dir.x * 4.5 + p1) * Math.cos(dir.z * 4.2 - p2) +
-          0.14 * Math.cos(dir.y * 6.0 + p1) -
-          0.18 * Math.pow(Math.max(0, Math.sin(dir.x * 7.0 + dir.y * 5.0 + p2)), 4.0);
-        // Slightly flatten upper landing face for crystals & warp gates
-        const yScale = dir.y > 0.2 ? 0.62 : 0.85;
-        vx *= crater;
-        vy *= crater * yScale;
-        vz *= crater;
+          0.18 * Math.sin(dir.x * 3.6 + p1) * Math.cos(dir.z * 3.8 - p2) +
+          0.11 * Math.cos(dir.y * 5.2 + p3) +
+          0.06 * Math.sin((dir.x + dir.z) * 8.5 + p2);
+
+        // Parabolic impact craters + raised bright ejecta rims
+        let craterAO = 0;
+        let rimLight = 0;
+        for (let c = 0; c < craters.length; c++) {
+          const cr = craters[c];
+          const dot = clamp(dir.x * cr.nx + dir.y * cr.ny + dir.z * cr.nz, -1, 1);
+          const angDist = Math.acos(dot);
+          if (angDist < cr.rad * 1.45) {
+            const u = angDist / cr.rad;
+            if (u < 1.0) {
+              const bowl = (1.0 - u * u) * cr.depth;
+              disp -= bowl;
+              craterAO = Math.max(craterAO, (1.0 - u * u) * 0.32);
+            }
+            // Raised circular rim around u ~ 1.05
+            const rim = Math.exp(-Math.pow((u - 1.04) / 0.22, 2)) * cr.depth * 0.42;
+            disp += rim;
+            rimLight = Math.max(rimLight, rim * 3.2);
+          }
+        }
+
+        // Smooth upper crown for crystal spires & Buddha sanctuary
+        const yScale = dir.y > 0.15 ? 0.62 : 0.88;
+        vx *= disp;
+        vy *= disp * yScale;
+        vz *= disp;
+        if (isBuddhaIsland && dir.y > 0.68) {
+          const flatW = smoothstep(0.68, 0.88, dir.y);
+          vy = lerp(vy, radius * 0.49, flatW);
+        }
         pos.setXYZ(i, vx, vy, vz);
 
-        if (dir.y > 0.3) {
-          cTmp.copy(topBase).lerp(topSun, clamp(dir.y * 0.7, 0, 1));
+        if (dir.y > 0.28) {
+          cTmp.copy(topBase).lerp(topSun, clamp(dir.y * 0.68 + rimLight, 0, 1));
         } else if (dir.y > -0.25) {
-          cTmp.copy(cliffA).lerp(cliffB, 0.5);
+          cTmp.copy(cliffA).lerp(cliffB, clamp(0.5 - dir.y, 0, 1));
         } else {
-          cTmp.copy(cliffB).lerp(cliffC, 0.7);
+          cTmp.copy(cliffB).lerp(cliffC, clamp((-dir.y - 0.25) / 0.75, 0, 1));
         }
-        colors.push(cTmp.r, cTmp.g, cTmp.b);
+        // Subtle luminescent mineral vein in deep tectonic seams
+        const seam = Math.exp(-Math.pow(Math.sin(dir.x * 9.0 + dir.y * 7.0 + p1) / 0.08, 2));
+        if (seam > 0.25 && dir.y < 0.3) cTmp.lerp(veinGlow, seam * 0.42);
+        const shade = clamp(1.0 - craterAO + rimLight * 0.22, 0.64, 1.18);
+        colors[i * 3] = Math.min(1.15, cTmp.r * shade);
+        colors[i * 3 + 1] = Math.min(1.15, cTmp.g * shade);
+        colors[i * 3 + 2] = Math.min(1.15, cTmp.b * shade);
       }
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      flatGeo = geo.toNonIndexed();
-      flatGeo.computeVertexNormals();
-      geo.dispose();
+
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      geo.computeVertexNormals();
+      const astMesh = new THREE.Mesh(geo, mats.asteroidMat);
+      astMesh.position.y = -radius * 0.35;
+      astMesh.castShadow = true;
+      astMesh.receiveShadow = true;
+      group.add(astMesh);
     } else {
-      // Floating Island or Jagged Basalt Crag
-      const isJagged = cfg.islandShape === 'jagged';
-      const radialSegs = isJagged ? 11 + Math.floor(rand() * 4) : 14 + Math.floor(rand() * 5);
-      const geo = new THREE.CylinderGeometry(radius, 0.8, depth, radialSegs, 6, false);
-      const pos = geo.attributes.position;
-      const colors = [];
-      const p1 = rand() * Math.PI * 2;
-      const p2 = rand() * Math.PI * 2;
+      // 1. SCULPTED STRATIFIED FLOATING CLIFF BODY (32 radial × 14 vertical rings, smooth rock texture!)
+      const radialSegs = isJagged ? 26 : 32;
+      const heightSegs = 14;
+      const cliffGeo = new THREE.CylinderGeometry(radius, 0.65, depth, radialSegs, heightSegs, false);
+      const pos = cliffGeo.attributes.position;
+      const colors = new Float32Array(pos.count * 3);
+      const lavaGlow = new THREE.Color(0xff6b1a);
+      const prismVein = new THREE.Color(0x52fff0);
 
       for (let i = 0; i < pos.count; i++) {
         let vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-        const normY = (vy + depth * 0.5) / depth;
+        const normY = clamp((vy + depth * 0.5) / depth, 0, 1);
         const r = Math.hypot(vx, vz);
         const angle = Math.atan2(vz, vx);
+        const lobe = lobeAt(angle);
 
-        const lobe =
-          1.0 +
-          (isJagged ? 0.28 : 0.19) * Math.sin(angle * 3 + p1) +
-          (isJagged ? 0.18 : 0.11) * Math.cos(angle * 5 - p2) +
-          0.08 * Math.sin(angle * 7 + p1 * 1.4);
-
+        // Stratified geological shelf profile + bold vertical rock buttresses + organic curved root spire
         let profile;
-        if (normY > 0.84) profile = 1.0 - (normY - 0.84) * 0.35;
-        else if (normY > 0.62) profile = 0.84 + ((normY - 0.62) / 0.22) * 0.2;
-        else profile = Math.pow(normY / 0.62, isJagged ? 1.55 : 1.32) * 0.84;
-
-        const scaleR = (r / Math.max(0.001, radius)) * profile * lobe;
-        if (r > 0.001) {
-          const factor = (scaleR * radius) / r;
-          vx *= factor;
-          vz *= factor;
+        if (normY > 0.90) {
+          profile = 0.96 - (normY - 0.90) * 0.25;
+        } else if (normY > 0.68) {
+          const u = (normY - 0.68) / 0.22;
+          profile = 0.80 + smoothstep(0, 1, u) * 0.18;
+        } else {
+          profile = Math.pow(normY / 0.68, isJagged ? 1.48 : 1.24) * 0.80;
         }
 
-        if (normY > 0.97) {
-          const centerDist = Math.hypot(vx, vz) / radius;
-          const mound = (1 - smoothstep(0.15, 0.95, centerDist)) * (radius * (isJagged ? 0.18 : 0.14));
-          vy = depth * 0.5 + mound + Math.sin(vx * 0.18 + p1) * (isJagged ? 1.4 : 0.85);
-        } else if (normY < 0.78) {
-          vy += (Math.sin(angle * 4 + normY * 9) * (isJagged ? 2.4 : 1.4) + Math.cos(angle * 7 - normY * 6) * 0.9) * (1 - normY);
+        // Horizontal sedimentary rock ledges & vertical fluted cliff ribs
+        const strata = Math.sin(normY * Math.PI * 10 + Math.sin(angle * 3 + p1) * 1.2) * (isJagged ? 0.048 : 0.032) * (1 - normY * 0.35);
+        const rib =
+          Math.sin(angle * (isJagged ? 9 : 11) + p2 + normY * 2.1) *
+          (isJagged ? 0.095 : 0.056) *
+          smoothstep(0.06, 0.80, normY) *
+          (1.0 - smoothstep(0.86, 1.0, normY));
+        const crag = Math.cos(angle * 15 - normY * 8 + p3) * 0.028 * (1 - normY * 0.5);
+
+        const radMult = Math.max(0.04, (profile + strata + rib + crag) * lobe);
+        // Subtle organic lower-spire lean so every island has a unique natural tail
+        const leanX = Math.cos(p1) * Math.pow(1.0 - normY, 2.2) * radius * 0.18;
+        const leanZ = Math.sin(p1) * Math.pow(1.0 - normY, 2.2) * radius * 0.18;
+
+        if (r > 0.001) {
+          const rRatio = r / Math.max(0.001, radius);
+          const targetR = rRatio * radius * radMult;
+          const factor = targetR / r;
+          vx = vx * factor + leanX;
+          vz = vz * factor + leanZ;
+        } else {
+          vx += leanX;
+          vz += leanZ;
+        }
+
+        if (normY > 0.985) {
+          // Tuck top of cliff gently underneath the overhanging turf mantle
+          vy = depth * 0.5 + getSurfaceY(vx, vz) - 0.85;
+        } else if (normY < 0.84) {
+          vy += (Math.sin(angle * 4 + normY * 10 + p2) * (isJagged ? 2.2 : 1.3) + Math.cos(angle * 7 - normY * 7) * 0.75) * (1 - normY);
         }
 
         pos.setXYZ(i, vx, vy, vz);
 
-        if (normY > 0.86) {
-          const sunMix = clamp(0.45 + (vx * cfg.sunDir.x + vz * cfg.sunDir.z) / (radius * 1.6), 0, 1);
-          cTmp.copy(topBase).lerp(topSun, sunMix * 0.65);
-        } else if (normY > 0.64) {
-          cTmp.copy(cliffA).lerp(cliffB, (0.86 - normY) / 0.22);
+        // Rich geological vertex shading: cliff strata + overhang shadow AO + sunlight gradient
+        if (normY > 0.72) {
+          cTmp.copy(cliffA).lerp(cliffB, (1.0 - normY) / 0.28);
         } else {
-          cTmp.copy(cliffB).lerp(cliffC, clamp(1 - normY / 0.64, 0, 1));
+          cTmp.copy(cliffB).lerp(cliffC, clamp(1.0 - normY / 0.72, 0, 1));
         }
-        colors.push(cTmp.r, cTmp.g, cTmp.b);
+
+        const bandShade = 0.88 + 0.16 * (0.5 + 0.5 * Math.sin(normY * 28.0 + Math.sin(angle * 3) * 1.4));
+        const overhangAO = 1.0 - smoothstep(0.82, 0.97, normY) * 0.24;
+        const ribAO = 1.0 + rib * 1.35;
+        const sunMix = clamp(0.5 + (vx * cfg.sunDir.x + vz * cfg.sunDir.z) / (radius * 1.8), 0, 1);
+        const litBoost = 0.84 + sunMix * 0.28;
+
+        // Realm-specific glowing cliff mineral / magma fissures
+        if (cfg.skyType === 'volcanic' && rib < -0.045 && normY > 0.15 && normY < 0.82) {
+          cTmp.lerp(lavaGlow, clamp((-rib - 0.045) * 14, 0, 0.82));
+        } else if (cfg.skyType === 'psychedelic' && Math.abs(strata) > 0.025 && normY > 0.25 && normY < 0.85) {
+          cTmp.lerp(prismVein, 0.34);
+        }
+
+        const finalS = clamp(bandShade * overhangAO * ribAO * litBoost, 0.52, 1.24);
+        colors[i * 3] = Math.min(1.18, cTmp.r * finalS);
+        colors[i * 3 + 1] = Math.min(1.18, cTmp.g * finalS);
+        colors[i * 3 + 2] = Math.min(1.18, cTmp.b * finalS);
       }
 
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-      flatGeo = geo.toNonIndexed();
-      flatGeo.computeVertexNormals();
-      geo.dispose();
+      cliffGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      cliffGeo.computeVertexNormals();
+      const cliffMesh = new THREE.Mesh(cliffGeo, mats.cliffMat);
+      cliffMesh.position.y = -depth * 0.5;
+      cliffMesh.castShadow = true;
+      cliffMesh.receiveShadow = true;
+      group.add(cliffMesh);
+
+      // 2. SCULPTED OVERHANGING TURF / MEADOW / MOSS / ALABASTER MANTLE CAP
+      // Smooth polar grid with scalloped overhanging grassy cliff-lip skirt!
+      const capRadSegs = 36;
+      const topRings = 8;
+      const skirtRings = 4;
+      const totalRings = topRings + skirtRings;
+      const capPos = [];
+      const capUvs = [];
+      const capCols = [];
+      const capIdx = [];
+      const rimThickness = 2.6 + radius * 0.058;
+      const mossShadow = topBase.clone().multiplyScalar(0.55);
+
+      // Center vertex (index 0)
+      const cy0 = getSurfaceY(0, 0);
+      capPos.push(0, cy0, 0);
+      capUvs.push(0.5, 0.5);
+      cTmp.copy(topBase).lerp(topSun, 0.38);
+      capCols.push(cTmp.r, cTmp.g, cTmp.b);
+
+      for (let ring = 1; ring <= totalRings; ring++) {
+        for (let s = 0; s <= capRadSegs; s++) {
+          const angle = (s / capRadSegs) * Math.PI * 2;
+          const lobe = lobeAt(angle);
+          const scallop = 1.0 + 0.038 * Math.sin(angle * 13 + p2) + 0.022 * Math.cos(angle * 19 - p3);
+          const edgeR = radius * lobe;
+          let px, py, pz, shadeMult = 1.0, sunWeight = 0.0;
+
+          if (ring <= topRings) {
+            const frac = ring / topRings; // 0..1 across island top
+            const rCur = edgeR * frac * (1.0 + 0.058 * smoothstep(0.75, 1.0, frac) * scallop);
+            px = Math.cos(angle) * rCur;
+            pz = Math.sin(angle) * rCur;
+            py = getSurfaceY(px, pz) - smoothstep(0.84, 1.0, frac) * 0.45;
+            sunWeight = clamp(0.42 + (px * cfg.sunDir.x + pz * cfg.sunDir.z) / (radius * 1.6), 0, 1);
+            // Warm grassy edge highlights + lush sunlit center
+            shadeMult = 0.94 + (1.0 - frac) * 0.1 + Math.sin(px * 0.22 + pz * 0.19) * 0.05;
+          } else {
+            // Overhanging turf lip curling organically down & tucking cleanly into the cliff face
+            const k = (ring - topRings) / skirtRings; // 0.25, 0.5, 0.75, 1.0
+            const lipBulge = k < 0.75 ? 1.058 - (k / 0.75) * 0.065 : lerp(0.993, 0.85, (k - 0.75) / 0.25);
+            const rCur = edgeR * lipBulge * (k < 0.85 ? scallop : 1.0);
+            px = Math.cos(angle) * rCur;
+            pz = Math.sin(angle) * rCur;
+            const rimBaseY = getSurfaceY(Math.cos(angle) * edgeR, Math.sin(angle) * edgeR) - 0.45;
+            const drip = (0.72 + 0.28 * Math.sin(angle * 9 + p1) + 0.18 * Math.cos(angle * 15 - p2)) * rimThickness;
+            py = rimBaseY - Math.pow(Math.min(1.0, k / 0.85), 1.1) * drip;
+            sunWeight = clamp(0.35 + (px * cfg.sunDir.x + pz * cfg.sunDir.z) / (radius * 1.9), 0, 1) * (1 - k * 0.72);
+            shadeMult = lerp(0.95, 0.62, k);
+          }
+
+          capPos.push(px, py, pz);
+          capUvs.push(0.5 + (px / (radius * 2.2)), 0.5 + (pz / (radius * 2.2)));
+
+          cTmp.copy(topBase).lerp(topSun, sunWeight * 0.58);
+          if (ring > topRings) {
+            cTmp.lerp(mossShadow, ((ring - topRings) / skirtRings) * 0.42);
+          }
+          // Slightly richer wet mossy shore color right around sky pools
+          if (hasIslandPool && ring <= topRings) {
+            const dp = Math.hypot(px - poolX, pz - poolZ) / poolRadius;
+            if (dp < 1.3) {
+              cTmp.lerp(cliffA, (1.0 - smoothstep(0.6, 1.3, dp)) * 0.45);
+            }
+          }
+          capCols.push(
+            Math.min(1.16, cTmp.r * shadeMult),
+            Math.min(1.16, cTmp.g * shadeMult),
+            Math.min(1.16, cTmp.b * shadeMult)
+          );
+        }
+      }
+
+      const ringStride = capRadSegs + 1;
+      // Inner fan connecting center vertex (0) to ring 1
+      for (let s = 0; s < capRadSegs; s++) {
+        capIdx.push(0, 1 + s + 1, 1 + s);
+      }
+      // Quads between consecutive rings
+      for (let ring = 1; ring < totalRings; ring++) {
+        const rowA = 1 + (ring - 1) * ringStride;
+        const rowB = 1 + ring * ringStride;
+        for (let s = 0; s < capRadSegs; s++) {
+          const a = rowA + s;
+          const b = rowA + s + 1;
+          const c = rowB + s;
+          const d = rowB + s + 1;
+          capIdx.push(a, b, c, c, b, d);
+        }
+      }
+
+      const capGeo = new THREE.BufferGeometry();
+      capGeo.setAttribute('position', new THREE.Float32BufferAttribute(capPos, 3));
+      capGeo.setAttribute('uv', new THREE.Float32BufferAttribute(capUvs, 2));
+      capGeo.setAttribute('color', new THREE.Float32BufferAttribute(capCols, 3));
+      capGeo.setIndex(capIdx);
+      capGeo.computeVertexNormals();
+
+      const capMesh = new THREE.Mesh(capGeo, mats.turfMat);
+      capMesh.castShadow = true;
+      capMesh.receiveShadow = true;
+      group.add(capMesh);
+
+      // 3. HANGING CLIFF VINES / BIOLUMINESCENT ROOTS / STALACTITES / CELESTIAL CHAINS
+      if (radius >= 24) {
+        const vineCount = Math.min(6, 3 + Math.floor(radius / 14));
+        for (let v = 0; v < vineCount; v++) {
+          const va = (v / vineCount) * Math.PI * 2 + rand() * 0.7;
+          const vRad = radius * lobeAt(va) * (0.72 + rand() * 0.22);
+          const vx0 = Math.cos(va) * vRad;
+          const vz0 = Math.sin(va) * vRad;
+          const vy0 = -depth * (0.14 + rand() * 0.18);
+          const vLen = 10 + rand() * (depth * 0.42);
+          const swayX = (rand() - 0.5) * 3.2;
+          const swayZ = (rand() - 0.5) * 3.2;
+          const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(vx0, vy0, vz0),
+            new THREE.Vector3(vx0 + swayX * 0.45, vy0 - vLen * 0.35, vz0 + swayZ * 0.45),
+            new THREE.Vector3(vx0 - swayX * 0.25, vy0 - vLen * 0.72, vz0 + swayZ * 0.75),
+            new THREE.Vector3(vx0 + swayX * 0.2, vy0 - vLen, vz0 + swayZ * 0.35)
+          ]);
+          const vineGeo = new THREE.TubeGeometry(curve, 8, 0.22 + rand() * 0.22, 5, false);
+          const vp = vineGeo.attributes.position;
+          // Taper gracefully to a delicate hanging tip
+          const ringS = 6;
+          const ptC = new THREE.Vector3();
+          for (let ti = 0; ti <= 8; ti++) {
+            const frac = ti / 8;
+            curve.getPointAt(frac, ptC);
+            const tScale = 1.0 - frac * 0.78;
+            for (let ri = 0; ri < ringS; ri++) {
+              const vi = ti * ringS + ri;
+              vp.setXYZ(
+                vi,
+                ptC.x + (vp.getX(vi) - ptC.x) * tScale,
+                ptC.y + (vp.getY(vi) - ptC.y) * tScale,
+                ptC.z + (vp.getZ(vi) - ptC.z) * tScale
+              );
+            }
+          }
+          vineGeo.computeVertexNormals();
+          group.add(new THREE.Mesh(vineGeo, mats.vineMat));
+        }
+      }
     }
 
-    const islandMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: cfg.skyType === 'psychedelic' ? 0.68 : 0.86,
-      metalness: cfg.islandShape === 'asteroid' ? 0.16 : 0.04,
-      flatShading: true
-    });
+    // 4. CONNECTED NATURAL BASIN SKY-POOL, SHORELINE BOULDERS, PARABOLIC WATERFALL & MIST PLUME
+    if (hasIslandPool) {
+      const poolY = getSurfaceY(poolX, poolZ) + radius * 0.048;
+      const isLavaPool = cfg.skyType === 'volcanic';
+      const poolUniforms = {
+        uTime: { value: 0 },
+        uColA: { value: new THREE.Color(pal.poolColor) },
+        uColB: { value: new THREE.Color(pal.poolEmissive) },
+        uSunDir: { value: cfg.sunDir.clone().normalize() },
+        uIsLava: { value: isLavaPool ? 1.0 : 0.0 }
+      };
 
-    const mesh = new THREE.Mesh(flatGeo, islandMat);
-    mesh.position.y = cfg.islandShape === 'asteroid' ? -radius * 0.35 : -depth * 0.5;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
+      // Organic scalloped pool surface geometry
+      const poolGeo = new THREE.CircleGeometry(poolRadius * 1.06, 28);
+      const pp = poolGeo.attributes.position;
+      for (let i = 1; i < pp.count; i++) {
+        const px = pp.getX(i), py = pp.getY(i);
+        const a = Math.atan2(py, px);
+        const sc = 0.88 + 0.14 * Math.sin(a * 3 + p2) + 0.08 * Math.cos(a * 5 - p1);
+        pp.setXYZ(i, px * sc, py * sc, 0);
+      }
+      poolGeo.computeVertexNormals();
 
-    const isBuddhaIsland = Boolean(cfg.buddhaStyle && cfg.buddhaStyle.islandIdx === idx);
-
-    // Optional Glowing Sky-Pools & Animated Waterfalls / Lava-falls / Prism-falls
-    if (!isBuddhaIsland && pal.hasPools && radius >= 28 && rand() < 0.55) {
-      const poolRadius = radius * 0.34;
-      const pool = new THREE.Mesh(
-        new THREE.CircleGeometry(poolRadius, 12),
-        new THREE.MeshStandardMaterial({
-          color: pal.poolColor,
-          emissive: pal.poolEmissive,
-          emissiveIntensity: cfg.skyType === 'volcanic' ? 1.25 : 0.55,
-          roughness: 0.14,
-          metalness: 0.18
-        })
-      );
+      const poolMat = new THREE.ShaderMaterial({
+        transparent: !isLavaPool,
+        uniforms: poolUniforms,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uColA;
+          uniform vec3 uColB;
+          uniform vec3 uSunDir;
+          uniform float uIsLava;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vec2 p = (vUv - 0.5) * 2.0;
+            float r = length(p);
+            float rip1 = sin(r * 16.0 - uTime * 2.6 + sin(p.x * 6.0) * 0.8) * 0.5 + 0.5;
+            float rip2 = cos((p.x * 9.0 + p.y * 7.0) + uTime * 2.0) * 0.5 + 0.5;
+            float caustic = smoothstep(0.55, 0.96, rip1 * 0.6 + rip2 * 0.4);
+            float shore = smoothstep(0.68, 0.98, r);
+            vec3 col = mix(uColB * 1.15, uColA, 0.45 + (1.0 - r) * 0.45 + rip1 * 0.18);
+            if (uIsLava > 0.5) {
+              col += vec3(1.0, 0.86, 0.35) * caustic * 0.85;
+              col = mix(col, vec3(0.22, 0.08, 0.06), shore * 0.72);
+              gl_FragColor = vec4(col, 1.0);
+            } else {
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              vec3 H = normalize(V + normalize(uSunDir));
+              float spec = pow(max(0.0, H.y), 24.0) * (0.45 + caustic * 0.55);
+              col += vec3(1.0, 0.98, 0.92) * (caustic * 0.22 + spec * 0.72 + shore * 0.36);
+              gl_FragColor = vec4(col, 0.88 - shore * 0.28);
+            }
+          }
+        `
+      });
+      const pool = new THREE.Mesh(poolGeo, poolMat);
       pool.rotation.x = -Math.PI / 2;
-      pool.position.set(radius * 0.12, radius * 0.11, -radius * 0.06);
+      pool.position.set(poolX, poolY, poolZ);
       group.add(pool);
+      this.waterfalls.push(poolUniforms);
 
-      const wfAngle = rand() * Math.PI * 2;
-      const wfHeight = depth * 1.55 + 24;
+      // Ring of natural shoreline boulders framing the sky-pool (leaving spillway notch open toward wfAngle!)
+      const rimRocks = 8;
+      for (let k = 0; k < rimRocks; k++) {
+        const ra = (k / rimRocks) * Math.PI * 2 + rand() * 0.25;
+        const angDiff = Math.abs(Math.atan2(Math.sin(ra - wfAngle), Math.cos(ra - wfAngle)));
+        if (angDiff < 0.38) continue;
+        const bx = poolX + Math.cos(ra) * poolRadius * (0.94 + rand() * 0.14);
+        const bz = poolZ + Math.sin(ra) * poolRadius * (0.94 + rand() * 0.14);
+        boulderPlacements.push({
+          x: cx + bx,
+          y: cy + getSurfaceY(bx, bz) + 0.1,
+          z: cz + bz,
+          sx: 1.4 + rand() * 1.6,
+          sy: 0.75 + rand() * 0.9,
+          sz: 1.3 + rand() * 1.5,
+          rotY: rand() * Math.PI * 2
+        });
+      }
+
+      // Parabolic Curved Waterfall pouring cleanly off the cliff lip directly from the pool!
+      const lipEdgeR = radius * lobeAt(wfAngle) * 0.94;
+      const lipX = Math.cos(wfAngle) * lipEdgeR;
+      const lipZ = Math.sin(wfAngle) * lipEdgeR;
+      const lipY = getSurfaceY(lipX, lipZ) + 0.35;
+      const wfHeight = depth * 1.58 + 26;
+      const wfWidth = radius * 0.19;
+
+      const wfGeo = new THREE.PlaneGeometry(wfWidth, wfHeight, 6, 20);
+      const wfp = wfGeo.attributes.position;
+      const wfUv = wfGeo.attributes.uv;
+      for (let i = 0; i < wfp.count; i++) {
+        const u = wfUv.getX(i);
+        const v = wfUv.getY(i); // 1.0 = top cliff lip, 0.0 = misty plunge bottom
+        const fall = 1.0 - v; // 0 at top -> 1 at bottom
+        // Graceful outward parabolic plunge arc from cliff rim into open sky + wider aerated plume below
+        const archOut = Math.sin(Math.min(1.0, fall * 4.5) * Math.PI * 0.5) * 4.6 + fall * 2.2;
+        const widthFan = 1.0 + Math.pow(fall, 1.3) * 0.65;
+        const crestCurve = Math.cos((u - 0.5) * Math.PI) * 0.65;
+        wfp.setXYZ(i, wfp.getX(i) * widthFan, -fall * wfHeight, archOut + crestCurve);
+      }
+      wfGeo.computeVertexNormals();
+
       const wfUniforms = {
         uTime: { value: 0 },
         uOffset: { value: rand() * 10 },
@@ -1490,7 +2469,8 @@ class LevelWorld {
           void main() {
             vUv = uv;
             vec3 p = position;
-            p.z += sin(uv.y * 10.0 + uTime * 3.5 + uOffset) * 0.65 * (1.0 - uv.y);
+            float fall = 1.0 - uv.y;
+            p.z += sin(uv.y * 12.0 + uTime * 4.2 + uOffset) * 0.72 * fall;
             gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
           }
         `,
@@ -1501,87 +2481,382 @@ class LevelWorld {
           uniform vec3 uColB;
           varying vec2 vUv;
           void main() {
-            float streak = sin(vUv.x * 18.0 + sin(vUv.y * 8.0 + uTime * 3.2 + uOffset)) * 0.5 + 0.5;
-            float flow = sin(vUv.y * 22.0 + uTime * 7.5 + uOffset) * 0.5 + 0.5;
-            float edgeFade = smoothstep(0.0, 0.22, vUv.x) * (1.0 - smoothstep(0.78, 1.0, vUv.x));
-            float bottomFade = smoothstep(0.0, 0.36, vUv.y);
-            float topFade = 1.0 - smoothstep(0.9, 1.0, vUv.y);
-            vec3 col = mix(uColA, uColB, flow * 0.55 + streak * 0.35);
-            float alpha = edgeFade * bottomFade * topFade * (0.52 + flow * 0.3);
+            float s1 = sin(vUv.x * 22.0 + sin(vUv.y * 10.0 + uTime * 3.8 + uOffset)) * 0.5 + 0.5;
+            float s2 = sin(vUv.x * 38.0 - uTime * 1.4 + vUv.y * 14.0) * 0.5 + 0.5;
+            float flow = sin(vUv.y * 26.0 + uTime * 8.2 + uOffset) * 0.5 + 0.5;
+            float foamTop = smoothstep(0.84, 0.99, vUv.y);
+            float edgeFade = smoothstep(0.0, 0.24, vUv.x) * (1.0 - smoothstep(0.76, 1.0, vUv.x));
+            float bottomFade = smoothstep(0.0, 0.34, vUv.y);
+            float topFade = 1.0 - smoothstep(0.95, 1.0, vUv.y);
+            vec3 col = mix(uColA, uColB, clamp(flow * 0.45 + s1 * 0.32 + s2 * 0.18 + foamTop * 0.55, 0.0, 1.0));
+            float alpha = edgeFade * bottomFade * topFade * (0.56 + flow * 0.28 + foamTop * 0.25);
             gl_FragColor = vec4(col, alpha);
           }
         `
       });
-      const wf = new THREE.Mesh(new THREE.PlaneGeometry(radius * 0.16, wfHeight, 2, 12), wfMat);
-      wf.position.set(Math.cos(wfAngle) * radius * 0.88, -wfHeight * 0.5 + 1.5, Math.sin(wfAngle) * radius * 0.88);
+      const wf = new THREE.Mesh(wfGeo, wfMat);
+      wf.position.set(lipX, lipY, lipZ);
       wf.rotation.y = -wfAngle + Math.PI * 0.5;
       group.add(wf);
       this.waterfalls.push(wfUniforms);
+
+      // Soft glowing mist / steam spray cloud hovering around the cliff spillover & plunge
+      const mistCol = new THREE.Color(pal.wfColorB[0], pal.wfColorB[1], pal.wfColorB[2]);
+      const mistMat = new THREE.SpriteMaterial({
+        map: mats.auraTex,
+        color: mistCol,
+        transparent: true,
+        opacity: isLavaPool ? 0.34 : 0.42,
+        depthWrite: false
+      });
+      const mistTop = new THREE.Sprite(mistMat);
+      mistTop.position.set(lipX + Math.cos(wfAngle) * 3.2, lipY - 2.2, lipZ + Math.sin(wfAngle) * 3.2);
+      mistTop.scale.set(wfWidth * 2.2, wfWidth * 1.7, 1);
+      const mistMid = new THREE.Sprite(mistMat);
+      mistMid.position.set(lipX + Math.cos(wfAngle) * 6.2, lipY - wfHeight * 0.62, lipZ + Math.sin(wfAngle) * 6.2);
+      mistMid.scale.set(wfWidth * 3.4, wfWidth * 2.8, 1);
+      group.add(mistTop, mistMid);
     }
 
-    // Orbiting satellite rock chunks / asteroid fragments
-    const rockCount = 2 + Math.floor(rand() * 3);
+    // 5. SCULPTED FLOATING SATELLITE ISLETS (Tapered mini cliff spires with matching turf caps!)
+    const rockCount = 3 + Math.floor(rand() * 3);
     for (let rIdx = 0; rIdx < rockCount; rIdx++) {
-      const ra = rand() * Math.PI * 2;
-      const rDist = radius * (0.55 + rand() * 0.55);
-      const rSize = 1.8 + rand() * (radius * 0.12);
-      const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(rSize, 0),
-        new THREE.MeshStandardMaterial({
-          color: rIdx % 2 === 0 ? pal.cliffA : pal.cliffB,
-          roughness: 0.9,
-          flatShading: true
-        })
-      );
-      const baseRy = -depth * (0.42 + rand() * 0.62);
-      rock.position.set(Math.cos(ra) * rDist, baseRy, Math.sin(ra) * rDist);
-      rock.scale.set(1.1, 0.7 + rand() * 0.85, 1.0);
-      rock.rotation.set(rand() * 3, rand() * 3, rand() * 3);
-      group.add(rock);
+      const ra = (rIdx / rockCount) * Math.PI * 2 + rand() * 0.85;
+      const rDist = radius * (0.68 + rand() * 0.52);
+      const rSize = 2.1 + rand() * (radius * 0.13);
+      const satGroup = new THREE.Group();
+
+      const satCliffGeo = new THREE.CylinderGeometry(rSize, rSize * 0.14, rSize * 2.35, 10, 4);
+      const sp = satCliffGeo.attributes.position;
+      const spPhase = rand() * 6.28;
+      for (let i = 0; i < sp.count; i++) {
+        const sx = sp.getX(i), sy = sp.getY(i), sz = sp.getZ(i);
+        const sa = Math.atan2(sz, sx);
+        const l = 1.0 + 0.22 * Math.sin(sa * 3 + spPhase) + 0.12 * Math.cos(sa * 5 - spPhase);
+        sp.setXYZ(i, sx * l, sy, sz * l);
+      }
+      satCliffGeo.computeVertexNormals();
+      const satCliff = new THREE.Mesh(satCliffGeo, mats.satRockMat);
+      satGroup.add(satCliff);
+
+      if (!isAsteroid) {
+        const satCap = new THREE.Mesh(new THREE.SphereGeometry(rSize * 1.06, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.satCapMat);
+        satCap.scale.set(1.06, 0.38, 1.06);
+        satCap.position.y = rSize * 1.04;
+        satGroup.add(satCap);
+      }
+
+      const baseRy = -depth * (0.34 + rand() * 0.64);
+      satGroup.position.set(Math.cos(ra) * rDist, baseRy, Math.sin(ra) * rDist);
+      satGroup.rotation.y = rand() * Math.PI * 2;
+      group.add(satGroup);
       this.floatingRocks.push({
-        mesh: rock,
+        mesh: satGroup,
         baseY: baseRy,
         phase: rand() * Math.PI * 2,
-        amp: 0.8 + rand() * 1.4,
-        speed: 0.5 + rand() * 0.5
+        amp: 0.9 + rand() * 1.5,
+        speed: 0.45 + rand() * 0.45
       });
     }
 
-    // Queue realm-specific flora / crystals / dead trees / obelisks on the island top!
-    const propCount = Math.floor(radius * (cfg.floraType === 'deadTrees' ? 0.25 : 0.4));
+    // 6. QUEUE GROUNDED FLORA, BOULDERS & MICRO-LANDSCAPE DETAILS ON THE ISLAND TOP!
+    const propCount = Math.floor(radius * (cfg.floraType === 'deadTrees' ? 0.28 : 0.44));
     for (let t = 0; t < propCount; t++) {
       const ta = rand() * Math.PI * 2;
-      const td = Math.sqrt(rand()) * radius * 0.72;
+      const td = Math.sqrt(rand()) * radius * 0.74;
       const tx = Math.cos(ta) * td;
       const tz = Math.sin(ta) * td;
       if (isBuddhaIsland && td < radius * 0.56) continue;
-      if (!isBuddhaIsland && pal.hasPools && radius >= 28 && Math.hypot(tx - radius * 0.12, tz + radius * 0.06) < radius * 0.42) continue;
-      const moundY =
-        cfg.islandShape === 'asteroid'
-          ? radius * 0.12 * (1 - td / radius)
-          : (1 - smoothstep(0.15, 0.95, td / radius)) * (radius * 0.13);
+      if (hasIslandPool && Math.hypot(tx - poolX, tz - poolZ) < poolRadius * 1.18) continue;
+      const surfY = getSurfaceY(tx, tz);
 
       floraPlacements.push({
         x: cx + tx,
-        y: cy + moundY - 0.35,
+        y: cy + surfY - 0.35,
         z: cz + tz,
         scale: 0.8 + rand() * 1.2,
         rotY: rand() * Math.PI * 2,
-        tilt: (rand() - 0.5) * 0.24,
+        tilt: (rand() - 0.5) * 0.22,
         variant: rand(),
         colorIdx: Math.floor(rand() * cfg.floraColors.length)
+      });
+    }
+
+    // Natural weathered cliff-edge boulders & rock outcrops
+    const bCount = Math.max(3, Math.floor(radius * 0.22));
+    for (let b = 0; b < bCount; b++) {
+      const ba = rand() * Math.PI * 2;
+      const bd = radius * (0.35 + rand() * 0.48);
+      const bx = Math.cos(ba) * bd;
+      const bz = Math.sin(ba) * bd;
+      if (isBuddhaIsland && bd < radius * 0.52) continue;
+      if (hasIslandPool && Math.hypot(bx - poolX, bz - poolZ) < poolRadius * 1.05) continue;
+      boulderPlacements.push({
+        x: cx + bx,
+        y: cy + getSurfaceY(bx, bz) - 0.25,
+        z: cz + bz,
+        sx: 1.1 + rand() * 2.2,
+        sy: 0.65 + rand() * 1.25,
+        sz: 1.0 + rand() * 2.0,
+        rotY: rand() * Math.PI * 2
+      });
+    }
+
+    // Lush micro-landscape ground cover (meadow tufts/wildflowers, glowing ferns, shards, basalt columns, lotus lanterns)
+    const dCount = Math.floor(radius * 0.52);
+    for (let d = 0; d < dCount; d++) {
+      const da = rand() * Math.PI * 2;
+      const dd = Math.sqrt(rand()) * radius * 0.80;
+      const dx = Math.cos(da) * dd;
+      const dz = Math.sin(da) * dd;
+      if (isBuddhaIsland && dd < radius * 0.48) continue;
+      if (hasIslandPool && Math.hypot(dx - poolX, dz - poolZ) < poolRadius * 1.06) continue;
+      detailPlacements.push({
+        x: cx + dx,
+        y: cy + getSurfaceY(dx, dz) - 0.08,
+        z: cz + dz,
+        scale: 0.7 + rand() * 0.95,
+        rotY: rand() * Math.PI * 2,
+        variant: rand()
       });
     }
 
     this.root.add(group);
     this.islandColliders.push({
       x: cx,
-      y: cfg.islandShape === 'asteroid' ? cy - radius * 0.35 : cy - depth * 0.36,
+      y: isAsteroid ? cy - radius * 0.35 : cy - depth * 0.36,
       z: cz,
-      rx: radius * (cfg.islandShape === 'asteroid' ? 0.88 : 0.98),
-      ry: cfg.islandShape === 'asteroid' ? radius * 0.7 : depth * 0.52 + 2.5,
-      rz: radius * (cfg.islandShape === 'asteroid' ? 0.88 : 0.98)
+      rx: radius * (isAsteroid ? 0.88 : 0.98),
+      ry: isAsteroid ? radius * 0.7 : depth * 0.52 + 2.5,
+      rz: radius * (isAsteroid ? 0.88 : 0.98)
     });
+  }
+
+  /* Instanced Weathered Boulders & Realm-Specific Micro-Landscape Surface Details (only 2-3 draw calls!) */
+  _buildIslandGroundDetails(cfg, boulders, details, mats, rand) {
+    const dummy = new THREE.Object3D();
+    const colTmp = new THREE.Color();
+
+    // 1. Sculpted Smooth-Faceted Mossy / Volcanic / Cosmic Boulders
+    if (boulders.length > 0) {
+      const bGeo = new THREE.IcosahedronGeometry(1.0, 2);
+      const bp = bGeo.attributes.position;
+      for (let i = 0; i < bp.count; i++) {
+        const vx = bp.getX(i), vy = bp.getY(i), vz = bp.getZ(i);
+        const n = 0.84 + 0.16 * Math.sin(vx * 3.8 + vz * 2.9) + 0.1 * Math.cos(vy * 4.4 - vx * 2.2);
+        bp.setXYZ(i, vx * n, vy * (vy < 0 ? 0.55 : 0.92) * n, vz * n);
+      }
+      bGeo.computeVertexNormals();
+
+      const bMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: mats.cliffTex,
+        bumpMap: mats.cliffTex,
+        bumpScale: 0.28,
+        roughness: 0.88,
+        metalness: cfg.islandShape === 'asteroid' ? 0.18 : 0.06
+      });
+      const bInst = new THREE.InstancedMesh(bGeo, bMat, boulders.length);
+      bInst.castShadow = true;
+      bInst.receiveShadow = true;
+
+      const cA = new THREE.Color(cfg.islandPalette.cliffA);
+      const cB = new THREE.Color(cfg.islandPalette.cliffB);
+      const cTop = new THREE.Color(cfg.islandPalette.tops[0]);
+
+      boulders.forEach((b, i) => {
+        dummy.position.set(b.x, b.y, b.z);
+        dummy.rotation.set((rand() - 0.5) * 0.25, b.rotY, (rand() - 0.5) * 0.25);
+        dummy.scale.set(b.sx, b.sy, b.sz);
+        dummy.updateMatrix();
+        bInst.setMatrixAt(i, dummy.matrix);
+        colTmp.copy(cA).lerp(cB, rand() * 0.65);
+        if (cfg.skyType === 'golden' && rand() < 0.4) colTmp.lerp(cTop, 0.28); // subtle mossy boulder patina
+        bInst.setColorAt(i, colTmp);
+      });
+      bInst.instanceMatrix.needsUpdate = true;
+      if (bInst.instanceColor) bInst.instanceColor.needsUpdate = true;
+      this.root.add(bInst);
+    }
+
+    // 2. Realm-Specific Ground Cover Details (Meadow Tufts & Wildflowers, Glowing Ferns, Crystals, Basalt Columns, Lotus Lanterns)
+    if (details.length === 0) return;
+
+    if (cfg.skyType === 'golden' || cfg.skyType === 'psychedelic') {
+      // Lush crossed meadow grass / glowing bioluminescent fern fronds + delicate wildflower / spore blooms
+      const isPrism = cfg.skyType === 'psychedelic';
+      const tuftGeo = new THREE.BufferGeometry();
+      const tPos = [];
+      const tIdx = [];
+      let vOff = 0;
+      const blades = 5;
+      for (let b = 0; b < blades; b++) {
+        const a = (b / blades) * Math.PI * 2 + 0.3;
+        const dx = Math.cos(a), dz = Math.sin(a);
+        const px = -dz * 0.22, pz = dx * 0.22;
+        const lean = 0.52 + (b % 2) * 0.22;
+        const h = 1.15 + (b % 3) * 0.34;
+        tPos.push(
+          dx * 0.12 - px, 0, dz * 0.12 - pz,
+          dx * 0.12 + px, 0, dz * 0.12 + pz,
+          dx * lean, h, dz * lean
+        );
+        tIdx.push(vOff, vOff + 1, vOff + 2);
+        vOff += 3;
+      }
+      tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
+      tuftGeo.setIndex(tIdx);
+      tuftGeo.computeVertexNormals();
+
+      const tuftMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: isPrism ? 0x166866 : 0x000000,
+        emissiveIntensity: isPrism ? 0.55 : 0,
+        roughness: isPrism ? 0.42 : 0.78,
+        side: THREE.DoubleSide
+      });
+      const grassList = details.filter((d) => d.variant < 0.74);
+      const bloomList = details.filter((d) => d.variant >= 0.74);
+
+      if (grassList.length > 0) {
+        const gInst = new THREE.InstancedMesh(tuftGeo, tuftMat, grassList.length);
+        const palG = isPrism
+          ? [0x38ffdd, 0xb85cff, 0x4da6ff, 0xff5ce1]
+          : [0x58a352, 0x7cb84b, 0x3f8f5c, 0xa8c64e];
+        grassList.forEach((d, i) => {
+          dummy.position.set(d.x, d.y, d.z);
+          dummy.rotation.set(0, d.rotY, 0);
+          dummy.scale.set(d.scale * 1.15, d.scale * (0.85 + rand() * 0.45), d.scale * 1.15);
+          dummy.updateMatrix();
+          gInst.setMatrixAt(i, dummy.matrix);
+          gInst.setColorAt(i, colTmp.setHex(palG[i % palG.length]));
+        });
+        gInst.instanceMatrix.needsUpdate = true;
+        if (gInst.instanceColor) gInst.instanceColor.needsUpdate = true;
+        this.root.add(gInst);
+      }
+
+      if (bloomList.length > 0) {
+        const bloomGeo = new THREE.OctahedronGeometry(0.42, 1);
+        const bloomMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: isPrism ? 0x552266 : 0x332208,
+          emissiveIntensity: isPrism ? 0.72 : 0.16,
+          roughness: 0.42
+        });
+        const blInst = new THREE.InstancedMesh(bloomGeo, bloomMat, bloomList.length);
+        const palB = isPrism
+          ? [0xff6ef0, 0x4dffef, 0xfff07a, 0xa68cff]
+          : [0xffdf6b, 0xff8a7a, 0xfff7e6, 0xc9a8ff];
+        bloomList.forEach((d, i) => {
+          dummy.position.set(d.x, d.y + 0.52 * d.scale, d.z);
+          dummy.rotation.set(0, d.rotY, 0);
+          dummy.scale.set(d.scale * 1.1, d.scale * 0.58, d.scale * 1.1);
+          dummy.updateMatrix();
+          blInst.setMatrixAt(i, dummy.matrix);
+          blInst.setColorAt(i, colTmp.setHex(palB[i % palB.length]));
+        });
+        blInst.instanceMatrix.needsUpdate = true;
+        if (blInst.instanceColor) blInst.instanceColor.needsUpdate = true;
+        this.root.add(blInst);
+      }
+    } else if (cfg.skyType === 'volcanic') {
+      // Hexagonal Basalt Pillar Clusters & Glowing Ember Fissure Rocks
+      const colGeo = new THREE.CylinderGeometry(0.68, 0.74, 2.8, 6);
+      colGeo.translate(0, 1.2, 0);
+      const colMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: mats.cliffTex,
+        emissive: 0x3b1006,
+        emissiveIntensity: 0.45,
+        roughness: 0.76,
+        metalness: 0.16
+      });
+      const cInst = new THREE.InstancedMesh(colGeo, colMat, details.length);
+      details.forEach((d, i) => {
+        dummy.position.set(d.x, d.y - 0.3, d.z);
+        dummy.rotation.set((rand() - 0.5) * 0.16, d.rotY, (rand() - 0.5) * 0.16);
+        dummy.scale.set(d.scale * 0.85, d.scale * (0.6 + rand() * 1.4), d.scale * 0.85);
+        dummy.updateMatrix();
+        cInst.setMatrixAt(i, dummy.matrix);
+        colTmp.setHex(i % 4 === 0 ? 0x5c2b22 : 0x2c1d1f);
+        cInst.setColorAt(i, colTmp);
+      });
+      cInst.instanceMatrix.needsUpdate = true;
+      if (cInst.instanceColor) cInst.instanceColor.needsUpdate = true;
+      this.root.add(cInst);
+    } else if (cfg.skyType === 'interplanetary') {
+      // Glowing miniature quartz/cyan crystal shards jutting from crater edges
+      const shardGeo = new THREE.ConeGeometry(0.55, 2.8, 6);
+      shardGeo.translate(0, 1.3, 0);
+      const shardMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0x1e6688,
+        emissiveIntensity: 0.72,
+        roughness: 0.22,
+        metalness: 0.38
+      });
+      const sInst = new THREE.InstancedMesh(shardGeo, shardMat, details.length);
+      const sCols = [0x4ef0ff, 0x9b82ff, 0xff70d8, 0x82ffe8];
+      details.forEach((d, i) => {
+        dummy.position.set(d.x, d.y - 0.2, d.z);
+        dummy.rotation.set((rand() - 0.5) * 0.45, d.rotY, (rand() - 0.5) * 0.45);
+        dummy.scale.set(d.scale * 0.75, d.scale * (0.65 + rand() * 1.1), d.scale * 0.75);
+        dummy.updateMatrix();
+        sInst.setMatrixAt(i, dummy.matrix);
+        sInst.setColorAt(i, colTmp.setHex(sCols[i % sCols.length]));
+      });
+      sInst.instanceMatrix.needsUpdate = true;
+      if (sInst.instanceColor) sInst.instanceColor.needsUpdate = true;
+      this.root.add(sInst);
+    } else if (cfg.skyType === 'astral') {
+      // Radiant gilded celestial lotus-stone starlight lanterns dotting the white marble lawns
+      const lantGeo = new THREE.OctahedronGeometry(0.58, 0);
+      lantGeo.translate(0, 1.0, 0);
+      const lantMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        emissive: 0xffe296,
+        emissiveIntensity: 0.85,
+        roughness: 0.2,
+        metalness: 0.52
+      });
+      const lInst = new THREE.InstancedMesh(lantGeo, lantMat, Math.min(details.length, 160));
+      for (let i = 0; i < lInst.count; i++) {
+        const d = details[i];
+        dummy.position.set(d.x, d.y + 0.15, d.z);
+        dummy.rotation.set(0, d.rotY, 0);
+        dummy.scale.set(d.scale * 0.85, d.scale * 1.2, d.scale * 0.85);
+        dummy.updateMatrix();
+        lInst.setMatrixAt(i, dummy.matrix);
+        lInst.setColorAt(i, colTmp.setHex(i % 2 === 0 ? 0xfff3cc : 0x9cf7ff));
+      }
+      lInst.instanceMatrix.needsUpdate = true;
+      if (lInst.instanceColor) lInst.instanceColor.needsUpdate = true;
+      this.root.add(lInst);
+    } else {
+      // Ashen Bastion: weathered ancient slate slabs & wind-carved cairn stones
+      const slabGeo = new THREE.BoxGeometry(0.75, 2.2, 0.38);
+      slabGeo.translate(0, 0.95, 0);
+      const slabMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        map: mats.cliffTex,
+        roughness: 0.92,
+        metalness: 0.06
+      });
+      const slInst = new THREE.InstancedMesh(slabGeo, slabMat, Math.min(details.length, 180));
+      for (let i = 0; i < slInst.count; i++) {
+        const d = details[i];
+        dummy.position.set(d.x, d.y - 0.15, d.z);
+        dummy.rotation.set((rand() - 0.5) * 0.35, d.rotY, (rand() - 0.5) * 0.35);
+        dummy.scale.set(d.scale, d.scale * (0.65 + rand() * 0.85), d.scale);
+        dummy.updateMatrix();
+        slInst.setMatrixAt(i, dummy.matrix);
+        slInst.setColorAt(i, colTmp.setHex(i % 2 === 0 ? 0x4b535c : 0x353c43));
+      }
+      slInst.instanceMatrix.needsUpdate = true;
+      if (slInst.instanceColor) slInst.instanceColor.needsUpdate = true;
+      this.root.add(slInst);
+    }
   }
 
   _buildFloraInstances(cfg, placements) {
@@ -2739,17 +4014,32 @@ class LevelWorld {
   }
 
   _buildAllArches(cfg) {
+    const archTex = createArchStoneTexture(cfg.archStyle);
+    const cliffTex = createIslandCliffTexture(cfg.skyType);
+
     const stoneMat = new THREE.MeshStandardMaterial({
       color: cfg.archColors.main,
-      roughness: cfg.archStyle === 'warpGate' ? 0.32 : 0.82,
-      metalness: cfg.archStyle === 'warpGate' || cfg.archStyle === 'marble' ? 0.35 : 0.08,
-      flatShading: true
+      map: archTex,
+      bumpMap: archTex,
+      bumpScale: cfg.archStyle === 'warpGate' ? 0.16 : 0.34,
+      roughness: cfg.archStyle === 'warpGate' ? 0.28 : cfg.archStyle === 'marble' ? 0.36 : 0.78,
+      metalness: cfg.archStyle === 'warpGate' ? 0.56 : cfg.archStyle === 'marble' ? 0.22 : 0.08
     });
     const trimMat = new THREE.MeshStandardMaterial({
       color: cfg.archColors.trim,
-      roughness: cfg.archStyle === 'prism' || cfg.archStyle === 'warpGate' ? 0.25 : 0.84,
-      metalness: cfg.archStyle === 'warpGate' ? 0.45 : 0.12,
-      flatShading: true
+      map: archTex,
+      bumpMap: archTex,
+      bumpScale: 0.24,
+      roughness: cfg.archStyle === 'prism' || cfg.archStyle === 'warpGate' ? 0.22 : cfg.archStyle === 'marble' ? 0.28 : 0.74,
+      metalness: cfg.archStyle === 'warpGate' || cfg.archStyle === 'marble' ? 0.58 : 0.16
+    });
+    const rootCliffMat = new THREE.MeshStandardMaterial({
+      color: cfg.islandPalette.cliffA,
+      map: cliffTex,
+      bumpMap: cliffTex,
+      bumpScale: 0.36,
+      roughness: 0.9,
+      metalness: 0.05
     });
 
     const archPlacements = [
@@ -2773,7 +4063,38 @@ class LevelWorld {
     const cosR = Math.cos(rotAngle);
     const sinR = Math.sin(rotAngle);
 
-    archPlacements.forEach(([ox, y, oz, origRotY, spanRadius, pillarHeight, isFloating]) => {
+    // Helper: sculpted fluted temple column with subtle classical entasis
+    const makeFlutedPillarGeo = (topR, botR, h) => {
+      const g = new THREE.CylinderGeometry(topR, botR, h, 24, 6);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+        const a = Math.atan2(vz, vx);
+        const nt = (vy + h * 0.5) / h;
+        const flute = 1.0 - 0.065 * Math.pow(Math.abs(Math.sin(a * 6)), 0.7) * Math.sin(nt * Math.PI);
+        const entasis = 1.0 + 0.045 * Math.sin(nt * Math.PI);
+        p.setXYZ(i, vx * flute * entasis, vy, vz * flute * entasis);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+
+    // Helper: sculpted organic rock spire base under floating sky-arches
+    const makeFloatingRootGeo = (r, h) => {
+      const g = new THREE.CylinderGeometry(r * 1.15, r * 0.14, h, 14, 5);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const vx = p.getX(i), vy = p.getY(i), vz = p.getZ(i);
+        const a = Math.atan2(vz, vx);
+        const nt = (vy + h * 0.5) / h;
+        const crag = 1.0 + 0.18 * Math.sin(a * 3 + nt * 3.0) + 0.11 * Math.cos(a * 5 - nt * 4.0);
+        p.setXYZ(i, vx * crag, vy, vz * crag);
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+
+    archPlacements.forEach(([ox, y, oz, origRotY, spanRadius, pillarHeight, isFloating], aIdx) => {
       const x = isFloating ? ox * cosR - oz * sinR : ox;
       const z = isFloating ? ox * sinR + oz * cosR : oz;
       const rotY = isFloating ? origRotY - rotAngle : origRotY;
@@ -2784,93 +4105,157 @@ class LevelWorld {
       const runeMat = new THREE.MeshStandardMaterial({
         color: cfg.archColors.rune,
         emissive: cfg.archColors.rune,
-        emissiveIntensity: 0.85,
-        roughness: 0.25,
-        metalness: 0.15
+        emissiveIntensity: 0.92,
+        roughness: 0.2,
+        metalness: 0.18
       });
 
       let portalCenterY;
 
       if (cfg.archStyle === 'warpGate' || cfg.archStyle === 'prism') {
-        // Interplanetary Sci-Fi Octagonal Warp Gate / Psychedelic Spinning Crystal Portal!
+        // Multi-Ring Celestial Astrolabe Warp Gate / Faceted Iridescent Crystal Portal!
         const gateR = spanRadius * 1.05;
+        const isWarp = cfg.archStyle === 'warpGate';
         portalCenterY = pillarHeight + gateR * 0.2;
         const gateGroup = new THREE.Group();
         gateGroup.position.y = portalCenterY;
 
-        const segs = cfg.archStyle === 'warpGate' ? 8 : 6;
-        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(gateR, 1.85, 6, segs), stoneMat);
-        const innerRune = new THREE.Mesh(new THREE.TorusGeometry(gateR * 0.86, 0.55, 6, segs * 2), runeMat);
-        gateGroup.add(outerRing, innerRune);
+        const segs = isWarp ? 32 : 12;
+        const outerRing = new THREE.Mesh(new THREE.TorusGeometry(gateR, 1.75, 10, segs), stoneMat);
+        const bevelTrim = new THREE.Mesh(new THREE.TorusGeometry(gateR * 1.06, 0.52, 8, segs), trimMat);
+        const innerRune = new THREE.Mesh(new THREE.TorusGeometry(gateR * 0.87, 0.42, 8, segs * 2), runeMat);
+        gateGroup.add(outerRing, bevelTrim, innerRune);
 
-        // 4 floating pylon fins around perimeter
-        for (let k = 0; k < 4; k++) {
-          const a = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
-          const pylon = new THREE.Mesh(new THREE.OctahedronGeometry(3.4, 0), trimMat);
-          pylon.scale.set(0.65, 1.9, 0.65);
-          pylon.position.set(Math.cos(a) * (gateR + 3.8), Math.sin(a) * (gateR + 3.8), 0);
+        // Counter-rotating inner telemetry / crystal filigree ring
+        const innerGroup = new THREE.Group();
+        const midRing = new THREE.Mesh(new THREE.TorusGeometry(gateR * 0.94, 0.26, 8, 24), trimMat);
+        innerGroup.add(midRing);
+
+        const spokeCount = isWarp ? 8 : 6;
+        for (let k = 0; k < spokeCount; k++) {
+          const a = (k / spokeCount) * Math.PI * 2 + Math.PI * 0.25;
+          const pylon = new THREE.Mesh(new THREE.OctahedronGeometry(k % 2 === 0 ? 3.2 : 2.1, 0), k % 2 === 0 ? trimMat : runeMat);
+          pylon.scale.set(0.55, k % 2 === 0 ? 2.15 : 1.4, 0.55);
+          pylon.position.set(Math.cos(a) * (gateR + (k % 2 === 0 ? 3.8 : 2.5)), Math.sin(a) * (gateR + (k % 2 === 0 ? 3.8 : 2.5)), 0);
           pylon.rotation.z = a - Math.PI * 0.5;
           gateGroup.add(pylon);
+
+          // Inner radiant chevron markers
+          const chev = new THREE.Mesh(new THREE.OctahedronGeometry(0.92, 0), runeMat);
+          chev.scale.set(0.5, 1.45, 0.5);
+          chev.position.set(Math.cos(a) * (gateR * 0.90), Math.sin(a) * (gateR * 0.90), 0);
+          chev.rotation.z = a - Math.PI * 0.5;
+          innerGroup.add(chev);
         }
+        gateGroup.add(innerGroup);
         group.add(gateGroup);
-        this.rotatingProps.push({ obj: gateGroup, speedZ: cfg.archStyle === 'prism' ? 0.22 : 0.12 });
+        this.rotatingProps.push({ obj: gateGroup, speedZ: isWarp ? 0.11 : 0.2 });
+        this.rotatingProps.push({ obj: innerGroup, speedZ: isWarp ? -0.24 : -0.34 });
       } else {
-        // Architectural Stone / Gothic / Obsidian / Marble Archway
-        const thickness = clamp(spanRadius * 0.15, 2.2, 4.2);
+        // Hand-Sculpted Sanctuary Sandstone / Gothic Cathedral / Obsidian Forge / Celestial Marble Archway
+        const thickness = clamp(spanRadius * 0.145, 2.2, 4.0);
         const isGothic = cfg.archStyle === 'gothic';
+        const isMarble = cfg.archStyle === 'marble';
         portalCenterY = pillarHeight + spanRadius * 0.25;
+
+        const pillarGeo = makeFlutedPillarGeo(thickness * 0.78, thickness * 1.02, pillarHeight);
+        const rootGeo = isFloating ? makeFloatingRootGeo(thickness * 1.48, thickness * 3.8) : null;
 
         [-1, 1].forEach((side) => {
           const px = side * spanRadius;
-          const pillar = new THREE.Mesh(
-            new THREE.CylinderGeometry(thickness * 0.78, thickness * 1.06, pillarHeight, 6),
-            stoneMat
-          );
+          const pillar = new THREE.Mesh(pillarGeo, stoneMat);
           pillar.position.set(px, pillarHeight * 0.5, 0);
           pillar.castShadow = true;
+          pillar.receiveShadow = true;
           group.add(pillar);
 
-          const base = new THREE.Mesh(
-            new THREE.CylinderGeometry(thickness * 1.32, thickness * 1.48, thickness * 1.1, 6),
-            trimMat
-          );
-          base.position.set(px, thickness * 0.5, 0);
-          group.add(base);
+          // Two-tier stepped temple plinth (rooted cleanly into island terrain for grounded Hero Arches)
+          const baseLowH = isFloating ? thickness * 0.72 : thickness * 1.45;
+          const baseLow = new THREE.Mesh(new THREE.CylinderGeometry(thickness * 1.42, thickness * 1.66, baseLowH, 12), trimMat);
+          baseLow.position.set(px, isFloating ? thickness * 0.36 : thickness * 0.72 - baseLowH * 0.5, 0);
+          const baseHi = new THREE.Mesh(new THREE.CylinderGeometry(thickness * 1.14, thickness * 1.34, thickness * 0.62, 12), stoneMat);
+          baseHi.position.set(px, thickness * 1.0, 0);
+          group.add(baseLow, baseHi);
 
-          if (isFloating) {
-            const root = new THREE.Mesh(new THREE.ConeGeometry(thickness * 1.38, thickness * 3.1, 6), trimMat);
-            root.rotation.x = Math.PI;
-            root.position.set(px, -thickness * 1.5, 0);
+          // Carved sculpted lotus/architrave capital at pillar crown + glowing sanctuary finial ring
+          const capNeck = new THREE.Mesh(new THREE.TorusGeometry(thickness * 0.86, thickness * 0.14, 8, 20), isMarble ? runeMat : trimMat);
+          capNeck.rotation.x = Math.PI * 0.5;
+          capNeck.position.set(px, pillarHeight - thickness * 0.55, 0);
+          const capBell = new THREE.Mesh(new THREE.CylinderGeometry(thickness * 1.24, thickness * 0.82, thickness * 0.9, 12), trimMat);
+          capBell.position.set(px, pillarHeight - thickness * 0.08, 0);
+          const capSlab = new THREE.Mesh(new THREE.BoxGeometry(thickness * 2.55, thickness * 0.42, thickness * 2.55), stoneMat);
+          capSlab.position.set(px, pillarHeight + thickness * 0.48, 0);
+          group.add(capNeck, capBell, capSlab);
+
+          // Subtle luminous pillar sconce gem facing into the portal opening
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(thickness * 0.24, 0), runeMat);
+          gem.position.set(px - side * thickness * 0.96, pillarHeight * 0.62, 0);
+          group.add(gem);
+
+          if (isFloating && rootGeo) {
+            const root = new THREE.Mesh(rootGeo, rootCliffMat);
+            root.position.set(px, -thickness * 1.85, 0);
+            root.rotation.y = aIdx + side;
             group.add(root);
           }
         });
 
-        const segments = 11;
+        // Continuous sculpted structural arch vault rib beneath beveled masonry voussoirs
+        const archHeightScale = isGothic ? 1.24 : 0.94;
+        const vaultRib = new THREE.Mesh(
+          new THREE.TorusGeometry(spanRadius, thickness * 0.62, 10, 32, Math.PI),
+          stoneMat
+        );
+        vaultRib.position.set(0, pillarHeight, 0);
+        vaultRib.scale.set(1, archHeightScale, 1.18);
+        vaultRib.castShadow = true;
+        group.add(vaultRib);
+
+        // 15 overlapping carved masonry voussoirs + grand ornamental temple keystone with inset rune jewel
+        const segments = 15;
         for (let i = 0; i < segments; i++) {
           const t = (i + 0.5) / segments;
           const angle = t * Math.PI;
           const ax = Math.cos(angle) * spanRadius;
-          const archHeightMult = isGothic ? 1.18 + Math.sin(angle) * 0.22 : 0.92;
+          const archHeightMult = isGothic ? 1.18 + Math.sin(angle) * 0.20 : 0.94;
           const ay = pillarHeight + Math.sin(angle) * spanRadius * archHeightMult;
           const isKeystone = i === Math.floor(segments / 2);
+          const isAccent = isKeystone || i % 3 === 0;
 
-          const block = new THREE.Mesh(
-            new THREE.BoxGeometry((Math.PI * spanRadius) / segments * 1.08, thickness * (isKeystone ? 2.2 : 1.55), thickness * 1.55),
-            isKeystone ? trimMat : stoneMat
-          );
+          const blockW = ((Math.PI * spanRadius) / segments) * (isKeystone ? 1.22 : 0.92);
+          const blockH = thickness * (isKeystone ? 2.25 : isAccent ? 1.62 : 1.42);
+          const blockD = thickness * (isKeystone ? 1.88 : isAccent ? 1.62 : 1.48);
+
+          const block = new THREE.Mesh(new THREE.BoxGeometry(blockW, blockH, blockD), isAccent ? trimMat : stoneMat);
           block.position.set(ax, ay, 0);
           block.rotation.z = angle - Math.PI * 0.5;
           block.castShadow = true;
           group.add(block);
+
+          if (isKeystone) {
+            const crownJewel = new THREE.Mesh(new THREE.OctahedronGeometry(thickness * 0.44, 0), runeMat);
+            crownJewel.scale.set(0.75, 1.35, 0.75);
+            crownJewel.position.set(ax, ay + thickness * 1.45, 0);
+            group.add(crownJewel);
+          }
         }
 
+        // Double inset luminous runic arch filigree
         const runeArc = new THREE.Mesh(
-          new THREE.TorusGeometry(spanRadius * 0.89, thickness * 0.14, 6, 22, Math.PI),
+          new THREE.TorusGeometry(spanRadius * 0.89, thickness * 0.13, 8, 32, Math.PI),
           runeMat
         );
         runeArc.position.set(0, pillarHeight, 0);
-        if (isGothic) runeArc.scale.set(1, 1.28, 1);
+        runeArc.scale.set(1, archHeightScale, 1);
         group.add(runeArc);
+
+        const outerTrimArc = new THREE.Mesh(
+          new THREE.TorusGeometry(spanRadius * 1.07, thickness * 0.11, 8, 32, Math.PI),
+          trimMat
+        );
+        outerTrimArc.position.set(0, pillarHeight, 0);
+        outerTrimArc.scale.set(1, archHeightScale, 1);
+        group.add(outerTrimArc);
       }
 
       this.root.add(group);
