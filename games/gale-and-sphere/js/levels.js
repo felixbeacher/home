@@ -989,6 +989,7 @@
     hasAngels: true,
     hasRainbows: true,
     hasGiantCandy: true,
+    disableWindRings: true,
     buddhaStyle: {
       islandIdx: 4,
       body: 0xfff7e6,

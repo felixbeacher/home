@@ -1436,7 +1436,9 @@ class LevelWorld {
 
     // 7. Ambient Wind/Ion Current Ribbons & Swirling Wind-Ring Boost Gates
     this._buildWindRibbons(levelCfg, rand);
-    this._buildWindRings(levelCfg);
+    if (!levelCfg.disableWindRings) {
+      this._buildWindRings(levelCfg);
+    }
 
     // 8. Realm-Specific Weather Particle Field & Thermal Updraft Columns
     this._buildWeatherParticles(levelCfg, rand);
