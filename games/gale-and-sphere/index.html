@@ -157,35 +157,6 @@
 
   <!-- 3. MINIMALIST IN-GAME HUD -->
   <div id="hud">
-    <div class="hud-score-cluster">
-      <div class="hud-metrics-row">
-        <div class="metric-block">
-          <div class="score-label">Score</div>
-          <div id="score-value">0</div>
-        </div>
-        <div class="metric-divider"></div>
-        <div class="metric-block">
-          <div class="score-label">Enlightenment</div>
-          <div id="ep-value"><span class="ep-star">✦</span> <span id="ep-number">0</span></div>
-        </div>
-      </div>
-      <div id="combo-wrap">
-        <div id="combo-badge">
-          <span id="combo-mult">×1</span>
-          <span class="combo-text">Combo</span>
-        </div>
-        <div class="combo-timer-track">
-          <div id="combo-timer-fill"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="hud-level-pill">
-      <span id="level-pill-name">I · Sunlit Sanctuary</span>
-      <span class="level-pill-sep"></span>
-      <span id="level-pill-goal" class="target-badge">● 0/12</span>
-    </div>
-
     <button id="pause-btn" type="button" aria-label="Pause Game">
       <svg viewBox="0 0 16 16" aria-hidden="true">
         <rect x="3" y="2" width="3.5" height="12" rx="1" />
@@ -331,8 +302,7 @@
       </header>
 
       <div class="codex-stats-row">
-        <div><small>Enlightenment</small><strong id="codex-ep">✦ 0</strong></div>
-        <div><small>Best Score</small><strong id="codex-best">0</strong></div>
+        <div><small>Enlightenment</small><strong id="codex-ep">✦ 0 / 12</strong></div>
         <div><small>Insights</small><strong id="codex-count">0</strong></div>
       </div>
 
@@ -446,8 +416,8 @@
 
       <div class="enlightenment-stats">
         <div><small>Realms</small><strong>6 / 6</strong></div>
-        <div><small>Enlightenment</small><strong id="enlightenment-stat-ep">✦ 12</strong></div>
-        <div><small>Score</small><strong id="enlightenment-stat-score">0</strong></div>
+        <div><small>Enlightenment</small><strong id="enlightenment-stat-ep">✦ 12 / 12</strong></div>
+        <div><small>Wisdom</small><strong id="enlightenment-stat-rank">Awakened</strong></div>
       </div>
 
       <div class="modal-actions">

@@ -1844,7 +1844,7 @@ kbd {
 
 .codex-stats-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   background: rgba(255, 250, 240, 0.05);
   border: 1px solid rgba(255, 240, 212, 0.12);

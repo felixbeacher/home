@@ -1234,6 +1234,74 @@
       });
     }
 
+    /* Tactile elastic hot-air-balloon bounce ("boing-thump" + soft taut fabric puff) */
+    playBalloonBounce() {
+      if (!this.ready) return;
+      const now = this.ctx.currentTime;
+
+      // Hollow taut air-drum elastic pitch bounce
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(228, now + 0.075);
+      osc.frequency.exponentialRampToValueAtTime(106, now + 0.28);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.32, now + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.34);
+
+      osc.connect(g);
+      g.connect(this.masterGain);
+      g.connect(this.reverbNode);
+      osc.start(now);
+      osc.stop(now + 0.38);
+
+      // Soft nylon puff overtone
+      const over = this.ctx.createOscillator();
+      over.type = 'triangle';
+      over.frequency.setValueAtTime(260, now);
+      over.frequency.exponentialRampToValueAtTime(390, now + 0.06);
+      over.frequency.exponentialRampToValueAtTime(195, now + 0.2);
+
+      const og = this.ctx.createGain();
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.11, now + 0.01);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+
+      over.connect(og);
+      og.connect(this.masterGain);
+      over.start(now);
+      over.stop(now + 0.25);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(480, now);
+        bp.Q.value = 1.8;
+        const ng = this.ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.18, now + 0.018);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+        src.connect(bp);
+        bp.connect(ng);
+        ng.connect(this.masterGain);
+        src.start(now, Math.random() * 1.5, 0.2);
+      }
+    }
+
+    /* Warm serene singing-bowl chord when flying respectfully near a realm's Buddha statue */
+    playBuddhaBlessing() {
+      if (!this.ready) return;
+      const now = this.ctx.currentTime;
+      const root = this.padFreqs[0] * 2;
+      this._playBronzeGong(root, now, 4.6, 0.095, 0);
+      this._playZenTone(root * 1.5, now + 0.12, 3.8, 0.075, -0.25);
+      this._playZenTone(root * 2.0, now + 0.26, 3.6, 0.065, 0.25);
+    }
+
     playDistantThunder() {
       if (!this.ready || !this.noiseBuffer || this.paused) return;
       const now = this.ctx.currentTime;

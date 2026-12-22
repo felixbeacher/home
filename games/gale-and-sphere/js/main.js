@@ -241,15 +241,6 @@
       briefingSpeedLabel: document.getElementById('briefing-speed-label'),
 
       hud: document.getElementById('hud'),
-      scoreValue: document.getElementById('score-value'),
-      epValue: document.getElementById('ep-value'),
-      epNumber: document.getElementById('ep-number'),
-      comboWrap: document.getElementById('combo-wrap'),
-      comboBadge: document.getElementById('combo-badge'),
-      comboMult: document.getElementById('combo-mult'),
-      comboTimerFill: document.getElementById('combo-timer-fill'),
-      levelPillName: document.getElementById('level-pill-name'),
-      levelPillGoal: document.getElementById('level-pill-goal'),
       pauseBtn: document.getElementById('pause-btn'),
       targetSpherePic: document.getElementById('target-sphere-pic'),
       tierLabel: document.getElementById('tier-label'),
@@ -286,7 +277,6 @@
       codexScreen: document.getElementById('codex-screen'),
       codexRank: document.getElementById('codex-rank'),
       codexEp: document.getElementById('codex-ep'),
-      codexBest: document.getElementById('codex-best'),
       codexCount: document.getElementById('codex-count'),
       codexEvoList: document.getElementById('codex-evo-list'),
       codexInsights: document.getElementById('codex-insights'),
@@ -320,7 +310,7 @@
       enlightenmentFinalCount: document.getElementById('enlightenment-final-count'),
       enlightenmentFinalFill: document.getElementById('enlightenment-final-fill'),
       enlightenmentStatEp: document.getElementById('enlightenment-stat-ep'),
-      enlightenmentStatScore: document.getElementById('enlightenment-stat-score'),
+      enlightenmentStatRank: document.getElementById('enlightenment-stat-rank'),
       enlightenmentSoarBtn: document.getElementById('enlightenment-soar-btn'),
       enlightenmentCodexBtn: document.getElementById('enlightenment-codex-btn'),
       enlightenmentNewBtn: document.getElementById('enlightenment-new-btn'),
@@ -717,7 +707,6 @@
       const bestEP = Math.min(ENLIGHTENMENT_MAX, Math.max(saveData.enlightenment, state.enlightenment));
       dom.codexRank.textContent = getWisdomRank(bestEP);
       dom.codexEp.textContent = `✦ ${bestEP} / ${ENLIGHTENMENT_MAX}`;
-      dom.codexBest.textContent = Math.max(saveData.bestScore, state.score).toLocaleString();
       dom.codexCount.textContent = `${saveData.insights.length}`;
 
       dom.codexEvoList.innerHTML = '';
@@ -974,7 +963,7 @@
       dom.enlightenmentFinalRank.textContent = 'Enlightenment Points';
       dom.enlightenmentFinalCount.textContent = `${state.enlightenment} / ${ENLIGHTENMENT_MAX} Points`;
       dom.enlightenmentStatEp.textContent = `✦ ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
-      dom.enlightenmentStatScore.textContent = state.score.toLocaleString();
+      if (dom.enlightenmentStatRank) dom.enlightenmentStatRank.textContent = rank;
 
       populateEnlightenmentPetals();
       dom.enlightenmentFinalFill.classList.toggle('awakened-glow', isSupreme);
@@ -1382,54 +1371,32 @@
 
     let scoreBumpTimeout = null;
     let epBumpTimeout = null;
-    let comboPulseTimeout = null;
 
     function addEnlightenment(amount, realmIdx = state.levelIndex) {
       if (amount <= 0) return;
       const idx = clamp(realmIdx, 0, state.realmEP.length - 1);
       state.realmEP[idx] = Math.max(state.realmEP[idx], clamp(amount, 0, 2));
       state.enlightenment = state.realmEP.reduce((sum, v) => sum + v, 0);
-      dom.epNumber.textContent = state.enlightenment.toLocaleString();
-      dom.epValue.classList.add('bump');
       if (dom.epMedallion) dom.epMedallion.classList.add('pulse');
       updateHUD(false, false);
       clearTimeout(epBumpTimeout);
       epBumpTimeout = setTimeout(() => {
-        dom.epValue.classList.remove('bump');
         if (dom.epMedallion) dom.epMedallion.classList.remove('pulse');
       }, 240);
     }
 
-    function updateHUD(bumpScore = false, pulseCombo = false) {
-      dom.scoreValue.textContent = state.score.toLocaleString();
-      dom.epNumber.textContent = state.enlightenment.toLocaleString();
+    function updateHUD(bumpScore = false) {
       if (bumpScore) {
-        dom.scoreValue.classList.add('bump');
         if (dom.targetSpherePic) dom.targetSpherePic.classList.add('pulse');
         clearTimeout(scoreBumpTimeout);
         scoreBumpTimeout = setTimeout(() => {
-          dom.scoreValue.classList.remove('bump');
           if (dom.targetSpherePic) dom.targetSpherePic.classList.remove('pulse');
         }, 180);
-      }
-
-      if (state.combo > 1) {
-        dom.comboWrap.classList.add('active');
-        dom.comboMult.textContent = `×${state.combo}`;
-        if (pulseCombo) {
-          dom.comboBadge.classList.add('pulse');
-          clearTimeout(comboPulseTimeout);
-          comboPulseTimeout = setTimeout(() => dom.comboBadge.classList.remove('pulse'), 140);
-        }
-      } else {
-        dom.comboWrap.classList.remove('active');
       }
 
       const cfg = LEVELS[state.levelIndex];
       const obj = cfg.objective;
       const cleared = Math.min(state.levelPops, obj.count);
-      dom.levelPillName.textContent = `${cfg.numeral} · ${cfg.name}`;
-      dom.levelPillGoal.textContent = state.levelCompleted ? 'Cleared' : `${obj.targetIcon} ${cleared}/${obj.count}`;
 
       // Bar 1: Current realm's special Target Spheres completion
       dom.tierLabel.textContent = obj.targetLabel;
@@ -2027,6 +1994,83 @@
           }
         }
 
+        // Hot Air Balloons (Sunlit Sanctuary): crisp elastic bounce straight off the inflated envelope or basket!
+        for (let i = 0; i < world.balloons.length; i++) {
+          const b = world.balloons[i];
+          const bp = b.group.position;
+          const spheres = [
+            { cx: bp.x, cy: bp.y + b.envOffsetY, cz: bp.z, r: b.envRadius },
+            { cx: bp.x, cy: bp.y + 4.2 * b.scale, cz: bp.z, r: 3.8 * b.scale },
+            { cx: bp.x, cy: bp.y + b.basketOffsetY, cz: bp.z, r: b.basketRadius }
+          ];
+          for (let s = 0; s < spheres.length; s++) {
+            const sp = spheres[s];
+            const dx = state.pos.x - sp.cx;
+            const dy = state.pos.y - sp.cy;
+            const dz = state.pos.z - sp.cz;
+            const distSq = dx * dx + dy * dy + dz * dz;
+            const minR = sp.r + bodyPad;
+            if (distSq < minR * minR) {
+              const dist = Math.sqrt(distSq);
+              const surfN =
+                dist > 0.001
+                  ? new THREE.Vector3(dx / dist, dy / dist, dz / dist)
+                  : fwd.clone().negate();
+
+              // Push bird cleanly outside the balloon surface immediately
+              state.pos.set(
+                sp.cx + surfN.x * (minR + 2.2),
+                sp.cy + surfN.y * (minR + 2.2),
+                sp.cz + surfN.z * (minR + 2.2)
+              );
+
+              if (b.cooldown <= 0) {
+                // Crisp mirror-reflection bounce straight off the hot air balloon!
+                const inDot = Math.min(fwd.dot(surfN), -0.45);
+                const refl = fwd.clone().addScaledVector(surfN, -2 * inDot).normalize();
+                refl.y = clamp(refl.y, -0.72, 0.72);
+                refl.normalize();
+
+                state.yaw = Math.atan2(-refl.x, -refl.z);
+                state.pitch = Math.asin(clamp(refl.y, -0.72, 0.72));
+                state.yawVel = 0;
+                state.pitchVel = 0;
+                state.pitchHoldTimer = 0.42;
+                state.roll = clamp(state.roll + (Math.random() < 0.5 ? 0.55 : -0.55), -0.86, 0.86);
+                state.speed = clamp(Math.max(state.speed * 1.12, effCruise * 1.24), effCruise * 0.9, effMax * 1.22);
+                state.boostFov = Math.max(state.boostFov, 7.5);
+                state.shakeTrauma = Math.max(state.shakeTrauma, 0.34);
+
+                b.wobble = 1.0;
+                b.wobblePhase = 0;
+                b.cooldown = 0.38;
+                sound.playBalloonBounce();
+
+                const impactPt = new THREE.Vector3(
+                  sp.cx + surfN.x * sp.r,
+                  sp.cy + surfN.y * sp.r,
+                  sp.cz + surfN.z * sp.r
+                );
+                effects.spawnShockRing(impactPt, 2.2, 14 * b.scale, 0.52, new THREE.Color(0xfff1c9), 0.92, surfN);
+                effects.emitDroplets(impactPt, 20, new THREE.Color(0xffe094), 10, 32, 0.95);
+              }
+              break;
+            }
+          }
+        }
+
+        // Quiet serene temple blessing when gliding close past a realm's landscape Buddha
+        if (world.buddhaLandmark && !world.buddhaLandmark.blessed) {
+          const bl = world.buddhaLandmark;
+          if (state.pos.distanceTo(bl.pos) < bl.blessRadius) {
+            bl.blessed = true;
+            sound.playBuddhaBlessing();
+            const haloCol = new THREE.Color(cfg.buddhaStyle ? cfg.buddhaStyle.halo : cfg.accentHex);
+            effects.spawnShockRing(bl.pos, 6, 36, 1.3, haloCol, 0.88);
+            effects.emitDroplets(bl.pos, 42, haloCol, 8, 28, 1.25);
+          }
+        }
+
         bird.root.position.copy(state.pos);
         bird.root.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ');
         bird.updateAnimation(dt, elapsed, {
@@ -2096,9 +2140,6 @@
           if (state.comboTimer <= 0) {
             state.combo = 0;
             state.comboTimer = 0;
-            updateHUD(false, false);
-          } else if (state.combo > 1) {
-            dom.comboTimerFill.style.transform = `scaleX(${clamp(state.comboTimer / state.comboWindow, 0, 1)})`;
           }
         }
       }

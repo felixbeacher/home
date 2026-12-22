@@ -406,6 +406,134 @@
     return tex;
   }
 
+  function createBuddhaHairTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#484848';
+    ctx.fillRect(0, 0, 128, 128);
+    // Classic sculpted snail-shell curls pattern (bump & subtle shading)
+    const step = 16;
+    for (let row = 0; row < 8; row++) {
+      const ox = (row % 2) * (step * 0.5);
+      for (let col = -1; col < 9; col++) {
+        const cx = col * step + ox + 8;
+        const cy = row * step + 8;
+        const g = ctx.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, 7.2);
+        g.addColorStop(0.0, '#eaeaea');
+        g.addColorStop(0.65, '#8c8c8c');
+        g.addColorStop(1.0, '#2a2a2a');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 7.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(3, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createBalloonFabricTexture(pal) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // 16 vibrant alternating vertical ripstop nylon gores
+    const gores = 16;
+    const gw = 256 / gores;
+    for (let i = 0; i < gores; i++) {
+      ctx.fillStyle = i % 2 === 0 ? pal.a : pal.b;
+      ctx.fillRect(i * gw, 0, gw + 0.5, 256);
+    }
+
+    // Upper crown medallion band (canvas y = 0 is top crown, y = 256 is bottom throat)
+    ctx.fillStyle = pal.c;
+    ctx.fillRect(0, 44, 256, 16);
+    ctx.fillStyle = pal.d;
+    ctx.fillRect(0, 60, 256, 6);
+
+    // Bold decorative equatorial chevron / diamond band across the belly
+    ctx.fillStyle = pal.d;
+    ctx.fillRect(0, 102, 256, 46);
+    ctx.fillStyle = pal.c;
+    for (let i = 0; i < gores; i++) {
+      const cx = (i + 0.5) * gw;
+      ctx.beginPath();
+      ctx.moveTo(cx, 106);
+      ctx.lineTo(cx + gw * 0.48, 125);
+      ctx.lineTo(cx, 144);
+      ctx.lineTo(cx - gw * 0.48, 125);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = i % 2 === 0 ? pal.a : pal.b;
+      ctx.beginPath();
+      ctx.arc(cx, 125, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = pal.c;
+    }
+
+    // Lower accent stripes framing the tapered throat
+    ctx.fillStyle = pal.c;
+    ctx.fillRect(0, 182, 256, 11);
+    ctx.fillStyle = pal.d;
+    ctx.fillRect(0, 196, 256, 7);
+
+    // Subtle vertical load-tape seams & horizontal fabric panel stitching
+    ctx.strokeStyle = 'rgba(24, 18, 14, 0.28)';
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i <= gores; i++) {
+      ctx.beginPath();
+      ctx.moveTo(i * gw, 0);
+      ctx.lineTo(i * gw, 256);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255, 250, 240, 0.16)';
+    ctx.lineWidth = 1;
+    for (let y = 24; y < 248; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function createWickerTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#8d6239';
+    ctx.fillRect(0, 0, 128, 128);
+    // Woven rattan basket crosshatch
+    for (let y = 0; y < 128; y += 8) {
+      for (let x = 0; x < 128; x += 16) {
+        const ox = ((y / 8) % 2) * 8;
+        ctx.fillStyle = '#b4824d';
+        ctx.fillRect((x + ox) % 128, y + 1, 13, 6);
+        ctx.strokeStyle = 'rgba(54, 32, 14, 0.45)';
+        ctx.strokeRect((x + ox) % 128, y + 1, 13, 6);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(2, 2);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
 function createSkyShaderMaterial(levelCfg) {
   const modeMap = {
     golden: 0,
@@ -671,6 +799,8 @@ class LevelWorld {
     this.rotatingProps = [];
     this.thermals = [];
     this.emissivePulses = [];
+    this.balloons = [];
+    this.buddhaLandmark = null;
 
     this.skyMat = null;
     this.seaUniforms = null;
@@ -719,6 +849,8 @@ class LevelWorld {
     this.rotatingProps = [];
     this.thermals = [];
     this.emissivePulses = [];
+    this.balloons = [];
+    this.buddhaLandmark = null;
     this.skyMat = null;
     this.seaUniforms = null;
     this.cloudUniforms = null;
@@ -772,10 +904,16 @@ class LevelWorld {
       this._buildCelestialBodies(levelCfg);
     }
 
-    // 4. Procedural Islands / Asteroids + Flora + Waterfalls
+    // 4. Procedural Islands / Asteroids + Flora + Waterfalls + Landscape Buddha Statue
     const floraPlacements = [];
     this._buildAllIslands(levelCfg, rand, floraPlacements);
     this._buildFloraInstances(levelCfg, floraPlacements);
+    this._buildLandscapeBuddha(levelCfg);
+
+    // 4B. Painterly Floating Hot Air Balloons (Sunlit Sanctuary)
+    if (levelCfg.hasBalloons) {
+      this._buildHotAirBalloons(levelCfg, rand);
+    }
 
     // 5. Themed Ancient Arches / Crystal Gates / Sci-Fi Warp Gates
     this._buildAllArches(levelCfg);
@@ -1225,8 +1363,10 @@ class LevelWorld {
     mesh.receiveShadow = true;
     group.add(mesh);
 
+    const isBuddhaIsland = Boolean(cfg.buddhaStyle && cfg.buddhaStyle.islandIdx === idx);
+
     // Optional Glowing Sky-Pools & Animated Waterfalls / Lava-falls / Prism-falls
-    if (pal.hasPools && radius >= 28 && rand() < 0.55) {
+    if (!isBuddhaIsland && pal.hasPools && radius >= 28 && rand() < 0.55) {
       const poolRadius = radius * 0.34;
       const pool = new THREE.Mesh(
         new THREE.CircleGeometry(poolRadius, 12),
@@ -1326,7 +1466,8 @@ class LevelWorld {
       const td = Math.sqrt(rand()) * radius * 0.72;
       const tx = Math.cos(ta) * td;
       const tz = Math.sin(ta) * td;
-      if (pal.hasPools && radius >= 28 && Math.hypot(tx - radius * 0.12, tz + radius * 0.06) < radius * 0.42) continue;
+      if (isBuddhaIsland && td < radius * 0.56) continue;
+      if (!isBuddhaIsland && pal.hasPools && radius >= 28 && Math.hypot(tx - radius * 0.12, tz + radius * 0.06) < radius * 0.42) continue;
       const moundY =
         cfg.islandShape === 'asteroid'
           ? radius * 0.12 * (1 - td / radius)
@@ -3154,6 +3295,471 @@ class LevelWorld {
     });
   }
 
+  /* Sculpted Monumental Seated Meditating Buddha Statue placed in every realm's landscape */
+  _buildLandscapeBuddha(cfg) {
+    const bs = cfg.buddhaStyle;
+    if (!bs || !this.islandSpecs || !this.islandSpecs[bs.islandIdx]) return;
+    const spec = this.islandSpecs[bs.islandIdx];
+
+    const moundY = cfg.islandShape === 'asteroid' ? spec.r * 0.14 : spec.r * 0.135;
+    const basePos = new THREE.Vector3(spec.x, spec.y + moundY - 0.35, spec.z);
+
+    const statue = new THREE.Group();
+    statue.position.copy(basePos);
+    // Face peacefully toward the open central sky valley
+    statue.rotation.y = Math.atan2(-spec.x, -spec.z);
+    const statScale = 1.38;
+    statue.scale.setScalar(statScale);
+
+    const hairTex = createBuddhaHairTexture();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: bs.body,
+      roughness: bs.roughness,
+      metalness: bs.metalness
+    });
+    const robeMat = new THREE.MeshStandardMaterial({
+      color: bs.robe,
+      roughness: Math.min(0.88, bs.roughness + 0.12),
+      metalness: bs.metalness * 0.75
+    });
+    const hairMat = new THREE.MeshStandardMaterial({
+      color: bs.hair,
+      bumpMap: hairTex,
+      bumpScale: 0.16,
+      roughness: 0.76,
+      metalness: bs.metalness * 0.5
+    });
+    const pedMat = new THREE.MeshStandardMaterial({
+      color: bs.pedestal,
+      roughness: 0.78,
+      metalness: 0.1
+    });
+    const haloMat = new THREE.MeshStandardMaterial({
+      color: bs.halo,
+      emissive: bs.emissive,
+      emissiveIntensity: 0.92,
+      roughness: 0.22,
+      metalness: 0.62
+    });
+    const orbMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: bs.halo,
+      emissiveIntensity: 1.5,
+      roughness: 0.12,
+      metalness: 0.1
+    });
+    this.emissivePulses.push({ mat: haloMat, base: 0.9, amp: 0.24, speed: 1.35, phase: cfg.index * 0.9 });
+    this.emissivePulses.push({ mat: orbMat, base: 1.45, amp: 0.4, speed: 1.9, phase: 0.4 });
+
+    const UP = new THREE.Vector3(0, 1, 0);
+    const qTmp = new THREE.Quaternion();
+    const vDir = new THREE.Vector3();
+    const vMid = new THREE.Vector3();
+
+    const addLimb = (p0, p1, radius, mat) => {
+      vDir.subVectors(p1, p0);
+      const len = vDir.length();
+      if (len < 0.05) return;
+      vDir.divideScalar(len);
+      const capLen = Math.max(0.05, len - radius * 1.4);
+      const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, capLen, 6, 12), mat);
+      qTmp.setFromUnitVectors(UP, vDir);
+      mesh.quaternion.copy(qTmp);
+      vMid.addVectors(p0, p1).multiplyScalar(0.5);
+      mesh.position.copy(vMid);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      statue.add(mesh);
+      return mesh;
+    };
+
+    // 1. Stepped Sacred Dais & Double-Ring Sculpted Lotus Throne (Padmasana)
+    const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.9, 2.2, 14), pedMat);
+    dais1.position.y = -0.5;
+    dais1.receiveShadow = true;
+    statue.add(dais1);
+
+    const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(5.9, 6.5, 0.95, 18), pedMat);
+    dais2.position.y = 0.95;
+    dais2.receiveShadow = true;
+    statue.add(dais2);
+
+    const seatCushion = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.9, 0.65, 22), robeMat);
+    seatCushion.position.y = 1.95;
+    statue.add(seatCushion);
+
+    const petalGeo = new THREE.SphereGeometry(1.0, 10, 8);
+    petalGeo.scale(0.82, 1.38, 0.28);
+    // 16 sculpted outer lotus petals cradling the base
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const p = new THREE.Mesh(petalGeo, i % 2 === 0 ? pedMat : haloMat);
+      p.position.set(Math.cos(a) * 5.35, 1.55, Math.sin(a) * 5.35);
+      p.rotation.y = -a + Math.PI * 0.5;
+      p.rotation.x = 0.52;
+      statue.add(p);
+    }
+    // 12 upright inner lotus petals
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2 + 0.14;
+      const p = new THREE.Mesh(petalGeo, robeMat);
+      p.scale.setScalar(0.84);
+      p.position.set(Math.cos(a) * 4.55, 2.05, Math.sin(a) * 4.55);
+      p.rotation.y = -a + Math.PI * 0.5;
+      p.rotation.x = -0.22;
+      statue.add(p);
+    }
+
+    // 2. Crossed Padmasana (Full Lotus) Legs & Pleated Monastic Robe Skirt
+    const skirtGeo = new THREE.CylinderGeometry(3.2, 4.45, 2.1, 24, 4);
+    const skp = skirtGeo.attributes.position;
+    for (let i = 0; i < skp.count; i++) {
+      const x = skp.getX(i), y = skp.getY(i), z = skp.getZ(i);
+      const ang = Math.atan2(z, x);
+      const fold = 1.0 + 0.048 * Math.sin(ang * 11 + y * 1.4);
+      skp.setXYZ(i, x * fold, y, z * fold * 0.88);
+    }
+    skirtGeo.computeVertexNormals();
+    const skirtMesh = new THREE.Mesh(skirtGeo, robeMat);
+    skirtMesh.position.set(0, 3.15, 0.15);
+    skirtMesh.castShadow = true;
+    statue.add(skirtMesh);
+
+    // Crossed thighs & folded shins creating the iconic broad meditative triangle
+    const lHip = new THREE.Vector3(-1.35, 3.35, -0.4);
+    const rHip = new THREE.Vector3(1.35, 3.35, -0.4);
+    const lKnee = new THREE.Vector3(-4.05, 3.05, 0.95);
+    const rKnee = new THREE.Vector3(4.05, 3.05, 0.95);
+    const frontMid = new THREE.Vector3(0, 2.9, 2.55);
+    addLimb(lHip, lKnee, 1.18, robeMat);
+    addLimb(rHip, rKnee, 1.18, robeMat);
+    addLimb(lKnee, frontMid, 1.02, robeMat);
+    addLimb(rKnee, frontMid, 1.02, robeMat);
+
+    // 3. Serene Upright Sculpted Torso + Diagonal Kasaya Monastic Robe Sash
+    const torsoGeo = new THREE.CylinderGeometry(1, 1, 6.7, 24, 12, false);
+    const tp = torsoGeo.attributes.position;
+    for (let i = 0; i < tp.count; i++) {
+      const x = tp.getX(i), y = tp.getY(i), z = tp.getZ(i);
+      const t = clamp((y + 3.35) / 6.7, 0, 1); // 0 = hips, 1 = neck base
+      // Sculpted seated Buddha torso profile: grounded hips -> calm waist -> broad tranquil shoulders
+      const rx =
+        t < 0.35
+          ? 2.65 - (t / 0.35) * 0.5
+          : t < 0.82
+            ? 2.15 + ((t - 0.35) / 0.47) * 1.08
+            : 3.23 * (1 - ((t - 0.82) / 0.18) * 0.7);
+      const rz =
+        t < 0.35
+          ? 1.95 - (t / 0.35) * 0.25
+          : t < 0.82
+            ? 1.7 + Math.sin(((t - 0.35) / 0.47) * Math.PI) * 0.35
+            : 1.7 * (1 - ((t - 0.82) / 0.18) * 0.46);
+      tp.setXYZ(i, x * rx, y + 7.55, z * rz);
+    }
+    torsoGeo.computeVertexNormals();
+    const torsoMesh = new THREE.Mesh(torsoGeo, bodyMat);
+    torsoMesh.castShadow = true;
+    statue.add(torsoMesh);
+
+    // Draped diagonal Kasaya monastic sash sweeping from left shoulder across chest to right hip
+    const sash = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.46, 10, 28), robeMat);
+    sash.position.set(0.15, 7.6, 0.05);
+    sash.scale.set(1.02, 1.16, 0.78);
+    sash.rotation.set(0.12, 0.08, -0.78);
+    statue.add(sash);
+
+    // 4. Calm Draped Arms & Dhyana Mudra Meditative Hands holding a Glowing Light Orb
+    [-1, 1].forEach((side) => {
+      const shoulder = new THREE.Vector3(side * 2.95, 9.75, -0.15);
+      const elbow = new THREE.Vector3(side * 3.15, 6.25, 0.35);
+      const wrist = new THREE.Vector3(side * 1.05, 5.05, 2.08);
+      const shCap = new THREE.Mesh(new THREE.SphereGeometry(1.06, 12, 10), side < 0 ? robeMat : bodyMat);
+      shCap.position.copy(shoulder);
+      statue.add(shCap);
+      addLimb(shoulder, elbow, 0.86, side < 0 ? robeMat : bodyMat);
+      addLimb(elbow, wrist, 0.72, robeMat);
+    });
+
+    // Resting upturned Dhyana Mudra hands in the lap
+    const palmL = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10), bodyMat);
+    palmL.scale.set(1.35, 0.36, 0.92);
+    palmL.position.set(0, 4.92, 2.38);
+    statue.add(palmL);
+
+    const palmR = new THREE.Mesh(new THREE.SphereGeometry(0.84, 12, 10), bodyMat);
+    palmR.scale.set(1.22, 0.32, 0.84);
+    palmR.position.set(0, 5.18, 2.42);
+    statue.add(palmR);
+
+    // Softly glowing serene light orb nestled in the Buddha's hands
+    const orbMesh = new THREE.Mesh(new THREE.SphereGeometry(0.64, 18, 14), orbMat);
+    orbMesh.position.set(0, 5.88, 2.46);
+    statue.add(orbMesh);
+
+    // 5. Graceful Neck, Serene Sculpted Head, Elongated Earlobes, Hair Curls & Ushnisha
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 1.02, 1.55, 16), bodyMat);
+    neck.position.set(0, 11.4, -0.05);
+    statue.add(neck);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(1.66, 22, 16), bodyMat);
+    head.scale.set(0.96, 1.18, 1.02);
+    head.position.set(0, 13.2, 0.02);
+    head.castShadow = true;
+    statue.add(head);
+
+    // Refined peaceful nose bridge, serene closed eyelids, gentle smile & golden Urna jewel
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.76, 6), bodyMat);
+    nose.position.set(0, 13.12, 1.66);
+    nose.rotation.x = 0.24;
+    statue.add(nose);
+
+    [-1, 1].forEach((side) => {
+      // Calm arched closed meditative eyelids
+      const lid = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 6, 12, Math.PI), bodyMat);
+      lid.position.set(side * 0.56, 13.48, 1.5);
+      lid.rotation.set(0.15, side * -0.22, Math.PI);
+      statue.add(lid);
+
+      // Iconic gracefully elongated earlobes
+      const ear = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.05, 5, 8), bodyMat);
+      ear.position.set(side * 1.64, 12.78, -0.04);
+      ear.rotation.z = side * 0.08;
+      statue.add(ear);
+    });
+
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.055, 6, 12, Math.PI * 0.78), bodyMat);
+    smile.position.set(0, 12.56, 1.54);
+    smile.rotation.z = Math.PI * 1.11;
+    statue.add(smile);
+
+    const urna = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), haloMat);
+    urna.position.set(0, 13.78, 1.64);
+    statue.add(urna);
+
+    // Sculpted snail-shell curl hair cap + classic rounded Ushnisha topknot crown
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(1.74, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      hairMat
+    );
+    hairCap.scale.set(0.98, 1.16, 1.04);
+    hairCap.position.set(0, 13.28, -0.06);
+    hairCap.rotation.x = -0.26;
+    statue.add(hairCap);
+
+    const ushnisha = new THREE.Mesh(new THREE.SphereGeometry(0.86, 18, 14), hairMat);
+    ushnisha.scale.set(1.0, 0.84, 1.0);
+    ushnisha.position.set(0, 15.22, -0.14);
+    statue.add(ushnisha);
+
+    // 6. Radiant Sacred Aureole / Halo (Prabhamandala) behind the head
+    const haloGroup = new THREE.Group();
+    haloGroup.position.set(0, 13.45, -1.65);
+
+    const outerHalo = new THREE.Mesh(new THREE.TorusGeometry(3.45, 0.22, 10, 42), haloMat);
+    const innerHalo = new THREE.Mesh(new THREE.TorusGeometry(2.55, 0.1, 8, 34), haloMat);
+    haloGroup.add(outerHalo, innerHalo);
+
+    for (let r = 0; r < 12; r++) {
+      const a = (r / 12) * Math.PI * 2;
+      const ray = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.92, 6), haloMat);
+      ray.position.set(Math.cos(a) * 3.0, Math.sin(a) * 3.0, 0);
+      ray.rotation.z = a - Math.PI * 0.5;
+      haloGroup.add(ray);
+    }
+    statue.add(haloGroup);
+
+    this.root.add(statue);
+
+    // Smooth protective collider around the monument so the bird glides cleanly around it
+    this.islandColliders.push({
+      x: basePos.x,
+      y: basePos.y + 8.5 * statScale,
+      z: basePos.z,
+      rx: 8.6 * statScale,
+      ry: 11.2 * statScale,
+      rz: 8.6 * statScale
+    });
+
+    this.buddhaLandmark = {
+      group: statue,
+      haloGroup,
+      orbMesh,
+      pos: new THREE.Vector3(basePos.x, basePos.y + 10.5 * statScale, basePos.z),
+      blessRadius: 42,
+      blessed: false
+    };
+  }
+
+  /* Painterly Floating Hot Air Balloons (Sunlit Sanctuary) — bouncy elastic flight obstacles! */
+  _buildHotAirBalloons(cfg, rand) {
+    const palettes = [
+      { a: '#f29b38', b: '#c93b2b', c: '#fff3d8', d: '#2c5873' }, // Saffron & Vermilion
+      { a: '#26a69a', b: '#f5c249', c: '#fff7e0', d: '#1e4d5e' }, // Turquoise & Marigold
+      { a: '#e65f72', b: '#fff2d8', c: '#f2ab4c', d: '#783862' }, // Coral Rose & Cream
+      { a: '#3262ad', b: '#f5c84c', c: '#f9ebd2', d: '#c94c38' }, // Royal Cobalt & Gold
+      { a: '#308f6a', b: '#d9643c', c: '#fff2d6', d: '#f2ba49' }  // Emerald & Terracotta
+    ];
+
+    // Sculpted classic teardrop envelope profile (LatheGeometry bottom throat -> full belly -> crown)
+    const lathePts = [];
+    const profile = [
+      [1.65, 0.0],  [1.82, 0.9],  [2.28, 2.0],  [3.05, 3.4],
+      [4.05, 4.9],  [5.18, 6.5],  [6.18, 8.2],  [6.92, 9.8],
+      [7.32, 11.3], [7.38, 12.7], [7.06, 14.1], [6.36, 15.3],
+      [5.28, 16.4], [3.9,  17.25],[2.35, 17.85],[0.95, 18.18],
+      [0.02, 18.28]
+    ];
+    profile.forEach(([r, y]) => lathePts.push(new THREE.Vector2(r, y)));
+
+    const envGeo = new THREE.LatheGeometry(lathePts, 32);
+    const ep = envGeo.attributes.position;
+    const ec = new Float32Array(ep.count * 3);
+    for (let i = 0; i < ep.count; i++) {
+      const x = ep.getX(i), y = ep.getY(i), z = ep.getZ(i);
+      const frac = clamp(y / 18.28, 0, 1);
+      const ang = Math.atan2(z, x);
+      // 16 authentic inflated ripstop fabric gores bulging gently between load tapes
+      const goreEnv = smoothstep(0.04, 0.22, frac) * (1 - smoothstep(0.86, 0.99, frac));
+      const puff = 1.0 + 0.046 * Math.abs(Math.sin(ang * 8)) * goreEnv;
+      ep.setXYZ(i, x * puff, y, z * puff);
+
+      // Warm internal burner glow illuminating the lower throat -> crisp sunlit upper fabric
+      const warmThroat = 1.0 - smoothstep(0.0, 0.34, frac);
+      ec[i * 3] = 0.98 + warmThroat * 0.2;
+      ec[i * 3 + 1] = 0.96 + warmThroat * 0.08;
+      ec[i * 3 + 2] = 0.95 - warmThroat * 0.16;
+    }
+    envGeo.setAttribute('color', new THREE.BufferAttribute(ec, 3));
+    envGeo.computeVertexNormals();
+
+    const wickerTex = createWickerTexture();
+    const basketMat = new THREE.MeshStandardMaterial({
+      color: 0xd9a86c,
+      map: wickerTex,
+      bumpMap: wickerTex,
+      bumpScale: 0.14,
+      roughness: 0.9,
+      metalness: 0.02
+    });
+    const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4e2d1a, roughness: 0.68, metalness: 0.08 });
+    const ropeMat = new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.85, metalness: 0.15 });
+    const envMats = palettes.map((pal) => {
+      const tex = createBalloonFabricTexture(pal);
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: tex,
+        bumpMap: tex,
+        bumpScale: 0.06,
+        emissive: 0x52280a,
+        emissiveIntensity: 0.14,
+        roughness: 0.62,
+        metalness: 0.04,
+        side: THREE.DoubleSide
+      });
+    });
+
+    const throatGeo = new THREE.TorusGeometry(1.66, 0.15, 8, 22);
+    const cableGeo = new THREE.CylinderGeometry(0.045, 0.045, 4.05, 5);
+    const basketGeo = new THREE.BoxGeometry(2.65, 2.35, 2.65);
+    const rimGeo = new THREE.BoxGeometry(2.88, 0.34, 2.88);
+    const bagGeo = new THREE.SphereGeometry(0.28, 8, 6);
+    const flameGeo = new THREE.ConeGeometry(0.46, 1.55, 8);
+
+    // Curated scenic floating hot air balloon coordinates across the golden sky valley
+    const spots = [
+      { x: 64,   y: 52,  z: 48,   s: 1.18 },
+      { x: -72,  y: 66,  z: 56,   s: 1.06 },
+      { x: 96,   y: 78,  z: -115, s: 1.24 },
+      { x: -108, y: 88,  z: -135, s: 1.12 },
+      { x: 162,  y: 58,  z: 74,   s: 1.04 },
+      { x: -165, y: 48,  z: 36,   s: 1.2  },
+      { x: 24,   y: 94,  z: 138,  s: 1.14 },
+      { x: -38,  y: 44,  z: -104, s: 1.0  },
+      { x: 205,  y: 102, z: -55,  s: 1.26 },
+      { x: -210, y: 104, z: -64,  s: 1.16 },
+      { x: 118,  y: 116, z: 164,  s: 1.08 }
+    ];
+
+    spots.forEach((sp, i) => {
+      let bx = sp.x, by = sp.y, bz = sp.z;
+      // Guarantee clean sky clearance from islands & landscape Buddha
+      if (!this.isClearOfIslands(bx, by + 8 * sp.s, bz, 16)) {
+        by += 28;
+      }
+
+      const bGroup = new THREE.Group();
+      bGroup.position.set(bx, by, bz);
+      bGroup.scale.setScalar(sp.s);
+
+      const envMesh = new THREE.Mesh(envGeo, envMats[i % envMats.length]);
+      envMesh.castShadow = true;
+      envMesh.receiveShadow = true;
+      bGroup.add(envMesh);
+
+      const throat = new THREE.Mesh(throatGeo, leatherMat);
+      throat.rotation.x = Math.PI * 0.5;
+      bGroup.add(throat);
+
+      // Living flickering propane burner flame inside the open throat
+      const flameMat = new THREE.MeshBasicMaterial({
+        color: 0xffb84d,
+        transparent: true,
+        opacity: 0.92
+      });
+      const flameMesh = new THREE.Mesh(flameGeo, flameMat);
+      flameMesh.position.set(0, -0.35, 0);
+      bGroup.add(flameMesh);
+
+      // 4 suspension cables linking throat down to wicker gondola basket
+      const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+      corners.forEach(([sx, sz]) => {
+        const cable = new THREE.Mesh(cableGeo, ropeMat);
+        cable.position.set(sx * 1.18, -2.02, sz * 1.18);
+        cable.rotation.z = sx * -0.05;
+        cable.rotation.x = sz * 0.05;
+        bGroup.add(cable);
+
+        const bag = new THREE.Mesh(bagGeo, leatherMat);
+        bag.scale.set(0.85, 1.3, 0.85);
+        bag.position.set(sx * 1.48, -4.3, sz * 1.48);
+        bGroup.add(bag);
+      });
+
+      const basket = new THREE.Mesh(basketGeo, basketMat);
+      basket.position.set(0, -5.05, 0);
+      basket.castShadow = true;
+      bGroup.add(basket);
+
+      const bolster = new THREE.Mesh(rimGeo, leatherMat);
+      bolster.position.set(0, -3.85, 0);
+      bGroup.add(bolster);
+
+      this.root.add(bGroup);
+      this.balloons.push({
+        group: bGroup,
+        envMesh,
+        flameMesh,
+        basePos: new THREE.Vector3(bx, by, bz),
+        scale: sp.s,
+        envOffsetY: 10.7 * sp.s,
+        envRadius: 7.55 * sp.s,
+        basketOffsetY: -4.8 * sp.s,
+        basketRadius: 2.55 * sp.s,
+        phase: rand() * Math.PI * 2,
+        bobAmp: 3.4 + rand() * 3.2,
+        bobSpeed: 0.34 + rand() * 0.18,
+        driftRadius: 5 + rand() * 7,
+        driftSpeed: 0.12 + rand() * 0.1,
+        spinSpeed: (rand() - 0.5) * 0.14,
+        wobble: 0,
+        wobblePhase: 0,
+        cooldown: 0
+      });
+    });
+  }
+
   isClearOfIslands(x, y, z, pad) {
     for (let i = 0; i < this.islandColliders.length; i++) {
       const c = this.islandColliders[i];
@@ -3161,6 +3767,15 @@ class LevelWorld {
       const dy = (y - c.y) / (c.ry + pad);
       const dz = (z - c.z) / (c.rz + pad);
       if (dx * dx + dy * dy + dz * dz < 1.0) return false;
+    }
+    for (let i = 0; i < this.balloons.length; i++) {
+      const b = this.balloons[i];
+      const bx = b.basePos.x;
+      const by = b.basePos.y + b.envOffsetY;
+      const bz = b.basePos.z;
+      const r = b.envRadius + pad + 4;
+      const dx = x - bx, dy = y - by, dz = z - bz;
+      if (dx * dx + dy * dy + dz * dz < r * r) return false;
     }
     return true;
   }
@@ -3205,6 +3820,44 @@ class LevelWorld {
     for (let i = 0; i < this.emissivePulses.length; i++) {
       const ep = this.emissivePulses[i];
       ep.mat.emissiveIntensity = ep.base + Math.sin(elapsed * ep.speed + ep.phase) * ep.amp;
+    }
+
+    // Serene subtle halo & meditation orb shimmer on each realm's landscape Buddha
+    if (this.buddhaLandmark) {
+      const bl = this.buddhaLandmark;
+      bl.haloGroup.rotation.z = Math.sin(elapsed * 0.25) * 0.14;
+      bl.orbMesh.position.y = 5.88 + Math.sin(elapsed * 1.8) * 0.12;
+    }
+
+    // Floating Hot Air Balloons: calm sky bobbing, burner flicker & elastic bounce wobble!
+    for (let i = 0; i < this.balloons.length; i++) {
+      const b = this.balloons[i];
+      if (b.cooldown > 0) b.cooldown = Math.max(0, b.cooldown - dt);
+
+      const bobPhase = elapsed * b.bobSpeed + b.phase;
+      const driftPhase = elapsed * b.driftSpeed + b.phase * 1.3;
+      b.group.position.set(
+        b.basePos.x + Math.cos(driftPhase) * b.driftRadius,
+        b.basePos.y + Math.sin(bobPhase) * b.bobAmp,
+        b.basePos.z + Math.sin(driftPhase) * b.driftRadius
+      );
+      b.group.rotation.y += b.spinSpeed * dt;
+      b.group.rotation.z = Math.sin(bobPhase * 0.7) * 0.032;
+      b.group.rotation.x = Math.cos(bobPhase * 0.55) * 0.025;
+
+      // Burner flame flares gently brighter while rising
+      const climbFlare = 0.72 + Math.max(0, Math.cos(bobPhase)) * 0.52 + Math.sin(elapsed * 24 + i) * 0.12;
+      b.flameMesh.scale.set(0.85 + climbFlare * 0.2, climbFlare, 0.85 + climbFlare * 0.2);
+
+      // Elastic squash-and-stretch boing animation after the bird bounces off the balloon!
+      if (b.wobble > 0.005) {
+        b.wobblePhase += dt * 16.5;
+        b.wobble *= Math.exp(-3.4 * dt);
+        const sWave = Math.sin(b.wobblePhase) * b.wobble * 0.14;
+        b.envMesh.scale.set(1 + sWave, 1 - sWave * 0.85, 1 + sWave);
+      } else if (b.envMesh.scale.x !== 1) {
+        b.envMesh.scale.set(1, 1, 1);
+      }
     }
 
     // Bleak Storm Level: Living Crosswind Gusts & Periodic Distant Lightning!
