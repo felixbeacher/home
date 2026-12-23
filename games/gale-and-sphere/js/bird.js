@@ -103,10 +103,15 @@ function createPlumageTextures() {
 }
 
 /**
- * High-resolution alpha-cutout realistic flight feather texture with asymmetric vane,
- * fine silky barbules, delicate natural vane splits, raptor barring & ivory rachis!
+ * High-resolution alpha-cutout realistic Bald Eagle flight, secondary, covert, and snow-white tail
+ * feather textures with authentic rounded paddle tips for tail/secondaries and emarginated fingers for primaries!
+ * @param {'primary'|'secondary'|'covert'|'white'} variant
  */
-function createFlightFeatherTexture(isCovert = false) {
+function createFlightFeatherTexture(variant = 'primary') {
+  const isCovert = variant === 'covert';
+  const isSecondary = variant === 'secondary';
+  const isWhite = variant === 'white';
+  const isBroad = isCovert || isSecondary || isWhite;
   const w = 256;
   const h = 512;
   const canvas = document.createElement('canvas');
@@ -115,17 +120,19 @@ function createFlightFeatherTexture(isCovert = false) {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, w, h);
 
-  // Asymmetric organic feather silhouette (stiff narrower leading vane, lush silky trailing vane)
-  const rachisX = (t) => w * (isCovert ? 0.50 : 0.43 + t * 0.04);
+  // Broad rounded paddle silhouette for tail & secondaries; emarginated fingered silhouette for primaries!
+  const rachisX = (t) => w * (isBroad ? 0.50 : 0.42 + t * 0.04);
   const leftEdge = (t) => {
-    const env = Math.sin(Math.pow(t, isCovert ? 0.66 : 0.56) * Math.PI);
-    const emarg = !isCovert && t > 0.64 ? 1.0 - smoothstep(0.64, 0.88, t) * 0.24 : 1.0;
-    return rachisX(t) - w * (isCovert ? 0.44 : 0.37) * env * emarg;
+    const rawSin = Math.max(0, Math.sin(Math.pow(t, isBroad ? 0.62 : 0.54) * Math.PI));
+    const env = isBroad ? Math.pow(rawSin, 0.48) : rawSin;
+    const emarg = !isBroad && t > 0.50 ? 1.0 - smoothstep(0.50, 0.84, t) * 0.36 : 1.0;
+    return rachisX(t) - w * (isBroad ? 0.47 : 0.37) * env * emarg;
   };
   const rightEdge = (t) => {
-    const env = Math.sin(Math.pow(t, isCovert ? 0.68 : 0.62) * Math.PI);
-    const emarg = !isCovert && t > 0.62 ? 1.0 - smoothstep(0.62, 0.86, t) * 0.30 : 1.0;
-    return rachisX(t) + w * (isCovert ? 0.44 : 0.50) * env * emarg;
+    const rawSin = Math.max(0, Math.sin(Math.pow(t, isBroad ? 0.64 : 0.58) * Math.PI));
+    const env = isBroad ? Math.pow(rawSin, 0.48) : rawSin;
+    const emarg = !isBroad && t > 0.48 ? 1.0 - smoothstep(0.48, 0.82, t) * 0.40 : 1.0;
+    return rachisX(t) + w * (isBroad ? 0.47 : 0.51) * env * emarg;
   };
 
   ctx.save();
@@ -142,34 +149,42 @@ function createFlightFeatherTexture(isCovert = false) {
   ctx.closePath();
   ctx.clip();
 
-  // Rich golden-eagle / sea-raptor natural longitudinal feather shading
+  // Authentic Bald Eagle feather longitudinal coloration
   const grad = ctx.createLinearGradient(0, 0, 0, h);
-  if (isCovert) {
-    grad.addColorStop(0.0, '#62564e');
-    grad.addColorStop(0.38, '#4a4f59');
-    grad.addColorStop(0.76, '#5c5550');
-    grad.addColorStop(0.93, '#cbb89d'); // Pale sunlit covert tip fringe!
-    grad.addColorStop(1.0, '#e8dcc8');
+  if (isWhite) {
+    // Pure snow-white Bald Eagle tail rectrix & hooded nape hackle feather
+    grad.addColorStop(0.0, '#efeae0');
+    grad.addColorStop(0.18, '#faf8f3');
+    grad.addColorStop(0.75, '#ffffff');
+    grad.addColorStop(1.0, '#f7f4ec');
+  } else if (isCovert) {
+    // Rich dark espresso-chocolate eagle wing covert with warm sunlit chestnut-bronze tip margin
+    grad.addColorStop(0.0, '#2a1a11');
+    grad.addColorStop(0.45, '#3b2517');
+    grad.addColorStop(0.80, '#4c3220');
+    grad.addColorStop(0.94, '#6e4c32');
+    grad.addColorStop(1.0, '#856042');
   } else {
-    grad.addColorStop(0.0, '#dfd6c7');  // Soft downy cream base
-    grad.addColorStop(0.28, '#8a7e72'); // Warm bronze-umber inner blade
-    grad.addColorStop(0.62, '#4c525e'); // Deep oceanic slate mid-vane
-    grad.addColorStop(0.88, '#2b313c'); // Rich charcoal-black primary tip
-    grad.addColorStop(1.0, '#1e242e');
+    // Deep velvety dark-chocolate / umber-black eagle primary & secondary flight feather
+    grad.addColorStop(0.0, '#4a3324');  // Warm brown hidden quill base
+    grad.addColorStop(0.24, '#362317'); // Rich dark mahogany inner blade
+    grad.addColorStop(0.58, '#241710'); // Deep espresso-umber mid-vane
+    grad.addColorStop(0.86, '#170f0a'); // Velvety dark umber-black fingered tip
+    grad.addColorStop(1.0, '#100a07');
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle cross-feather raptor barring bands
-  if (!isCovert) {
-    ctx.fillStyle = 'rgba(18, 20, 28, 0.19)';
-    for (let band = 0; band < 7; band++) {
-      const by = 74 + band * 54;
+  // Subtle natural dark mottling / faint eagle vane sheen bands
+  if (!isCovert && !isWhite) {
+    ctx.fillStyle = 'rgba(10, 6, 4, 0.22)';
+    for (let band = 0; band < 6; band++) {
+      const by = 82 + band * 58;
       ctx.beginPath();
       ctx.moveTo(0, by);
-      ctx.quadraticCurveTo(w * 0.45, by - 10, w, by + 6);
-      ctx.lineTo(w, by + 22);
-      ctx.quadraticCurveTo(w * 0.45, by + 6, 0, by + 16);
+      ctx.quadraticCurveTo(w * 0.45, by - 9, w, by + 5);
+      ctx.lineTo(w, by + 20);
+      ctx.quadraticCurveTo(w * 0.45, by + 5, 0, by + 14);
       ctx.closePath();
       ctx.fill();
     }
@@ -180,7 +195,11 @@ function createFlightFeatherTexture(isCovert = false) {
     const t = y / h;
     const rx = rachisX(t);
     const bright = (y % 9 === 0);
-    ctx.strokeStyle = bright ? 'rgba(255, 248, 234, 0.22)' : 'rgba(22, 20, 24, 0.16)';
+    if (isWhite) {
+      ctx.strokeStyle = bright ? 'rgba(255, 255, 255, 0.55)' : 'rgba(182, 172, 158, 0.22)';
+    } else {
+      ctx.strokeStyle = bright ? 'rgba(166, 126, 92, 0.24)' : 'rgba(14, 8, 5, 0.24)';
+    }
     ctx.lineWidth = bright ? 1.15 : 0.85;
     ctx.beginPath();
     ctx.moveTo(rx, y);
@@ -190,9 +209,13 @@ function createFlightFeatherTexture(isCovert = false) {
     ctx.stroke();
   }
 
-  // Delicate sunlit edge rim along the feather tip
-  ctx.strokeStyle = isCovert ? 'rgba(255, 246, 224, 0.65)' : 'rgba(255, 242, 214, 0.24)';
-  ctx.lineWidth = isCovert ? 5.0 : 3.0;
+  // Delicate sunlit edge rim along the feather margin
+  ctx.strokeStyle = isWhite
+    ? 'rgba(255, 255, 255, 0.82)'
+    : isCovert
+      ? 'rgba(176, 134, 92, 0.48)'
+      : 'rgba(148, 114, 84, 0.22)';
+  ctx.lineWidth = isCovert ? 4.2 : 2.8;
   ctx.beginPath();
   for (let i = 1; i <= 64; i++) {
     const t = i / 64;
@@ -201,21 +224,27 @@ function createFlightFeatherTexture(isCovert = false) {
   }
   ctx.stroke();
 
-  // Crisp glossy ivory-pearl central quill shaft (rachis) tapering cleanly to the tip
+  // Crisp glossy central quill shaft (rachis) tapering cleanly to the tip
   const shaftGrad = ctx.createLinearGradient(0, 0, 0, h);
-  shaftGrad.addColorStop(0.0, 'rgba(255, 250, 236, 0.96)');
-  shaftGrad.addColorStop(0.65, 'rgba(235, 226, 210, 0.72)');
-  shaftGrad.addColorStop(1.0, 'rgba(170, 165, 158, 0.24)');
+  if (isWhite) {
+    shaftGrad.addColorStop(0.0, 'rgba(232, 224, 210, 0.92)');
+    shaftGrad.addColorStop(0.65, 'rgba(246, 242, 234, 0.78)');
+    shaftGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.35)');
+  } else {
+    shaftGrad.addColorStop(0.0, 'rgba(196, 168, 136, 0.88)');
+    shaftGrad.addColorStop(0.55, 'rgba(128, 98, 72, 0.68)');
+    shaftGrad.addColorStop(1.0, 'rgba(66, 48, 36, 0.28)');
+  }
   ctx.strokeStyle = shaftGrad;
-  ctx.lineWidth = isCovert ? 3.8 : 5.2;
+  ctx.lineWidth = isCovert ? 3.6 : 5.0;
   ctx.beginPath();
   ctx.moveTo(rachisX(0), 0);
   ctx.quadraticCurveTo(rachisX(0.5), h * 0.5, rachisX(1), h * 0.96);
   ctx.stroke();
   ctx.restore();
 
-  // Carve 3 delicate tiny natural barb-notches along trailing edge for airy silhouette!
-  if (!isCovert) {
+  // Carve delicate tiny natural barb-notches only on outer splayed primary feathers
+  if (!isBroad) {
     ctx.save();
     ctx.globalCompositeOperation = 'destination-out';
     [0.34, 0.56, 0.74].forEach((nt, idx) => {
@@ -223,7 +252,7 @@ function createFlightFeatherTexture(isCovert = false) {
       const ex = rightEdge(nt);
       ctx.beginPath();
       ctx.moveTo(ex + 6, ny);
-      ctx.lineTo(ex - (14 + idx * 4), ny - 10);
+      ctx.lineTo(ex - (14 + idx * 4), ny - 9);
       ctx.lineTo(ex + 6, ny - 5);
       ctx.closePath();
       ctx.fill();
@@ -315,21 +344,21 @@ function createOcellusFeatherTexture() {
    ============================================================================ */
 
 /**
- * Smooth anatomically lofted avian torso with keeled sternum, noble arched neck,
- * tapered tail-base rump, and natural countershaded plumage vertex coloring.
+ * Smooth anatomically lofted Bald Eagle torso with muscular keeled chest, strong arched white neck,
+ * dark espresso-chocolate body & flanks, and crisp scalloped white hood transition!
  */
 function buildAvianTorsoGeometry() {
   const stations = [
-    { z: -2.26, rx: 0.22, ryTop: 0.21, ryBot: 0.21, yc: 0.39, neckBlend: 1.0 },
-    { z: -1.98, rx: 0.28, ryTop: 0.25, ryBot: 0.26, yc: 0.33, neckBlend: 0.88 },
-    { z: -1.66, rx: 0.40, ryTop: 0.32, ryBot: 0.37, yc: 0.21, neckBlend: 0.46 },
-    { z: -1.26, rx: 0.57, ryTop: 0.40, ryBot: 0.51, yc: 0.11, neckBlend: 0.14 },
-    { z: -0.82, rx: 0.69, ryTop: 0.46, ryBot: 0.60, yc: 0.05, neckBlend: 0.0 },
-    { z: -0.30, rx: 0.72, ryTop: 0.48, ryBot: 0.61, yc: 0.03, neckBlend: 0.0 },
-    { z:  0.28, rx: 0.64, ryTop: 0.43, ryBot: 0.49, yc: 0.04, neckBlend: 0.0 },
-    { z:  0.88, rx: 0.47, ryTop: 0.32, ryBot: 0.33, yc: 0.05, neckBlend: 0.0 },
-    { z:  1.42, rx: 0.29, ryTop: 0.19, ryBot: 0.18, yc: 0.05, neckBlend: 0.0 },
-    { z:  1.84, rx: 0.15, ryTop: 0.09, ryBot: 0.08, yc: 0.05, neckBlend: 0.0 }
+    { z: -2.36, rx: 0.27, ryTop: 0.26, ryBot: 0.26, yc: 0.43, neckBlend: 1.0 },
+    { z: -2.06, rx: 0.34, ryTop: 0.30, ryBot: 0.31, yc: 0.36, neckBlend: 0.90 },
+    { z: -1.72, rx: 0.46, ryTop: 0.36, ryBot: 0.42, yc: 0.24, neckBlend: 0.54 },
+    { z: -1.30, rx: 0.64, ryTop: 0.45, ryBot: 0.56, yc: 0.13, neckBlend: 0.14 },
+    { z: -0.82, rx: 0.76, ryTop: 0.51, ryBot: 0.65, yc: 0.06, neckBlend: 0.0 },
+    { z: -0.26, rx: 0.78, ryTop: 0.52, ryBot: 0.65, yc: 0.04, neckBlend: 0.0 },
+    { z:  0.34, rx: 0.68, ryTop: 0.46, ryBot: 0.52, yc: 0.05, neckBlend: 0.0 },
+    { z:  0.94, rx: 0.50, ryTop: 0.34, ryBot: 0.35, yc: 0.05, neckBlend: 0.0 },
+    { z:  1.46, rx: 0.32, ryTop: 0.21, ryBot: 0.20, yc: 0.06, neckBlend: 0.0 },
+    { z:  1.88, rx: 0.17, ryTop: 0.11, ryBot: 0.10, yc: 0.06, neckBlend: 0.0 }
   ];
 
   const radialSegs = 28;
@@ -338,10 +367,11 @@ function buildAvianTorsoGeometry() {
   const colors = [];
   const indices = [];
 
-  // Regal Golden-Eagle / Sea-Eagle natural plumage palette
-  const colBack = new THREE.Color(0x303e4f);    // Deep oceanic slate-bronze mantle
-  const colBronze = new THREE.Color(0x6e5a49);  // Warm golden-chestnut scapular blend
-  const colChest = new THREE.Color(0xf6efe2);   // Sunlit warm cream-ivory breast & throat
+  // Authentic Iconic Adult Bald Eagle Plumage: snow-white hood & deep espresso-chocolate body!
+  const colBack = new THREE.Color(0x281911);      // Deep espresso-umber dorsal mantle
+  const colShoulder = new THREE.Color(0x3f291b);  // Warm sunlit mahogany scapular sheen
+  const colChest = new THREE.Color(0x24150e);     // Rich dark chocolate muscular chest & belly
+  const colWhiteHood = new THREE.Color(0xfefcf8); // Pure snow-white Bald Eagle head/neck hood
   const colTmp = new THREE.Color();
 
   for (let s = 0; s < stations.length; s++) {
@@ -358,7 +388,7 @@ function buildAvianTorsoGeometry() {
       if (sinT >= 0) {
         y = st.yc + sinT * st.ryTop;
       } else {
-        const keel = Math.pow(-sinT, lerp(0.84, 1.0, st.neckBlend));
+        const keel = Math.pow(-sinT, lerp(0.82, 1.0, st.neckBlend));
         x *= 1.0 - keel * 0.13 * (1.0 - st.neckBlend);
         y = st.yc - keel * st.ryBot;
       }
@@ -366,17 +396,25 @@ function buildAvianTorsoGeometry() {
       positions.push(x, y, st.z);
       uvs.push(uCoord, vCoord);
 
-      if (sinT > 0.10) {
-        colTmp.copy(colBronze).lerp(colBack, smoothstep(0.10, 0.66, sinT));
+      // Rich dark-espresso body with warm mahogany shoulder highlights
+      if (sinT > 0.05) {
+        colTmp.copy(colShoulder).lerp(colBack, smoothstep(0.05, 0.72, sinT));
       } else {
-        colTmp.copy(colChest).lerp(colBronze, smoothstep(-0.34, 0.16, sinT));
+        colTmp.copy(colChest).lerp(colShoulder, smoothstep(-0.55, 0.12, sinT) * 0.45);
       }
-      if (st.neckBlend > 0) {
-        const napeMask = smoothstep(0.55, 0.95, sinT) * (1.0 - st.neckBlend * 0.52);
-        colTmp.lerp(colChest, st.neckBlend * (1.0 - napeMask * 0.62));
-      } else if (vCoord < 0.44 && sinT < 0.25) {
-        colTmp.lerp(colChest, 0.36);
+
+      // Iconic Bald Eagle scalloped snow-white hood extending cleanly down the neck & upper chest!
+      const hoodBoundaryZ = -1.42 + Math.sin(theta * 6.0) * 0.075 + (sinT < 0 ? 0.14 : -0.04);
+      const whiteHoodMix = 1.0 - smoothstep(hoodBoundaryZ - 0.14, hoodBoundaryZ + 0.16, st.z);
+      if (whiteHoodMix > 0.001) {
+        colTmp.lerp(colWhiteHood, whiteHoodMix);
       }
+
+      // Clean white transition at the very tip of the rump where the snow-white tail coverts root
+      if (st.z > 1.46) {
+        colTmp.lerp(colWhiteHood, smoothstep(1.48, 1.88, st.z) * 0.88);
+      }
+
       colors.push(colTmp.r, colTmp.g, colTmp.b);
     }
   }
@@ -393,16 +431,16 @@ function buildAvianTorsoGeometry() {
   }
 
   const frontCenter = positions.length / 3;
-  positions.push(0, 0.39, -2.32);
+  positions.push(0, 0.43, -2.42);
   uvs.push(0.5, 0);
-  colors.push(colChest.r, colChest.g, colChest.b);
+  colors.push(colWhiteHood.r, colWhiteHood.g, colWhiteHood.b);
   for (let r = 0; r < radialSegs; r++) indices.push(frontCenter, r + 1, r);
 
   const backCenter = positions.length / 3;
   const lastRingStart = (stations.length - 1) * ringStride;
-  positions.push(0, 0.05, 1.90);
+  positions.push(0, 0.06, 1.94);
   uvs.push(0.5, 1);
-  colors.push(colBack.r, colBack.g, colBack.b);
+  colors.push(colWhiteHood.r, colWhiteHood.g, colWhiteHood.b);
   for (let r = 0; r < radialSegs; r++) indices.push(backCenter, lastRingStart + r, lastRingStart + r + 1);
 
   const geo = new THREE.BufferGeometry();
@@ -415,17 +453,17 @@ function buildAvianTorsoGeometry() {
 }
 
 /**
- * Smoothly sculpted anatomical raptor cranium & orbital cheek contour (replaces plain spheres!)
+ * Smoothly sculpted anatomical Bald Eagle cranium with proud flat crown & fierce overhanging brow!
  */
 function buildRaptorSkullGeometry() {
   const stations = [
-    { z:  0.26, yc:  0.02, rx: 0.24, ryTop: 0.23, ryBot: 0.21 }, // occiput / nape junction
-    { z:  0.08, yc:  0.05, rx: 0.32, ryTop: 0.30, ryBot: 0.26 }, // rear cranium
-    { z: -0.14, yc:  0.06, rx: 0.32, ryTop: 0.29, ryBot: 0.25 }, // broad temporal crown
-    { z: -0.34, yc:  0.04, rx: 0.25, ryTop: 0.24, ryBot: 0.20 }, // orbital eye socket taper
-    { z: -0.50, yc:  0.02, rx: 0.16, ryTop: 0.15, ryBot: 0.13 }  // cere / lore junction
+    { z:  0.34, yc:  0.02, rx: 0.29, ryTop: 0.27, ryBot: 0.25 }, // thick snow-white nape junction
+    { z:  0.10, yc:  0.05, rx: 0.36, ryTop: 0.31, ryBot: 0.28 }, // broad rear cranium
+    { z: -0.15, yc:  0.06, rx: 0.35, ryTop: 0.29, ryBot: 0.26 }, // flat-topped noble eagle crown
+    { z: -0.38, yc:  0.04, rx: 0.27, ryTop: 0.25, ryBot: 0.21 }, // deep orbital eye socket & brow shelf
+    { z: -0.56, yc:  0.02, rx: 0.19, ryTop: 0.18, ryBot: 0.15 }  // broad cere / lore bridge
   ];
-  const radialSegs = 22;
+  const radialSegs = 24;
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -438,10 +476,12 @@ function buildRaptorSkullGeometry() {
       const th = u * Math.PI * 2;
       const ca = Math.cos(th);
       const sa = Math.sin(th);
-      // Sculpt subtle noble eagle brow ridge above the eye sockets (s == 3)
-      const browBoost = s === 3 && sa > 0.25 && sa < 0.72 ? 0.042 * Math.abs(ca) : 0;
+      // Bold overhanging Bald Eagle supraorbital brow ridge shading the fierce golden eyes!
+      const isBrowBand = sa > 0.20 && sa < 0.78;
+      const browBoost = isBrowBand ? (s === 3 ? 0.095 : s === 2 ? 0.056 : 0) * Math.abs(ca) : 0;
+      const browLift = isBrowBand && s === 3 ? 0.026 * Math.abs(ca) : 0;
       const x = ca * (st.rx + browBoost);
-      const y = st.yc + (sa >= 0 ? sa * st.ryTop : sa * st.ryBot);
+      const y = st.yc + (sa >= 0 ? sa * st.ryTop : sa * st.ryBot) + browLift;
       positions.push(x, y, st.z);
       uvs.push(u, v);
     }
@@ -460,13 +500,13 @@ function buildRaptorSkullGeometry() {
   }
 
   const backC = positions.length / 3;
-  positions.push(0, 0.02, 0.34);
+  positions.push(0, 0.02, 0.42);
   uvs.push(0.5, 0);
   for (let r = 0; r < radialSegs; r++) indices.push(backC, r, r + 1);
 
   const frontC = positions.length / 3;
   const lastRow = (stations.length - 1) * stride;
-  positions.push(0, 0.02, -0.56);
+  positions.push(0, 0.02, -0.62);
   uvs.push(0.5, 1);
   for (let r = 0; r < radialSegs; r++) indices.push(frontC, lastRow + r + 1, lastRow + r);
 
@@ -479,7 +519,7 @@ function buildRaptorSkullGeometry() {
 }
 
 /**
- * Smooth cambered avian wing airfoil section spanning from root (x=0) to span (x=side*spanLen).
+ * Smooth cambered Bald Eagle broad wing airfoil section spanning from root (x=0) to span (x=side*spanLen).
  */
 function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick, tipThick, sweepZ) {
   const spanSegs = 10;
@@ -489,9 +529,10 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
   const colors = [];
   const indices = [];
 
-  const colTop = new THREE.Color(0x344354);
-  const colEdge = new THREE.Color(0x69594d);
-  const colUnder = new THREE.Color(0xefe7d8);
+  // Authentic deep espresso-chocolate Bald Eagle upper & lower wing plumage
+  const colTop = new THREE.Color(0x281910);
+  const colEdge = new THREE.Color(0x4a301f);
+  const colUnder = new THREE.Color(0x322015);
   const colTmp = new THREE.Color();
 
   for (let s = 0; s <= spanSegs; s++) {
@@ -500,14 +541,14 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
     const chord = lerp(rootChord, tipChord, t);
     const thick = lerp(rootThick, tipThick, t);
     const zLead = t * sweepZ;
-    const archY = Math.sin(t * Math.PI) * 0.045;
+    const archY = Math.sin(t * Math.PI) * 0.05;
 
     for (let c = 0; c <= chordPts; c++) {
       const u = c / chordPts;
       const isTop = u <= 0.5;
       const p = isTop ? 1.0 - u * 2.0 : (u - 0.5) * 2.0;
 
-      const camber = Math.sin(p * Math.PI) * chord * 0.098;
+      const camber = Math.sin(p * Math.PI) * chord * 0.095;
       const halfThick = thick * (1.16 * Math.sqrt(Math.max(0.0001, p)) * (1.0 - p) * (1.35 - 0.35 * p));
       const y = archY + camber + (isTop ? halfThick : -halfThick * 0.50);
       const z = zLead + p * chord;
@@ -516,9 +557,9 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
       uvs.push(t, u);
 
       if (isTop) {
-        colTmp.copy(colTop).lerp(colEdge, p * 0.52);
+        colTmp.copy(colTop).lerp(colEdge, (1.0 - p) * 0.42);
       } else {
-        colTmp.copy(colUnder).lerp(colEdge, (1.0 - p) * 0.24);
+        colTmp.copy(colUnder).lerp(colEdge, (1.0 - p) * 0.25);
       }
       colors.push(colTmp.r, colTmp.g, colTmp.b);
     }
@@ -552,7 +593,7 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
  * Curved sculpted single feather geometry extending along +Z (length) with natural camber,
  * graceful lateral curvature, and central rachis arch.
  */
-function buildCurvedFeatherGeometry(width, length, curveDown = 0.08, tipCurveUp = 0.06, isGlowTipOnly = false, curveSide = 0.0) {
+function buildCurvedFeatherGeometry(width, length, curveDown = 0.08, tipCurveUp = 0.06, isGlowTipOnly = false, curveSide = 0.0, broadTip = false) {
   const segsL = 8;
   const segsW = 4;
   const positions = [];
@@ -564,8 +605,9 @@ function buildCurvedFeatherGeometry(width, length, curveDown = 0.08, tipCurveUp 
   for (let i = 0; i <= segsL; i++) {
     const tLocal = i / segsL;
     const t = lerp(startFrac, 1.0, tLocal);
-    // Keep wide rectangular-ish UV quad gently contoured so alpha-cutout feather texture renders crisp!
-    const widthProfile = 0.35 + 0.65 * Math.sin(Math.pow(t, 0.55) * Math.PI * 0.96 + 0.04);
+    // Broad paddle contour for eagle tail/secondaries; tapered fingered contour for outer primaries!
+    const rawSin = Math.max(0, Math.sin(Math.pow(t, broadTip ? 0.50 : 0.55) * Math.PI * 0.96 + 0.04));
+    const widthProfile = broadTip ? 0.58 + 0.42 * Math.pow(rawSin, 0.42) : 0.35 + 0.65 * rawSin;
     const halfW = Math.max(0.015, width * 0.5 * widthProfile);
     const z = t * length;
     const yArch = Math.sin(t * Math.PI) * -curveDown + Math.pow(t, 3.0) * tipCurveUp;
@@ -600,25 +642,33 @@ function buildCurvedFeatherGeometry(width, length, curveDown = 0.08, tipCurveUp 
 }
 
 /**
- * Curved hooked raptor upper mandible geometry (points along -Z and hooks gracefully downward).
+ * Compact, deep, powerfully arched & steeply hooked Bald Eagle upper mandible (points along -Z).
  */
 function buildRaptorBeakGeometry() {
-  const segs = 11;
-  const radial = 10;
+  const segs = 16;
+  const radial = 12;
   const positions = [];
   const indices = [];
 
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
-    const z = -t * 0.90;
-    const yCenter = -Math.pow(t, 2.35) * 0.36;
-    const rx = (1.0 - Math.pow(t, 0.90)) * 0.16 + 0.005;
-    const ry = (1.0 - Math.pow(t, 0.84)) * 0.18 + 0.005;
+    // Authentic compact Bald Eagle bill: strong forward arch turning steeply downward into a meat-tearing hook!
+    const z = -Math.sin(t * Math.PI * 0.5) * 0.76;
+    const hookDrop = Math.pow(Math.max(0, (t - 0.24) / 0.76), 2.35) * 0.40;
+    const yCenter = Math.sin(Math.min(1, t * 1.35) * Math.PI) * 0.042 - hookDrop;
+
+    // Deep, thick, heavy eagle culmen stays tall past midpoint before tapering into the sharp vertical hook!
+    const rx = (1.0 - Math.pow(t, 1.38)) * 0.172 + 0.006;
+    const ryTop = (1.0 - Math.pow(t, 2.05)) * 0.242 + 0.007;
+    const ryBot = (1.0 - Math.pow(t, 1.65)) * 0.105 + 0.005;
 
     for (let r = 0; r <= radial; r++) {
       const a = (r / radial) * Math.PI * 2;
-      const vx = Math.cos(a) * rx;
-      const vy = yCenter + (Math.sin(a) > 0 ? Math.sin(a) * ry : Math.sin(a) * ry * 0.44);
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const ridgePinch = sa > 0.30 ? 1.0 - (sa - 0.30) * 0.28 : 1.0;
+      const vx = ca * rx * ridgePinch;
+      const vy = yCenter + (sa > 0 ? sa * ryTop : sa * ryBot);
       positions.push(vx, vy, z);
     }
   }
@@ -632,6 +682,64 @@ function buildRaptorBeakGeometry() {
       const d = c + 1;
       indices.push(a, c, b, b, c, d);
     }
+  }
+
+  // Close sharp eagle hook tip cleanly pointing steeply downward
+  const tipIdx = positions.length / 3;
+  positions.push(0, -0.43, -0.75);
+  const lastRow = segs * stride;
+  for (let r = 0; r < radial; r++) {
+    indices.push(tipIdx, lastRow + r + 1, lastRow + r);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Tightly-fitted golden Bald Eagle lower mandible nesting cleanly inside the upper beak (zero gap!).
+ */
+function buildEagleLowerBeakGeometry() {
+  const segs = 10;
+  const radial = 10;
+  const positions = [];
+  const indices = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const z = -t * 0.56;
+    const yCenter = -0.048 - Math.pow(t, 1.9) * 0.045;
+    const rx = (1.0 - Math.pow(t, 1.25)) * 0.135 + 0.006;
+    const ryTop = (1.0 - Math.pow(t, 1.5)) * 0.075 + 0.004;
+    const ryBot = (1.0 - Math.pow(t, 1.35)) * 0.095 + 0.005;
+
+    for (let r = 0; r <= radial; r++) {
+      const a = (r / radial) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      positions.push(ca * rx, yCenter + (sa > 0 ? sa * ryTop : sa * ryBot), z);
+    }
+  }
+
+  const stride = radial + 1;
+  for (let i = 0; i < segs; i++) {
+    for (let r = 0; r < radial; r++) {
+      const a = i * stride + r;
+      const b = a + 1;
+      const c = (i + 1) * stride + r;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+
+  const tipIdx = positions.length / 3;
+  positions.push(0, -0.098, -0.58);
+  const lastRow = segs * stride;
+  for (let r = 0; r < radial; r++) {
+    indices.push(tipIdx, lastRow + r + 1, lastRow + r);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -650,248 +758,290 @@ function createRealisticBird(scene) {
   root.add(bodyGroup);
 
   const { map: plumageMap, bumpMap: plumageBump } = createPlumageTextures();
-  const flightFeatherTex = createFlightFeatherTexture(false);
-  const covertFeatherTex = createFlightFeatherTexture(true);
+  const flightFeatherTex = createFlightFeatherTexture('primary');
+  const secondaryFeatherTex = createFlightFeatherTexture('secondary');
+  const covertFeatherTex = createFlightFeatherTexture('covert');
+  const whiteFeatherTex = createFlightFeatherTexture('white');
   const ocellusFeatherTex = createOcellusFeatherTexture();
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: plumageMap,
     bumpMap: plumageBump,
-    bumpScale: 0.042,
+    bumpScale: 0.044,
     roughness: 0.56,
-    metalness: 0.06,
-    sheen: 0.55,
-    sheenRoughness: 0.52,
-    sheenColor: new THREE.Color(0xfff1d4)
-  });
-
-  const headPlumageMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf6f0e4,
-    map: plumageMap,
-    bumpMap: plumageBump,
-    bumpScale: 0.025,
-    roughness: 0.54,
-    metalness: 0.04,
-    sheen: 0.5,
-    sheenColor: new THREE.Color(0xfff6e5)
-  });
-
-  const darkMaskMat = new THREE.MeshPhysicalMaterial({
-    color: 0x2a3646,
-    map: plumageMap,
-    bumpMap: plumageBump,
-    bumpScale: 0.025,
-    roughness: 0.5,
-    metalness: 0.08,
+    metalness: 0.05,
     sheen: 0.45,
-    sheenColor: new THREE.Color(0x9ab8d8)
+    sheenRoughness: 0.55,
+    sheenColor: new THREE.Color(0xc8a47c)
+  });
+
+  // Pure snow-white Bald Eagle head, neck hood & brow feathers
+  const headPlumageMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: plumageMap,
+    bumpMap: plumageBump,
+    bumpScale: 0.028,
+    roughness: 0.48,
+    metalness: 0.02,
+    sheen: 0.55,
+    sheenColor: new THREE.Color(0xffffff)
+  });
+
+  const whiteHoodFeatherMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: whiteFeatherTex,
+    alphaTest: 0.35,
+    roughness: 0.46,
+    metalness: 0.03,
+    sheen: 0.58,
+    sheenColor: new THREE.Color(0xffffff),
+    side: THREE.DoubleSide
   });
 
   const wingAirfoilMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
     map: plumageMap,
     bumpMap: plumageBump,
-    bumpScale: 0.038,
-    roughness: 0.52,
-    metalness: 0.07,
-    sheen: 0.52,
-    sheenColor: new THREE.Color(0xfff0d2),
+    bumpScale: 0.04,
+    roughness: 0.54,
+    metalness: 0.06,
+    sheen: 0.46,
+    sheenColor: new THREE.Color(0xc29970),
     side: THREE.DoubleSide
   });
 
   const covertFeatherMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf2ece0,
+    color: 0xf4ece2,
     map: covertFeatherTex,
     alphaTest: 0.35,
-    roughness: 0.48,
-    metalness: 0.08,
-    sheen: 0.58,
-    sheenColor: new THREE.Color(0xffe9c2),
+    roughness: 0.50,
+    metalness: 0.06,
+    sheen: 0.48,
+    sheenColor: new THREE.Color(0xd1a87e),
     side: THREE.DoubleSide
   });
 
   const flightFeatherMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf0eae0,
-    map: flightFeatherTex,
-    alphaTest: 0.35,
-    roughness: 0.46,
-    metalness: 0.08,
-    sheen: 0.55,
-    sheenColor: new THREE.Color(0xfff2d6),
-    side: THREE.DoubleSide
-  });
-
-  const tailFeatherMat = new THREE.MeshPhysicalMaterial({
-    color: 0xeae2d4,
+    color: 0xf2eae0,
     map: flightFeatherTex,
     alphaTest: 0.35,
     roughness: 0.48,
-    metalness: 0.08,
-    sheen: 0.52,
-    sheenColor: new THREE.Color(0xfff0d0),
+    metalness: 0.06,
+    sheen: 0.45,
+    sheenColor: new THREE.Color(0xcba37a),
     side: THREE.DoubleSide
   });
 
+  const secondaryFeatherMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf2eae0,
+    map: secondaryFeatherTex,
+    alphaTest: 0.35,
+    roughness: 0.48,
+    metalness: 0.06,
+    sheen: 0.46,
+    sheenColor: new THREE.Color(0xcba37a),
+    side: THREE.DoubleSide
+  });
+
+  // Pure gleaming snow-white Bald Eagle fanned tail rectrices!
+  const tailFeatherMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    map: whiteFeatherTex,
+    alphaTest: 0.35,
+    roughness: 0.45,
+    metalness: 0.03,
+    sheen: 0.62,
+    sheenColor: new THREE.Color(0xffffff),
+    side: THREE.DoubleSide
+  });
+
+  // Iconic massive glossy bright-golden Bald Eagle hooked beak keratin!
   const beakHornMat = new THREE.MeshPhysicalMaterial({
-    color: 0x323640,
+    color: 0xf7bd24,
+    emissive: 0x3a2200,
+    emissiveIntensity: 0.14,
     roughness: 0.22,
-    metalness: 0.16,
-    clearcoat: 0.65,
-    clearcoatRoughness: 0.18
+    metalness: 0.12,
+    clearcoat: 0.78,
+    clearcoatRoughness: 0.16
   });
 
+  // Rich golden fleshy cere, orbital eye ring & scaly eagle tarsi
   const cereGoldMat = new THREE.MeshStandardMaterial({
-    color: 0xebaf3a,
-    roughness: 0.38,
-    metalness: 0.1
+    color: 0xf4b620,
+    roughness: 0.36,
+    metalness: 0.08
   });
 
-  const talonMat = new THREE.MeshStandardMaterial({
-    color: 0x1a1c22,
-    roughness: 0.22,
-    metalness: 0.24
+  const nareDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x261608,
+    roughness: 0.72,
+    metalness: 0.04
   });
 
-  // Refined sunlit luminous feather-tip shimmer (soft & natural — never blown-out blobs!)
+  const talonMat = new THREE.MeshPhysicalMaterial({
+    color: 0x161414,
+    roughness: 0.20,
+    metalness: 0.28,
+    clearcoat: 0.6
+  });
+
+  // Refined sunlit luminous feather-tip shimmer (soft & natural — never washes out the eagle!)
   const featherGlowMat = new THREE.MeshStandardMaterial({
     color: 0xfff5d8,
     map: flightFeatherTex,
     alphaTest: 0.35,
     emissive: 0xffd275,
-    emissiveIntensity: 0.35,
+    emissiveIntensity: 0.32,
     roughness: 0.26,
     metalness: 0.14,
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.56,
     side: THREE.DoubleSide
   });
 
-  // 1. Sculpted Organic Torso + Seamless Integrated Neck
+  // 1. Sculpted Organic Bald Eagle Torso + Seamless Snow-White Hooded Neck
   const torsoMesh = new THREE.Mesh(buildAvianTorsoGeometry(), bodyMat);
   torsoMesh.castShadow = true;
   torsoMesh.receiveShadow = true;
   bodyGroup.add(torsoMesh);
 
-  // Subtle shingled dorsal mantle feathers hugging the arched upper back & rump seamlessly
+  // Rich dark-chocolate shingled dorsal mantle feathers hugging the broad upper back & rump
   for (let row = 0; row < 3; row++) {
     for (let col = -2; col <= 2; col++) {
-      const mp = new THREE.Mesh(buildCurvedFeatherGeometry(0.32, 0.72, 0.04, 0.01), covertFeatherMat);
-      mp.position.set(col * 0.20, 0.52 - row * 0.035 - (col * col) * 0.022, -0.62 + row * 0.54);
+      const mp = new THREE.Mesh(buildCurvedFeatherGeometry(0.36, 0.78, 0.04, 0.01, false, 0.0, true), covertFeatherMat);
+      mp.position.set(col * 0.22, 0.56 - row * 0.035 - (col * col) * 0.022, -0.66 + row * 0.56);
       mp.rotation.set(0.06 + row * 0.09, col * -0.06, col * -0.22);
       bodyGroup.add(mp);
     }
   }
 
-  // 2. Anatomically Sculpted Noble Raptor Head nested seamlessly onto the arched neck
+  // 2. Anatomically Sculpted Pure Snow-White Bald Eagle Head, Fierce Overhanging Brow & Massive Golden Hooked Beak!
   const headPivot = new THREE.Group();
-  headPivot.position.set(0, 0.37, -2.18);
+  headPivot.position.set(0, 0.42, -2.28);
   bodyGroup.add(headPivot);
 
   const skull = new THREE.Mesh(buildRaptorSkullGeometry(), headPlumageMat);
   skull.castShadow = true;
   headPivot.add(skull);
 
-  // Sleek tapered dark falcon/sea-eagle crown & ocular mask sweep
-  const crownGeo = new THREE.SphereGeometry(0.325, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.48);
-  crownGeo.scale(0.92, 0.84, 1.32);
-  const crown = new THREE.Mesh(crownGeo, darkMaskMat);
-  crown.position.set(0, 0.085, -0.06);
-  headPivot.add(crown);
-
-  // Layered glossy raptor eyes + curved sculpted brow feathers + delicate neck hackle ruff
+  // Fierce bright golden-yellow Bald Eagle eyes + sculpted flush overhanging snow-white brow ridge
   const eyeOuterMat = new THREE.MeshPhysicalMaterial({
-    color: 0xe6a628,
-    emissive: 0x704206,
-    emissiveIntensity: 0.16,
-    roughness: 0.08,
-    metalness: 0.1,
+    color: 0xf8ce28,
+    emissive: 0x8a5804,
+    emissiveIntensity: 0.22,
+    roughness: 0.07,
+    metalness: 0.08,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.05
+    clearcoatRoughness: 0.04
   });
-  const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x06080d, roughness: 0.04, clearcoat: 1.0 });
+  const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x050608, roughness: 0.04, clearcoat: 1.0 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
   [-1, 1].forEach((side) => {
-    // Smooth curved supraorbital eagle brow plume (replaces boxy BoxGeometry!)
-    const browCurve = new THREE.Mesh(buildCurvedFeatherGeometry(0.11, 0.34, -0.02, 0.02), darkMaskMat);
-    browCurve.position.set(side * 0.24, 0.15, -0.40);
-    browCurve.rotation.set(0.06, side * 0.16, side * -0.48);
-    headPivot.add(browCurve);
+    // Sculpted flush snow-white overhanging eagle brow ridge shading the fierce golden eye (zero gap!)
+    const browMain = new THREE.Mesh(buildCurvedFeatherGeometry(0.14, 0.36, -0.01, 0.01, false, 0.0, true), whiteHoodFeatherMat);
+    browMain.position.set(side * 0.24, 0.165, -0.43);
+    browMain.rotation.set(0.04, side * 0.14, side * -0.46);
+    headPivot.add(browMain);
 
-    // Subtle dark eyelid rim framing the glossy golden iris
-    const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.015, 6, 16), darkMaskMat);
-    lidRim.position.set(side * 0.242, 0.08, -0.27);
+    // Golden-yellow orbital eyelid rim framing the piercing golden eagle iris
+    const lidRim = new THREE.Mesh(new THREE.TorusGeometry(0.084, 0.016, 6, 16), cereGoldMat);
+    lidRim.position.set(side * 0.275, 0.092, -0.30);
     lidRim.rotation.y = side * (Math.PI * 0.42);
     headPivot.add(lidRim);
 
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), eyeOuterMat);
-    iris.position.set(side * 0.236, 0.08, -0.27);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.086, 12, 10), eyeOuterMat);
+    iris.position.set(side * 0.268, 0.092, -0.30);
     headPivot.add(iris);
 
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.052, 10, 10), pupilMat);
-    pupil.position.set(side * 0.268, 0.08, -0.288);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), pupilMat);
+    pupil.position.set(side * 0.304, 0.092, -0.320);
     headPivot.add(pupil);
 
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.017, 6, 6), glintMat);
-    glint.position.set(side * 0.292, 0.102, -0.312);
+    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.019, 6, 6), glintMat);
+    glint.position.set(side * 0.330, 0.115, -0.344);
     headPivot.add(glint);
 
-    // Swept silky nape hackle plumes hugging the arched neck smoothly down to the mantle
+    // Sleek snow-white nape plumes hugging the upper neck smoothly into the torso hood
     for (let h = 0; h < 2; h++) {
-      const hackle = new THREE.Mesh(buildCurvedFeatherGeometry(0.14, 0.54 + h * 0.12, 0.04, 0.01), covertFeatherMat);
-      hackle.position.set(side * (0.08 + h * 0.09), 0.23 - h * 0.04, 0.08 + h * 0.1);
-      hackle.rotation.set(0.24, side * (0.14 + h * 0.1), side * (-0.18 * h));
+      const hackle = new THREE.Mesh(
+        buildCurvedFeatherGeometry(0.18, 0.56 + h * 0.10, 0.05, 0.0, false, 0.0, true),
+        whiteHoodFeatherMat
+      );
+      hackle.position.set(side * (0.08 + h * 0.08), 0.23 - h * 0.05, 0.12 + h * 0.08);
+      hackle.rotation.set(0.20, side * (0.12 + h * 0.08), side * (-0.18 * h));
       headPivot.add(hackle);
     }
+
+    // Recessed dark slanted nostril nare sculpted flush on each side of the golden cere
+    const nare = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), nareDarkMat);
+    nare.scale.set(0.50, 1.35, 1.75);
+    nare.position.set(side * 0.158, 0.11, -0.62);
+    nare.rotation.z = side * 0.28;
+    headPivot.add(nare);
   });
 
-  // Golden fleshy cere + sculpted nostril nares + curved hooked upper & lower raptor mandibles
-  const cere = new THREE.Mesh(new THREE.SphereGeometry(0.158, 12, 10), cereGoldMat);
-  cere.scale.set(0.95, 0.86, 0.92);
-  cere.position.set(0, 0.025, -0.50);
+  // Broad golden fleshy cere + compact heavy deeply-hooked golden Bald Eagle beak!
+  const cere = new THREE.Mesh(new THREE.SphereGeometry(0.192, 14, 12), cereGoldMat);
+  cere.scale.set(0.95, 1.02, 0.90);
+  cere.position.set(0, 0.055, -0.54);
   headPivot.add(cere);
 
   const upperBeak = new THREE.Mesh(buildRaptorBeakGeometry(), beakHornMat);
-  upperBeak.position.set(0, 0.025, -0.50);
+  upperBeak.position.set(0, 0.055, -0.54);
+  upperBeak.castShadow = true;
   headPivot.add(upperBeak);
 
-  const lowerBeakGeo = new THREE.ConeGeometry(0.098, 0.44, 8);
-  lowerBeakGeo.rotateX(-Math.PI * 0.5);
-  const lowerBeak = new THREE.Mesh(lowerBeakGeo, beakHornMat);
-  lowerBeak.position.set(0, -0.052, -0.68);
+  // Tightly-fitted golden lower mandible nested cleanly inside the hooked upper eagle beak (zero V-gap!)
+  const lowerBeak = new THREE.Mesh(buildEagleLowerBeakGeometry(), beakHornMat);
+  lowerBeak.position.set(0, 0.045, -0.52);
   headPivot.add(lowerBeak);
 
-  // 3. Tucked Avian Legs & Curved Talons under rear belly
+  // 3. Feathered Dark-Brown Eagle "Trousers", Bright Golden Scaly Feet & 4 Curved Black Talons!
   const feetGroup = new THREE.Group();
-  feetGroup.position.set(0, -0.34, 0.66);
+  feetGroup.position.set(0, -0.36, 0.70);
   bodyGroup.add(feetGroup);
 
   [-1, 1].forEach((side) => {
     const leg = new THREE.Group();
-    leg.position.set(side * 0.22, 0, 0);
+    leg.position.set(side * 0.26, 0, 0);
 
-    const thigh = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.42, 8), bodyMat);
+    // Full feathered dark-brown eagle tibiotarsus ("trousers")
+    const thigh = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.52, 10), bodyMat);
     thigh.rotation.x = Math.PI * 0.38;
     leg.add(thigh);
 
-    const tarsus = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, 0.38, 8), cereGoldMat);
+    // Bright golden scaly eagle tarsus
+    const tarsus = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.44, 8), cereGoldMat);
     tarsus.rotation.x = Math.PI * 0.46;
-    tarsus.position.set(0, -0.06, 0.28);
+    tarsus.position.set(0, -0.07, 0.34);
     leg.add(tarsus);
 
+    // 3 powerful golden forward toes + 1 rear hallux toe, each tipped with a sharp curved black eagle talon!
     for (let t = -1; t <= 1; t++) {
-      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.18, 6), talonMat);
-      claw.position.set(t * 0.042, -0.10, 0.48);
-      claw.rotation.x = Math.PI * 0.68;
+      const toe = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.022, 0.22, 6), cereGoldMat);
+      toe.position.set(t * 0.056, -0.10, 0.52);
+      toe.rotation.set(Math.PI * 0.48, t * 0.22, 0);
+      leg.add(toe);
+
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.24, 6), talonMat);
+      claw.position.set(t * 0.068, -0.17, 0.62);
+      claw.rotation.x = Math.PI * 0.76;
       leg.add(claw);
     }
+    const halluxClaw = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.24, 6), talonMat);
+    halluxClaw.position.set(0, -0.17, 0.42);
+    halluxClaw.rotation.x = -Math.PI * 0.74;
+    leg.add(halluxClaw);
+
     feetGroup.add(leg);
   });
 
-  // 4. Articulated 13-Feather Fan Tail + Shingled Upper Tail Coverts!
+  // 4. Iconic Pure Snow-White Broad Wedge-Shaped 13-Feather Eagle Tail + Snow-White Tail Coverts!
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0, 0.05, 1.56);
+  tailPivot.position.set(0, 0.06, 1.58);
   bodyGroup.add(tailPivot);
 
   const tailFeathers = [];
@@ -899,172 +1049,181 @@ function createRealisticBird(scene) {
   for (let i = 0; i < tailCount; i++) {
     const norm = (i / (tailCount - 1)) * 2 - 1;
     const absN = Math.abs(norm);
-    const fLen = 2.25 - absN * absN * 0.38;
-    const fWidth = 0.38 - absN * 0.05;
+    // Authentic rounded wedge-shaped Bald Eagle tail contour (broad central feathers tapering gently!)
+    const fLen = 2.52 - absN * absN * 0.54;
+    const fWidth = 0.44 - absN * 0.05;
     const fPivot = new THREE.Group();
-    fPivot.position.set(norm * 0.15, -absN * 0.022, 0);
+    fPivot.position.set(norm * 0.16, -absN * 0.024, 0);
 
-    const mesh = new THREE.Mesh(buildCurvedFeatherGeometry(fWidth, fLen, 0.06, 0.04), tailFeatherMat);
+    const mesh = new THREE.Mesh(buildCurvedFeatherGeometry(fWidth, fLen, 0.05, 0.03, false, 0.0, true), tailFeatherMat);
     mesh.castShadow = true;
     fPivot.add(mesh);
 
-    const glowTip = new THREE.Mesh(buildCurvedFeatherGeometry(fWidth * 0.96, fLen, 0.06, 0.04, true), featherGlowMat);
+    const glowTip = new THREE.Mesh(buildCurvedFeatherGeometry(fWidth * 0.96, fLen, 0.05, 0.03, true, 0.0, true), featherGlowMat);
     fPivot.add(glowTip);
 
     tailPivot.add(fPivot);
     tailFeathers.push({ pivot: fPivot, norm });
   }
 
-  // Lush shingled upper tail coverts overlapping the root of the tail fan smoothly
-  for (let c = -2; c <= 2; c++) {
-    const uCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.30, 0.92 - Math.abs(c) * 0.08, 0.04, 0.01), covertFeatherMat);
-    uCov.position.set(c * 0.12, 0.06 - Math.abs(c) * 0.012, -0.14);
-    uCov.rotation.y = c * 0.14;
+  // Lush shingled snow-white upper & lower tail coverts framing the tail root crisply!
+  for (let c = -3; c <= 3; c++) {
+    const uCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.34, 1.02 - Math.abs(c) * 0.08, 0.04, 0.01, false, 0.0, true), whiteHoodFeatherMat);
+    uCov.position.set(c * 0.10, 0.08 - Math.abs(c) * 0.012, -0.16);
+    uCov.rotation.y = c * 0.12;
     tailPivot.add(uCov);
   }
+  for (let c = -2; c <= 2; c++) {
+    const lCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.32, 0.90 - Math.abs(c) * 0.08, -0.03, 0.0, false, 0.0, true), whiteHoodFeatherMat);
+    lCov.position.set(c * 0.11, -0.06 + Math.abs(c) * 0.01, -0.14);
+    lCov.rotation.y = c * 0.12;
+    tailPivot.add(lCov);
+  }
 
-  // 5. True 3-Segment Articulated Multi-Tiered Feathered Wings (Scapulars -> Coverts -> Secondaries -> 9 Primaries!)
+  // 5. Commanding Broad Plank-Like Soaring Eagle Wings (Scapulars -> Coverts -> Broad Secondaries -> 9 Splayed Fingered Primaries!)
   function buildRealisticWing(side) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.56, 0.16, -0.48);
+    shoulder.position.set(side * 0.60, 0.18, -0.50);
 
-    // INNER WING (Humerus / Scapulars): length 1.62
-    const innerSpan = 1.62;
+    // INNER WING (Broad muscular Humerus / Scapulars): length 1.82, broad eagle chord 1.62 -> 1.44
+    const innerSpan = 1.82;
     const innerFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, innerSpan, 1.42, 1.20, 0.25, 0.17, 0.16),
+      buildWingAirfoilGeometry(side, innerSpan, 1.62, 1.44, 0.28, 0.20, 0.14),
       wingAirfoilMat
     );
     innerFoil.castShadow = true;
     innerFoil.receiveShadow = true;
     shoulder.add(innerFoil);
 
-    // Sweeping scapular & lesser/greater upper covert shingle rows carpeting the dorsal inner wing airfoil!
-    for (let s = 0; s < 6; s++) {
-      const frac = s / 5;
-      const archLift = Math.sin(frac * Math.PI) * 0.045;
-      const covUpper = new THREE.Mesh(buildCurvedFeatherGeometry(0.42, 0.88 - frac * 0.06, 0.05, 0.01), covertFeatherMat);
-      covUpper.position.set(side * (0.08 + frac * (innerSpan - 0.12)), lerp(0.26, 0.20, frac) + archLift, 0.22 + frac * 0.14);
-      covUpper.rotation.set(0.06, side * (-0.05 - frac * 0.06), side * -0.04);
+    // Dense dark-chocolate shingled scapular & greater upper covert rows across the broad inner wing
+    for (let s = 0; s < 7; s++) {
+      const frac = s / 6;
+      const archLift = Math.sin(frac * Math.PI) * 0.05;
+      const covUpper = new THREE.Mesh(buildCurvedFeatherGeometry(0.46, 0.98 - frac * 0.06, 0.05, 0.01), covertFeatherMat);
+      covUpper.position.set(side * (0.08 + frac * (innerSpan - 0.12)), lerp(0.30, 0.23, frac) + archLift, 0.24 + frac * 0.14);
+      covUpper.rotation.set(0.06, side * (-0.04 - frac * 0.05), side * -0.04);
       shoulder.add(covUpper);
 
-      const covGreater = new THREE.Mesh(buildCurvedFeatherGeometry(0.42, 1.05 - frac * 0.06, 0.05, 0.01), covertFeatherMat);
-      covGreater.position.set(side * (0.14 + frac * (innerSpan - 0.10)), lerp(0.25, 0.19, frac) + archLift, 0.50 + frac * 0.14);
-      covGreater.rotation.set(0.16, side * (-0.06 - frac * 0.06), side * -0.02);
+      const covGreater = new THREE.Mesh(buildCurvedFeatherGeometry(0.46, 1.20 - frac * 0.06, 0.05, 0.01), covertFeatherMat);
+      covGreater.position.set(side * (0.14 + frac * (innerSpan - 0.10)), lerp(0.28, 0.22, frac) + archLift, 0.58 + frac * 0.14);
+      covGreater.rotation.set(0.16, side * (-0.05 - frac * 0.05), side * -0.02);
       shoulder.add(covGreater);
     }
 
-    // 7 Rich Overlapping Inner Secondary Remiges trailing cleanly off the inner wing
-    for (let s = 0; s < 7; s++) {
-      const frac = (s + 0.25) / 7;
-      const secLen = 1.32 - frac * 0.08;
-      const sec = new THREE.Mesh(buildCurvedFeatherGeometry(0.44, secLen, 0.07, 0.02), flightFeatherMat);
-      sec.position.set(side * (0.14 + frac * (innerSpan - 0.12)), 0.0, 0.70 + frac * 0.14);
-      sec.rotation.y = side * (-0.05 - frac * 0.06);
+    // 8 Broad Overlapping Inner Secondary Remiges creating a smooth, lush plank-like eagle wing trailing edge!
+    for (let s = 0; s < 8; s++) {
+      const frac = (s + 0.2) / 8;
+      const secLen = 1.54 - frac * 0.08;
+      const sec = new THREE.Mesh(buildCurvedFeatherGeometry(0.50, secLen, 0.07, 0.02, false, 0.0, true), secondaryFeatherMat);
+      sec.position.set(side * (0.14 + frac * (innerSpan - 0.12)), 0.0, 0.84 + frac * 0.12);
+      sec.rotation.y = side * (-0.04 - frac * 0.05);
       sec.castShadow = true;
       shoulder.add(sec);
     }
 
-    // ELBOW / FOREARM PIVOT (Ulna/Radius): length 1.56
+    // ELBOW / FOREARM PIVOT (Broad Ulna/Radius): length 1.72, chord 1.42 -> 1.12
     const elbow = new THREE.Group();
-    elbow.position.set(side * innerSpan, 0.02, 0.16);
+    elbow.position.set(side * innerSpan, 0.02, 0.14);
     shoulder.add(elbow);
 
-    const midSpan = 1.56;
+    const midSpan = 1.72;
     const midFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, midSpan, 1.18, 0.84, 0.17, 0.11, 0.18),
+      buildWingAirfoilGeometry(side, midSpan, 1.42, 1.12, 0.20, 0.13, 0.16),
       wingAirfoilMat
     );
     midFoil.castShadow = true;
     midFoil.receiveShadow = true;
     elbow.add(midFoil);
 
-    // Shingled dorsal forearm coverts riding cleanly atop the cambered mid-wing
-    for (let s = 0; s < 6; s++) {
-      const frac = s / 5;
-      const archLift = Math.sin(frac * Math.PI) * 0.045;
-      const cov = new THREE.Mesh(buildCurvedFeatherGeometry(0.38, 0.86 - frac * 0.14, 0.05, 0.01), covertFeatherMat);
-      cov.position.set(side * (0.08 + frac * (midSpan - 0.14)), lerp(0.21, 0.14, frac) + archLift, 0.30 + frac * 0.14);
-      cov.rotation.set(0.14, side * (-0.10 - frac * 0.08), 0);
+    // Shingled dorsal forearm coverts
+    for (let s = 0; s < 7; s++) {
+      const frac = s / 6;
+      const archLift = Math.sin(frac * Math.PI) * 0.05;
+      const cov = new THREE.Mesh(buildCurvedFeatherGeometry(0.42, 0.98 - frac * 0.14, 0.05, 0.01), covertFeatherMat);
+      cov.position.set(side * (0.08 + frac * (midSpan - 0.14)), lerp(0.24, 0.16, frac) + archLift, 0.34 + frac * 0.14);
+      cov.rotation.set(0.14, side * (-0.08 - frac * 0.07), 0);
       elbow.add(cov);
     }
 
-    // 6 Outer Secondary Remiges along the forearm
-    for (let s = 0; s < 6; s++) {
-      const frac = s / 5;
-      const secLen = 1.24 - frac * 0.18;
-      const sec = new THREE.Mesh(buildCurvedFeatherGeometry(0.40, secLen, 0.06, 0.03), flightFeatherMat);
-      sec.position.set(side * (0.12 + frac * (midSpan - 0.16)), -0.01, 0.64 + frac * 0.10);
-      sec.rotation.y = side * (-0.11 - frac * 0.10);
+    // 7 Broad Outer Secondary Remiges along the forearm
+    for (let s = 0; s < 7; s++) {
+      const frac = s / 6;
+      const secLen = 1.44 - frac * 0.18;
+      const sec = new THREE.Mesh(buildCurvedFeatherGeometry(0.47, secLen, 0.06, 0.03, false, 0.0, true), secondaryFeatherMat);
+      sec.position.set(side * (0.12 + frac * (midSpan - 0.16)), -0.01, 0.78 + frac * 0.10);
+      sec.rotation.y = side * (-0.09 - frac * 0.09);
       sec.castShadow = true;
       elbow.add(sec);
     }
 
-    // WRIST / HAND PIVOT (Manus) + Alula + 9 Slotted Curved Eagle Primary Flight Feathers!
+    // WRIST / HAND PIVOT (Manus) + Alula + 9 Prominently Splayed Upturned Slotted Eagle Primary "Fingers"!
     const wrist = new THREE.Group();
-    wrist.position.set(side * midSpan, 0.01, 0.18);
+    wrist.position.set(side * midSpan, 0.01, 0.16);
     elbow.add(wrist);
 
-    const handSpan = 0.96;
+    const handSpan = 1.06;
     const handFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, handSpan, 0.84, 0.34, 0.11, 0.05, 0.22),
+      buildWingAirfoilGeometry(side, handSpan, 1.10, 0.48, 0.13, 0.06, 0.22),
       wingAirfoilMat
     );
     handFoil.castShadow = true;
     wrist.add(handFoil);
 
     // Primary covert feathers overlapping the root of the primary quills cleanly above the hand airfoil
-    for (let c = 0; c < 4; c++) {
-      const cf = c / 3;
-      const pCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.30, 0.72 - cf * 0.14, 0.03, 0.03), covertFeatherMat);
-      pCov.position.set(side * (0.14 + cf * 0.66), lerp(0.14, 0.07, cf) + Math.sin(cf * Math.PI) * 0.035, 0.24 + cf * 0.14);
-      pCov.rotation.set(0.10, side * lerp(0.55, 1.05, cf), 0);
+    for (let c = 0; c < 5; c++) {
+      const cf = c / 4;
+      const pCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.34, 0.84 - cf * 0.14, 0.03, 0.03), covertFeatherMat);
+      pCov.position.set(side * (0.14 + cf * 0.76), lerp(0.16, 0.08, cf) + Math.sin(cf * Math.PI) * 0.038, 0.28 + cf * 0.14);
+      pCov.rotation.set(0.10, side * lerp(0.50, 1.06, cf), 0);
       wrist.add(pCov);
     }
 
     // Alula (thumb feather cluster on leading edge of wrist)
     const alulaPivot = new THREE.Group();
-    alulaPivot.position.set(side * 0.12, 0.05, 0.02);
-    const alulaMesh = new THREE.Mesh(buildCurvedFeatherGeometry(0.18, 0.62, 0.02, 0.05), covertFeatherMat);
+    alulaPivot.position.set(side * 0.14, 0.06, 0.02);
+    const alulaMesh = new THREE.Mesh(buildCurvedFeatherGeometry(0.20, 0.70, 0.02, 0.05), covertFeatherMat);
     alulaMesh.rotation.y = side * 1.12;
     alulaPivot.add(alulaMesh);
     wrist.add(alulaPivot);
 
-    // 9 Distinct Overlapping Emarginated Primary Flight Feathers (soaring eagle fingered tips!)
+    // 9 Distinct Prominently Splayed & Upturned Emarginated Eagle Primary "Finger" Feathers!
     const primaries = [];
     const pCount = 9;
     for (let p = 0; p < pCount; p++) {
       const frac = p / (pCount - 1); // 0 = outermost leading primary, 1 = innermost primary
-      const pLen = (2.32 - Math.abs(frac - 0.24) * 0.94) * (1.0 - frac * 0.18);
-      const pWidth = 0.32 - (1.0 - frac) * 0.06;
+      const pLen = (2.64 - Math.abs(frac - 0.24) * 0.92) * (1.0 - frac * 0.16);
+      const pWidth = 0.35 - (1.0 - frac) * 0.07;
 
       const pGroup = new THREE.Group();
       pGroup.position.set(
-        side * lerp(handSpan * 0.95, 0.14, frac),
-        0.015 - frac * 0.022,
-        lerp(0.18, 0.56, frac)
+        side * lerp(handSpan * 0.96, 0.16, frac),
+        0.02 - frac * 0.024,
+        lerp(0.20, 0.72, frac)
       );
 
+      // Strong upward curl on the outer slotted eagle "fingers" under soaring lift!
+      const tipCurlUp = lerp(0.32, 0.10, frac);
       const fMesh = new THREE.Mesh(
-        buildCurvedFeatherGeometry(pWidth, pLen, 0.04, 0.20, false, side * -0.04 * (1 - frac)),
+        buildCurvedFeatherGeometry(pWidth, pLen, 0.04, tipCurlUp, false, side * -0.045 * (1 - frac)),
         flightFeatherMat
       );
       fMesh.castShadow = true;
       pGroup.add(fMesh);
 
       const tipGlowMesh = new THREE.Mesh(
-        buildCurvedFeatherGeometry(pWidth * 1.01, pLen, 0.04, 0.20, true, side * -0.04 * (1 - frac)),
+        buildCurvedFeatherGeometry(pWidth * 1.01, pLen, 0.04, tipCurlUp, true, side * -0.045 * (1 - frac)),
         featherGlowMat
       );
       pGroup.add(tipGlowMesh);
 
-      const baseFanY = side * lerp(1.40, 0.32, frac);
+      const baseFanY = side * lerp(1.52, 0.28, frac);
       pGroup.rotation.y = baseFanY;
       wrist.add(pGroup);
       primaries.push({ group: pGroup, baseFanY, frac });
     }
 
     const tipAnchor = new THREE.Object3D();
-    tipAnchor.position.set(side * (handSpan + 2.0), 0.16, 0.42);
+    tipAnchor.position.set(side * (handSpan + 2.35), 0.26, 0.46);
     wrist.add(tipAnchor);
 
     bodyGroup.add(shoulder);
@@ -1123,22 +1282,22 @@ function createRealisticBird(scene) {
     side: THREE.DoubleSide
   });
 
-  // A) Stage 1+: Graceful Sweeping Iridescent Crown Crest Plumes on the Head
+  // A) Stage 1+: Sleek Regal Swept Crown Hackle Plumes behind the Eagle Brow
   const evoCrestGroup = new THREE.Group();
   evoCrestGroup.visible = false;
   const evoCrestPlumes = [];
   [-1, 1].forEach((side) => {
-    const outerPlume = new THREE.Mesh(buildCurvedFeatherGeometry(0.18, 1.42, -0.18, 0.24), evoAccentMat);
-    outerPlume.position.set(side * 0.13, 0.23, -0.05);
-    outerPlume.rotation.set(0.24, side * 0.24, side * -0.18);
+    const outerPlume = new THREE.Mesh(buildCurvedFeatherGeometry(0.14, 0.96, -0.10, 0.14), evoAccentMat);
+    outerPlume.position.set(side * 0.14, 0.25, 0.04);
+    outerPlume.rotation.set(0.18, side * 0.20, side * -0.16);
     evoCrestGroup.add(outerPlume);
-    evoCrestPlumes.push({ mesh: outerPlume, side, baseX: 0.24 });
+    evoCrestPlumes.push({ mesh: outerPlume, side, baseX: 0.18 });
 
-    const innerPlume = new THREE.Mesh(buildCurvedFeatherGeometry(0.13, 0.98, -0.12, 0.16), evoRibbonMat);
-    innerPlume.position.set(side * 0.07, 0.27, -0.02);
-    innerPlume.rotation.set(0.36, side * 0.11, side * -0.08);
+    const innerPlume = new THREE.Mesh(buildCurvedFeatherGeometry(0.10, 0.68, -0.06, 0.10), evoRibbonMat);
+    innerPlume.position.set(side * 0.07, 0.28, 0.08);
+    innerPlume.rotation.set(0.26, side * 0.09, side * -0.07);
     evoCrestGroup.add(innerPlume);
-    evoCrestPlumes.push({ mesh: innerPlume, side, baseX: 0.36 });
+    evoCrestPlumes.push({ mesh: innerPlume, side, baseX: 0.26 });
   });
   headPivot.add(evoCrestGroup);
 
@@ -1152,8 +1311,8 @@ function createRealisticBird(scene) {
     sg.visible = false;
     for (let k = 0; k < 4; k++) {
       const kf = k / 3;
-      const f = new THREE.Mesh(buildCurvedFeatherGeometry(0.34, 1.18 - k * 0.1, 0.04, 0.12), evoAccentMat);
-      f.position.set(side * (0.28 + k * 0.36), lerp(0.28, 0.23, kf), 0.28 + k * 0.10);
+      const f = new THREE.Mesh(buildCurvedFeatherGeometry(0.36, 1.24 - k * 0.1, 0.04, 0.12), evoAccentMat);
+      f.position.set(side * (0.30 + k * 0.40), lerp(0.32, 0.26, kf), 0.30 + k * 0.10);
       f.rotation.set(0.08, side * (0.32 + k * 0.14), side * 0.04);
       sg.add(f);
     }
@@ -1161,15 +1320,15 @@ function createRealisticBird(scene) {
     evoShoulderGroups.push(sg);
   });
 
-  // C) Stage 2+ (Twin) & Stage 4+ (Triple Phoenix): Articulated Flowing Tail Plumes with Iridescent Ocellus Tips!
+  // C) Stage 2+ (Twin) & Stage 4+ (Triple): Articulated Flowing Eagle Tail Plumes with Iridescent Tips!
   const evoTailStreamers = [];
   [
-    { side: -1, offset: -0.34, len: 1.55, isCenter: false },
-    { side: 1,  offset: 0.34,  len: 1.55, isCenter: false },
-    { side: 0,  offset: 0,     len: 1.88, isCenter: true }
+    { side: -1, offset: -0.36, len: 1.62, isCenter: false },
+    { side: 1,  offset: 0.36,  len: 1.62, isCenter: false },
+    { side: 0,  offset: 0,     len: 1.94, isCenter: true }
   ].forEach((spec) => {
     const seg1 = new THREE.Group();
-    seg1.position.set(spec.offset, 0.02, 0.72);
+    seg1.position.set(spec.offset, 0.02, 0.78);
     seg1.visible = false;
 
     const m1 = new THREE.Mesh(buildCurvedFeatherGeometry(0.18, spec.len, 0.03, 0.02), evoRibbonMat);
@@ -1182,8 +1341,7 @@ function createRealisticBird(scene) {
 
     const seg3 = new THREE.Group();
     seg3.position.set(0, 0, spec.len * 0.86);
-    // Graceful curved peacock/phoenix ocellus feather-eye plume (replaces flat yellow octahedron!)
-    const ocellusMesh = new THREE.Mesh(buildCurvedFeatherGeometry(0.56, 1.12, 0.04, 0.08), evoOcellusMat);
+    const ocellusMesh = new THREE.Mesh(buildCurvedFeatherGeometry(0.54, 1.08, 0.04, 0.08), evoOcellusMat);
     seg3.add(ocellusMesh);
 
     seg2.add(seg3);
@@ -1192,18 +1350,18 @@ function createRealisticBird(scene) {
     evoTailStreamers.push({ ...spec, seg1, seg2, seg3 });
   });
 
-  // D) Stage 7 (Celestial Seraph): Ethereal Feathered Spirit-Wings trailing softly behind physical wings!
+  // D) Stage 7 (Celestial Seraph Eagle): Ethereal Feathered Spirit-Wings trailing softly behind physical wings!
   const evoSpiritWings = [];
   [-1, 1].forEach((side) => {
     const swGroup = new THREE.Group();
-    swGroup.position.set(side * 0.72, 0.24, 0.14);
+    swGroup.position.set(side * 0.78, 0.26, 0.14);
     swGroup.visible = false;
     for (let f = 0; f < 7; f++) {
       const frac = f / 6;
-      const fLen = 3.5 - frac * 1.1;
-      const plume = new THREE.Mesh(buildCurvedFeatherGeometry(0.48, fLen, 0.08, 0.28), evoSpiritWingMat);
-      plume.position.set(side * (0.35 + (1 - frac) * 1.48), 0.12 * (1 - frac), 0.15 + frac * 0.45);
-      plume.rotation.y = side * lerp(1.34, 0.42, frac);
+      const fLen = 3.8 - frac * 1.15;
+      const plume = new THREE.Mesh(buildCurvedFeatherGeometry(0.52, fLen, 0.08, 0.30), evoSpiritWingMat);
+      plume.position.set(side * (0.38 + (1 - frac) * 1.65), 0.14 * (1 - frac), 0.18 + frac * 0.48);
+      plume.rotation.y = side * lerp(1.38, 0.42, frac);
       swGroup.add(plume);
     }
     bodyGroup.add(swGroup);
@@ -1211,70 +1369,72 @@ function createRealisticBird(scene) {
   });
 
   // Visual Evolution Stage Palettes (Stage 0 = Realm I -> Stage 7 = Realm VIII)
+  // Every stage preserves the unmistakable Bald Eagle identity: pure snow-white hooded head & tail,
+  // massive bright-golden hooked beak, and broad dark-chocolate eagle wings with realm sheen!
   const EVO_PRESETS = [
-    // Stage 0: Wild Sea-Raptor (Sunlit Sanctuary) — natural golden-eagle / osprey beauty
+    // Stage 0: Wild Bald Eagle (Sunlit Sanctuary) — authentic snow-white head & tail, dark espresso wings, golden beak
     {
       bodyTint: 0xffffff, bodyEmissive: 0x000000, bodyEmissiveInt: 0,
-      headColor: 0xf7f1e6, maskColor: 0x2b3645,
-      wingTint: 0xffffff, covertTint: 0xf4ede2, featherTint: 0xf0eae0, tailTint: 0xeae2d4,
-      beakColor: 0x30343e, eyeColor: 0xe6a628,
-      accentColor: 0xffe49c, accentEmissive: 0xffc660, ribbonColor: 0xfff0c8, haloColor: 0xffe59e
+      headColor: 0xffffff, tailTint: 0xffffff,
+      wingTint: 0xffffff, covertTint: 0xf6eee4, featherTint: 0xf4ece2,
+      beakColor: 0xf7bd24, eyeColor: 0xf8ce28,
+      accentColor: 0xffe49c, accentEmissive: 0xffc660, ribbonColor: 0xfff5d8, haloColor: 0xffe59e
     },
-    // Stage 1: Prism-Crested Mystic (Prism Dreamscape) — iridescent kingfisher-amethyst sheen
+    // Stage 1: Prism-Crested Eagle (Prism Dreamscape) — authentic Bald Eagle with subtle iridescent aurora luster
     {
-      bodyTint: 0xcce8ff, bodyEmissive: 0x1a1242, bodyEmissiveInt: 0.18,
-      headColor: 0xebf5ff, maskColor: 0x3b2475,
-      wingTint: 0xc0e4ff, covertTint: 0xd0d8ff, featherTint: 0xd6ebff, tailTint: 0xdccdff,
-      beakColor: 0x4c4275, eyeColor: 0x48fff0,
-      accentColor: 0xff82ea, accentEmissive: 0xd442ff, ribbonColor: 0x62fff5, haloColor: 0xff8ef2
+      bodyTint: 0xf4ecff, bodyEmissive: 0x160a2e, bodyEmissiveInt: 0.14,
+      headColor: 0xffffff, tailTint: 0xffffff,
+      wingTint: 0xeee4ff, covertTint: 0xf0e4ff, featherTint: 0xede6ff,
+      beakColor: 0xf9c62e, eyeColor: 0xffd638,
+      accentColor: 0xffb8f4, accentEmissive: 0xd442ff, ribbonColor: 0x8efcf5, haloColor: 0xff9ef6
     },
-    // Stage 2: Storm-Forged Sovereign (Ashen Bastion) — noble silver-frost gyrfalcon
+    // Stage 2: Storm-Sovereign Eagle (Ashen Bastion) — Bald Eagle with silver-frost wing sheen
     {
-      bodyTint: 0xd2deea, bodyEmissive: 0x142232, bodyEmissiveInt: 0.22,
-      headColor: 0xeaf2f8, maskColor: 0x222f40,
-      wingTint: 0xd6e4f2, covertTint: 0xc8d8e8, featherTint: 0xd4e2ee, tailTint: 0xc8d8e6,
-      beakColor: 0x7b92a8, eyeColor: 0x9ce8ff,
-      accentColor: 0xd8f2ff, accentEmissive: 0x6ec4f0, ribbonColor: 0xc2eaff, haloColor: 0xbbe6ff
+      bodyTint: 0xe6edf5, bodyEmissive: 0x0f1924, bodyEmissiveInt: 0.16,
+      headColor: 0xffffff, tailTint: 0xf7fbff,
+      wingTint: 0xe2eaf2, covertTint: 0xe4ecf4, featherTint: 0xe4ecf4,
+      beakColor: 0xf7c436, eyeColor: 0xffd84a,
+      accentColor: 0xdcf4ff, accentEmissive: 0x6ec4f0, ribbonColor: 0xcceeff, haloColor: 0xbbe6ff
     },
-    // Stage 3: Astral Voyager (Saturnine Drift) — deep sapphire-starlight falcon
+    // Stage 3: Starlight Eagle (Saturnine Drift) — Bald Eagle with deep sapphire starlight rim sheen
     {
-      bodyTint: 0xa0bfff, bodyEmissive: 0x13265e, bodyEmissiveInt: 0.34,
-      headColor: 0xdeeeff, maskColor: 0x1c3270,
-      wingTint: 0xaad0ff, covertTint: 0x8eb8ff, featherTint: 0xc4e6ff, tailTint: 0xb6d6ff,
-      beakColor: 0x8ee6ff, eyeColor: 0x62faff,
-      accentColor: 0x7ef8ff, accentEmissive: 0x38d8ff, ribbonColor: 0xa68eff, haloColor: 0x84f5ff
+      bodyTint: 0xdbe6ff, bodyEmissive: 0x0d1c42, bodyEmissiveInt: 0.22,
+      headColor: 0xffffff, tailTint: 0xf8fbff,
+      wingTint: 0xd4e2ff, covertTint: 0xd8e4ff, featherTint: 0xd8e4ff,
+      beakColor: 0xffcb3d, eyeColor: 0xffe066,
+      accentColor: 0x88f8ff, accentEmissive: 0x38d8ff, ribbonColor: 0xb098ff, haloColor: 0x84f5ff
     },
-    // Stage 4: Solar Phoenix (Crimson Caldera) — warm burnished copper-gold plumage
+    // Stage 4: Solar-Gilded Eagle (Crimson Caldera) — Bald Eagle with warm burnished copper-gold mantle glow
     {
-      bodyTint: 0xffcca0, bodyEmissive: 0x5c1906, bodyEmissiveInt: 0.42,
-      headColor: 0xffe8c2, maskColor: 0x5c1d14,
-      wingTint: 0xffbc7a, covertTint: 0xffa65c, featherTint: 0xffd292, tailTint: 0xffab62,
-      beakColor: 0xffcf5c, eyeColor: 0xfff08a,
-      accentColor: 0xffd86b, accentEmissive: 0xff6e1a, ribbonColor: 0xffa44d, haloColor: 0xffc854
+      bodyTint: 0xffead6, bodyEmissive: 0x421204, bodyEmissiveInt: 0.28,
+      headColor: 0xfffaf0, tailTint: 0xfff8e8,
+      wingTint: 0xffe0c4, covertTint: 0xffd4ae, featherTint: 0xffe2c6,
+      beakColor: 0xffd23d, eyeColor: 0xfff08a,
+      accentColor: 0xffdc70, accentEmissive: 0xff6e1a, ribbonColor: 0xffb05c, haloColor: 0xffc854
     },
-    // Stage 5: Rift Weaver (Phantasm Wormhole) — ultraviolet & neon-cyan cosmos plumage
+    // Stage 5: Rift-Born Eagle (Phantasm Wormhole) — Bald Eagle with cosmic violet-cyan aurora sheen
     {
-      bodyTint: 0xaceaff, bodyEmissive: 0x32115e, bodyEmissiveInt: 0.44,
-      headColor: 0xebfcff, maskColor: 0x2a125c,
-      wingTint: 0x94f0ff, covertTint: 0xb28eff, featherTint: 0xd0f2ff, tailTint: 0xe0b2ff,
-      beakColor: 0x72f8ff, eyeColor: 0x5effea,
-      accentColor: 0x62fcff, accentEmissive: 0xff48d8, ribbonColor: 0xff7ae8, haloColor: 0x5efcff
+      bodyTint: 0xe4f0ff, bodyEmissive: 0x220c45, bodyEmissiveInt: 0.28,
+      headColor: 0xffffff, tailTint: 0xf8fcff,
+      wingTint: 0xdceeff, covertTint: 0xe2dcff, featherTint: 0xe2ecff,
+      beakColor: 0xffcf42, eyeColor: 0xffe86e,
+      accentColor: 0x6efcff, accentEmissive: 0xff48d8, ribbonColor: 0xff8ae8, haloColor: 0x5efcff
     },
-    // Stage 6: Tide Weaver (Abyssal Deep) — pelagic kingfisher turquoise & nacre pearl
+    // Stage 6: Sea-Sovereign Eagle (Abyssal Deep) — Bald Eagle with subtle deep-ocean emerald luster
     {
-      bodyTint: 0x80f2e8, bodyEmissive: 0x093e5e, bodyEmissiveInt: 0.40,
-      headColor: 0xe4fefb, maskColor: 0x0b3a59,
-      wingTint: 0x5ee6e0, covertTint: 0x48c9d4, featherTint: 0xc8fcf6, tailTint: 0x9af2ff,
-      beakColor: 0xffe296, eyeColor: 0x6effea,
-      accentColor: 0xffe38f, accentEmissive: 0x22e8d8, ribbonColor: 0x72f8ff, haloColor: 0x8cfcf0
+      bodyTint: 0xdcf7f2, bodyEmissive: 0x072b42, bodyEmissiveInt: 0.24,
+      headColor: 0xffffff, tailTint: 0xf7fffe,
+      wingTint: 0xd4f2ec, covertTint: 0xd8f0ec, featherTint: 0xdcf2ee,
+      beakColor: 0xffcd38, eyeColor: 0xffe252,
+      accentColor: 0xffe594, accentEmissive: 0x22e8d8, ribbonColor: 0x7ef8ff, haloColor: 0x8cfcf0
     },
-    // Stage 7: Celestial Seraph (Astral Infinite) — sunlit alabaster swan-eagle & warm gold
+    // Stage 7: Celestial White Eagle (Astral Infinite) — radiant golden-mantled eagle apotheosis!
     {
-      bodyTint: 0xfffaf0, bodyEmissive: 0x4c3d1a, bodyEmissiveInt: 0.36,
-      headColor: 0xffffff, maskColor: 0xd4b264,
-      wingTint: 0xfff9ea, covertTint: 0xf7e6be, featherTint: 0xfff7e0, tailTint: 0xfff2cf,
-      beakColor: 0xffe38a, eyeColor: 0xfff5c4,
-      accentColor: 0xfff5c8, accentEmissive: 0xffda75, ribbonColor: 0xdcfbff, haloColor: 0xfff4c2
+      bodyTint: 0xfff6e0, bodyEmissive: 0x3b2a10, bodyEmissiveInt: 0.26,
+      headColor: 0xffffff, tailTint: 0xffffff,
+      wingTint: 0xfff2d2, covertTint: 0xffe8ba, featherTint: 0xfff0cf,
+      beakColor: 0xffd84a, eyeColor: 0xfff29c,
+      accentColor: 0xfff5c8, accentEmissive: 0xffda75, ribbonColor: 0xe6fcff, haloColor: 0xfff4c2
     }
   ];
 
@@ -1288,23 +1448,28 @@ function createRealisticBird(scene) {
     bodyMat.color.setHex(p.bodyTint);
     bodyMat.emissive.setHex(p.bodyEmissive);
     bodyMat.emissiveIntensity = p.bodyEmissiveInt;
-    bodyMat.metalness = 0.06 + s * 0.04;
+    bodyMat.metalness = 0.05 + s * 0.025;
 
     headPlumageMat.color.setHex(p.headColor);
-    darkMaskMat.color.setHex(p.maskColor);
+    whiteHoodFeatherMat.color.setHex(p.headColor);
     wingAirfoilMat.color.setHex(p.wingTint);
     wingAirfoilMat.emissive.setHex(p.bodyEmissive);
-    wingAirfoilMat.emissiveIntensity = p.bodyEmissiveInt * 0.78;
+    wingAirfoilMat.emissiveIntensity = p.bodyEmissiveInt * 0.72;
     covertFeatherMat.color.setHex(p.covertTint || p.wingTint);
     covertFeatherMat.emissive.setHex(p.bodyEmissive);
-    covertFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.65;
+    covertFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.60;
     flightFeatherMat.color.setHex(p.featherTint);
+    flightFeatherMat.emissive.setHex(p.bodyEmissive);
+    flightFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
+    secondaryFeatherMat.color.setHex(p.featherTint);
+    secondaryFeatherMat.emissive.setHex(p.bodyEmissive);
+    secondaryFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
     tailFeatherMat.color.setHex(p.tailTint);
     beakHornMat.color.setHex(p.beakColor);
-    beakHornMat.metalness = 0.16 + s * 0.06;
+    beakHornMat.metalness = 0.12 + s * 0.04;
     eyeOuterMat.color.setHex(p.eyeColor);
     eyeOuterMat.emissive.setHex(p.eyeColor);
-    eyeOuterMat.emissiveIntensity = s >= 2 ? 0.38 + s * 0.10 : 0.12;
+    eyeOuterMat.emissiveIntensity = s >= 2 ? 0.34 + s * 0.08 : 0.22;
 
     evoAccentMat.color.setHex(p.accentColor);
     evoAccentMat.emissive.setHex(p.accentEmissive);
@@ -1321,16 +1486,16 @@ function createRealisticBird(scene) {
     evoSpiritWingMat.color.setHex(p.haloColor);
 
     evoCrestGroup.visible = s >= 1;
-    evoCrestGroup.scale.setScalar(s >= 4 ? 1.24 : s >= 2 ? 1.1 : 0.96);
+    evoCrestGroup.scale.setScalar(s >= 4 ? 1.16 : s >= 2 ? 1.06 : 0.92);
 
     evoShoulderGroups.forEach((sg) => {
       sg.visible = s >= 2;
-      sg.scale.setScalar(s >= 4 ? 1.16 : 1.0);
+      sg.scale.setScalar(s >= 4 ? 1.14 : 1.0);
     });
 
     evoTailStreamers.forEach((ts) => {
       ts.seg1.visible = ts.isCenter ? s >= 4 : s >= 2;
-      const lenScale = s >= 4 ? 1.22 : 1.0;
+      const lenScale = s >= 4 ? 1.18 : 1.0;
       ts.seg1.scale.set(1, 1, lenScale);
     });
 
@@ -1447,22 +1612,23 @@ function createRealisticBird(scene) {
       bodyBobY = downStroke * 0.2;
       bodyPitchBob = -downStroke * 0.055;
     } else {
-      const breath = Math.sin(glideCycle) * 0.045;
-      const calmBeatEnv = Math.pow(Math.max(0, Math.sin(elapsed * 0.48)), 10);
-      const calmBeat = calmBeatEnv * Math.sin(elapsed * 6.4);
+      // Majestic unhurried Bald Eagle soaring plank posture with occasional deep commanding wingbeats
+      const breath = Math.sin(glideCycle) * 0.038;
+      const calmBeatEnv = Math.pow(Math.max(0, Math.sin(elapsed * 0.42)), 10);
+      const calmBeat = calmBeatEnv * Math.sin(elapsed * 5.6);
 
-      shFlapZ = 0.09 + breath - calmBeat * 0.34;
-      shProtractY = 0.05 - calmBeat * 0.07;
-      shTwistX = 0.04 + calmBeat * 0.08;
+      shFlapZ = 0.05 + breath - calmBeat * 0.36;
+      shProtractY = 0.03 - calmBeat * 0.07;
+      shTwistX = 0.03 + calmBeat * 0.08;
 
-      elFlexZ = -0.04 + liftLoad - calmBeat * 0.26 + Math.sin(glideCycle - 0.5) * 0.03;
-      elFoldY = 0.06 + Math.max(0, -calmBeat) * 0.16;
+      elFlexZ = -0.02 + liftLoad * 0.85 - calmBeat * 0.28 + Math.sin(glideCycle - 0.5) * 0.025;
+      elFoldY = 0.04 + Math.max(0, -calmBeat) * 0.16;
 
-      wrFlexZ = 0.05 + liftLoad * 1.4 - calmBeat * 0.32;
-      wrFoldY = 0.08 + Math.max(0, -calmBeat) * 0.2;
+      wrFlexZ = 0.06 + liftLoad * 1.35 - calmBeat * 0.34;
+      wrFoldY = 0.05 + Math.max(0, -calmBeat) * 0.2;
 
-      bodyBobY = calmBeat * 0.1;
-      bodyPitchBob = -calmBeat * 0.025;
+      bodyBobY = calmBeat * 0.11;
+      bodyPitchBob = -calmBeat * 0.024;
     }
 
     const d = diveBlend;
@@ -1491,20 +1657,21 @@ function createRealisticBird(scene) {
     rightWing.alulaPivot.rotation.set(-alulaFlare, 0, alulaFlare * 0.7);
     leftWing.alulaPivot.rotation.set(-alulaFlare, 0, -alulaFlare * 0.7);
 
-    const splayExtra = (flapTimer > 0 ? 0.08 : 0) + liftLoad * 0.2;
-    const microFlutter = Math.sin(elapsed * (15 + speedNorm * 6)) * 0.015 * speedNorm;
+    const splayExtra = (flapTimer > 0 ? 0.10 : 0.04) + liftLoad * 0.24;
+    const microFlutter = Math.sin(elapsed * (14 + speedNorm * 5)) * 0.014 * speedNorm;
     for (let i = 0; i < rightWing.primaries.length; i++) {
       const rp = rightWing.primaries[i];
       const lp = leftWing.primaries[i];
-      const tipCurl = (1 - rp.frac) * (0.14 + liftLoad * 0.85) * (1 - d * 0.85) + microFlutter * (1 - rp.frac);
-      const fanSweep = lerp(rp.baseFanY + splayExtra * (1 - rp.frac), 0.16 + rp.frac * 0.1, d * 0.78);
+      // Iconic upturned Bald Eagle primary "fingers" curling skyward under soaring lift!
+      const tipCurl = (1 - rp.frac) * (0.20 + liftLoad * 0.95) * (1 - d * 0.85) + microFlutter * (1 - rp.frac);
+      const fanSweep = lerp(rp.baseFanY + splayExtra * (1 - rp.frac), 0.18 + rp.frac * 0.10, d * 0.78);
       rp.group.rotation.y = fanSweep;
       rp.group.rotation.x = -tipCurl;
       lp.group.rotation.y = -fanSweep;
       lp.group.rotation.x = -tipCurl;
     }
 
-    const fanSpread = lerp(0.46 + Math.abs(roll) * 0.28 + Math.max(0, pitchVel) * 0.18, 0.14, d);
+    const fanSpread = lerp(0.52 + Math.abs(roll) * 0.26 + Math.max(0, pitchVel) * 0.18, 0.16, d);
     tailPivot.rotation.x = clamp(-pitchVel * 0.24 - d * 0.1, -0.38, 0.36);
     tailPivot.rotation.z = clamp(roll * 0.32, -0.4, 0.4);
     for (let i = 0; i < tailFeathers.length; i++) {

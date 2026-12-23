@@ -1295,6 +1295,7 @@ class LevelWorld {
     this.thermals = [];
     this.emissivePulses = [];
     this.balloons = [];
+    this.giantFlowers = [];
     this.angels = [];
     this.rainbowUniforms = [];
     this.floatingCandies = [];
@@ -1368,6 +1369,7 @@ class LevelWorld {
     this.thermals = [];
     this.emissivePulses = [];
     this.balloons = [];
+    this.giantFlowers = [];
     this.angels = [];
     this.rainbowUniforms = [];
     this.floatingCandies = [];
@@ -1500,6 +1502,11 @@ class LevelWorld {
 
     // 5. Themed Ancient Arches / Crystal Gates / Sci-Fi Warp Gates
     this._buildAllArches(levelCfg);
+
+    // 5B. Giant Sculpted Floating Blossoms (Prism Dreamscape)
+    if (levelCfg.hasGiantFlowers) {
+      this._buildGiantFlowers(levelCfg, rand);
+    }
 
     // 6. Clouds / Nebula Wisps
     if (levelCfg.cloudStyle && levelCfg.cloudStyle.enabled) {
@@ -4495,7 +4502,7 @@ class LevelWorld {
       metalness: 0.05
     });
 
-    const archPlacements = [
+    const archPlacements = cfg.archPlacements || [
       // Central Sanctuary Hero Arch + Floating Sky Portals
       [0, 14, 0, 0.35, 22, 16, false],
       [76, 48, 22, 1.38, 24, 15, true],
@@ -6163,6 +6170,686 @@ class LevelWorld {
         wobble: 0,
         wobblePhase: 0,
         cooldown: 0
+      });
+    });
+  }
+
+  /* ==========================================================================
+     REALM II PRISM DREAMSCAPE WONDERS: GIANT SCULPTED FLOATING FLOWERS
+     ========================================================================== */
+
+  _buildGiantFlowers(cfg, rand) {
+    // 1. Procedural Velvety Botanical Petal Texture (v=0 base at canvas bottom -> v=1 luminous tip at top)
+    const makePetalTex = (pal) => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Rich vertical botanical gradient: deep nectar throat -> vibrant body -> sunlit luminous edge
+      const grad = ctx.createLinearGradient(0, size, 0, 0);
+      grad.addColorStop(0.0, pal.base);
+      grad.addColorStop(0.28, pal.mid);
+      grad.addColorStop(0.72, pal.upper);
+      grad.addColorStop(1.0, pal.tip);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Soft glowing central nectar flush rising from the throat
+      const glow = ctx.createRadialGradient(size * 0.5, size * 0.94, 4, size * 0.5, size * 0.72, size * 0.56);
+      glow.addColorStop(0.0, pal.throatGlow);
+      glow.addColorStop(0.55, 'rgba(255, 255, 255, 0.14)');
+      glow.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, size, size);
+
+      // Delicate radiating botanical petal veins fanning gracefully from the base claw
+      ctx.lineCap = 'round';
+      for (let v = -8; v <= 8; v++) {
+        const frac = v / 8;
+        ctx.beginPath();
+        ctx.moveTo(size * (0.5 + frac * 0.06), size);
+        ctx.quadraticCurveTo(
+          size * (0.5 + frac * 0.36),
+          size * 0.54,
+          size * (0.5 + frac * 0.48),
+          size * (0.04 + Math.abs(frac) * 0.14)
+        );
+        ctx.strokeStyle = v === 0 ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.17)';
+        ctx.lineWidth = v === 0 ? 3.2 : 1.35;
+        ctx.stroke();
+      }
+
+      // Subtle dark velvety micro-striations between veins for sculptural depth
+      for (let v = -6; v <= 6; v++) {
+        const frac = (v + 0.5) / 7;
+        ctx.beginPath();
+        ctx.moveTo(size * (0.5 + frac * 0.08), size);
+        ctx.quadraticCurveTo(
+          size * (0.5 + frac * 0.32),
+          size * 0.62,
+          size * (0.5 + frac * 0.44),
+          size * 0.16
+        );
+        ctx.strokeStyle = 'rgba(28, 6, 42, 0.11)';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+      }
+
+      // Iridescent dewdrop / stardust shimmer near the sunlit petal crown
+      for (let i = 0; i < 48; i++) {
+        const sx = size * (0.14 + rand() * 0.72);
+        const sy = size * (0.08 + rand() * 0.56);
+        const sr = 0.8 + rand() * 1.9;
+        ctx.fillStyle = `rgba(255, 252, 236, ${(0.18 + rand() * 0.32).toFixed(2)})`;
+        ctx.beginPath();
+        ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    // 2. Procedural Bioluminescent Emerald-Teal Leaf & Sepal Texture
+    const makeLeafTex = () => {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const grad = ctx.createLinearGradient(0, size, 0, 0);
+      grad.addColorStop(0.0, '#0a3d42');
+      grad.addColorStop(0.45, '#17877c');
+      grad.addColorStop(0.85, '#34d4b6');
+      grad.addColorStop(1.0, '#96ffea');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Luminous central midrib + pinnate side veins
+      ctx.strokeStyle = 'rgba(182, 255, 240, 0.52)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.5, size);
+      ctx.lineTo(size * 0.5, size * 0.05);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(150, 255, 236, 0.28)';
+      ctx.lineWidth = 1.8;
+      for (let k = 1; k <= 9; k++) {
+        const y0 = size * (1 - k * 0.095);
+        const y1 = Math.max(8, y0 - size * 0.14);
+        const spread = size * (0.14 + Math.sin((k / 10) * Math.PI) * 0.34);
+        [-1, 1].forEach((side) => {
+          ctx.beginPath();
+          ctx.moveTo(size * 0.5, y0);
+          ctx.quadraticCurveTo(size * 0.5 + side * spread * 0.55, y0 - size * 0.04, size * 0.5 + side * spread, y1);
+          ctx.stroke();
+        });
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    };
+
+    // 3. Custom Parametric 3D Sculpted Cupped Botanical Petal / Leaf BufferGeometry
+    //    Starts at (0,0,0) receptacle attachment, extends along +Z with smooth upward cupping, arch & organic ruffles
+    const buildPetalGeo = ({
+      length = 8.5,
+      maxWidth = 3.4,
+      baseWidth = 0.42,
+      cupDepth = 0.95,
+      archLift = 1.45,
+      tipCurl = 0.65,
+      ruffleAmp = 0.22,
+      ruffleFreq = 3.5,
+      tipSharpness = 0.72,
+      uSegs = 12,
+      vSegs = 16
+    }) => {
+      const stride = uSegs + 1;
+      const vertCount = (uSegs + 1) * (vSegs + 1);
+      const pos = new Float32Array(vertCount * 3);
+      const uv = new Float32Array(vertCount * 2);
+      const col = new Float32Array(vertCount * 3);
+      const idx = [];
+
+      for (let j = 0; j <= vSegs; j++) {
+        const t = j / vSegs; // 0 = base claw, 1 = petal tip
+        // Organic botanical blade contour: slender claw -> broad belly -> graceful acuminate tip
+        const belly = Math.pow(Math.sin(Math.pow(t, 0.76) * Math.PI), tipSharpness);
+        const halfW = (baseWidth * (1 - t) * (1 - t) + maxWidth * belly) * 0.5;
+
+        // Longitudinal arch rising smoothly then curling gracefully near the tip
+        const zMain = t * length;
+        const yArch = archLift * Math.sin(t * Math.PI * 0.82) - tipCurl * Math.pow(Math.max(0, t - 0.52) / 0.48, 2.05);
+        // Subtle inward pull when tip curls strongly downward (recurved lily petals!)
+        const zPull = Math.max(0, tipCurl) * 0.22 * Math.pow(Math.max(0, t - 0.65) / 0.35, 2.0);
+
+        for (let i = 0; i <= uSegs; i++) {
+          const u = i / uSegs;
+          const s = u * 2 - 1; // -1..+1 across width
+          const absS = Math.abs(s);
+
+          const x = s * halfW;
+          // Boat-like concave transverse cupping + subtle central midrib groove
+          const yCup = cupDepth * Math.pow(absS, 1.55) * Math.sin(t * Math.PI);
+          const midrib = -0.075 * maxWidth * Math.exp(-s * s * 20.0) * (1 - t * 0.55);
+          // Delicate botanical margin wave
+          const ruffle =
+            ruffleAmp *
+            Math.pow(absS, 1.75) *
+            smoothstep(0.2, 0.94, t) *
+            Math.sin(t * Math.PI * ruffleFreq + s * 1.9);
+
+          const vi = j * stride + i;
+          pos[vi * 3] = x;
+          pos[vi * 3 + 1] = yArch + yCup + midrib + ruffle;
+          pos[vi * 3 + 2] = zMain - zPull;
+
+          uv[vi * 2] = u;
+          uv[vi * 2 + 1] = t;
+
+          // Rich botanical shading: cool occluded throat -> vibrant sunlit belly -> translucent glowing margin/tip
+          const throatAO = 0.68 + 0.34 * smoothstep(0.0, 0.28, t);
+          const marginGlow = 1.0 + 0.14 * Math.pow(absS, 2.0) * smoothstep(0.18, 0.85, t) + 0.1 * smoothstep(0.62, 1.0, t);
+          const shade = throatAO * marginGlow;
+          col[vi * 3] = Math.min(1.22, shade);
+          col[vi * 3 + 1] = Math.min(1.2, shade * 0.99);
+          col[vi * 3 + 2] = Math.min(1.22, shade * 1.01);
+        }
+      }
+
+      for (let j = 0; j < vSegs; j++) {
+        for (let i = 0; i < uSegs; i++) {
+          const a = j * stride + i;
+          const b = a + 1;
+          const c = (j + 1) * stride + i;
+          const d = c + 1;
+          // Right-handed +Y upward-facing normals on the lush cupped upper face
+          idx.push(a, c, b, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // 4. Five Luminous Prism-Dreamscape Blossom Palettes (high contrast against violet-magenta aurora skies!)
+    const palettes = [
+      {
+        // Vivid Coral-Crimson Sunset Lotus -> Warm Rose-Gold Tips
+        base: '#8c0a46',
+        mid: '#ff2e7a',
+        upper: '#ff6e85',
+        tip: '#ffde78',
+        throatGlow: 'rgba(255, 224, 96, 0.78)',
+        emissive: 0x94164c,
+        heart: 0xffd54a,
+        anther: 0xfff5a8,
+        aura: 0xffb86e
+      },
+      {
+        // Sunlit Marigold-Gold & Cream Blush
+        base: '#bf3e10',
+        mid: '#ffaa2b',
+        upper: '#ffe46b',
+        tip: '#fffdf0',
+        throatGlow: 'rgba(255, 132, 206, 0.56)',
+        emissive: 0x6b3208,
+        heart: 0xff62b8,
+        anther: 0xfff8c4,
+        aura: 0xffe478
+      },
+      {
+        // Electric Aquamarine-Pearl & Soft Lavender
+        base: '#0e6985',
+        mid: '#30ebd8',
+        upper: '#9efcf4',
+        tip: '#f6e6ff',
+        throatGlow: 'rgba(255, 232, 118, 0.68)',
+        emissive: 0x105868,
+        heart: 0xffde54,
+        anther: 0xfff4ad,
+        aura: 0x68fff0
+      },
+      {
+        // Velvet Sakura-Magenta & Pure Pearl Glow
+        base: '#6c1078',
+        mid: '#f054df',
+        upper: '#ffa8f2',
+        tip: '#fff8ff',
+        throatGlow: 'rgba(92, 255, 238, 0.58)',
+        emissive: 0x581466,
+        heart: 0x52ffea,
+        anther: 0xfff29c,
+        aura: 0xff9ef6
+      },
+      {
+        // Dreamy Royal Iris-Violet & Warm Apricot Gold
+        base: '#3b1c8c',
+        mid: '#8f62ff',
+        upper: '#ff8cc8',
+        tip: '#ffdf9e',
+        throatGlow: 'rgba(255, 214, 94, 0.66)',
+        emissive: 0x3b1875,
+        heart: 0xffd94d,
+        anther: 0xb8fff6,
+        aura: 0xffc49c
+      }
+    ];
+
+    const petalMats = palettes.map((pal) => {
+      const tex = makePetalTex(pal);
+      return new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        vertexColors: true,
+        map: tex,
+        bumpMap: tex,
+        bumpScale: 0.08,
+        emissive: pal.emissive,
+        emissiveIntensity: 0.42,
+        roughness: 0.42,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+    });
+
+    const leafTex = makeLeafTex();
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      map: leafTex,
+      bumpMap: leafTex,
+      bumpScale: 0.1,
+      emissive: 0x0e4f4c,
+      emissiveIntensity: 0.3,
+      roughness: 0.48,
+      metalness: 0.04,
+      side: THREE.DoubleSide
+    });
+
+    const tendrilMat = new THREE.MeshStandardMaterial({
+      color: 0x45f5dc,
+      emissive: 0x1e8f88,
+      emissiveIntensity: 0.55,
+      roughness: 0.36,
+      metalness: 0.08
+    });
+
+    const filamentMat = new THREE.MeshStandardMaterial({
+      color: 0xfff3c8,
+      emissive: 0xd99b26,
+      emissiveIntensity: 0.45,
+      roughness: 0.35,
+      metalness: 0.06
+    });
+
+    const auraTex = createBuddhaAuraTexture();
+
+    // 5. Shared Sculpted Botanical Geometries per Archetype (built once, reused cleanly across all flowers!)
+    const lotusOuterGeo = buildPetalGeo({
+      length: 9.8, maxWidth: 4.5, baseWidth: 0.85, cupDepth: 1.05,
+      archLift: 1.45, tipCurl: 0.95, ruffleAmp: 0.24, ruffleFreq: 3.0, tipSharpness: 0.68
+    });
+    const lotusMidGeo = buildPetalGeo({
+      length: 8.1, maxWidth: 3.85, baseWidth: 0.72, cupDepth: 1.15,
+      archLift: 1.85, tipCurl: 0.38, ruffleAmp: 0.16, ruffleFreq: 2.5, tipSharpness: 0.64
+    });
+    const lotusInnerGeo = buildPetalGeo({
+      length: 5.9, maxWidth: 2.85, baseWidth: 0.55, cupDepth: 1.05,
+      archLift: 1.95, tipCurl: 0.08, ruffleAmp: 0.08, ruffleFreq: 2.0, tipSharpness: 0.58
+    });
+
+    const lilyOuterGeo = buildPetalGeo({
+      length: 11.4, maxWidth: 4.3, baseWidth: 0.68, cupDepth: 0.72,
+      archLift: 1.9, tipCurl: 2.35, ruffleAmp: 0.42, ruffleFreq: 4.5, tipSharpness: 0.82
+    });
+    const lilyInnerGeo = buildPetalGeo({
+      length: 10.2, maxWidth: 4.85, baseWidth: 0.78, cupDepth: 0.88,
+      archLift: 2.25, tipCurl: 1.85, ruffleAmp: 0.54, ruffleFreq: 5.0, tipSharpness: 0.74
+    });
+
+    const dahliaOuterGeo = buildPetalGeo({
+      length: 8.6, maxWidth: 2.65, baseWidth: 0.52, cupDepth: 0.78,
+      archLift: 1.15, tipCurl: 0.55, ruffleAmp: 0.14, ruffleFreq: 3.0, tipSharpness: 0.55, uSegs: 10, vSegs: 12
+    });
+    const dahliaMidGeo = buildPetalGeo({
+      length: 6.9, maxWidth: 2.35, baseWidth: 0.46, cupDepth: 0.84,
+      archLift: 1.42, tipCurl: 0.25, ruffleAmp: 0.1, ruffleFreq: 2.5, tipSharpness: 0.52, uSegs: 10, vSegs: 12
+    });
+    const dahliaInnerGeo = buildPetalGeo({
+      length: 4.8, maxWidth: 1.78, baseWidth: 0.36, cupDepth: 0.72,
+      archLift: 1.38, tipCurl: 0.04, ruffleAmp: 0.06, ruffleFreq: 2.0, tipSharpness: 0.48, uSegs: 8, vSegs: 10
+    });
+
+    const sepalGeo = buildPetalGeo({
+      length: 6.4, maxWidth: 2.45, baseWidth: 0.9, cupDepth: 0.42,
+      archLift: -0.35, tipCurl: 1.15, ruffleAmp: 0.12, ruffleFreq: 2.5, tipSharpness: 0.92, uSegs: 8, vSegs: 10
+    });
+    const floatingLeafGeo = buildPetalGeo({
+      length: 9.8, maxWidth: 4.6, baseWidth: 0.58, cupDepth: 0.55,
+      archLift: 0.65, tipCurl: 1.35, ruffleAmp: 0.26, ruffleFreq: 3.5, tipSharpness: 0.78, uSegs: 10, vSegs: 12
+    });
+
+    // Shared Calyx Bowl, Lotus Seedpod Receptacle, Anther & Dewdrop Bud Geometries
+    const calyxCupGeo = new THREE.SphereGeometry(2.35, 16, 12, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.58);
+    const seedpodGeo = new THREE.CylinderGeometry(1.78, 0.88, 1.55, 16, 4);
+    const seedBumpGeo = new THREE.SphereGeometry(0.24, 8, 6);
+    const dahliaDomeGeo = new THREE.SphereGeometry(2.15, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const antherGeo = new THREE.SphereGeometry(0.32, 8, 6);
+    const moteGeo = new THREE.OctahedronGeometry(0.28, 0);
+    const budGeo = new THREE.OctahedronGeometry(0.55, 1);
+
+    // Pre-build merged filament spray geometry for Lotus & Lily (slender curved stalks)
+    const buildFilamentSprayGeo = (count, baseR, spreadR, heightMin, heightMax) => {
+      const parts = [];
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count) * Math.PI * 2 + (k % 2) * 0.14;
+        const r0 = baseR * (0.78 + (k % 2) * 0.28);
+        const h = heightMin + ((k * 0.37) % 1) * (heightMax - heightMin);
+        const rTip = r0 + spreadR * (0.7 + (k % 3) * 0.2);
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(Math.cos(ang) * r0, 0.25, Math.sin(ang) * r0),
+          new THREE.Vector3(Math.cos(ang) * (r0 + (rTip - r0) * 0.42), h * 0.58, Math.sin(ang) * (r0 + (rTip - r0) * 0.42)),
+          new THREE.Vector3(Math.cos(ang) * rTip, h, Math.sin(ang) * rTip)
+        ]);
+        parts.push(new THREE.TubeGeometry(curve, 8, 0.085, 5, false));
+      }
+      return {
+        geo: mergeLocalGeometries(parts),
+        tips: Array.from({ length: count }, (_, k) => {
+          const ang = (k / count) * Math.PI * 2 + (k % 2) * 0.14;
+          const r0 = baseR * (0.78 + (k % 2) * 0.28);
+          const h = heightMin + ((k * 0.37) % 1) * (heightMax - heightMin);
+          const rTip = r0 + spreadR * (0.7 + (k % 3) * 0.2);
+          return new THREE.Vector3(Math.cos(ang) * rTip, h, Math.sin(ang) * rTip);
+        })
+      };
+    };
+
+    const lotusStamens = buildFilamentSprayGeo(22, 1.35, 1.45, 2.2, 3.6);
+    const lilyStamens = buildFilamentSprayGeo(9, 0.65, 2.35, 4.2, 5.8);
+
+    // Pre-build a graceful sculpted trailing sky-vine cluster (5 curving aerial tendrils hanging below the calyx)
+    const buildTendrilCluster = (seedOff) => {
+      const tubeGeos = [];
+      const budTips = [];
+      for (let t = 0; t < 5; t++) {
+        const ang = (t / 5) * Math.PI * 2 + seedOff;
+        const rStart = 0.65 + (t % 2) * 0.62;
+        const len = 8.5 + ((t * 2.9 + seedOff) % 6.5);
+        const swirl = (t % 2 === 0 ? 1 : -1) * 1.15;
+        const pts = [];
+        for (let s = 0; s <= 5; s++) {
+          const f = s / 5;
+          const a = ang + f * swirl;
+          const r = rStart * (1 - f * 0.45) + Math.sin(f * Math.PI * 1.5) * 0.95;
+          pts.push(new THREE.Vector3(Math.cos(a) * r, -1.6 - f * len, Math.sin(a) * r));
+        }
+        const curve = new THREE.CatmullRomCurve3(pts);
+        tubeGeos.push(new THREE.TubeGeometry(curve, 14, 0.11 - t * 0.008, 5, false));
+        budTips.push(pts[pts.length - 1]);
+      }
+      return { geo: mergeLocalGeometries(tubeGeos), budTips };
+    };
+
+    const tendrilVariants = [buildTendrilCluster(0.2), buildTendrilCluster(1.7)];
+
+    // Helper: attach a concentric whorl of cupped petals around a center ring with smooth pitch
+    const addPetalWhorl = (parent, petalGeo, mat, count, radius, baseY, pitchUpRad, angleOffset, scaleXZ = 1.0, scaleY = 1.0) => {
+      const whorlPivots = [];
+      for (let k = 0; k < count; k++) {
+        const ang = (k / count) * Math.PI * 2 + angleOffset;
+        const holder = new THREE.Group();
+        holder.rotation.y = ang;
+        const petal = new THREE.Mesh(petalGeo, mat);
+        petal.position.set(0, baseY, radius);
+        // Negative X rotation lifts the +Z petal upward toward +Y
+        petal.rotation.x = -pitchUpRad;
+        petal.scale.set(scaleXZ, scaleY, scaleXZ);
+        petal.userData.basePitchX = -pitchUpRad;
+        holder.add(petal);
+        parent.add(holder);
+        whorlPivots.push(petal);
+      }
+      return whorlPivots;
+    };
+
+    // Curated scenic coordinates for 12 Giant Floating Blossoms across Prism Dreamscape
+    // First 5 frame the opening valley orbit so the player sees glowing floating flowers immediately!
+    const spots = [
+      { kind: 'lotus',  x: 68,   y: 44,  z: 52,   s: 1.34, pal: 0, tiltX: 0.28,  tiltZ: -0.22 },
+      { kind: 'lily',   x: -78,  y: 56,  z: 48,   s: 1.28, pal: 1, tiltX: 0.34,  tiltZ: 0.26  },
+      { kind: 'dahlia', x: 96,   y: 66,  z: -38,  s: 1.24, pal: 2, tiltX: -0.24, tiltZ: -0.3  },
+      { kind: 'lotus',  x: -84,  y: 38,  z: -68,  s: 1.42, pal: 3, tiltX: -0.26, tiltZ: 0.22  },
+      { kind: 'lily',   x: 16,   y: 78,  z: 108,  s: 1.32, pal: 4, tiltX: 0.38,  tiltZ: -0.14 },
+      { kind: 'dahlia', x: -26,  y: 96,  z: -124, s: 1.38, pal: 0, tiltX: -0.32, tiltZ: 0.18  },
+      { kind: 'lotus',  x: 168,  y: 58,  z: 96,   s: 1.48, pal: 2, tiltX: 0.22,  tiltZ: -0.28 },
+      { kind: 'lily',   x: -166, y: 74,  z: 94,   s: 1.36, pal: 3, tiltX: 0.3,   tiltZ: 0.32  },
+      { kind: 'dahlia', x: 184,  y: 92,  z: -102, s: 1.3,  pal: 1, tiltX: -0.28, tiltZ: -0.24 },
+      { kind: 'lotus',  x: -182, y: 98,  z: -116, s: 1.5,  pal: 4, tiltX: -0.24, tiltZ: 0.28  },
+      { kind: 'lily',   x: 84,   y: 116, z: 178,  s: 1.44, pal: 0, tiltX: 0.36,  tiltZ: -0.2  },
+      { kind: 'dahlia', x: -118, y: 114, z: 168,  s: 1.36, pal: 2, tiltX: 0.28,  tiltZ: 0.24  }
+    ];
+
+    spots.forEach((sp, idx) => {
+      let bx = sp.x;
+      let by = sp.y;
+      let bz = sp.z;
+
+      // Guarantee generous clearance from every floating island & landscape Buddha
+      if (!this.isClearOfIslands(bx, by, bz, 22)) {
+        by += 32;
+      }
+      // Also keep clear of the 2 spinning Prism Ring portals so flight lanes stay wide open!
+      for (let a = 0; a < this.ancientArches.length; a++) {
+        const ac = this.ancientArches[a].center;
+        const dx = bx - ac.x;
+        const dy = by - ac.y;
+        const dz = bz - ac.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d < 48) {
+          const push = (52 - d) / Math.max(0.01, Math.hypot(dx, dz));
+          bx += (Math.abs(dx) + Math.abs(dz) > 0.1 ? dx : 28) * push;
+          bz += (Math.abs(dx) + Math.abs(dz) > 0.1 ? dz : 28) * push;
+        }
+      }
+
+      const pal = palettes[sp.pal % palettes.length];
+      const pMat = petalMats[sp.pal % petalMats.length];
+
+      const heartMat = new THREE.MeshStandardMaterial({
+        color: pal.heart,
+        emissive: pal.heart,
+        emissiveIntensity: 0.62,
+        roughness: 0.34,
+        metalness: 0.08
+      });
+      const antherMat = new THREE.MeshStandardMaterial({
+        color: pal.anther,
+        emissive: pal.anther,
+        emissiveIntensity: 1.05,
+        roughness: 0.22,
+        metalness: 0.06
+      });
+
+      const rootGroup = new THREE.Group();
+      rootGroup.position.set(bx, by, bz);
+      rootGroup.scale.setScalar(sp.s);
+
+      // Inner tilt group keeps vertical bobbing clean while showcasing the luminous blossom face
+      const flowerBody = new THREE.Group();
+      flowerBody.rotation.set(sp.tiltX, rand() * Math.PI * 2, sp.tiltZ);
+      rootGroup.add(flowerBody);
+
+      // Sculpted emerald calyx cup + outer sepals beneath every blossom
+      const calyxCup = new THREE.Mesh(calyxCupGeo, leafMat);
+      calyxCup.position.y = -0.35;
+      flowerBody.add(calyxCup);
+      addPetalWhorl(flowerBody, sepalGeo, leafMat, 6, 1.4, -0.55, -0.18, 0.25, 0.96, 1.0);
+
+      // Bioluminescent trailing aerial root-vines with glowing hanging flower buds!
+      const tv = tendrilVariants[idx % tendrilVariants.length];
+      const tendrils = new THREE.Mesh(tv.geo, tendrilMat);
+      flowerBody.add(tendrils);
+      tv.budTips.forEach((tip, bIdx) => {
+        if (bIdx % 2 === 0) {
+          const bud = new THREE.Mesh(budGeo, antherMat);
+          bud.position.copy(tip);
+          bud.scale.set(0.75, 1.45, 0.75);
+          flowerBody.add(bud);
+        }
+      });
+
+      const breathingWhorls = [];
+
+      if (sp.kind === 'lotus') {
+        // Colossal 3-Whorl Sacred Sky-Lotus (9 outer + 8 mid + 6 inner cupped petals)
+        const wOuter = addPetalWhorl(flowerBody, lotusOuterGeo, pMat, 9, 1.55, 0.15, 0.22, 0.0, 1.0, 1.0);
+        const wMid = addPetalWhorl(flowerBody, lotusMidGeo, pMat, 8, 1.38, 0.42, 0.56, Math.PI / 8, 0.98, 1.0);
+        const wInner = addPetalWhorl(flowerBody, lotusInnerGeo, pMat, 6, 1.05, 0.68, 0.96, 0.22, 0.95, 1.0);
+        breathingWhorls.push(
+          { petals: wOuter, amp: 0.085, phaseOff: 0.0 },
+          { petals: wMid, amp: 0.11, phaseOff: 0.55 },
+          { petals: wInner, amp: 0.13, phaseOff: 1.1 }
+        );
+
+        // Sculpted golden lotus seedpod center studded with luminous pearl seeds
+        const pod = new THREE.Mesh(seedpodGeo, heartMat);
+        pod.position.y = 1.02;
+        flowerBody.add(pod);
+        for (let s = 0; s < 10; s++) {
+          const sa = (s / 10) * Math.PI * 2;
+          const sr = s < 3 ? 0.55 : 1.18;
+          const seed = new THREE.Mesh(seedBumpGeo, antherMat);
+          seed.position.set(Math.cos(sa) * sr, 1.82, Math.sin(sa) * sr);
+          flowerBody.add(seed);
+        }
+
+        // Crown of 22 arched stamens tipped with glowing pollen anthers
+        flowerBody.add(new THREE.Mesh(lotusStamens.geo, filamentMat));
+        lotusStamens.tips.forEach((pt) => {
+          const anth = new THREE.Mesh(antherGeo, antherMat);
+          anth.position.copy(pt);
+          anth.scale.set(0.9, 1.25, 0.9);
+          flowerBody.add(anth);
+        });
+      } else if (sp.kind === 'lily') {
+        // Giant Radiant 6-Petal Ruffled Star-Orchid / Sky-Lily + Emerald Floating Leaves
+        addPetalWhorl(flowerBody, floatingLeafGeo, leafMat, 4, 1.55, -0.78, -0.24, Math.PI * 0.25, 1.08, 1.0);
+        const wOuter = addPetalWhorl(flowerBody, lilyOuterGeo, pMat, 3, 1.1, 0.12, 0.34, 0.0, 1.0, 1.0);
+        const wInner = addPetalWhorl(flowerBody, lilyInnerGeo, pMat, 3, 1.0, 0.38, 0.54, Math.PI / 3, 1.02, 1.0);
+        breathingWhorls.push(
+          { petals: wOuter, amp: 0.095, phaseOff: 0.0 },
+          { petals: wInner, amp: 0.12, phaseOff: 0.65 }
+        );
+
+        // Dramatic sculpted arching central pistil & sweeping golden stamen spray
+        const pistilCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0.2, 0),
+          new THREE.Vector3(0.45, 3.2, 0.25),
+          new THREE.Vector3(1.15, 6.2, 0.62)
+        ]);
+        const pistil = new THREE.Mesh(new THREE.TubeGeometry(pistilCurve, 12, 0.24, 7, false), heartMat);
+        flowerBody.add(pistil);
+        const stigma = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), antherMat);
+        stigma.position.set(1.15, 6.3, 0.62);
+        stigma.scale.set(1.15, 0.82, 1.15);
+        flowerBody.add(stigma);
+
+        flowerBody.add(new THREE.Mesh(lilyStamens.geo, filamentMat));
+        lilyStamens.tips.forEach((pt) => {
+          const anth = new THREE.Mesh(antherGeo, antherMat);
+          anth.position.copy(pt);
+          anth.scale.set(1.35, 0.72, 0.85);
+          flowerBody.add(anth);
+        });
+      } else {
+        // Giant Psychedelic Mandala Sun-Dahlia (44 lush overlapping cupped petals across 4 whorls!)
+        const w1 = addPetalWhorl(flowerBody, dahliaOuterGeo, pMat, 14, 1.65, 0.02, 0.08, 0.0, 1.02, 1.0);
+        const w2 = addPetalWhorl(flowerBody, dahliaOuterGeo, pMat, 12, 1.5, 0.32, 0.34, Math.PI / 12, 0.9, 1.0);
+        const w3 = addPetalWhorl(flowerBody, dahliaMidGeo, pMat, 10, 1.25, 0.62, 0.64, Math.PI / 10, 0.96, 1.0);
+        const w4 = addPetalWhorl(flowerBody, dahliaInnerGeo, pMat, 8, 0.92, 0.92, 0.98, Math.PI / 8, 0.96, 1.0);
+        breathingWhorls.push(
+          { petals: w1, amp: 0.065, phaseOff: 0.0 },
+          { petals: w2, amp: 0.085, phaseOff: 0.45 },
+          { petals: w3, amp: 0.105, phaseOff: 0.9 },
+          { petals: w4, amp: 0.125, phaseOff: 1.35 }
+        );
+
+        // Luminous domed golden sunburst pollen heart
+        const dome = new THREE.Mesh(dahliaDomeGeo, heartMat);
+        dome.position.y = 0.75;
+        flowerBody.add(dome);
+        for (let k = 0; k < 14; k++) {
+          const ringR = k < 5 ? 0.78 : 1.52;
+          const ka = (k / (k < 5 ? 5 : 9)) * Math.PI * 2;
+          const stud = new THREE.Mesh(seedBumpGeo, antherMat);
+          stud.position.set(Math.cos(ka) * ringR, k < 5 ? 2.65 : 2.1, Math.sin(ka) * ringR);
+          stud.scale.setScalar(1.15);
+          flowerBody.add(stud);
+        }
+      }
+
+      // Soft bioluminescent nectar-heart halo sprite hovering above the stamen crown
+      const auraMat = new THREE.SpriteMaterial({
+        map: auraTex,
+        color: pal.aura,
+        transparent: true,
+        opacity: 0.56,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const auraSprite = new THREE.Sprite(auraMat);
+      auraSprite.position.set(0, sp.kind === 'lily' ? 4.4 : 3.2, 0);
+      auraSprite.scale.set(14.5, 14.5, 1);
+      flowerBody.add(auraSprite);
+
+      // Orbiting luminous pollen motes floating lazily above the blossom's heart
+      const pollenGroup = new THREE.Group();
+      pollenGroup.position.set(0, sp.kind === 'lily' ? 4.8 : 3.4, 0);
+      const pollenMotes = [];
+      for (let m = 0; m < 7; m++) {
+        const mote = new THREE.Mesh(moteGeo, antherMat);
+        const ma = (m / 7) * Math.PI * 2;
+        const mr = 1.8 + (m % 3) * 1.45;
+        const my = (m % 4) * 0.95;
+        mote.position.set(Math.cos(ma) * mr, my, Math.sin(ma) * mr);
+        mote.scale.setScalar(0.72 + (m % 3) * 0.28);
+        pollenGroup.add(mote);
+        pollenMotes.push({ mesh: mote, baseY: my, phase: m * 1.15 });
+      }
+      flowerBody.add(pollenGroup);
+
+      this.root.add(rootGroup);
+      this.giantFlowers.push({
+        group: rootGroup,
+        body: flowerBody,
+        breathingWhorls,
+        auraSprite,
+        auraMat,
+        pollenGroup,
+        pollenMotes,
+        basePos: new THREE.Vector3(bx, by, bz),
+        baseTiltX: sp.tiltX,
+        baseTiltZ: sp.tiltZ,
+        phase: rand() * Math.PI * 2,
+        bobAmp: 2.6 + rand() * 2.4,
+        bobSpeed: 0.36 + rand() * 0.2,
+        driftRadius: 3.5 + rand() * 4.5,
+        driftSpeed: 0.1 + rand() * 0.09,
+        spinY: (0.07 + rand() * 0.08) * (idx % 2 === 0 ? 1 : -1),
+        breathSpeed: 0.65 + rand() * 0.35
       });
     });
   }
@@ -8210,6 +8897,43 @@ class LevelWorld {
         b.envMesh.scale.set(1 + sWave, 1 - sWave * 0.85, 1 + sWave);
       } else if (b.envMesh.scale.x !== 1) {
         b.envMesh.scale.set(1, 1, 1);
+      }
+    }
+
+    // Realm II Prism Dreamscape: Giant Floating Blossoms gently bobbing, breathing & shimmering!
+    for (let i = 0; i < this.giantFlowers.length; i++) {
+      const fl = this.giantFlowers[i];
+      const bobT = elapsed * fl.bobSpeed + fl.phase;
+      const driftT = elapsed * fl.driftSpeed + fl.phase * 1.4;
+      fl.group.position.set(
+        fl.basePos.x + Math.cos(driftT) * fl.driftRadius,
+        fl.basePos.y + Math.sin(bobT) * fl.bobAmp,
+        fl.basePos.z + Math.sin(driftT) * fl.driftRadius
+      );
+      fl.body.rotation.y += fl.spinY * dt;
+      fl.body.rotation.x = fl.baseTiltX + Math.sin(bobT * 0.72) * 0.055;
+      fl.body.rotation.z = fl.baseTiltZ + Math.cos(bobT * 0.58) * 0.055;
+
+      // Living organic petal bloom-breathing wave from outer petals inward
+      const breathBase = elapsed * fl.breathSpeed + fl.phase;
+      for (let w = 0; w < fl.breathingWhorls.length; w++) {
+        const wh = fl.breathingWhorls[w];
+        const deltaPitch = Math.sin(breathBase - wh.phaseOff) * wh.amp;
+        for (let p = 0; p < wh.petals.length; p++) {
+          const pet = wh.petals[p];
+          pet.rotation.x = pet.userData.basePitchX + deltaPitch;
+        }
+      }
+
+      // Soft pulsing nectar aura & gently rising/orbiting golden pollen motes
+      const pulse = 0.88 + 0.14 * Math.sin(elapsed * 1.65 + fl.phase);
+      fl.auraSprite.scale.set(14.5 * pulse, 14.5 * pulse, 1);
+      fl.auraMat.opacity = 0.44 + 0.16 * Math.sin(elapsed * 1.65 + fl.phase);
+      fl.pollenGroup.rotation.y -= dt * 0.42;
+      for (let m = 0; m < fl.pollenMotes.length; m++) {
+        const pm = fl.pollenMotes[m];
+        pm.mesh.position.y = pm.baseY + Math.sin(elapsed * 1.35 + pm.phase + fl.phase) * 0.85;
+        pm.mesh.rotation.y += dt * 1.4;
       }
     }
 

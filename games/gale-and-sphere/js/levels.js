@@ -23,8 +23,8 @@
     },
     evolution: {
       stage: 0,
-      formName: 'Wild Sea-Raptor',
-      visualSummary: 'Natural raptor plumage'
+      formName: 'Bald Eagle',
+      visualSummary: 'Snow-white head & tail, dark espresso wings & golden beak'
     },
     mechanics: {
       type: 'thermals',
@@ -177,7 +177,7 @@
     numeral: 'II',
     name: 'Prism Dreamscape',
     themeTag: 'Psychedelic',
-    description: 'A surreal kaleidoscopic realm of swirling aurora skies, bioluminescent giant fungi, neon crystal spires, and liquid-rainbow currents.',
+    description: 'A surreal kaleidoscopic realm of swirling aurora skies, giant floating blossoms, bioluminescent fungi, twin spinning prism portals, and liquid-rainbow currents.',
     accentHex: '#ff8ef0',
     accentGlow: 'rgba(255, 118, 240, 0.6)',
     seed: 7741993,
@@ -307,7 +307,14 @@
       metalness: 0.34,
       roughness: 0.32
     },
+    hasGiantFlowers: true,
+    disableWindRings: true,
     archStyle: 'prism',
+    archPlacements: [
+      // Only two iconic counter-spinning prism ring portals in Prism Dreamscape
+      [0, 14, 0, 0.35, 23, 16, false],
+      [-4, 64, -98, 0.08, 25, 16, true]
+    ],
     archColors: { main: 0x603299, trim: 0x36e6f5, rune: 0xff5ce1 },
     windRingColors: { a: [1.0, 0.35, 0.88], b: [0.35, 1.0, 0.92], wisp: 0xffb3f6 },
     cloudStyle: {
