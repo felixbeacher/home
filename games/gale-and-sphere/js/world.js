@@ -9782,45 +9782,295 @@ class LevelWorld {
   }
 
   _createMermaidScaleTexture(baseHex, finHex) {
+    const size = 512;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+
+    const b = document.createElement('canvas');
+    b.width = size;
+    b.height = size;
+    const bctx = b.getContext('2d');
+
+    const cA = new THREE.Color(baseHex);
+    const cB = new THREE.Color(finHex);
+    const cGold = new THREE.Color(0xfff4cf);
+
+    const bg = ctx.createLinearGradient(0, 0, 0, size);
+    bg.addColorStop(0, '#' + cB.getHexString());
+    bg.addColorStop(0.45, '#' + cA.getHexString());
+    bg.addColorStop(1, '#' + cA.clone().multiplyScalar(0.55).getHexString());
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    bctx.fillStyle = '#404040';
+    bctx.fillRect(0, 0, size, size);
+
+    const step = 24;
+    for (let row = -1; row < 32; row++) {
+      const y = row * 17;
+      const xOff = (row % 2) * (step * 0.5);
+      for (let col = -1; col < 24; col++) {
+        const cx = col * step + xOff;
+        // Soft shadow tucked beneath each overlapping iridescent scale
+        ctx.fillStyle = 'rgba(4, 14, 28, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(cx, y + 3, step * 0.54, step * 0.62, 0, 0, Math.PI);
+        ctx.fill();
+
+        // Jewel-like opalescent scale sheen (subtle iridescent shift per scale!)
+        const shimmer = ((row * 7 + col * 13) % 5) / 4;
+        const mixCol = cA.clone().lerp(cB, 0.25 + shimmer * 0.45).lerp(cGold, shimmer * 0.16);
+        const g = ctx.createRadialGradient(cx - 2, y + 2, 1, cx, y + 4, step * 0.66);
+        g.addColorStop(0.0, 'rgba(255, 255, 255, 0.52)');
+        g.addColorStop(0.42, '#' + mixCol.getHexString());
+        g.addColorStop(0.86, '#' + cA.clone().multiplyScalar(0.62).getHexString());
+        g.addColorStop(1.0, 'rgba(220, 255, 252, 0.68)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, step * 0.52, step * 0.60, 0, 0, Math.PI);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(240, 255, 252, 0.62)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(cx, y, step * 0.52, step * 0.60, 0, 0.08 * Math.PI, 0.92 * Math.PI);
+        ctx.stroke();
+
+        // Matching sculpted scale bump relief
+        const bg2 = bctx.createRadialGradient(cx, y + 2, 1, cx, y + 3, step * 0.6);
+        bg2.addColorStop(0, '#f2f2f2');
+        bg2.addColorStop(0.78, '#969696');
+        bg2.addColorStop(1, '#262626');
+        bctx.fillStyle = bg2;
+        bctx.beginPath();
+        bctx.ellipse(cx, y, step * 0.52, step * 0.60, 0, 0, Math.PI);
+        bctx.fill();
+      }
+    }
+
+    const map = new THREE.CanvasTexture(c);
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.colorSpace = THREE.SRGBColorSpace;
+
+    const bumpMap = new THREE.CanvasTexture(b);
+    bumpMap.wrapS = THREE.RepeatWrapping;
+    bumpMap.wrapT = THREE.RepeatWrapping;
+    return { map, bumpMap };
+  }
+
+  _createMermaidFaceTexture(skinHex, eyeHex, lipHex, browHex) {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    const skin = new THREE.Color(skinHex);
+    const skinDark = skin.clone().multiplyScalar(0.84);
+    const skinLit = skin.clone().lerp(new THREE.Color(0xfff5ec), 0.28);
+
+    // Warm sunlit complexion base with gentle vertical face shading
+    const bg = ctx.createLinearGradient(0, 0, 0, size);
+    bg.addColorStop(0.0, '#' + skinDark.getHexString());
+    bg.addColorStop(0.45, '#' + skin.getHexString());
+    bg.addColorStop(0.85, '#' + skinLit.getHexString());
+    bg.addColorStop(1.0, '#' + skinDark.getHexString());
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+
+    // Front of face sits cleanly at u = 0.25 -> x = 64 on _loftBodyY!
+    const fx = 64;
+
+    // Soft rosy warm cheek blush aligned on cheekbones (v ~ 0.38 -> y_canvas ~ 158)
+    [-16, 16].forEach((dx) => {
+      const ch = ctx.createRadialGradient(fx + dx, 158, 2, fx + dx, 158, 14);
+      ch.addColorStop(0, 'rgba(228, 128, 122, 0.32)');
+      ch.addColorStop(1, 'rgba(228, 128, 122, 0)');
+      ctx.fillStyle = ch;
+      ctx.beginPath();
+      ctx.arc(fx + dx, 158, 14, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Subtle sculpted sunlit nose bridge highlight & soft under-tip shadow
+    const noseGrad = ctx.createLinearGradient(fx, 130, fx, 168);
+    noseGrad.addColorStop(0, 'rgba(255, 248, 240, 0)');
+    noseGrad.addColorStop(0.55, 'rgba(255, 248, 240, 0.34)');
+    noseGrad.addColorStop(1, 'rgba(130, 82, 68, 0.24)');
+    ctx.fillStyle = noseGrad;
+    ctx.beginPath();
+    ctx.ellipse(fx, 150, 3.2, 16, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Expressive almond eyes at vertical midpoint of head (v ~ 0.47 -> ey = 136)
+    const eyeCol = '#' + new THREE.Color(eyeHex).getHexString();
+    const browCol = '#' + new THREE.Color(browHex).getHexString();
+    [-12.0, 12.0].forEach((dx) => {
+      const ex = fx + dx;
+      const ey = 136;
+      const s = dx < 0 ? -1 : 1;
+
+      // Soft orbital eye shadow
+      ctx.fillStyle = 'rgba(72, 95, 118, 0.16)';
+      ctx.beginPath();
+      ctx.ellipse(ex, ey - 1, 9.5, 6.2, s * -0.06, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Delicate arched eyebrow
+      ctx.strokeStyle = browCol;
+      ctx.lineWidth = 2.1;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(ex - s * 7.5, ey - 11.5);
+      ctx.quadraticCurveTo(ex + s * 0.5, ey - 15.5, ex + s * 8.5, ey - 10.5);
+      ctx.stroke();
+
+      // Almond sclera
+      ctx.fillStyle = '#f8fbff';
+      ctx.beginPath();
+      ctx.moveTo(ex - 7.5, ey);
+      ctx.quadraticCurveTo(ex, ey - 5.2, ex + 7.5, ey);
+      ctx.quadraticCurveTo(ex, ey + 4.4, ex - 7.5, ey);
+      ctx.closePath();
+      ctx.fill();
+
+      // Luminous jewel iris + limbal ring + deep pupil + twin catchlights
+      ctx.save();
+      ctx.clip();
+      ctx.fillStyle = eyeCol;
+      ctx.beginPath();
+      ctx.arc(ex, ey - 0.3, 4.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(8, 22, 34, 0.65)';
+      ctx.lineWidth = 1.0;
+      ctx.stroke();
+      ctx.fillStyle = '#070c14';
+      ctx.beginPath();
+      ctx.arc(ex, ey - 0.3, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex - 1.4, ey - 1.5, 1.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(ex + 1.5, ey + 0.9, 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Crisp dark sweeping upper lashline
+      ctx.strokeStyle = '#1b151a';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.moveTo(ex - s * 7.2, ey + 0.4);
+      ctx.quadraticCurveTo(ex, ey - 5.8, ex + s * 8.8, ey - 1.4);
+      ctx.stroke();
+    });
+
+    // Soft sculpted rose lips with subtle Cupid's bow & glossy lower-lip glint (v ~ 0.25 -> ly = 192)
+    const ly = 192;
+    ctx.fillStyle = '#' + new THREE.Color(lipHex).getHexString();
+    ctx.beginPath();
+    ctx.moveTo(fx - 9.5, ly);
+    ctx.quadraticCurveTo(fx - 4.0, ly - 4.4, fx, ly - 2.0);
+    ctx.quadraticCurveTo(fx + 4.0, ly - 4.4, fx + 9.5, ly);
+    ctx.quadraticCurveTo(fx, ly + 6.4, fx - 9.5, ly);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(110, 42, 46, 0.42)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(fx - 8.5, ly + 0.3);
+    ctx.quadraticCurveTo(fx, ly + 1.5, fx + 8.5, ly + 0.3);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 232, 230, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(fx, ly + 2.8, 3.6, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createMermaidHairTexture(baseHex, hiHex) {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 256;
     const ctx = c.getContext('2d');
-    const cA = new THREE.Color(baseHex);
-    const cB = new THREE.Color(finHex);
+    const cBase = new THREE.Color(baseHex);
+    const cHi = new THREE.Color(hiHex);
+    const cDark = cBase.clone().multiplyScalar(0.52);
 
     const bg = ctx.createLinearGradient(0, 0, 0, 256);
-    bg.addColorStop(0, '#' + cA.getHexString());
-    bg.addColorStop(1, '#' + cB.getHexString());
+    bg.addColorStop(0.0, '#' + cDark.getHexString());
+    bg.addColorStop(0.35, '#' + cBase.getHexString());
+    bg.addColorStop(0.75, '#' + cHi.getHexString());
+    bg.addColorStop(1.0, '#' + cBase.getHexString());
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, 256, 256);
 
-    const step = 16;
-    for (let row = 0; row < 22; row++) {
-      const y = row * 12;
-      const xOff = (row % 2) * (step * 0.5);
-      for (let col = -1; col < 18; col++) {
-        const cx = col * step + xOff;
-        const g = ctx.createRadialGradient(cx, y - 2, 1, cx, y, step * 0.62);
-        g.addColorStop(0, 'rgba(255, 255, 255, 0.36)');
-        g.addColorStop(0.65, 'rgba(255, 255, 255, 0.05)');
-        g.addColorStop(1, 'rgba(8, 22, 36, 0.42)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(cx, y, step * 0.56, 0, Math.PI);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(220, 255, 250, 0.48)';
-        ctx.lineWidth = 1.1;
-        ctx.beginPath();
-        ctx.arc(cx, y, step * 0.56, 0.1 * Math.PI, 0.9 * Math.PI);
-        ctx.stroke();
-      }
+    // Fine lustrous silk hair strands catching sunlit specular ribbons
+    const rand = mulberry32(8317);
+    for (let i = 0; i < 160; i++) {
+      const x = rand() * 256;
+      const bright = rand() < 0.45;
+      ctx.strokeStyle = bright
+        ? `rgba(255, 246, 230, ${0.14 + rand() * 0.22})`
+        : `rgba(18, 12, 16, ${0.12 + rand() * 0.22})`;
+      ctx.lineWidth = 1.0 + rand() * 1.8;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.bezierCurveTo(x + (rand() - 0.5) * 18, 85, x + (rand() - 0.5) * 18, 170, x + (rand() - 0.5) * 12, 256);
+      ctx.stroke();
     }
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  _createMermaidFinTexture(baseHex, edgeHex) {
+    const size = 256;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, size, size);
+
+    const cA = new THREE.Color(baseHex);
+    const cB = new THREE.Color(edgeHex);
+
+    // U = 0 (fin root) -> U = 1 (gossamer scalloped outer fin veil)
+    const grad = ctx.createLinearGradient(0, 0, size, 0);
+    grad.addColorStop(0.0, `rgba(${Math.round(cA.r * 255)}, ${Math.round(cA.g * 255)}, ${Math.round(cA.b * 255)}, 0.94)`);
+    grad.addColorStop(0.52, `rgba(${Math.round(cB.r * 255)}, ${Math.round(cB.g * 255)}, ${Math.round(cB.b * 255)}, 0.78)`);
+    grad.addColorStop(0.84, `rgba(${Math.round(lerp(cB.r, 1, 0.45) * 255)}, ${Math.round(lerp(cB.g, 1, 0.45) * 255)}, ${Math.round(lerp(cB.b, 1, 0.45) * 255)}, 0.48)`);
+    grad.addColorStop(1.0, 'rgba(255, 252, 245, 0.14)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Delicate branching luminous fin rays streaming lengthwise along the silk veil
+    for (let r = 0; r < 24; r++) {
+      const y = (r / 23) * size;
+      const gRay = ctx.createLinearGradient(0, y, size, y);
+      gRay.addColorStop(0.0, 'rgba(255, 255, 255, 0.65)');
+      gRay.addColorStop(0.7, 'rgba(230, 255, 252, 0.34)');
+      gRay.addColorStop(1.0, 'rgba(255, 255, 255, 0.05)');
+      ctx.strokeStyle = gRay;
+      ctx.lineWidth = r % 3 === 0 ? 2.2 : 1.1;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.quadraticCurveTo(size * 0.5, y + Math.sin(r * 1.4) * 6, size, y + Math.sin(r * 0.9) * 10);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
   }
@@ -10566,238 +10816,375 @@ class LevelWorld {
   }
 
   _buildMermaids(rand) {
-    // 7 GRACEFUL REALISTICALLY SCULPTED 3D MERMAIDS WITH OVERLAPPING SCALES, ARTICULATED ARMS & VEINED FLUKES!
-    const skinMat = new THREE.MeshStandardMaterial({
-      color: 0xf0c9b0,
-      emissive: 0x261510,
-      emissiveIntensity: 0.14,
-      roughness: 0.36,
-      metalness: 0.04
-    });
-    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf7fbff });
-    const eyeIrisMat = new THREE.MeshBasicMaterial({ color: 0x165e6b });
-    const lipMat = new THREE.MeshStandardMaterial({ color: 0xd9847c, roughness: 0.32 });
+    // 7 ETHEREAL, CLASSICALLY SCULPTED 3D MERMAIDS WITH PAINTED PORTRAIT FACES,
+    // LUSH SILK UNDERWATER HAIR, MOTHER-OF-PEARL BODICES, SHIMMERING SCALES & GOSSAMER VEIL FLUKES!
 
-    // Continuous anatomically sculpted human torso (hips -> waist -> ribcage -> shoulders -> slender neck!)
-    const torsoGeo = this._loftBodyY([
-      { y: 0.00, rx: 0.58, rz: 0.44, cz: -0.02 },               // sculpted hips joining scaly tail
-      { y: 0.42, rx: 0.46, rz: 0.36, cz:  0.00 },               // slender waist
-      { y: 0.88, rx: 0.52, rz: 0.40, cz:  0.03 },               // ribcage
-      { y: 1.32, rx: 0.60, rz: 0.46, cz:  0.06, frontBulge: 0.24 }, // sculpted bust & upper back
-      { y: 1.72, rx: 0.72, rz: 0.38, cz:  0.00 },               // graceful collarbones & shoulders
-      { y: 1.94, rx: 0.30, rz: 0.26, cz:  0.00 },               // base of neck
-      { y: 2.28, rx: 0.22, rz: 0.22, cz:  0.02 }                // top of slender neck
-    ], 22);
-
-    // Anatomically sculpted head with natural jawline, brow, cheeks & delicate chin
-    const headGeo = this._loftBodyY([
-      { y: -0.48, rx: 0.24, rz: 0.28, cz:  0.08 }, // delicate chin
-      { y: -0.26, rx: 0.44, rz: 0.48, cz:  0.06 }, // jaw & cheeks
-      { y:  0.02, rx: 0.54, rz: 0.58, cz:  0.02 }, // temples & brow
-      { y:  0.30, rx: 0.55, rz: 0.60, cz: -0.02 }, // upper cranium
-      { y:  0.54, rx: 0.42, rz: 0.48, cz: -0.04 },
-      { y:  0.66, rx: 0.16, rz: 0.18, cz: -0.04 }
-    ], 20);
-    const noseGeo = new THREE.ConeGeometry(0.08, 0.24, 6);
-    noseGeo.rotateX(Math.PI * 0.42);
-    const lipGeo = new THREE.SphereGeometry(0.11, 8, 6);
-    lipGeo.scale(1.45, 0.52, 0.65);
-
-    // 2-Joint sculpted upper arm, tapered forearm & slender hand
-    const upperArmGeo = this._loftBodyY([
-      { y: -1.12, rx: 0.13, rz: 0.13 },
-      { y: -0.55, rx: 0.16, rz: 0.16 },
-      { y:  0.04, rx: 0.20, rz: 0.19 }
-    ], 12);
-    const foreArmGeo = this._loftBodyY([
-      { y: -1.32, rx: 0.05, rz: 0.11 }, // slender outstretched palm/fingers
-      { y: -1.04, rx: 0.09, rz: 0.11 }, // delicate wrist
-      { y: -0.52, rx: 0.12, rz: 0.12 },
-      { y:  0.04, rx: 0.13, rz: 0.13 }
-    ], 12);
-
-    // Sculpted scalloped seashell cups
-    const shellCupGeo = new THREE.SphereGeometry(0.32, 12, 8);
-    shellCupGeo.scale(1.12, 0.9, 0.58);
-
-    // 3-Segment continuous anatomically tapered scaly mermaid tail!
-    const tailSeg1Geo = this._loftBodyY([
-      { y: -1.72, rx: 0.44, rz: 0.36 },
-      { y: -0.85, rx: 0.54, rz: 0.43 },
-      { y:  0.08, rx: 0.60, rz: 0.46 }
-    ], 20);
-    const tailSeg2Geo = this._loftBodyY([
-      { y: -1.65, rx: 0.28, rz: 0.24 },
-      { y: -0.82, rx: 0.37, rz: 0.31 },
-      { y:  0.08, rx: 0.45, rz: 0.36 }
-    ], 18);
-    const tailSeg3Geo = this._loftBodyY([
-      { y: -1.45, rx: 0.13, rz: 0.12 },
-      { y: -0.70, rx: 0.21, rz: 0.18 },
-      { y:  0.08, rx: 0.29, rz: 0.24 }
-    ], 16);
-
-    // Sweeping translucent 3D hydrofoil half-fluke for mermaid caudal fin (mirrored symmetrically!)
-    const mHalfFlukeGeo = this._buildHydrofoilBlade([
-      { x: 0.04, y: 0.0, z:  0.15, chord: 0.72, thick: 0.16 },
-      { x: 0.65, y: 0.0, z: -0.35, chord: 1.45, thick: 0.12 },
-      { x: 1.45, y: 0.0, z: -1.05, chord: 1.72, thick: 0.09 },
-      { x: 2.25, y: 0.0, z: -1.88, chord: 1.15, thick: 0.06 },
-      { x: 2.82, y: 0.0, z: -2.52, chord: 0.32, thick: 0.03 }
-    ], 12);
-    mHalfFlukeGeo.rotateX(-Math.PI * 0.5); // Orient downward along -Y tail axis!
-
-    // Translucent graceful hip-peplum fin & delicate ankle fins
-    const hipFinGeo = this._buildHydrofoilBlade([
-      { x: 0.0, y: 0.0, z: 0.0, chord: 0.95, thick: 0.09 },
-      { x: 0.55, y: 0.0, z: -0.25, chord: 0.75, thick: 0.05 },
-      { x: 1.05, y: 0.0, z: -0.58, chord: 0.22, thick: 0.02 }
-    ], 10);
-    hipFinGeo.rotateX(-Math.PI * 0.5);
-
-    // Sinuous tapered curved hair locks
-    const makeHairLockGeo = (curveX, curveZ, len, rad) => {
-      const curve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, 0, 0),
-        new THREE.Vector3(curveX * 0.45, -len * 0.32, -0.28 + curveZ * 0.3),
-        new THREE.Vector3(curveX * 0.85, -len * 0.68, -0.52 + curveZ * 0.7),
-        new THREE.Vector3(curveX * 0.65, -len, -0.38 + curveZ)
-      ]);
-      const g = new THREE.TubeGeometry(curve, 12, rad, 6, false);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) {
-        const t = clamp(-p.getY(i) / Math.max(0.01, len), 0, 1);
-        const pt = curve.getPointAt(t);
-        const s = Math.max(0.12, 1.0 - t * 0.85);
-        p.setXYZ(i, pt.x + (p.getX(i) - pt.x) * s, p.getY(i), pt.z + (p.getZ(i) - pt.z) * s);
+    // Helper: graceful sculpted silky hair ribbon curving freely in 3D space (replaces tube hair!)
+    const buildFlowingHairRibbon = (ctrlPts, rootW, tipW, segsL = 14) => {
+      const curve = new THREE.CatmullRomCurve3(ctrlPts);
+      const pos = [];
+      const uvs = [];
+      const idx = [];
+      const upRef = new THREE.Vector3(0, 0, 1);
+      const tan = new THREE.Vector3();
+      const side = new THREE.Vector3();
+      const pt = new THREE.Vector3();
+      for (let i = 0; i <= segsL; i++) {
+        const t = i / segsL;
+        curve.getPointAt(t, pt);
+        curve.getTangentAt(t, tan).normalize();
+        side.crossVectors(tan, upRef);
+        if (side.lengthSq() < 0.01) side.set(1, 0, 0);
+        else side.normalize();
+        const w = lerp(rootW, tipW, Math.pow(t, 0.85)) * (0.85 + 0.15 * Math.sin(t * Math.PI));
+        const curlZ = Math.sin(t * Math.PI * 2.0) * 0.08;
+        pos.push(
+          pt.x - side.x * w * 0.5, pt.y - side.y * w * 0.5, pt.z - side.z * w * 0.5 + curlZ,
+          pt.x,                    pt.y,                    pt.z + 0.04 + curlZ,
+          pt.x + side.x * w * 0.5, pt.y + side.y * w * 0.5, pt.z + side.z * w * 0.5 + curlZ
+        );
+        uvs.push(0, t, 0.5, t, 1, t);
       }
+      for (let i = 0; i < segsL; i++) {
+        const r0 = i * 3;
+        const r1 = (i + 1) * 3;
+        idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+        idx.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      g.setIndex(idx);
       g.computeVertexNormals();
       return g;
     };
-    const hairLocks = [
-      makeHairLockGeo( 0.0, -0.15, 3.6, 0.22),
-      makeHairLockGeo( 0.38, -0.22, 3.4, 0.19),
-      makeHairLockGeo(-0.38, -0.22, 3.4, 0.19),
-      makeHairLockGeo( 0.72, -0.08, 3.1, 0.16),
-      makeHairLockGeo(-0.72, -0.08, 3.1, 0.16),
-      makeHairLockGeo( 0.22, -0.45, 3.8, 0.17),
-      makeHairLockGeo(-0.22, -0.45, 3.8, 0.17)
+
+    // Helper: gracefully arched feminine classical torso with natural underwater lumbar S-curve!
+    const torsoGeo = this._loftBodyY([
+      { y: 0.00, rx: 0.54, rz: 0.39, cz: -0.05 },                  // sculpted hips meeting pearled waist
+      { y: 0.24, rx: 0.45, rz: 0.34, cz: -0.01 },                  // lower hip curve
+      { y: 0.56, rx: 0.35, rz: 0.27, cz:  0.04, backIndent: 0.14 },// slender arched waist
+      { y: 0.92, rx: 0.43, rz: 0.32, cz:  0.07, backIndent: 0.10 },// ribcage
+      { y: 1.28, rx: 0.49, rz: 0.38, cz:  0.09, frontBulge: 0.26 },// sculpted feminine bust & shoulder blades
+      { y: 1.62, rx: 0.58, rz: 0.29, cz:  0.03 },                  // delicate collarbones & rounded shoulders
+      { y: 1.84, rx: 0.22, rz: 0.20, cz:  0.03 },                  // base of graceful neck
+      { y: 2.22, rx: 0.16, rz: 0.17, cz:  0.06 }                   // slender arched neck supporting head
+    ], 26);
+
+    // Classical 1:7.5 proportioned sculpted oval head (delicate chin, smooth brow, whisper-subtle 3D nose bridge!)
+    const headGeo = this._loftBodyY([
+      { y: -0.34, rx: 0.14, rz: 0.16, cz:  0.05 }, // delicate chin
+      { y: -0.20, rx: 0.28, rz: 0.32, cz:  0.04 }, // sculpted jawline
+      { y: -0.04, rx: 0.33, rz: 0.38, cz:  0.03, frontBulge: 0.08 }, // cheekbones & soft nose tip contour
+      { y:  0.12, rx: 0.34, rz: 0.39, cz:  0.00 }, // brow & temples
+      { y:  0.30, rx: 0.33, rz: 0.38, cz: -0.02 }, // upper cranium
+      { y:  0.44, rx: 0.22, rz: 0.26, cz: -0.03 },
+      { y:  0.50, rx: 0.08, rz: 0.10, cz: -0.03 }
+    ], 26);
+
+    // Smooth rounded deltoid shoulder cap + slender 2-joint sculpted arms & graceful splayed hands
+    const deltoidGeo = new THREE.SphereGeometry(0.18, 12, 10);
+    deltoidGeo.scale(1.15, 0.95, 0.95);
+    const upperArmGeo = this._loftBodyY([
+      { y: -1.06, rx: 0.10, rz: 0.10 },
+      { y: -0.52, rx: 0.125, rz: 0.125 },
+      { y:  0.04, rx: 0.155, rz: 0.145 }
+    ], 14);
+    const foreArmGeo = this._loftBodyY([
+      { y: -1.34, rx: 0.035, rz: 0.095 }, // slender tapered fingertips
+      { y: -1.16, rx: 0.065, rz: 0.105 }, // graceful palm
+      { y: -0.96, rx: 0.068, rz: 0.078 }, // delicate wrist
+      { y: -0.48, rx: 0.098, rz: 0.098 },
+      { y:  0.04, rx: 0.102, rz: 0.102 }
+    ], 14);
+
+    // Fluted mother-of-pearl scallop shell cup (sculpted radial ridges hugging the chest!)
+    const scallopGeo = new THREE.SphereGeometry(0.27, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const spPos = scallopGeo.attributes.position;
+    for (let i = 0; i < spPos.count; i++) {
+      const x = spPos.getX(i), y = spPos.getY(i), z = spPos.getZ(i);
+      const a = Math.atan2(z, x);
+      const flute = 1.0 + 0.075 * Math.sin(a * 9.0) * smoothstep(0.08, 0.25, Math.hypot(x, z));
+      spPos.setXYZ(i, x * flute * 1.12, y * 0.42, z * flute * 0.94);
+    }
+    scallopGeo.rotateX(Math.PI * 0.5);
+    scallopGeo.computeVertexNormals();
+
+    // Seamless overlapping 3-segment sculpted sinuous scaly mermaid tail (graceful long aquatic silhouette!)
+    const tailSeg1Geo = this._loftBodyY([
+      { y: -1.92, rx: 0.39, rz: 0.33, cz:  0.02 },
+      { y: -1.00, rx: 0.50, rz: 0.40, cz: -0.02 },
+      { y: -0.22, rx: 0.57, rz: 0.43, cz: -0.05 },
+      { y:  0.14, rx: 0.55, rz: 0.40, cz: -0.05 } // tucks seamlessly inside waist/hip contour!
+    ], 26);
+    const tailSeg2Geo = this._loftBodyY([
+      { y: -1.86, rx: 0.23, rz: 0.20 },
+      { y: -0.94, rx: 0.32, rz: 0.27 },
+      { y:  0.16, rx: 0.41, rz: 0.34 } // overlaps cleanly inside tailSeg1
+    ], 22);
+    const tailSeg3Geo = this._loftBodyY([
+      { y: -1.68, rx: 0.11, rz: 0.10 },
+      { y: -0.82, rx: 0.18, rz: 0.16 },
+      { y:  0.14, rx: 0.25, rz: 0.21 } // overlaps cleanly inside tailSeg2
+    ], 18);
+
+    // Sweeping wide lyre-shaped gossamer hydrofoil caudal fluke (graceful Betta/Siren silhouette!)
+    const mHalfFlukeGeo = this._buildHydrofoilBlade([
+      { x: 0.02, y: 0.0, z:  0.22, chord: 0.85, thick: 0.13 },
+      { x: 0.55, y: 0.0, z: -0.25, chord: 1.75, thick: 0.10 },
+      { x: 1.35, y: 0.0, z: -1.05, chord: 2.35, thick: 0.075 },
+      { x: 2.25, y: 0.0, z: -2.05, chord: 2.10, thick: 0.05 },
+      { x: 3.10, y: 0.0, z: -3.15, chord: 1.15, thick: 0.03 },
+      { x: 3.65, y: 0.0, z: -3.95, chord: 0.28, thick: 0.015 }
+    ], 14);
+    mHalfFlukeGeo.rotateX(-Math.PI * 0.5); // Sweeps gracefully downward & outward behind her tail!
+
+    // Inner gossamer silk ribbon trailers flanking the fluke center notch!
+    const innerVeilGeo = this._buildHydrofoilBlade([
+      { x: 0.02, y: 0.0, z:  0.0,  chord: 0.65, thick: 0.06 },
+      { x: 0.52, y: 0.0, z: -0.95, chord: 0.95, thick: 0.04 },
+      { x: 0.92, y: 0.0, z: -2.25, chord: 0.42, thick: 0.02 }
+    ], 10);
+    innerVeilGeo.rotateX(-Math.PI * 0.5);
+
+    // Translucent flowing hip-peplum fin veils & delicate dorsal tail-spine veil
+    const hipVeilGeo = this._buildHydrofoilBlade([
+      { x: 0.0,  y: 0.0, z:  0.08, chord: 1.15, thick: 0.06 },
+      { x: 0.55, y: 0.0, z: -0.35, chord: 1.10, thick: 0.04 },
+      { x: 1.15, y: 0.0, z: -0.92, chord: 0.65, thick: 0.025 },
+      { x: 1.55, y: 0.0, z: -1.42, chord: 0.18, thick: 0.012 }
+    ], 12);
+    hipVeilGeo.rotateX(-Math.PI * 0.5);
+
+    const dorsalVeilGeo = this._buildHydrofoilBlade([
+      { x: 0.0,  y: 0.0, z:  0.0, chord: 1.65, thick: 0.05 },
+      { x: 0.35, y: 0.0, z: -0.2, chord: 1.35, thick: 0.03 },
+      { x: 0.68, y: 0.0, z: -0.5, chord: 0.35, thick: 0.015 }
+    ], 10);
+    dorsalVeilGeo.rotateX(-Math.PI * 0.5);
+    dorsalVeilGeo.rotateY(Math.PI * 0.5);
+
+    const earFinGeo = this._buildHydrofoilBlade([
+      { x: 0.0,  y: 0.0, z:  0.0,  chord: 0.24, thick: 0.03 },
+      { x: 0.18, y: 0.0, z: -0.10, chord: 0.18, thick: 0.015 },
+      { x: 0.34, y: 0.0, z: -0.22, chord: 0.06, thick: 0.008 }
+    ], 8);
+    earFinGeo.rotateX(-Math.PI * 0.5);
+
+    // Pre-built lush silky layered hair ribbons: primary crown cascade + secondary billowing tips!
+    const primaryHairRibbons = [
+      buildFlowingHairRibbon([new THREE.Vector3( 0.00, 0.20, -0.26), new THREE.Vector3( 0.02, -0.65, -0.52), new THREE.Vector3(-0.04, -1.65, -0.64), new THREE.Vector3( 0.02, -2.55, -0.56)], 0.38, 0.12),
+      buildFlowingHairRibbon([new THREE.Vector3( 0.20, 0.18, -0.20), new THREE.Vector3( 0.34, -0.60, -0.45), new THREE.Vector3( 0.44, -1.55, -0.58), new THREE.Vector3( 0.38, -2.42, -0.46)], 0.34, 0.10),
+      buildFlowingHairRibbon([new THREE.Vector3(-0.20, 0.18, -0.20), new THREE.Vector3(-0.34, -0.60, -0.45), new THREE.Vector3(-0.44, -1.55, -0.58), new THREE.Vector3(-0.38, -2.42, -0.46)], 0.34, 0.10),
+      buildFlowingHairRibbon([new THREE.Vector3( 0.30, 0.12, -0.02), new THREE.Vector3( 0.48, -0.52, -0.22), new THREE.Vector3( 0.62, -1.35, -0.42), new THREE.Vector3( 0.58, -2.18, -0.35)], 0.28, 0.08),
+      buildFlowingHairRibbon([new THREE.Vector3(-0.30, 0.12, -0.02), new THREE.Vector3(-0.48, -0.52, -0.22), new THREE.Vector3(-0.62, -1.35, -0.42), new THREE.Vector3(-0.58, -2.18, -0.35)], 0.28, 0.08),
+      // Delicate face-framing temple wisps sweeping gracefully past her cheeks
+      buildFlowingHairRibbon([new THREE.Vector3( 0.26, 0.22,  0.16), new THREE.Vector3( 0.38, -0.18,  0.10), new THREE.Vector3( 0.46, -0.78, -0.16), new THREE.Vector3( 0.42, -1.42, -0.32)], 0.20, 0.05),
+      buildFlowingHairRibbon([new THREE.Vector3(-0.26, 0.22,  0.16), new THREE.Vector3(-0.38, -0.18,  0.10), new THREE.Vector3(-0.46, -0.78, -0.16), new THREE.Vector3(-0.42, -1.42, -0.32)], 0.20, 0.05)
+    ];
+    const trailingHairRibbons = [
+      buildFlowingHairRibbon([new THREE.Vector3( 0.00, 0.0, 0.0), new THREE.Vector3( 0.14, -0.75, -0.16), new THREE.Vector3(-0.08, -1.65, -0.08), new THREE.Vector3( 0.06, -2.35, -0.18)], 0.28, 0.04),
+      buildFlowingHairRibbon([new THREE.Vector3( 0.28, 0.0, 0.0), new THREE.Vector3( 0.42, -0.70, -0.14), new THREE.Vector3( 0.34, -1.55, -0.22), new THREE.Vector3( 0.48, -2.25, -0.10)], 0.24, 0.04),
+      buildFlowingHairRibbon([new THREE.Vector3(-0.28, 0.0, 0.0), new THREE.Vector3(-0.42, -0.70, -0.14), new THREE.Vector3(-0.34, -1.55, -0.22), new THREE.Vector3(-0.48, -2.25, -0.10)], 0.24, 0.04),
+      buildFlowingHairRibbon([new THREE.Vector3( 0.48, 0.05, 0.10), new THREE.Vector3( 0.65, -0.62, -0.08), new THREE.Vector3( 0.56, -1.38, -0.18), new THREE.Vector3( 0.68, -1.95, -0.05)], 0.20, 0.03),
+      buildFlowingHairRibbon([new THREE.Vector3(-0.48, 0.05, 0.10), new THREE.Vector3(-0.65, -0.62, -0.08), new THREE.Vector3(-0.56, -1.38, -0.18), new THREE.Vector3(-0.68, -1.95, -0.05)], 0.20, 0.03)
     ];
 
+    const crownHairGeo = new THREE.SphereGeometry(0.40, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56);
+    crownHairGeo.scale(1.00, 1.18, 1.14);
+    const bangGeos = [-1, 1].map((side) => buildFlowingHairRibbon([
+      new THREE.Vector3(side * 0.02, 0.30, 0.34),
+      new THREE.Vector3(side * 0.22, 0.24, 0.30),
+      new THREE.Vector3(side * 0.35, 0.08, 0.14),
+      new THREE.Vector3(side * 0.38, -0.18, -0.06)
+    ], 0.18, 0.12, 8));
+
+    const pearlGeo = new THREE.SphereGeometry(0.052, 8, 6);
+    const pearlMat = new THREE.MeshPhysicalMaterial({
+      color: 0xfffaf0,
+      emissive: 0x99d6d0,
+      emissiveIntensity: 0.22,
+      roughness: 0.12,
+      metalness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.08
+    });
+
     const mermaidThemes = [
-      { tail: 0x16a89c, fin: 0x62f8e8, hair: 0xb83b36, shell: 0xf7d694 }, // Deep Emerald & Auburn Siren
-      { tail: 0x266ecc, fin: 0x7ce6ff, hair: 0xe6c278, shell: 0xf2a8cf }, // Oceanic Sapphire & Honey-Blonde Mermaid
-      { tail: 0x6d42b8, fin: 0xc99eff, hair: 0x1f2b42, shell: 0xf5dfa0 }, // Deep Twilight Amethyst Nymph
-      { tail: 0xc9427e, fin: 0xffa6d4, hair: 0xe8d5b8, shell: 0x7efce8 }, // Coral-Pearl Mermaid
-      { tail: 0x1f9e82, fin: 0x80ffe0, hair: 0x6e3528, shell: 0xffe49e }  // Sea-Jade & Chestnut Siren
+      { skin: 0xf0cbb2, eye: 0x1aa89c, lip: 0xd46e6c, brow: 0x6b2824, tail: 0x129e92, fin: 0x62ffea, hair: 0x9e322b, hairHi: 0xe67c52, shell: 0xf7e4ba }, // Venetian Auburn & Sea-Emerald
+      { skin: 0xf4d5be, eye: 0x2682d6, lip: 0xd97d82, brow: 0x9e7d4a, tail: 0x1e66c4, fin: 0x7ef0ff, hair: 0xd6b064, hairHi: 0xfff0ba, shell: 0xf7c8e0 }, // Golden-Haired Sapphire Siren
+      { skin: 0xc99374, eye: 0x8e5ce6, lip: 0xb85862, brow: 0x1a1e30, tail: 0x6438b8, fin: 0xd4a4ff, hair: 0x182238, hairHi: 0x4c6ea8, shell: 0xffe4a0 }, // Moonlit Raven & Amethyst Nymph
+      { skin: 0xe8bea2, eye: 0x22a88c, lip: 0xcf6a7a, brow: 0x8f827c, tail: 0xc43c7a, fin: 0xffa8d8, hair: 0xd8dce6, hairHi: 0xffffff, shell: 0x8cfce8 }, // Moon-Silver & Coral-Pearl Siren
+      { skin: 0xdba98c, eye: 0x1fa684, lip: 0xc96c6a, brow: 0x4a261e, tail: 0x168f7a, fin: 0x82ffe2, hair: 0x5c2b20, hairHi: 0xb86646, shell: 0xffe8a6 }  // Chestnut & Jade Reef Siren
     ];
 
     const mermaidRoutes = [
-      { cx: -28, cy: 28, cz: -72, rx: 32, rz: 24, speed: 0.32, scale: 2.35 },
-      { cx: 34,  cy: 32, cz: -84, rx: 28, rz: 26, speed: -0.30, scale: 2.25 },
-      { cx: 78,  cy: 52, cz: 18,  rx: 42, rz: 36, speed: 0.26, scale: 2.45 },
-      { cx: -92, cy: 44, cz: 46,  rx: 46, rz: 38, speed: -0.25, scale: 2.4 },
-      { cx: 18,  cy: 38, cz: 96,  rx: 48, rz: 40, speed: 0.28, scale: 2.5 },
-      { cx: 124, cy: 58, cz: -102, rx: 40, rz: 36, speed: -0.27, scale: 2.35 },
-      { cx: -115, cy: 62, cz: -118, rx: 44, rz: 34, speed: 0.26, scale: 2.4 }
+      { cx: -26, cy: 30, cz: -72, rx: 32, rz: 24, speed: 0.28, scale: 2.75 },  // Greeting gracefully near the Sea Cave mouth!
+      { cx: 36,  cy: 34, cz: -82, rx: 28, rz: 26, speed: -0.26, scale: 2.65 }, // Right coral garden beside Sea Cave
+      { cx: 74,  cy: 50, cz: 14,  rx: 42, rz: 36, speed: 0.24, scale: 2.85 },  // Right along the opening swim orbit!
+      { cx: -88, cy: 44, cz: 46,  rx: 46, rz: 38, speed: -0.22, scale: 2.75 },
+      { cx: 14,  cy: 42, cz: 102, rx: 46, rz: 38, speed: 0.25, scale: 2.85 },  // Gliding serenely near the Sunken Buddha!
+      { cx: 120, cy: 56, cz: -98, rx: 40, rz: 36, speed: -0.24, scale: 2.7 },
+      { cx: -112, cy: 60, cz: -114, rx: 44, rz: 34, speed: 0.23, scale: 2.75 }
     ];
 
     mermaidRoutes.forEach((rt, idx) => {
       const th = mermaidThemes[idx % mermaidThemes.length];
-      const scaleTex = this._createMermaidScaleTexture(th.tail, th.fin);
-      const tailMat = new THREE.MeshStandardMaterial({
+      const { map: scaleMap, bumpMap: scaleBump } = this._createMermaidScaleTexture(th.tail, th.fin);
+      const faceTex = this._createMermaidFaceTexture(th.skin, th.eye, th.lip, th.brow);
+      const hairTex = this._createMermaidHairTexture(th.hair, th.hairHi);
+      const finTex = this._createMermaidFinTexture(th.tail, th.fin);
+
+      const skinMat = new THREE.MeshPhysicalMaterial({
+        color: th.skin,
+        emissive: 0x22120e,
+        emissiveIntensity: 0.12,
+        roughness: 0.34,
+        metalness: 0.02,
+        sheen: 0.38,
+        sheenColor: new THREE.Color(0xffe8d6)
+      });
+      const faceMat = new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
-        map: scaleTex,
-        bumpMap: scaleTex,
-        bumpScale: 0.06,
+        map: faceTex,
+        emissive: 0x1e100d,
+        emissiveIntensity: 0.1,
+        roughness: 0.32,
+        metalness: 0.02,
+        sheen: 0.35,
+        sheenColor: new THREE.Color(0xffe8d8)
+      });
+      const tailMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        map: scaleMap,
+        bumpMap: scaleBump,
+        bumpScale: 0.065,
         emissive: th.tail,
-        emissiveIntensity: 0.24,
-        roughness: 0.2,
-        metalness: 0.48
+        emissiveIntensity: 0.18,
+        roughness: 0.18,
+        metalness: 0.42,
+        clearcoat: 0.78,
+        clearcoatRoughness: 0.14,
+        sheen: 0.55,
+        sheenColor: new THREE.Color(th.fin)
       });
       const finMat = new THREE.MeshPhysicalMaterial({
-        color: th.fin,
-        emissive: th.tail,
-        emissiveIntensity: 0.35,
+        color: 0xffffff,
+        map: finTex,
+        emissive: th.fin,
+        emissiveIntensity: 0.28,
         roughness: 0.14,
-        metalness: 0.18,
+        metalness: 0.14,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.88,
+        depthWrite: false,
         side: THREE.DoubleSide
       });
-      const hairMat = new THREE.MeshStandardMaterial({
-        color: th.hair,
-        roughness: 0.38,
-        metalness: 0.12
+      const hairMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        map: hairTex,
+        roughness: 0.30,
+        metalness: 0.14,
+        sheen: 0.75,
+        sheenColor: new THREE.Color(th.hairHi),
+        side: THREE.DoubleSide
       });
-      const shellMat = new THREE.MeshStandardMaterial({
+      const shellMat = new THREE.MeshPhysicalMaterial({
         color: th.shell,
         emissive: th.shell,
-        emissiveIntensity: 0.18,
-        roughness: 0.22,
-        metalness: 0.42
+        emissiveIntensity: 0.16,
+        roughness: 0.18,
+        metalness: 0.32,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.12
       });
 
       const rootG = new THREE.Group();
       const swimBody = new THREE.Group();
       swimBody.rotation.x = Math.PI * 0.44;
 
-      // Sculpted torso, shell bodice, head & refined facial features
+      // 1. Gracefully arched classical torso + fluted mother-of-pearl scallop bodice & pearl jewelry!
       swimBody.add(new THREE.Mesh(torsoGeo, skinMat));
 
-      const shellL = new THREE.Mesh(shellCupGeo, shellMat);
-      shellL.position.set(0.25, 1.32, 0.38);
-      shellL.rotation.y = 0.22;
-      const shellR = new THREE.Mesh(shellCupGeo, shellMat);
-      shellR.position.set(-0.25, 1.32, 0.38);
-      shellR.rotation.y = -0.22;
-      swimBody.add(shellL, shellR);
-
-      // Sculpted head + eyes, nose, lips & hair crown
-      const headG = new THREE.Group();
-      headG.position.set(0, 2.72, 0.02);
-      headG.rotation.x = -0.35; // Gently gazes ahead as she swims!
-      headG.add(new THREE.Mesh(headGeo, skinMat));
-
-      const nose = new THREE.Mesh(noseGeo, skinMat);
-      nose.position.set(0, -0.02, 0.57);
-      const lips = new THREE.Mesh(lipGeo, lipMat);
-      lips.position.set(0, -0.22, 0.50);
-      headG.add(nose, lips);
-
       for (const side of [-1, 1]) {
-        const ew = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 6), eyeWhiteMat);
-        ew.position.set(side * 0.20, 0.06, 0.50);
-        const ei = new THREE.Mesh(new THREE.SphereGeometry(0.052, 8, 6), eyeIrisMat);
-        ei.position.set(side * 0.205, 0.06, 0.55);
-        headG.add(ew, ei);
+        const sc = new THREE.Mesh(scallopGeo, shellMat);
+        sc.position.set(side * 0.21, 1.29, 0.34);
+        sc.rotation.set(-0.08, side * 0.24, side * -0.1);
+        swimBody.add(sc);
       }
 
-      const crownHair = new THREE.Mesh(new THREE.SphereGeometry(0.60, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), hairMat);
-      crownHair.position.set(0, 0.08, -0.05);
-      crownHair.scale.set(1.02, 1.08, 1.06);
+      // Delicate draping pearl necklace & pearled waist-girdle crowning the scale line!
+      for (let p = -4; p <= 4; p++) {
+        const a = p * 0.24;
+        const np = new THREE.Mesh(pearlGeo, pearlMat);
+        np.position.set(Math.sin(a) * 0.24, 1.76 - Math.cos(a) * 0.10, 0.12 + Math.cos(a) * 0.16);
+        np.scale.setScalar(0.62);
+        swimBody.add(np);
+      }
+      for (let p = 0; p < 14; p++) {
+        const a = (p / 14) * Math.PI * 2;
+        const wp = new THREE.Mesh(pearlGeo, pearlMat);
+        const vDip = Math.max(0, Math.sin(a)) * 0.14; // graceful V-dip at front of waist!
+        wp.position.set(Math.cos(a) * 0.55, 0.04 - vDip, -0.04 + Math.sin(a) * 0.41);
+        wp.scale.setScalar(0.75);
+        swimBody.add(wp);
+      }
+
+      // 2. Classically proportioned head with painterly portrait face, pearl circlet, ear-fins & lush underwater silk hair!
+      const headG = new THREE.Group();
+      headG.position.set(0, 2.52, 0.07);
+      headG.rotation.x = -0.76; // Serene forward-looking underwater swimmer's gaze!
+      headG.add(new THREE.Mesh(headGeo, faceMat));
+
+      // Delicate translucent aquatic ear-fins swept backward behind her temples
+      for (const side of [-1, 1]) {
+        const ef = new THREE.Mesh(earFinGeo, finMat);
+        ef.position.set(side * 0.31, 0.04, -0.02);
+        if (side < 0) ef.scale.x = -1;
+        ef.rotation.y = side * 0.45;
+        ef.rotation.z = side * 0.18;
+        headG.add(ef);
+      }
+
+      // Soft full-volume scalp hair cap + Botticelli parted hairline waves framing her forehead
+      const crownHair = new THREE.Mesh(crownHairGeo, hairMat);
+      crownHair.position.set(0, 0.12, -0.06);
+      crownHair.rotation.x = -0.34;
       headG.add(crownHair);
 
-      // Layered silky flowing hair locks trailing organically behind the head
-      const hairPivot = new THREE.Group();
-      hairPivot.position.set(0, 0.22, -0.36);
-      hairLocks.forEach((hg, hi) => {
-        const lock = new THREE.Mesh(hg, hairMat);
-        lock.position.set((hi % 2 === 0 ? 1 : -1) * 0.08 * Math.floor((hi + 1) / 2), 0, -0.05);
-        hairPivot.add(lock);
-      });
-      headG.add(hairPivot);
+      bangGeos.forEach((bg) => headG.add(new THREE.Mesh(bg, hairMat)));
+
+      // Delicate luminous ocean-pearl tiara circlet resting across her hairline
+      for (let p = -3; p <= 3; p++) {
+        const a = p * 0.34;
+        const tp = new THREE.Mesh(pearlGeo, pearlMat);
+        tp.position.set(Math.sin(a) * 0.35, 0.27 - Math.abs(p) * 0.022, 0.07 + Math.cos(a) * 0.33);
+        tp.scale.setScalar(p === 0 ? 0.95 : 0.62);
+        headG.add(tp);
+      }
+
+      // 2-Stage Articulated Billowing Silk Hair Cascade (primary crown flow -> undulating trailing ends!)
+      const hairWave1 = new THREE.Group();
+      hairWave1.position.set(0, 0.10, -0.04);
+      primaryHairRibbons.forEach((hg) => hairWave1.add(new THREE.Mesh(hg, hairMat)));
+
+      const hairWave2 = new THREE.Group();
+      hairWave2.position.set(0, -2.18, -0.46);
+      trailingHairRibbons.forEach((hg) => hairWave2.add(new THREE.Mesh(hg, hairMat)));
+      hairWave1.add(hairWave2);
+      headG.add(hairWave1);
       swimBody.add(headG);
 
-      // 2-Joint Articulated Graceful Swimming Arms (upper arm + bent forearm/hand)
+      // 3. Sculpted Deltoid Shoulders & Graceful 2-Joint Articulated Swimming Arms
       const buildArm = (side) => {
         const sh = new THREE.Group();
-        sh.position.set(side * 0.74, 1.70, 0.02);
-        sh.rotation.set(0.55, 0, side * 0.36);
+        sh.position.set(side * 0.58, 1.62, 0.03);
+        sh.rotation.set(0.38, 0, side * 0.42);
+        sh.add(new THREE.Mesh(deltoidGeo, skinMat));
         sh.add(new THREE.Mesh(upperArmGeo, skinMat));
         const el = new THREE.Group();
-        el.position.set(0, -1.08, 0);
-        el.rotation.set(0.45, 0, -side * 0.18);
+        el.position.set(0, -1.02, 0);
+        el.rotation.set(0.42, 0, -side * 0.22);
         el.add(new THREE.Mesh(foreArmGeo, skinMat));
         sh.add(el);
         swimBody.add(sh);
@@ -10806,34 +11193,43 @@ class LevelWorld {
       const armL = buildArm(1);
       const armR = buildArm(-1);
 
-      // Iridescent scalloped translucent hip-fin peplum blending waist smoothly into scaly tail!
+      // 4. Gossamer Translucent Hip-Peplum Veils draping gracefully over her iridescent hips!
       for (const side of [-1, 1]) {
-        const hf = new THREE.Mesh(hipFinGeo, finMat);
-        hf.position.set(side * 0.44, 0.02, -0.04);
-        if (side < 0) hf.scale.x = -1;
-        hf.rotation.z = side * 0.22;
-        swimBody.add(hf);
+        const hv = new THREE.Mesh(hipVeilGeo, finMat);
+        hv.position.set(side * 0.46, 0.0, -0.04);
+        if (side < 0) hv.scale.x = -1;
+        hv.rotation.z = side * 0.16;
+        hv.rotation.y = side * 0.22;
+        swimBody.add(hv);
       }
 
-      // 3-Segment continuous scaly mermaid tail + translucent hydrofoil bilobed caudal fluke!
+      // 5. Seamless 3-Segment Iridescent Scaled Tail + Gossamer Dorsal Veil + Wide Lyre Caudal Fluke!
       const tailUpper = new THREE.Group();
-      tailUpper.position.set(0, 0.02, 0);
+      tailUpper.position.set(0, 0.0, 0);
       tailUpper.add(new THREE.Mesh(tailSeg1Geo, tailMat));
 
       const tailMid = new THREE.Group();
-      tailMid.position.set(0, -1.68, 0);
+      tailMid.position.set(0, -1.86, 0.01);
       tailMid.add(new THREE.Mesh(tailSeg2Geo, tailMat));
+      const dVeil = new THREE.Mesh(dorsalVeilGeo, finMat);
+      dVeil.position.set(0, -0.95, -0.26);
+      tailMid.add(dVeil);
 
       const tailLower = new THREE.Group();
-      tailLower.position.set(0, -1.60, 0);
+      tailLower.position.set(0, -1.80, 0);
       tailLower.add(new THREE.Mesh(tailSeg3Geo, tailMat));
 
       const tailFin = new THREE.Group();
-      tailFin.position.set(0, -1.42, 0);
+      tailFin.position.set(0, -1.62, 0);
       const flL = new THREE.Mesh(mHalfFlukeGeo, finMat);
       const flR = new THREE.Mesh(mHalfFlukeGeo, finMat);
       flR.scale.x = -1;
-      tailFin.add(flL, flR);
+      const ivL = new THREE.Mesh(innerVeilGeo, finMat);
+      ivL.position.set(0.06, -0.15, 0.02);
+      const ivR = new THREE.Mesh(innerVeilGeo, finMat);
+      ivR.position.set(-0.06, -0.15, 0.02);
+      ivR.scale.x = -1;
+      tailFin.add(flL, flR, ivL, ivR);
 
       tailLower.add(tailFin);
       tailMid.add(tailLower);
@@ -10847,17 +11243,19 @@ class LevelWorld {
       this.mermaids.push({
         rootG,
         swimBody,
+        headG,
         tailUpper,
         tailMid,
         tailLower,
         tailFin,
-        hairPivot,
+        hairWave1,
+        hairWave2,
         armL,
         armR,
         ...rt,
         phase: rand() * Math.PI * 2,
         ampY: 6 + rand() * 5,
-        kickSpeed: 2.35 + rand() * 0.55
+        kickSpeed: 2.05 + rand() * 0.45
       });
     });
   }
@@ -11122,7 +11520,7 @@ class LevelWorld {
       j.group.rotation.y += dt * 0.18;
     }
 
-    // 7. Animate 7 Realistic Mermaids (3-segment silky dolphin-kick tail + sweeping 2-joint arms + flowing hair!)
+    // 7. Animate 7 Realistic Ethereal Mermaids (4-stage S-wave dolphin tail, graceful gliding arms & billowing 2-stage silk hair!)
     for (let i = 0; i < this.mermaids.length; i++) {
       const mm = this.mermaids[i];
       const t = elapsed * mm.speed + mm.phase;
@@ -11135,19 +11533,34 @@ class LevelWorld {
       mm.rootG.rotation.y = Math.atan2(vx, vz);
 
       const k1 = Math.sin(elapsed * mm.kickSpeed + mm.phase);
-      const k2 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 0.68);
-      const k3 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.32);
-      const k4 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.95);
-      mm.swimBody.rotation.x = Math.PI * 0.44 + k1 * 0.06;
-      mm.tailUpper.rotation.x = k1 * 0.22;
-      if (mm.tailMid) mm.tailMid.rotation.x = k2 * 0.28;
-      mm.tailLower.rotation.x = k3 * 0.34;
-      mm.tailFin.rotation.x = k4 * 0.42;
-      mm.hairPivot.rotation.x = -0.18 + k2 * 0.15;
-      mm.armL.sh.rotation.z = 0.34 + k1 * 0.22;
-      mm.armL.el.rotation.x = 0.42 + k2 * 0.24;
-      mm.armR.sh.rotation.z = -0.34 - k1 * 0.22;
-      mm.armR.el.rotation.x = 0.42 + k2 * 0.24;
+      const k2 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 0.65);
+      const k3 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.28);
+      const k4 = Math.sin(elapsed * mm.kickSpeed + mm.phase - 1.92);
+      mm.swimBody.rotation.x = Math.PI * 0.44 + k1 * 0.055;
+      mm.swimBody.rotation.z = (mm.speed > 0 ? -0.14 : 0.14) + Math.sin(elapsed * 0.7 + mm.phase) * 0.06;
+      if (mm.headG) {
+        mm.headG.rotation.x = -0.76 - k1 * 0.06;
+        mm.headG.rotation.y = Math.sin(elapsed * 0.85 + mm.phase) * 0.14;
+      }
+      mm.tailUpper.rotation.x = k1 * 0.21;
+      if (mm.tailMid) mm.tailMid.rotation.x = k2 * 0.27;
+      mm.tailLower.rotation.x = k3 * 0.33;
+      mm.tailFin.rotation.x = k4 * 0.44;
+      if (mm.hairWave1) {
+        mm.hairWave1.rotation.x = -0.10 + k2 * 0.14;
+        mm.hairWave1.rotation.z = Math.sin(elapsed * 1.1 + mm.phase) * 0.08;
+      }
+      if (mm.hairWave2) {
+        mm.hairWave2.rotation.x = k3 * 0.24;
+        mm.hairWave2.rotation.z = Math.cos(elapsed * 1.25 + mm.phase) * 0.12;
+      }
+      // Serene graceful underwater breaststroke/glide arm flow
+      mm.armL.sh.rotation.z = 0.38 + k1 * 0.20;
+      mm.armL.sh.rotation.x = 0.36 + k2 * 0.18;
+      mm.armL.el.rotation.x = 0.40 + k3 * 0.22;
+      mm.armR.sh.rotation.z = -0.38 - k1 * 0.20;
+      mm.armR.sh.rotation.x = 0.36 + k2 * 0.18;
+      mm.armR.el.rotation.x = 0.40 + k3 * 0.22;
     }
 
     // 8. Animate 4 Spinning Volumetric Whirlpools
