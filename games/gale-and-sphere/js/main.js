@@ -348,7 +348,6 @@
       enlightenmentFinalFill: document.getElementById('enlightenment-final-fill'),
       enlightenmentStatEp: document.getElementById('enlightenment-stat-ep'),
       enlightenmentStatRank: document.getElementById('enlightenment-stat-rank'),
-      enlightenmentSoarBtn: document.getElementById('enlightenment-soar-btn'),
       enlightenmentCodexBtn: document.getElementById('enlightenment-codex-btn'),
       enlightenmentNewBtn: document.getElementById('enlightenment-new-btn'),
 
@@ -1315,20 +1314,6 @@
         loadLevel(state.levelIndex, { keepGrowth: true, flash: true, showBanner: true, evoSwoop: false });
       }
     });
-
-    if (dom.enlightenmentSoarBtn) {
-      dom.enlightenmentSoarBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        hideAllOverlays();
-        dom.hud.classList.add('visible');
-        state.mode = 'playing';
-        state.playTransition = 0.2;
-        state.enlightenmentFanfareTimer = Math.max(state.enlightenmentFanfareTimer, 8.0);
-        state.fanfareWaveTimer = 0.25;
-        spawnFanfareFirework(state.pos, true);
-        updateHUD(false, false);
-      });
-    }
 
     if (dom.enlightenmentCodexBtn) {
       dom.enlightenmentCodexBtn.addEventListener('click', (e) => {

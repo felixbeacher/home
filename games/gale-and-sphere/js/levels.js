@@ -658,7 +658,14 @@
       roughness: 0.24
     },
     archStyle: 'warpGate',
+    archPlacements: [
+      // Only 3 spacious cosmic warp-gates across Saturnine Drift
+      [0, 14, 0, 0.35, 22, 16, false],
+      [165, 58, 155, -0.78, 25, 15, true],
+      [-168, 66, -152, 0.72, 25, 15, true]
+    ],
     archColors: { main: 0x374766, trim: 0x7ceeff, rune: 0x56f7ff },
+    windRingCount: 2,
     windRingColors: { a: [0.35, 0.95, 1.0], b: [0.78, 0.58, 1.0], wisp: 0x99f8ff },
     cloudStyle: {
       enabled: true,
@@ -1173,17 +1180,23 @@
       roughness: 0.26
     },
     archStyle: 'marble',
+    archPlacements: [
+      // 3 serene alabaster marble sanctuaries keeping the final sky spacious and uncluttered
+      [0, 14, 0, 0.35, 22, 16, false],
+      [165, 58, 155, -0.78, 25, 15, true],
+      [-168, 66, -152, 0.72, 25, 15, true]
+    ],
     archColors: { main: 0xf5f0e8, trim: 0xebca78, rune: 0x8cf6ff },
     windRingColors: { a: [1.0, 0.95, 0.72], b: [0.68, 0.98, 1.0], wisp: 0xffffff },
     cloudStyle: {
       enabled: true,
-      count: 38,
+      count: 14,
       shadowCol: [0.76, 0.78, 0.92],
       midCol: [0.95, 0.94, 0.99],
       litCol: [1.0, 0.99, 0.95],
       rimCol: [1.0, 0.92, 0.68],
-      opacity: 0.78,
-      speedMult: 0.9
+      opacity: 0.64,
+      speedMult: 0.75
     },
     weatherType: 'astralMotes',
     weatherColor: [1.0, 0.98, 0.86],

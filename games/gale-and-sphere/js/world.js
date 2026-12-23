@@ -2818,7 +2818,7 @@ class LevelWorld {
     // 6. QUEUE GROUNDED GIANT CANDY (Astral Infinite), FLORA, BOULDERS & MICRO-LANDSCAPE DETAILS ON THE ISLAND TOP!
     const localCandies = [];
     if (cfg.hasGiantCandy) {
-      const candyTarget = isBuddhaIsland ? 2 : Math.max(2, Math.min(4, Math.floor(radius * 0.1)));
+      const candyTarget = isBuddhaIsland ? 1 : (idx % 2 === 0 ? 2 : 1);
       for (let c = 0; c < candyTarget; c++) {
         for (let attempt = 0; attempt < 16; attempt++) {
           const ca = (c / candyTarget) * Math.PI * 2 + rand() * 1.15;
@@ -4938,7 +4938,8 @@ class LevelWorld {
       `
     });
 
-    for (let i = 0; i < 12; i++) {
+    const ribbonCount = cfg.skyType === 'astral' ? 4 : 12;
+    for (let i = 0; i < ribbonCount; i++) {
       const geo = new THREE.PlaneGeometry(55 + rand() * 65, 1.35 + rand() * 0.9, 24, 1);
       geo.setAttribute('aSeed', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count).fill(rand()), 1));
       const mesh = new THREE.Mesh(geo, mat);
@@ -4952,15 +4953,18 @@ class LevelWorld {
   }
 
   _buildWindRings(cfg) {
-    // 6 curated, serene skyway boost rings (keeps the sky spacious and uncluttered)
-    const specs = [
+    // Curated, serene skyway boost rings (respecting optional per-realm windRingCount)
+    const allSpecs = [
       [78, 42, -88, 0.62, 0.08],
-      [-94, 46, -64, -0.68, 0.08],
       [-86, 38, 92, 0.88, -0.04],
+      [-94, 46, -64, -0.68, 0.08],
       [96, 48, 86, -0.82, 0.06],
       [168, 72, -24, 1.48, 0.1],
       [-172, 74, 28, -1.42, 0.1]
     ];
+    const specs = typeof cfg.windRingCount === 'number'
+      ? allSpecs.slice(0, clamp(cfg.windRingCount, 0, allSpecs.length))
+      : allSpecs;
 
     const wispGeo = new THREE.ConeGeometry(0.6, 2.8, 4);
     const wispMat = new THREE.MeshBasicMaterial({
@@ -5050,7 +5054,8 @@ class LevelWorld {
     const isEmber = cfg.weatherType === 'embers';
     const isPrism = cfg.weatherType === 'prismSparks';
     const isUndersea = cfg.weatherType === 'underseaBubbles';
-    const count = isRain ? 720 : isUndersea ? 620 : 480;
+    const isAstral = cfg.weatherType === 'astralMotes';
+    const count = isRain ? 720 : isUndersea ? 620 : isAstral ? 200 : 480;
     const box = 260;
 
     const positions = new Float32Array(count * 3);
@@ -7261,16 +7266,11 @@ class LevelWorld {
       this.root.add(meshGroup);
     });
 
-    // Whimsical Floating Giant Sky Confections (including colossal fly-through Sky Donuts!)
+    // 3 Curated Floating Sky Confections spaced cleanly across the open celestial sky
     const skyTreats = [
-      { kind: 'skyDonut', x: 138,  y: 86,  z: 24,   s: 3.1, v: 0 },
-      { kind: 'skyDonut', x: -146, y: 94,  z: 18,   s: 3.2, v: 1 },
-      { kind: 'skyDonut', x: 14,   y: 112, z: -142, s: 3.3, v: 2 },
-      { kind: 'bonbon',   x: -88,  y: 76,  z: 122,  s: 2.2, v: 0 },
-      { kind: 'bonbon',   x: 94,   y: 96,  z: -118, s: 2.1, v: 1 },
-      { kind: 'bonbon',   x: -188, y: 122, z: -98,  s: 2.4, v: 2 },
-      { kind: 'lollipop', x: 196,  y: 108, z: -92,  s: 1.55, v: 0 },
-      { kind: 'lollipop', x: -58,  y: 126, z: 192,  s: 1.65, v: 2 }
+      { kind: 'skyDonut', x: 148,  y: 88,  z: 24,   s: 3.1, v: 0 },
+      { kind: 'bonbon',   x: -126, y: 84,  z: 118,  s: 2.2, v: 1 },
+      { kind: 'lollipop', x: -52,  y: 108, z: -158, s: 1.6, v: 2 }
     ];
 
     skyTreats.forEach((st) => {
@@ -7301,15 +7301,12 @@ class LevelWorld {
   }
 
   _buildRainbows(cfg, rand) {
-    // Sweeping Luminous 3D Spectral Rainbows arching across Astral Infinite (including a Grand Double Rainbow!)
+    // 2 Serene Sweeping Spectral Rainbows (1 Grand Double Rainbow + 1 distant secondary bow)
     const rainbowSpecs = [
-      { cx: 0,    baseY: -6,  cz: -42,  radius: 252, width: 26, rotY: 0.22,  tiltZ: 0.03,  opacity: 0.80, reverse: 0.0, withClouds: true },
+      { cx: 0,    baseY: -6,  cz: -48,  radius: 256, width: 25, rotY: 0.22,  tiltZ: 0.03, opacity: 0.78, reverse: 0.0, withClouds: true },
       // Authentic outer secondary double-rainbow bow (reversed spectrum, softer ethereal glow!)
-      { cx: 0,    baseY: -6,  cz: -42,  radius: 290, width: 18, rotY: 0.22,  tiltZ: 0.03,  opacity: 0.36, reverse: 1.0, withClouds: false },
-      { cx: 158,  baseY: 6,   cz: 74,   radius: 152, width: 18, rotY: -0.78, tiltZ: -0.04, opacity: 0.74, reverse: 0.0, withClouds: true },
-      { cx: -168, baseY: 14,  cz: -82,  radius: 162, width: 19, rotY: 0.96,  tiltZ: 0.05,  opacity: 0.74, reverse: 0.0, withClouds: true },
-      { cx: -22,  baseY: 18,  cz: -230, radius: 192, width: 22, rotY: -0.14, tiltZ: -0.02, opacity: 0.72, reverse: 0.0, withClouds: true },
-      { cx: 52,   baseY: 2,   cz: 198,  radius: 146, width: 17, rotY: 2.38,  tiltZ: 0.04,  opacity: 0.70, reverse: 0.0, withClouds: true }
+      { cx: 0,    baseY: -6,  cz: -48,  radius: 294, width: 17, rotY: 0.22,  tiltZ: 0.03, opacity: 0.34, reverse: 1.0, withClouds: false },
+      { cx: -172, baseY: 14,  cz: -108, radius: 168, width: 18, rotY: 0.96,  tiltZ: 0.04, opacity: 0.68, reverse: 0.0, withClouds: true }
     ];
 
     const puffGeo = new THREE.SphereGeometry(1, 14, 10);
@@ -7454,8 +7451,8 @@ class LevelWorld {
   }
 
   _buildCelestialAngels(cfg, rand) {
-    // 22 Radiant Angels across Astral Infinite:
-    // 16 Soaring Sky Choir Angels gracefully gliding & beating feathered wings + 6 Monumental Sanctuary Herald Angels!
+    // 7 Serene Radiant Angels across Astral Infinite:
+    // 5 Soaring Sky Choir Angels gracefully gliding across wide open orbits + 2 Guardian Angels flanking the Buddha!
     const auraTex = createBuddhaAuraTexture();
 
     // Shared Sculpted Angel Geometries
@@ -7771,28 +7768,13 @@ class LevelWorld {
       return { rootG, bodyTilt, leftWing, rightWing, halo };
     };
 
-    // A) 16 SOARING SKY CHOIR ANGELS gracefully gliding across the valley, rainbows & heavens!
+    // A) 5 SOARING SKY CHOIR ANGELS gracefully gliding across wide spacious orbits!
     const soaringSpecs = [
-      // Inner greeting choir near opening valley so you soar alongside radiant angels right away
-      { cx: 0,    cy: 64,  cz: 0,    rx: 78,  rz: 72,  ampY: 10, spd: 0.20, dir:  1, s: 1.95, prop: 'open' },
-      { cx: 0,    cy: 76,  cz: 0,    rx: 102, rz: 94,  ampY: 14, spd: 0.16, dir: -1, s: 2.05, prop: 'harp' },
-      { cx: 18,   cy: 92,  cz: -18,  rx: 128, rz: 112, ampY: 15, spd: 0.15, dir:  1, s: 2.15, prop: 'orb'  },
-      { cx: -24,  cy: 56,  cz: 20,   rx: 115, rz: 122, ampY: 12, spd: 0.18, dir: -1, s: 1.85, prop: 'open' },
-      // Mid-valley angelic choir gliding under & around the colossal grand rainbow
-      { cx: 65,   cy: 108, cz: -55,  rx: 148, rz: 105, ampY: 18, spd: 0.14, dir:  1, s: 2.25, prop: 'harp' },
-      { cx: -75,  cy: 114, cz: -45,  rx: 136, rz: 118, ampY: 16, spd: 0.15, dir: -1, s: 2.15, prop: 'open' },
-      { cx: 88,   cy: 68,  cz: 82,   rx: 92,  rz: 84,  ampY: 13, spd: 0.19, dir:  1, s: 1.90, prop: 'orb'  },
-      { cx: -92,  cy: 74,  cz: 76,   rx: 96,  rz: 88,  ampY: 14, spd: 0.18, dir: -1, s: 1.95, prop: 'harp' },
-      { cx: 0,    cy: 132, cz: -38,  rx: 172, rz: 142, ampY: 20, spd: 0.12, dir:  1, s: 2.40, prop: 'open' },
-      { cx: 0,    cy: 144, cz: -38,  rx: 196, rz: 164, ampY: 18, spd: 0.11, dir: -1, s: 2.35, prop: 'harp' },
-      // Outer celestial choirs & soaring pairs across distant sanctuaries
-      { cx: 168,  cy: 98,  cz: -102, rx: 86,  rz: 78,  ampY: 15, spd: 0.17, dir:  1, s: 2.10, prop: 'open' },
-      { cx: -175, cy: 106, cz: -108, rx: 94,  rz: 82,  ampY: 14, spd: 0.16, dir: -1, s: 2.15, prop: 'orb'  },
-      { cx: 152,  cy: 84,  cz: 148,  rx: 88,  rz: 76,  ampY: 12, spd: 0.18, dir: -1, s: 2.00, prop: 'harp' },
-      { cx: -158, cy: 88,  cz: 144,  rx: 92,  rz: 80,  ampY: 13, spd: 0.17, dir:  1, s: 2.00, prop: 'open' },
-      // High heavenly choir circling directly above the golden Buddha Sanctuary
-      { cx: 0,    cy: 118, cz: -180, rx: 110, rz: 96,  ampY: 14, spd: 0.16, dir:  1, s: 2.25, prop: 'harp' },
-      { cx: 0,    cy: 102, cz: 172,  rx: 108, rz: 92,  ampY: 15, spd: 0.17, dir: -1, s: 2.10, prop: 'orb'  }
+      { cx: 0,    cy: 68,  cz: 0,    rx: 92,  rz: 86,  ampY: 11, spd: 0.17, dir:  1, s: 2.00, prop: 'open' },
+      { cx: 18,   cy: 96,  cz: -28,  rx: 138, rz: 122, ampY: 14, spd: 0.14, dir: -1, s: 2.15, prop: 'harp' },
+      { cx: -48,  cy: 76,  cz: 52,   rx: 118, rz: 104, ampY: 12, spd: 0.16, dir:  1, s: 1.95, prop: 'orb'  },
+      { cx: 88,   cy: 118, cz: -72,  rx: 152, rz: 118, ampY: 16, spd: 0.13, dir: -1, s: 2.25, prop: 'harp' },
+      { cx: 0,    cy: 126, cz: -145, rx: 126, rz: 108, ampY: 14, spd: 0.15, dir:  1, s: 2.20, prop: 'open' }
     ];
 
     soaringSpecs.forEach((sp, i) => {
@@ -7826,11 +7808,8 @@ class LevelWorld {
       });
     });
 
-    // B) 6 MONUMENTAL SANCTUARY HERALD ANGELS poised above major alabaster islands & flanking the Buddha!
+    // B) 2 RADIANT GUARDIAN ANGELS flanking the Landscape Buddha serenely!
     const buddhaIdx = cfg.buddhaStyle ? cfg.buddhaStyle.islandIdx : 4;
-    const heraldIslands = [0, 1, 2, 5, 6].filter((id) => id < this.islandSpecs.length && id !== buddhaIdx);
-
-    // 2 Radiant Guardian Angels hovering serenely on either side of the Landscape Buddha!
     if (this.islandSpecs[buddhaIdx]) {
       const bSpec = this.islandSpecs[buddhaIdx];
       const faceYaw = Math.atan2(-bSpec.x, -bSpec.z);
@@ -7858,31 +7837,6 @@ class LevelWorld {
         });
       });
     }
-
-    // 4 Monumental Herald Angels hovering gracefully over major floating islands
-    heraldIslands.slice(0, 4).forEach((islIdx, k) => {
-      const spec = this.islandSpecs[islIdx];
-      const rig = createAngelRig(k + 1, k % 2 === 0 ? 'orb' : 'harp');
-      const bx = spec.x;
-      const by = spec.y + spec.r * 0.14 + 24.5;
-      const bz = spec.z;
-      const baseYaw = Math.atan2(-bx, -bz);
-      rig.rootG.position.set(bx, by, bz);
-      rig.rootG.rotation.y = baseYaw;
-      rig.rootG.scale.setScalar(2.45 + (k % 2) * 0.35);
-      this.root.add(rig.rootG);
-      this.angels.push({
-        mode: 'hover',
-        ...rig,
-        basePos: new THREE.Vector3(bx, by, bz),
-        baseYaw,
-        ampY: 2.4,
-        bobSpeed: 0.78 + k * 0.08,
-        phase: rand() * Math.PI * 2,
-        flapSpeed: 1.48 + k * 0.1,
-        flapPhase: rand() * Math.PI * 2
-      });
-    });
   }
 
   /* ==========================================================================

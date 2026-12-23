@@ -349,8 +349,9 @@
         }
       }
 
-      // 2. Light scattering of dim pale atmospheric mist-bubbles (non-scoring backdrop contrast)
-      for (let i = 0; i < 32; i++) {
+      // 2. Light scattering of dim pale atmospheric mist-bubbles (extra calm in Astral Infinite)
+      const ambTarget = this.targetStyle === 'starlight' ? 10 : 32;
+      for (let i = 0; i < ambTarget; i++) {
         const a = rand() * Math.PI * 2;
         const d = 60 + rand() * 300;
         const px = Math.cos(a) * d;
@@ -537,7 +538,8 @@
       for (let i = 0; i < this.bubbles.length; i++) {
         if (this.bubbles[i].alive && !this.bubbles[i].isTarget) ambCount++;
       }
-      if (ambCount < 24) {
+      const ambFloor = this.targetStyle === 'starlight' ? 8 : 24;
+      if (ambCount < ambFloor) {
         const a = Math.random() * Math.PI * 2;
         const d = 135 + Math.random() * 210;
         const px = Math.cos(a) * d;
