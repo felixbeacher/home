@@ -1350,7 +1350,7 @@ function createRealisticBird(scene) {
     evoTailStreamers.push({ ...spec, seg1, seg2, seg3 });
   });
 
-  // D) Stage 7 (Celestial Seraph Eagle): Ethereal Feathered Spirit-Wings trailing softly behind physical wings!
+  // D) Stage 6 (Celestial Seraph Eagle): Ethereal Feathered Spirit-Wings trailing softly behind physical wings!
   const evoSpiritWings = [];
   [-1, 1].forEach((side) => {
     const swGroup = new THREE.Group();
@@ -1368,7 +1368,7 @@ function createRealisticBird(scene) {
     evoSpiritWings.push({ group: swGroup, side });
   });
 
-  // Visual Evolution Stage Palettes (Stage 0 = Realm I -> Stage 7 = Realm VIII)
+  // Visual Evolution Stage Palettes (Stage 0 = Realm I -> Stage 6 = Realm VII)
   // Every stage preserves the unmistakable Bald Eagle identity: pure snow-white hooded head & tail,
   // massive bright-golden hooked beak, and broad dark-chocolate eagle wings with realm sheen!
   const EVO_PRESETS = [
@@ -1412,15 +1412,7 @@ function createRealisticBird(scene) {
       beakColor: 0xffd23d, eyeColor: 0xfff08a,
       accentColor: 0xffdc70, accentEmissive: 0xff6e1a, ribbonColor: 0xffb05c, haloColor: 0xffc854
     },
-    // Stage 5: Rift-Born Eagle (Phantasm Wormhole) — Bald Eagle with cosmic violet-cyan aurora sheen
-    {
-      bodyTint: 0xe4f0ff, bodyEmissive: 0x220c45, bodyEmissiveInt: 0.28,
-      headColor: 0xffffff, tailTint: 0xf8fcff,
-      wingTint: 0xdceeff, covertTint: 0xe2dcff, featherTint: 0xe2ecff,
-      beakColor: 0xffcf42, eyeColor: 0xffe86e,
-      accentColor: 0x6efcff, accentEmissive: 0xff48d8, ribbonColor: 0xff8ae8, haloColor: 0x5efcff
-    },
-    // Stage 6: Sea-Sovereign Eagle (Abyssal Deep) — Bald Eagle with subtle deep-ocean emerald luster
+    // Stage 5: Sea-Sovereign Eagle (Abyssal Deep) — Bald Eagle with subtle deep-ocean emerald luster
     {
       bodyTint: 0xdcf7f2, bodyEmissive: 0x072b42, bodyEmissiveInt: 0.24,
       headColor: 0xffffff, tailTint: 0xf7fffe,
@@ -1428,7 +1420,7 @@ function createRealisticBird(scene) {
       beakColor: 0xffcd38, eyeColor: 0xffe252,
       accentColor: 0xffe594, accentEmissive: 0x22e8d8, ribbonColor: 0x7ef8ff, haloColor: 0x8cfcf0
     },
-    // Stage 7: Celestial White Eagle (Astral Infinite) — radiant golden-mantled eagle apotheosis!
+    // Stage 6: Celestial White Eagle (Astral Infinite) — radiant golden-mantled eagle apotheosis!
     {
       bodyTint: 0xfff6e0, bodyEmissive: 0x3b2a10, bodyEmissiveInt: 0.26,
       headColor: 0xffffff, tailTint: 0xffffff,
@@ -1500,7 +1492,7 @@ function createRealisticBird(scene) {
     });
 
     evoSpiritWings.forEach(({ group }) => {
-      group.visible = s >= 7;
+      group.visible = s >= 6;
     });
   }
 
@@ -1711,7 +1703,7 @@ function createRealisticBird(scene) {
       }
     }
 
-    if (currentEvolutionStage >= 7) {
+    if (currentEvolutionStage >= 6) {
       const spiritFlap = Math.sin(elapsed * 3.4) * 0.16 + finalShZ * 0.62;
       evoSpiritWingMat.opacity = 0.18 + 0.09 * Math.sin(elapsed * 4.2) + flapTimer * 0.12;
       for (let i = 0; i < evoSpiritWings.length; i++) {

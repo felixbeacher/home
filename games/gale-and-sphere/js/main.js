@@ -57,7 +57,7 @@
         bestScore: 0,
         unlockedStage: 0,
         insights: [],
-        riddleCounts: [0, 0, 0, 0, 0, 0, 0, 0],
+        riddleCounts: [0, 0, 0, 0, 0, 0, 0],
         solvedTitles: []
       };
       try {
@@ -65,15 +65,15 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           const hasExplicitInvert = parsed.invertUserSet === true;
-          const migratedEP = parsed.epScaleV3 === true ? (Number(parsed.enlightenment) || 0) : 0;
+          const migratedEP = clamp(parsed.epScaleV3 === true ? (Number(parsed.enlightenment) || 0) : 0, 0, LEVELS.length * 2);
           const migratedRiddleCounts =
             Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === LEVELS.length
               ? parsed.riddleCounts
-              : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 7
-                ? [...parsed.riddleCounts.slice(0, 6), 0, parsed.riddleCounts[6]]
+              : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 8
+                ? [...parsed.riddleCounts.slice(0, 5), parsed.riddleCounts[6], parsed.riddleCounts[7]]
                 : Array.isArray(parsed.riddleCounts) && parsed.riddleCounts.length === 6
-                  ? [...parsed.riddleCounts.slice(0, 5), 0, 0, parsed.riddleCounts[5]]
-                  : [0, 0, 0, 0, 0, 0, 0, 0];
+                  ? [...parsed.riddleCounts.slice(0, 5), 0, parsed.riddleCounts[5]]
+                  : new Array(LEVELS.length).fill(0);
           return {
             ...defaults,
             ...parsed,
@@ -81,6 +81,7 @@
             invertUserSet: hasExplicitInvert,
             epScaleV3: true,
             enlightenment: migratedEP,
+            unlockedStage: clamp(Number(parsed.unlockedStage) || 0, 0, LEVELS.length - 1),
             speed: clamp(Number(parsed.speed) || 1.0, 0.5, 2.0),
             insights: Array.isArray(parsed.insights) ? parsed.insights : [],
             riddleCounts: migratedRiddleCounts,
@@ -163,7 +164,7 @@
     /* ========================================================================
        4. GAME STATE & DOM REFERENCES
        ======================================================================== */
-    const ENLIGHTENMENT_MAX = 16;
+    const ENLIGHTENMENT_MAX = 14;
 
     const state = {
       mode: 'welcome', // 'welcome' | 'title' | 'briefing' | 'playing' | 'paused' | 'inspect' | 'codex' | 'levelComplete' | 'ascending' | 'enlightenment'
@@ -187,7 +188,7 @@
       riddlePassed: false,
 
       score: 0,
-      realmEP: [0, 0, 0, 0, 0, 0, 0, 0],
+      realmEP: [0, 0, 0, 0, 0, 0, 0],
       enlightenment: 0,
       combo: 0,
       comboTimer: 0,
@@ -212,7 +213,6 @@
       barrelTimer: 0,
       barrelDir: 1,
       barrelCooldown: 0,
-      beamHitCooldown: 0,
       glideCycle: 0,
       diveBlend: 0,
       boostFov: 0,
@@ -373,36 +373,6 @@
     }
 
     function placeBirdOnOpenOrbit() {
-      const cfg = LEVELS[state.levelIndex];
-      if (cfg && cfg.isWormhole) {
-        state.pos.set(0, 0, 0);
-        state.yaw = 0;
-        state.pitch = 0;
-        state.roll = 0;
-        state.yawVel = 0;
-        state.pitchVel = 0;
-        state.speed = getCurrentTier().cruiseSpeed * state.speedMultiplier;
-
-        bird.root.position.copy(state.pos);
-        bird.root.rotation.set(0, 0, 0, 'YXZ');
-        bird.root.scale.setScalar(state.scale);
-        bird.root.updateMatrixWorld(true);
-
-        const tmpL = new THREE.Vector3();
-        const tmpR = new THREE.Vector3();
-        bird.leftWing.tipAnchor.getWorldPosition(tmpL);
-        bird.rightWing.tipAnchor.getWorldPosition(tmpR);
-        leftTrail.reset(tmpL);
-        rightTrail.reset(tmpR);
-
-        const scaleFactor = Math.pow(state.scale, 0.85);
-        camState.pos.set(0, 4.2 * scaleFactor, 16.5 * scaleFactor);
-        camState.lookAt.set(0, 0, -28 * scaleFactor);
-        camera.position.copy(camState.pos);
-        camera.lookAt(camState.lookAt);
-        return;
-      }
-
       const p0 = getTitleOrbitPos(state.titleAngle);
       const p1 = getTitleOrbitPos(state.titleAngle + 0.02);
       const dir = p1.clone().sub(p0).normalize();
@@ -501,23 +471,6 @@
         <circle cx="32" cy="32" r="14.5" fill="url(#hud-emb-core)" stroke="#ffe89c" stroke-width="1.5"/>
         <ellipse cx="27" cy="26.5" rx="4.6" ry="2.6" transform="rotate(-30 27 26.5)" fill="#ffffff" opacity="0.84"/>
       </svg>`,
-      vortex: `<svg viewBox="0 0 64 64" aria-hidden="true">
-        <defs>
-          <radialGradient id="hud-vort-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe966" stop-opacity="0.82"/><stop offset="60%" stop-color="#5efcff" stop-opacity="0.34"/><stop offset="100%" stop-color="#c44dff" stop-opacity="0"/></radialGradient>
-          <radialGradient id="hud-vort-core" cx="36%" cy="32%" r="68%"><stop offset="0%" stop-color="#ffffff"/><stop offset="42%" stop-color="#ffe959"/><stop offset="82%" stop-color="#ffaa22"/><stop offset="100%" stop-color="#d45800"/></radialGradient>
-        </defs>
-        <circle cx="32" cy="32" r="30" fill="url(#hud-vort-glow)"/>
-        <ellipse cx="32" cy="32" rx="26" ry="9.5" transform="rotate(-30 32 32)" fill="none" stroke="#5efcff" stroke-width="2.2" stroke-opacity="0.92"/>
-        <ellipse cx="32" cy="32" rx="25" ry="9.5" transform="rotate(30 32 32)" fill="none" stroke="#ffe85c" stroke-width="2.2" stroke-opacity="0.92"/>
-        <circle cx="32" cy="32" r="13.5" fill="url(#hud-vort-core)" stroke="#fff9d6" stroke-width="1.5"/>
-        <g fill="#fff8c4">
-          <polygon points="32,4 35,10 32,14 29,10"/>
-          <polygon points="32,60 35,54 32,50 29,54"/>
-          <polygon points="60,32 54,35 50,32 54,29"/>
-          <polygon points="4,32 10,35 14,32 10,29"/>
-        </g>
-        <ellipse cx="27" cy="27" rx="4.4" ry="2.5" transform="rotate(-30 27 27)" fill="#ffffff" opacity="0.88"/>
-      </svg>`,
       seaPearl: `<svg viewBox="0 0 64 64" aria-hidden="true">
         <defs>
           <radialGradient id="hud-seap-glow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffe57a" stop-opacity="0.78"/><stop offset="62%" stop-color="#4ef5e6" stop-opacity="0.34"/><stop offset="100%" stop-color="#0d6e82" stop-opacity="0"/></radialGradient>
@@ -599,7 +552,6 @@
       state.levelCrystals = 0;
       state.levelCompleted = false;
       state.riddlePassed = false;
-      state.beamHitCooldown = 0;
 
       if (clampedIdx > state.unlockedStage) {
         state.unlockedStage = clampedIdx;
@@ -653,11 +605,9 @@
         if (showBanner) {
           showBannerToast(
             `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
-            cfg.isWormhole
-              ? `Collect ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Avoid Saucer Beams`
-              : cfg.hasSeaCave
-                ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
-                : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
+            cfg.hasSeaCave
+              ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
+              : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
           );
         }
         if (typeof onLoaded === 'function') onLoaded();
@@ -737,11 +687,9 @@
         const cfg = LEVELS[state.levelIndex];
         showBannerToast(
           `${cfg.numeral} · ${cfg.name.toUpperCase()}`,
-          cfg.isWormhole
-            ? `Collect ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Avoid Saucer Beams`
-            : cfg.hasSeaCave
-              ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
-              : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
+          cfg.hasSeaCave
+            ? `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel} · Explore the Sea Cave`
+            : `Clear all ${cfg.objective.count} ${cfg.objective.targetIcon} ${cfg.objective.targetLabel}`
         );
       }
     }
@@ -1091,8 +1039,8 @@
       dom.enlightenmentEpDelta.textContent =
         earnedEP === 2 ? '+2 Enlightenment Points' : '+1 Enlightenment Point';
       dom.enlightenmentBlessing.textContent = isSupreme
-        ? 'You have cleared all eight realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
-        : 'You have crossed all eight realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
+        ? 'You have cleared all seven realms and answered with luminous clarity. Wing, wind, and boundless sky move as one.'
+        : 'You have crossed all seven realms and passed every trial of the Buddha. The open sky welcomes your awakened wings.';
       dom.enlightenmentFinalRank.textContent = 'Enlightenment Points';
       dom.enlightenmentFinalCount.textContent = `${state.enlightenment} / ${ENLIGHTENMENT_MAX} Points`;
       dom.enlightenmentStatEp.textContent = `✦ ${state.enlightenment} / ${ENLIGHTENMENT_MAX}`;
@@ -1316,7 +1264,7 @@
       saveData.unlockedStage = 0;
       saveData.insights = [];
       saveData.solvedTitles = [];
-      saveData.riddleCounts = [0, 0, 0, 0, 0, 0, 0, 0];
+      saveData.riddleCounts = new Array(LEVELS.length).fill(0);
       persistSave();
       updateHUD(false, false);
       renderCodex();
@@ -1645,16 +1593,15 @@
 
       // Bar 1: Current realm's special Target Spheres completion
       dom.tierLabel.textContent = obj.targetLabel;
-      const doneVerb = cfg.isWormhole ? 'Collected' : 'Cleared';
       dom.tierNext.textContent = state.levelCompleted
-        ? (cfg.isWormhole ? `${obj.count} / ${obj.count} Collected` : 'All Cleared')
-        : `${cleared} / ${obj.count} ${doneVerb}`;
+        ? 'All Cleared'
+        : `${cleared} / ${obj.count} Cleared`;
 
       const pct = clamp((cleared / Math.max(1, obj.count)) * 100, 0, 100);
       dom.growthFill.style.width = `${pct.toFixed(1)}%`;
       dom.growthFill.classList.toggle('titan-glow', cleared >= obj.count);
 
-      // Bar 2: Enlightenment Points earned across the eight realms (0..16 Points)
+      // Bar 2: Enlightenment Points earned across the seven realms (0..14 Points)
       if (dom.epBarFill) {
         const ep = state.enlightenment;
         const epPct = clamp((ep / ENLIGHTENMENT_MAX) * 100, 0, 100);
@@ -1776,7 +1723,7 @@
 
       const style = b.style || 'pearl';
       const isHeavy = style === 'crystal' || style === 'ember' || style === 'starlight';
-      const isMid = style === 'ringed' || style === 'orbital' || style === 'vortex' || style === 'seaPearl';
+      const isMid = style === 'ringed' || style === 'orbital' || style === 'seaPearl';
 
       if (isHeavy) {
         addGrowthAndScore(220, 48, true);
@@ -1868,7 +1815,7 @@
 
     function updateSunGlare() {
       const cfg = LEVELS[state.levelIndex];
-      if (!cfg || cfg.isWormhole) {
+      if (!cfg) {
         dom.sunGlare.style.opacity = '0';
         return;
       }
@@ -1899,11 +1846,9 @@
       let bestD2 = Infinity;
       let anyOnScreen = false;
 
-      const isWormhole = Boolean(LEVELS[state.levelIndex] && LEVELS[state.levelIndex].isWormhole);
       for (let i = 0; i < bubbles.bubbles.length; i++) {
         const b = bubbles.bubbles[i];
         if (!b.alive || !b.isTarget) continue;
-        if (isWormhole && b.group.position.z > state.pos.z - 12) continue;
 
         _projVec.copy(b.group.position).project(camera);
         if (_projVec.z < 1.0 && Math.abs(_projVec.x) < 0.84 && Math.abs(_projVec.y) < 0.8) {
@@ -2023,22 +1968,12 @@
         asc.elapsed += dt;
         const nextCfg = LEVELS[asc.nextIdx];
 
-        // Bird climbs steadily upward in an open sky arc (or glides straight down the wormhole center)
-        if (cfg.isWormhole) {
-          state.yaw = damp(state.yaw, 0, 3.2, dt);
-          state.pitch = damp(state.pitch, 0.04, 3.2, dt);
-          state.roll = damp(state.roll, Math.sin(asc.elapsed * 2.4) * 0.16, 3.2, dt);
-          state.yawVel = 0;
-          state.pitchVel = 0;
-          state.pos.x = damp(state.pos.x, 0, 1.8, dt);
-          state.pos.y = damp(state.pos.y, 0, 1.8, dt);
-        } else {
-          state.yaw += 0.24 * dt;
-          state.pitch = damp(state.pitch, 0.22, 3.2, dt);
-          state.roll = damp(state.roll, -0.14, 3.2, dt);
-          state.yawVel = 0.24;
-          state.pitchVel = 0;
-        }
+        // Bird climbs steadily upward in an open sky arc
+        state.yaw += 0.24 * dt;
+        state.pitch = damp(state.pitch, 0.22, 3.2, dt);
+        state.roll = damp(state.roll, -0.14, 3.2, dt);
+        state.yawVel = 0.24;
+        state.pitchVel = 0;
         const climbSpeed = tier.cruiseSpeed * (asc.transformed ? 1.32 : 1.05) * state.speedMultiplier;
         state.speed = damp(state.speed, climbSpeed, 3.8, dt);
         const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
@@ -2132,39 +2067,22 @@
           });
         }
       } else if (state.mode !== 'playing') {
-        // Autonomous graceful cinematic orbit (or hypnotic forward glide down the Phantasm Wormhole)
+        // Autonomous graceful cinematic orbit
         state.speed = tier.cruiseSpeed * state.speedMultiplier;
-        if (cfg.isWormhole) {
-          state.pos.z -= state.speed * dt;
-          const targetX = Math.sin(elapsed * 0.58) * 14;
-          const targetY = Math.cos(elapsed * 0.44) * 10;
-          const vx = (targetX - state.pos.x) * 2.2;
-          const vy = (targetY - state.pos.y) * 2.2;
-          state.pos.x += vx * dt;
-          state.pos.y += vy * dt;
-          const targetYaw = clamp(Math.atan2(-vx, state.speed), -0.45, 0.45);
-          const targetPitch = clamp(Math.atan2(vy, state.speed), -0.35, 0.35);
-          state.yaw = damp(state.yaw, targetYaw, 4.2, dt);
-          state.pitch = damp(state.pitch, targetPitch, 4.2, dt);
-          state.roll = damp(state.roll, clamp(-vx * 0.028, -0.45, 0.45), 4.0, dt);
-          state.yawVel = 0;
+        state.titleAngle += dt * 0.22;
+        const nextPos = getTitleOrbitPos(state.titleAngle);
+        const moveDir = nextPos.clone().sub(state.pos);
+        if (moveDir.lengthSq() > 0.0001) {
+          const targetYaw = Math.atan2(-moveDir.x, -moveDir.z);
+          const targetPitch = Math.atan2(moveDir.y, Math.max(0.001, Math.hypot(moveDir.x, moveDir.z)));
+          const dy = angleDelta(state.yaw, targetYaw);
+          state.yaw += dy * clamp(dt * 4.5, 0, 1);
+          state.pitch = damp(state.pitch, targetPitch, 4.5, dt);
+          state.roll = damp(state.roll, clamp(dy * 6.5, -0.5, 0.5), 4.0, dt);
+          state.yawVel = dy * 2.2;
           state.pitchVel = 0;
-        } else {
-          state.titleAngle += dt * 0.22;
-          const nextPos = getTitleOrbitPos(state.titleAngle);
-          const moveDir = nextPos.clone().sub(state.pos);
-          if (moveDir.lengthSq() > 0.0001) {
-            const targetYaw = Math.atan2(-moveDir.x, -moveDir.z);
-            const targetPitch = Math.atan2(moveDir.y, Math.max(0.001, Math.hypot(moveDir.x, moveDir.z)));
-            const dy = angleDelta(state.yaw, targetYaw);
-            state.yaw += dy * clamp(dt * 4.5, 0, 1);
-            state.pitch = damp(state.pitch, targetPitch, 4.5, dt);
-            state.roll = damp(state.roll, clamp(dy * 6.5, -0.5, 0.5), 4.0, dt);
-            state.yawVel = dy * 2.2;
-            state.pitchVel = 0;
-          }
-          state.pos.copy(nextPos);
         }
+        state.pos.copy(nextPos);
         state.diveBlend = damp(state.diveBlend, 0, 5, dt);
         state.boostFov = damp(state.boostFov, 0, 4, dt);
 
@@ -2260,23 +2178,15 @@
         state.pitchVel = damp(state.pitchVel, targetPitchRate, pitchLambda, dt);
 
         state.yaw += state.yawVel * dt;
-        state.pitch = clamp(state.pitch + state.pitchVel * dt, cfg.isWormhole ? -0.62 : -1.04, cfg.isWormhole ? 0.62 : 0.98);
-
-        if (cfg.isWormhole) {
-          // Strict forward-only steerable wormhole tunnel: never turns backward, gently re-centers heading
-          state.yaw = clamp(state.yaw, -0.74, 0.74);
-          if (Math.abs(yawInput) < 0.05) {
-            state.yaw = damp(state.yaw, 0, 1.35, dt);
-          }
-        }
+        state.pitch = clamp(state.pitch + state.pitchVel * dt, -1.04, 0.98);
 
         // Hold chosen climb/descent angle briefly while lining up spheres before gently leveling
         if (Math.abs(pitchInput) > 0.05 || isDiving) {
-          state.pitchHoldTimer = cfg.isWormhole ? 0.36 : 0.55;
+          state.pitchHoldTimer = 0.55;
         } else if (state.pitchHoldTimer > 0) {
           state.pitchHoldTimer = Math.max(0, state.pitchHoldTimer - dt);
         } else {
-          state.pitch = damp(state.pitch, cfg.isWormhole ? 0 : 0.01, cfg.isWormhole ? 0.95 : 0.38 * mech.gravityScale, dt);
+          state.pitch = damp(state.pitch, 0.01, 0.38 * mech.gravityScale, dt);
         }
 
         const targetRoll = clamp(state.yawVel * 0.42, -0.86, 0.86);
@@ -2373,45 +2283,26 @@
           }
         }
 
-        if (cfg.isWormhole) {
-          // Soft circular energy cushion keeping the bird gliding cleanly inside the wormhole corridor
-          const wallR = Math.hypot(state.pos.x, state.pos.y);
-          if (wallR > 38.5) {
-            const nx = state.pos.x / wallR;
-            const ny = state.pos.y / wallR;
-            const pushWeight = smoothstep(38.5, 42.0, wallR);
-            const inwardYaw = clamp(nx * 0.44, -0.58, 0.58);
-            const inwardPitch = clamp(-ny * 0.38, -0.46, 0.46);
-            state.yaw = damp(state.yaw, inwardYaw, 2.5 + pushWeight * 6.0, dt);
-            state.pitch = damp(state.pitch, inwardPitch, 2.5 + pushWeight * 6.0, dt);
-            if (wallR > 41.5) {
-              const s = 41.5 / wallR;
-              state.pos.x *= s;
-              state.pos.y *= s;
-            }
-          }
-        } else {
-          // Gentle buoyancy floor & ceiling (deeper dive allowance in Abyssal Deep!)
-          const minY = cfg.isUndersea ? -46 : -20;
-          const maxY = cfg.isUndersea ? 186 : 235;
-          if (state.pos.y < minY) {
-            state.pos.y += (minY - state.pos.y) * 2.2 * dt;
-            if (state.pitch < 0.15) state.pitch = damp(state.pitch, 0.22, 3.2, dt);
-          }
-          if (state.pos.y > maxY) {
-            state.pos.y = damp(state.pos.y, maxY - 3, 3.5, dt);
-            if (state.pitch > -0.05) state.pitch = damp(state.pitch, -0.15, 2.8, dt);
-          }
+        // Gentle buoyancy floor & ceiling (deeper dive allowance in Abyssal Deep!)
+        const minY = cfg.isUndersea ? -46 : -20;
+        const maxY = cfg.isUndersea ? 186 : 235;
+        if (state.pos.y < minY) {
+          state.pos.y += (minY - state.pos.y) * 2.2 * dt;
+          if (state.pitch < 0.15) state.pitch = damp(state.pitch, 0.22, 3.2, dt);
+        }
+        if (state.pos.y > maxY) {
+          state.pos.y = damp(state.pos.y, maxY - 3, 3.5, dt);
+          if (state.pitch > -0.05) state.pitch = damp(state.pitch, -0.15, 2.8, dt);
+        }
 
-          // Gentle inward valley current far near perimeter
-          const horizDist = Math.hypot(state.pos.x, state.pos.z);
-          if (horizDist > 425) {
-            const toCenterYaw = Math.atan2(state.pos.x, state.pos.z);
-            const turnBack = angleDelta(state.yaw, toCenterYaw);
-            const pull = smoothstep(425, 495, horizDist) * 2.4;
-            state.yaw += turnBack * pull * dt;
-            state.roll = damp(state.roll, clamp(turnBack * 0.65, -0.7, 0.7), 3.0, dt);
-          }
+        // Gentle inward valley current far near perimeter
+        const horizDist = Math.hypot(state.pos.x, state.pos.z);
+        if (horizDist > 425) {
+          const toCenterYaw = Math.atan2(state.pos.x, state.pos.z);
+          const turnBack = angleDelta(state.yaw, toCenterYaw);
+          const pull = smoothstep(425, 495, horizDist) * 2.4;
+          state.yaw += turnBack * pull * dt;
+          state.roll = damp(state.roll, clamp(turnBack * 0.65, -0.7, 0.7), 3.0, dt);
         }
 
         // Soft deflection around floating islands / asteroids
@@ -2614,7 +2505,7 @@
       bird.leftWing.tipAnchor.getWorldPosition(_tmpL);
       bird.rightWing.tipAnchor.getWorldPosition(_tmpR);
 
-      if (state.mode === 'playing' && !cfg.isWormhole && state.pos.y < -2) {
+      if (state.mode === 'playing' && state.pos.y < -2) {
         state.skimTimer -= dt;
         if (state.skimTimer <= 0) {
           state.skimTimer = 0.055;
@@ -2632,25 +2523,11 @@
       rightTrail.update(_tmpR, birdRight, trailWidth, trailOpacity, tier.trailColor);
     }
 
-    const _beamAB = new THREE.Vector3();
-    const _beamAP = new THREE.Vector3();
-    const _beamClosest = new THREE.Vector3();
-    const _beamPush = new THREE.Vector3();
-
     function updateInteractions(dt, elapsed) {
       const tier = getCurrentTier();
-      const cfg = LEVELS[state.levelIndex];
       const isPlaying = state.mode === 'playing';
       const birdHitRadius = 4.2 * state.scale;
       const fwd = getForwardVector(state.yaw, state.pitch, _fwd);
-
-      if (state.beamHitCooldown > 0) {
-        state.beamHitCooldown = Math.max(0, state.beamHitCooldown - dt);
-      }
-
-      if (cfg && cfg.isWormhole) {
-        bubbles.maintainWormholeStream(world, state.pos);
-      }
 
       state.targetAligned = bubbles.update(
         dt,
@@ -2724,72 +2601,6 @@
             updateHUD(true, false);
             sound.playArchChime();
             effects.emitDroplets(state.pos, 16, new THREE.Color(LEVELS[state.levelIndex].accentHex), 10, 26, 0.95);
-          }
-        }
-      }
-
-      // Flying Saucer Sweeping Tractor Beams & Hull Avoidance (Realm VI · Phantasm Wormhole)
-      if (isPlaying && !state.levelCompleted && cfg && cfg.isWormhole && state.beamHitCooldown <= 0 && world.ufoBeams.length) {
-        for (let i = 0; i < world.ufoBeams.length; i++) {
-          const u = world.ufoBeams[i];
-          if (Math.abs(u.baseZ - state.pos.z) > 48) continue;
-
-          _beamAB.subVectors(u.beamEnd, u.beamStart);
-          const abLenSq = Math.max(0.0001, _beamAB.lengthSq());
-          _beamAP.subVectors(state.pos, u.beamStart);
-          const t = clamp(_beamAP.dot(_beamAB) / abLenSq, 0, 1);
-          _beamClosest.copy(u.beamStart).addScaledVector(_beamAB, t);
-
-          const beamDist = state.pos.distanceTo(_beamClosest);
-          const hitBeam = beamDist < lerp(u.rStart, u.rEnd, t) + state.scale * 1.9;
-          const hitHull = state.pos.distanceTo(u.saucerGroup.position) < 9.5 + state.scale * 2.0;
-
-          if (hitBeam || hitHull) {
-            state.beamHitCooldown = 1.25;
-            sound.playBeamHit();
-
-            // Shove laterally clear of the beam without ever pushing the bird backward
-            if (hitBeam) {
-              _beamPush.subVectors(state.pos, _beamClosest);
-            } else {
-              _beamPush.subVectors(state.pos, u.saucerGroup.position);
-            }
-            _beamPush.z = 0;
-            if (_beamPush.lengthSq() < 0.01) {
-              _beamPush.set(-u.beamStart.x, -u.beamStart.y, 0);
-            }
-            if (_beamPush.lengthSq() < 0.01) _beamPush.set(1, 0, 0);
-            _beamPush.normalize();
-
-            state.pos.x += _beamPush.x * 11.5;
-            state.pos.y += _beamPush.y * 11.5;
-            const postR = Math.hypot(state.pos.x, state.pos.y);
-            if (postR > 39.0) {
-              state.pos.x *= 39.0 / postR;
-              state.pos.y *= 39.0 / postR;
-            }
-
-            state.speed = Math.max(tier.cruiseSpeed * 0.68 * state.speedMultiplier, state.speed * 0.66);
-            state.roll = clamp(state.roll + (_beamPush.x >= 0 ? -0.68 : 0.68), -0.86, 0.86);
-            state.shakeTrauma = Math.max(state.shakeTrauma, 0.68);
-            state.combo = 0;
-            state.comboTimer = 0;
-
-            const beamCol = new THREE.Color(u.beamColor);
-            effects.spawnShockRing(state.pos, state.scale * 2.0, state.scale * 19, 0.62, beamCol, 0.96);
-            effects.emitDroplets(state.pos, 34, beamCol, 14, 44, 1.25 * Math.sqrt(state.scale));
-
-            const lostOrb = state.levelPops > 0;
-            if (lostOrb) {
-              state.levelPops = Math.max(0, state.levelPops - 1);
-              updateHUD(false);
-            }
-            showBannerToast(
-              'SAUCER BEAM!',
-              lostOrb ? 'Beam struck your wings · −1 Vortex Orb' : 'Weave around the flying saucer beams'
-            );
-            state.bannerTimer = 1.65;
-            break;
           }
         }
       }

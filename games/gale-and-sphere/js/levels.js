@@ -860,162 +860,9 @@
   },
 
   {
-    id: 'phantasm-wormhole',
+    id: 'abyssal-deep',
     index: 5,
     numeral: 'VI',
-    name: 'Phantasm Wormhole',
-    themeTag: 'Cosmic Rift',
-    description: 'Plunge forward through a phantasmagorical spacetime wormhole of swirling neon nebulae, surreal crystalline portals, and flying saucers casting sweeping beams.',
-    accentHex: '#5efcff',
-    accentGlow: 'rgba(94, 252, 255, 0.68)',
-    seed: 8824619,
-    isWormhole: true,
-    objective: {
-      targetStyle: 'vortex',
-      targetLabel: 'Vortex Orbs',
-      targetShort: 'Vortex Orbs',
-      targetIcon: '✺',
-      targetRadius: 6.4,
-      count: 10,
-      minTier: 2,
-      summary: 'Collect 10 Vortex Orbs · Avoid Saucer Beams'
-    },
-    evolution: {
-      stage: 5,
-      formName: 'Rift Weaver',
-      visualSummary: 'Neon cosmic plumes & violet streamers'
-    },
-    mechanics: {
-      type: 'wormhole',
-      dragScale: 0.85,
-      gravityScale: 0.45,
-      label: 'Forward Wormhole Tunnel'
-    },
-    conundrums: [
-      {
-        title: 'Riddle of the Wormhole',
-        question: 'In a tunnel that only flows forward, an orb slips past your wings. What should you do?',
-        choices: [
-          {
-            label: 'Let it go and meet the next light ahead with clear eyes.',
-            insight: 'Forward Presence',
-            reflection: 'What is behind has already passed; clarity always lives in the next moment.',
-            ep: 2,
-            deepest: true
-          },
-          {
-            label: 'Keep flying faster until another orb appears.',
-            insight: 'Momentum',
-            reflection: 'Moving on helps; calm steadiness lets you catch what arrives.',
-            ep: 1,
-            deepest: false
-          },
-          {
-            label: 'Struggle to turn backward against the current.',
-            insight: 'Regret',
-            reflection: 'Fighting yesterday only blinds you to the bright sky ahead.',
-            ep: 0,
-            deepest: false
-          }
-        ]
-      },
-      {
-        title: 'Riddle of the Beam',
-        question: 'Bright saucer beams cut across your path in the vortex. Where is safety found?',
-        choices: [
-          {
-            label: 'In the calm open space between the beams.',
-            insight: 'The Open Way',
-            reflection: 'Look where you wish to glide, not at what you fear to strike.',
-            ep: 2,
-            deepest: true
-          },
-          {
-            label: 'In watching every saucer carefully from afar.',
-            insight: 'Vigilance',
-            reflection: 'Awareness warns you; serenity steers you cleanly through.',
-            ep: 1,
-            deepest: false
-          },
-          {
-            label: 'In flying straight into the beam to test its strength.',
-            insight: 'Recklessness',
-            reflection: 'Graceful wings step aside where force only bruises.',
-            ep: 0,
-            deepest: false
-          }
-        ]
-      }
-    ],
-    skyType: 'interplanetary',
-    sunDir: new THREE.Vector3(0.25, 0.55, -0.8).normalize(),
-    fogColor: 0x15082e,
-    fogDensity: 0.00145,
-    exposure: 1.18,
-    lights: {
-      hemiSky: 0x8af4ff,
-      hemiGround: 0xff4fd8,
-      hemiInt: 1.12,
-      sunColor: 0xfff4d6,
-      sunInt: 2.2,
-      rimColor: 0x5effea,
-      rimInt: 1.25,
-      bounceColor: 0xc254ff,
-      bounceInt: 0.92
-    },
-    seaType: 'nebulaVoid',
-    seaColors: [0x110526, 0x3b1b78],
-    mountains: { enabled: false },
-    islandShape: 'asteroid',
-    islandPalette: {
-      tops: [0x42247a],
-      topSun: 0x9966ff,
-      cliffA: 0x2b1454,
-      cliffB: 0x1a0c38,
-      cliffC: 0x0e0620,
-      hasPools: false
-    },
-    floraType: 'crystals',
-    floraColors: [0x5efcff, 0xff5ce1, 0xffe84d, 0x6effb5],
-    buddhaStyle: {
-      islandIdx: 0,
-      body: 0xd8f8ff,
-      robe: 0x8a52e8,
-      hair: 0x261452,
-      pedestal: 0x452a8a,
-      halo: 0x62fcff,
-      emissive: 0x4892d6,
-      metalness: 0.42,
-      roughness: 0.24
-    },
-    archStyle: 'warpGate',
-    archColors: { main: 0x3b1f78, trim: 0x5efcff, rune: 0xff62e8 },
-    windRingColors: { a: [0.35, 0.98, 1.0], b: [1.0, 0.38, 0.92], wisp: 0xc4fbff },
-    cloudStyle: { enabled: false, count: 0, shadowCol: [0, 0, 0], midCol: [0, 0, 0], litCol: [0, 0, 0], rimCol: [0, 0, 0], opacity: 0, speedMult: 1 },
-    weatherType: 'starDust',
-    weatherColor: [0.75, 0.98, 1.0],
-    bubblePalettes: {
-      // Blazing sunlit gold & warm amber Vortex Orbs stand out sharply from both the neon-violet wormhole & green/crimson UFO beams!
-      pastel: [0xffe84d, 0xffbe2e, 0xfff6b8],
-      medium: [0xffe438, 0xffb224, 0xfff4a8],
-      crystal: [0xffe84d, 0xffc436, 0xfff9cc],
-      bonus: [0xffee66, 0xffcc4d, 0xffffff]
-    },
-    audio: {
-      // Hypnotic cosmic Bb-Lydian wormhole synth pulses & crystal singing bowls
-      musicStyle: 'wormhole',
-      scaleFreqs: [466.16, 523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 932.33, 1046.5, 1174.66],
-      zenNotes: [233.08, 261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 466.16, 523.25],
-      padFreqs: [116.54, 174.61],
-      windBaseFreq: 430,
-      lightning: false
-    }
-  },
-
-  {
-    id: 'abyssal-deep',
-    index: 6,
-    numeral: 'VII',
     name: 'Abyssal Deep',
     themeTag: 'Undersea',
     description: 'Glide beneath sunlit ocean waves beside migrating whales, bioluminescent deep-sea fish, singing mermaids, swirling whirlpools, and a glowing sea cave.',
@@ -1040,7 +887,7 @@
       summary: 'Clear all 12 Abyssal Pearls (check the Sea Cave!)'
     },
     evolution: {
-      stage: 6,
+      stage: 5,
       formName: 'Tide Weaver',
       visualSummary: 'Bioluminescent pelagic plumes & pearl ribbons'
     },
@@ -1178,8 +1025,8 @@
 
   {
     id: 'astral-infinite',
-    index: 7,
-    numeral: 'VIII',
+    index: 6,
+    numeral: 'VII',
     name: 'Astral Infinite',
     themeTag: 'Celestial Finale',
     description: 'Beyond time and gravity — soaring angels, sweeping rainbows, giant confections, alabaster sanctuaries, twin golden suns, and an endless sovereign sky.',
@@ -1197,7 +1044,7 @@
       summary: 'Clear all 12 Starlight Spheres'
     },
     evolution: {
-      stage: 7,
+      stage: 6,
       formName: 'Celestial Seraph',
       visualSummary: 'Radiant celestial plumage & spirit-wings'
     },
@@ -1210,7 +1057,7 @@
     conundrums: [
       {
         title: 'The Final Riddle',
-        question: 'At the summit of eight realms, what is true wisdom?',
+        question: 'At the summit of seven realms, what is true wisdom?',
         choices: [
           {
             label: 'Staying humble, curious, and at home in every sky.',

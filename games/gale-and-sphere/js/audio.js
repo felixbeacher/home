@@ -128,7 +128,6 @@
         ashen:     { lp: 210, thirdMult: 1.2,   shimmer: 0.16, gain: 0.044, wave2: 'sawtooth' },
         saturnine: { lp: 520, thirdMult: 3.0,   shimmer: 0.30, gain: 0.044, wave2: 'triangle' },
         caldera:   { lp: 270, thirdMult: 1.5,   shimmer: 0.20, gain: 0.046, wave2: 'sawtooth' },
-        wormhole:  { lp: 760, thirdMult: 2.25,  shimmer: 0.34, gain: 0.046, wave2: 'triangle' },
         undersea:  { lp: 330, thirdMult: 1.5,   shimmer: 0.24, gain: 0.048, wave2: 'sine' },
         astral:    { lp: 840, thirdMult: 2.5,   shimmer: 0.34, gain: 0.044, wave2: 'triangle' }
       };
@@ -322,7 +321,6 @@
         ashen:     [3300, 2100],
         saturnine: [2150, 1350],
         caldera:   [1950, 1050],
-        wormhole:  [1500, 900],
         undersea:  [2550, 1550],
         astral:    [2250, 1300]
       };
@@ -814,26 +812,8 @@
           this._playBronzeGong(this.padFreqs[0] * 2.0, now + 0.08, 5.4, 0.058, 0);
         }
 
-      } else if (this.musicStyle === 'wormhole') {
-        // REALM VI · Phantasm Wormhole: Hypnotic Swirling Cosmic Synth Arps + Resonant Rift Swells
-        const steps = 5;
-        const dir = this.zenPhraseCount % 2 === 0 ? 1 : -1;
-        for (let k = 0; k < steps; k++) {
-          const nIdx = ((idx + k * dir * 2) % notes.length + notes.length) % notes.length;
-          const oct = k === steps - 1 ? 2.0 : 1.0;
-          const p = clamp(-0.62 + (k / (steps - 1)) * 1.24, -0.65, 0.65) * dir;
-          this._playCosmicPulse(notes[nIdx] * oct, now + k * 0.17, 2.2, 0.046, p);
-          if (k === 0 || k === 3) {
-            this._playCrystalCelesta(notes[nIdx] * 2.0, now + k * 0.17 + 0.06, 2.4, 0.032, -p, false);
-          }
-        }
-        if (this.zenPhraseCount % 2 === 1) {
-          const r = this.padFreqs[0] * 2.0;
-          this._playNebulaChord([r, r * 1.25, r * 1.414, r * 1.875], now + 0.04, 4.4, 0.038);
-        }
-
       } else if (this.musicStyle === 'undersea') {
-        // REALM VII · Abyssal Deep: Liquid Aquatic Glass-Harp Droplets + Distant Haunting Whale Song!
+        // REALM VI · Abyssal Deep: Liquid Aquatic Glass-Harp Droplets + Distant Haunting Whale Song!
         const drops = 3 + Math.floor(Math.random() * 2);
         for (let k = 0; k < drops; k++) {
           const nIdx = (idx + k * 2) % notes.length;
@@ -850,7 +830,7 @@
         }
 
       } else {
-        // REALM VIII · Astral Infinite: Ethereal Angelic Choir Swells + Golden Harp Cascades + Star Bells
+        // REALM VII · Astral Infinite: Ethereal Angelic Choir Swells + Golden Harp Cascades + Star Bells
         const harpCount = 5;
         const asc = this.zenPhraseCount % 2 === 1;
         const harpFreqs = [];
@@ -1420,12 +1400,6 @@
         [0, 1, 3, 5].forEach((nIdx, i) => {
           this._playKotoPluck(toNotes[nIdx % toNotes.length] * 2, burstT + 0.12 + i * 0.13, 2.4, 0.072, -0.4 + i * 0.26);
         });
-      } else if (style === 'wormhole') {
-        this._playNebulaChord([toRoot, toRoot * 1.25, toRoot * 1.414, toRoot * 1.875], burstT, 3.8, 0.058);
-        [0, 2, 4, 5, 7].forEach((nIdx, i) => {
-          const f = toNotes[nIdx % toNotes.length] * (i >= 3 ? 2 : 1);
-          this._playCosmicPulse(f, burstT + i * 0.11, 2.4, 0.068, -0.55 + i * 0.27);
-        });
       } else if (style === 'undersea') {
         this._playWhaleSong(burstT, 0);
         this._playNebulaChord([toRoot, toRoot * 1.5, toRoot * 2.0, toRoot * 2.25], burstT, 4.4, 0.06);
@@ -1539,60 +1513,6 @@
         bOsc.start(t);
         bOsc.stop(t + 0.1);
       }
-    }
-
-    /* Sci-fi electric UFO tractor-beam zap when clipped by a flying saucer beam in the Wormhole! */
-    playBeamHit() {
-      if (!this.ready) return;
-      const now = this.ctx.currentTime;
-
-      // Sawtooth descending plasma-beam buzz modulated by warbly UFO vibrato
-      const osc = this.ctx.createOscillator();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(115, now + 0.34);
-
-      const lfo = this.ctx.createOscillator();
-      lfo.type = 'sine';
-      lfo.frequency.value = 34;
-      const lfoG = this.ctx.createGain();
-      lfoG.gain.value = 95;
-      lfo.connect(lfoG);
-      lfoG.connect(osc.frequency);
-
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = 2.6;
-      bp.frequency.setValueAtTime(1400, now);
-      bp.frequency.exponentialRampToValueAtTime(320, now + 0.36);
-
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.42, now + 0.014);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
-
-      osc.connect(bp);
-      bp.connect(g);
-      g.connect(this.masterGain);
-      g.connect(this.reverbNode);
-      osc.start(now);
-      lfo.start(now);
-      osc.stop(now + 0.45);
-      lfo.stop(now + 0.45);
-
-      // Sharp electric impact thump
-      const sub = this.ctx.createOscillator();
-      sub.type = 'sine';
-      sub.frequency.setValueAtTime(180, now);
-      sub.frequency.exponentialRampToValueAtTime(48, now + 0.24);
-      const sg = this.ctx.createGain();
-      sg.gain.setValueAtTime(0.0001, now);
-      sg.gain.linearRampToValueAtTime(0.36, now + 0.01);
-      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.28);
-      sub.connect(sg);
-      sg.connect(this.masterGain);
-      sub.start(now);
-      sub.stop(now + 0.3);
     }
 
     playDistantThunder(isClose = false) {
