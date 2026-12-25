@@ -58,29 +58,9 @@
     const centerPlinth = makeHexPlinth();
     scene.add(centerPlinth);
 
-    // Miniature translucent white bird circling softly overhead inside the mirrored hall
-    const hallBird = new THREE.Group();
-    const hbMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.62,
-      side: THREE.DoubleSide
-    });
-    const hbBody = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), hbMat);
-    hbBody.scale.set(0.85, 0.75, 2.0);
-    hallBird.add(hbBody);
-    const hbWings = [-1, 1].map((side) => {
-      const wg = new THREE.Group();
-      wg.position.set(side * 0.16, 0.04, 0);
-      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.95, 4), hbMat);
-      blade.scale.z = 0.12;
-      blade.rotation.z = side * -Math.PI * 0.5;
-      blade.position.x = side * 0.45;
-      wg.add(blade);
-      hallBird.add(wg);
-      return { wg, side };
-    });
-    scene.add(hallBird);
+    // High-fidelity miniature translucent white bird circling softly overhead inside the mirrored hall
+    const hallBird = window.MirrorsBird.createMiniBird(THREE);
+    scene.add(hallBird.group);
 
     // Visual sound-wave rings for "Now" (vivid & loud!)
     const nowWaveGroup = new THREE.Group();
@@ -304,11 +284,13 @@
       if (activeFloorEcho) activeFloorEcho.update(localTime, dt * tempo);
 
       // Gentle orbiting translucent bird overhead
-      hallBird.position.set(Math.cos(localTime * 0.5) * 4.4, 3.6 + Math.sin(localTime) * 0.28, Math.sin(localTime * 0.5) * 4.4);
-      hallBird.rotation.set(0, -localTime * 0.5, 0);
-      hbWings.forEach(({ wg, side }) => {
-        wg.rotation.z = side * Math.sin(localTime * 6.0) * 0.52;
-      });
+      hallBird.group.position.set(
+        Math.cos(localTime * 0.5) * 4.4,
+        3.6 + Math.sin(localTime) * 0.28,
+        Math.sin(localTime * 0.5) * 4.4
+      );
+      hallBird.group.rotation.set(0, -localTime * 0.5, 0);
+      hallBird.update(localTime);
 
       // Very gentle showcase drift until the player drags to inspect
       if (!userHasDragged) {

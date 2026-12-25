@@ -829,9 +829,10 @@
         onFlap: (intensity) => audio.playWingFlap(intensity)
       });
 
-      // Chase camera positioned smoothly just behind & slightly above the bird
-      const camBackDist = 8.4 + boostBurst * 1.4;
-      const camHeight = 2.25 - birdPitch * 0.9;
+      // Chase camera positioned smoothly just behind & slightly above the bird (pulling back gently on portrait phones)
+      const portraitPull = flightCamera.aspect < 1 ? (1 - flightCamera.aspect) * 5.6 : 0;
+      const camBackDist = 8.8 + portraitPull + boostBurst * 1.4;
+      const camHeight = 2.35 + portraitPull * 0.28 - birdPitch * 0.9;
       idealCamPos.copy(birdPos).addScaledVector(forwardVec, -camBackDist);
       idealCamPos.y += camHeight;
       camPos.lerp(idealCamPos, Math.min(1, dt * 7.8));
