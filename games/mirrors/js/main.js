@@ -120,6 +120,7 @@
     let fallBlackHolePos = new THREE.Vector3();
     let fallSwapped = false;
     let fallMessage = '';
+    let respawnGraceTimer = 0;
 
     // Whisper notification timer
     let whisperTimer = null;
@@ -187,9 +188,18 @@
       smoothedPitchRate = 0;
       camPos.set(birdPos.x, birdPos.y + 2.6, birdPos.z + 9.2);
       camLook.set(birdPos.x, birdPos.y, birdPos.z - 16);
+      flightCamera.position.copy(camPos);
+      flightCamera.lookAt(camLook);
       bird.root.position.copy(birdPos);
       bird.root.rotation.set(0, 0, 0, 'YXZ');
+      bird.root.scale.setScalar(1.0);
       bird.resetTrail();
+      mouseSteerActive = false;
+      mouseSteerX = 0;
+      mouseSteerY = 0;
+      dragSteerX = 0;
+      dragSteerY = 0;
+      activePointerId = null;
     }
 
     function loadCurrentStageWorld() {
@@ -572,28 +582,33 @@
 
     function updateBlackHoleFall(dt) {
       fallTimer += dt;
-      // Spiral bird inward & downward into the infinite dark vortex
-      const spiralAngle = fallTimer * 5.2;
-      const shrink = Math.max(0.2, 1.0 - fallTimer * 0.45);
-      birdPos.lerp(fallBlackHolePos, Math.min(1, dt * 3.4));
-      birdPos.y -= dt * (6 + fallTimer * 12);
-      bird.root.position.copy(birdPos);
-      bird.root.rotation.z += dt * 4.2;
-      bird.root.rotation.x -= dt * 1.6;
-      bird.root.scale.setScalar(shrink);
 
-      camPos.lerp(
-        new THREE.Vector3(
-          birdPos.x + Math.cos(spiralAngle) * 7 * shrink,
-          birdPos.y + 4.5,
-          birdPos.z + Math.sin(spiralAngle) * 7 * shrink
-        ),
-        Math.min(1, dt * 4.0)
-      );
-      flightCamera.position.copy(camPos);
-      flightCamera.lookAt(birdPos);
+      if (!fallSwapped) {
+        // Spiral bird inward & downward into the infinite dark vortex until fully faded to black
+        const spiralAngle = fallTimer * 5.2;
+        const shrink = Math.max(0.2, 1.0 - fallTimer * 0.45);
+        birdPos.lerp(fallBlackHolePos, Math.min(1, dt * 3.4));
+        birdPos.y -= dt * (6 + fallTimer * 12);
+        bird.root.position.copy(birdPos);
+        bird.root.rotation.z += dt * 4.2;
+        bird.root.rotation.x -= dt * 1.6;
+        bird.root.scale.setScalar(shrink);
 
-      gravityVignette.style.opacity = String(Math.min(1, 0.5 + fallTimer * 0.5));
+        camPos.lerp(
+          new THREE.Vector3(
+            birdPos.x + Math.cos(spiralAngle) * 7 * shrink,
+            birdPos.y + 4.5,
+            birdPos.z + Math.sin(spiralAngle) * 7 * shrink
+          ),
+          Math.min(1, dt * 4.0)
+        );
+        flightCamera.position.copy(camPos);
+        flightCamera.lookAt(birdPos);
+        gravityVignette.style.opacity = String(Math.min(1, 0.5 + fallTimer * 0.5));
+      } else {
+        // Hold calmly at the fresh spawn transform while fading out of black
+        audio.updateFlight(dt, 0, 0, false);
+      }
 
       // Smooth fade to complete black
       if (fallTimer > 0.65 && !voidFade.classList.contains('visible')) {
@@ -601,7 +616,7 @@
         voidFadeText.textContent = fallMessage;
       }
 
-      // At peak darkness, apply memory loss & mushroom regrowth and reset flight
+      // At peak darkness, apply memory loss & mushroom regrowth and reset flight cleanly to spawn
       if (fallTimer >= 1.85 && !fallSwapped) {
         fallSwapped = true;
         const lostId = game.loseLastImpression();
@@ -609,15 +624,16 @@
           world.setMushroomCollected(lostId, false);
         }
         world.resetBlackHoleGrowth();
-        bird.root.scale.setScalar(1.0);
         resetFlightTransform();
+        gravityVignette.style.opacity = '0';
         updateHud();
       }
 
-      // Fade cleanly back into flight
-      if (fallTimer >= 3.05) {
+      // Fade cleanly back into flight with post-respawn grace protection
+      if (fallTimer >= 2.75) {
         voidFade.classList.remove('visible');
         gravityVignette.style.opacity = '0';
+        respawnGraceTimer = 2.5;
         game.state.mode = 'flying';
         setActiveOverlays();
       }
@@ -774,8 +790,12 @@
         showCheatLabels: game.state.cheats.showAnswers
       });
 
-      // Apply black hole gravitational pull
-      if (worldResult.pullVector.lengthSq() > 0.001) {
+      if (respawnGraceTimer > 0) {
+        respawnGraceTimer = Math.max(0, respawnGraceTimer - dt);
+      }
+
+      // Apply black hole gravitational pull (paused briefly after respawn)
+      if (respawnGraceTimer <= 0 && worldResult.pullVector.lengthSq() > 0.001) {
         birdPos.addScaledVector(worldResult.pullVector, dt);
       }
 
@@ -844,7 +864,7 @@
         triggerEnlightenment();
         return;
       }
-      if (worldResult.swallowedBy) {
+      if (respawnGraceTimer <= 0 && worldResult.swallowedBy) {
         startBlackHoleFall(worldResult.swallowedBy);
         return;
       }
