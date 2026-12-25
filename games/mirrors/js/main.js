@@ -70,6 +70,7 @@
     const sliderSensitivity = document.getElementById('slider-sensitivity');
     const valSensitivity = document.getElementById('val-sensitivity');
     const btnToggleSound = document.getElementById('btn-toggle-sound');
+    const btnToggleInvertPitch = document.getElementById('btn-toggle-invert-pitch');
 
     const cheatShowAnswersBtn = document.getElementById('cheat-show-answers');
     const cheatAnswersState = document.getElementById('cheat-answers-state');
@@ -701,13 +702,16 @@
       const sens = game.state.settings.lookSensitivity;
       const eff = game.state.settings.effectsIntensity;
 
-      // Keyboard steering
+      // Keyboard steering (respecting optional Up/Down pitch inversion)
       let keyYaw = 0;
       let keyPitch = 0;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) keyYaw += 1;
       if (keys.has('KeyD') || keys.has('ArrowRight')) keyYaw -= 1;
       if (keys.has('KeyW') || keys.has('ArrowUp')) keyPitch += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) keyPitch -= 1;
+      if (game.state.settings.invertKeyboardPitch) {
+        keyPitch = -keyPitch;
+      }
 
       // Combine steering sources cleanly (Drag > Keyboard > Gentle Mouse)
       let steerYaw = 0;
@@ -1101,6 +1105,29 @@
       game.state.settings.soundEnabled = !game.state.settings.soundEnabled;
       audio.setEnabled(game.state.settings.soundEnabled);
       btnToggleSound.textContent = game.state.settings.soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+    });
+
+    function syncInvertPitchButton() {
+      const inv = Boolean(game.state.settings.invertKeyboardPitch);
+      btnToggleInvertPitch.textContent = inv ? 'Inverted: ON' : 'Inverted: OFF';
+      btnToggleInvertPitch.classList.toggle('ready-glow', inv);
+    }
+
+    try {
+      const savedInv = localStorage.getItem('mirrors_invert_kb_pitch');
+      if (savedInv === '1') {
+        game.state.settings.invertKeyboardPitch = true;
+      }
+    } catch (_) {}
+    syncInvertPitchButton();
+
+    btnToggleInvertPitch.addEventListener('click', () => {
+      audio.unlock();
+      game.state.settings.invertKeyboardPitch = !game.state.settings.invertKeyboardPitch;
+      syncInvertPitchButton();
+      try {
+        localStorage.setItem('mirrors_invert_kb_pitch', game.state.settings.invertKeyboardPitch ? '1' : '0');
+      } catch (_) {}
     });
 
     // Cheat Buttons

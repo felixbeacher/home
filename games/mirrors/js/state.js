@@ -24,7 +24,8 @@
       settings: {
         effectsIntensity: 0.75, // 0.0 to 1.0
         lookSensitivity: 1.0, // 0.25 to 2.5
-        soundEnabled: true
+        soundEnabled: true,
+        invertKeyboardPitch: false
       },
 
       cheats: {
