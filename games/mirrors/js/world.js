@@ -548,122 +548,238 @@
       };
     }
 
-    // Build the monumental floating Door into the Hall of Mirrors (Stages I & II)
+    // Build a classic, unmistakable residential front house door floating in the void (Stages I & II)
     function createMirrorDoor(pos) {
       const group = new THREE.Group();
       group.position.copy(pos);
 
-      const frameMat = new THREE.MeshPhysicalMaterial({
-        color: 0xe6bf65,
-        emissive: 0x6b4710,
-        emissiveIntensity: 0.48,
-        metalness: 0.8,
-        roughness: 0.22
+      const whiteWoodMat = new THREE.MeshStandardMaterial({
+        color: 0xf4f0e8,
+        emissive: 0x26221c,
+        emissiveIntensity: 0.25,
+        roughness: 0.36,
+        metalness: 0.04
       });
-      const pillarMat = new THREE.MeshStandardMaterial({
-        color: 0x26174d,
-        emissive: 0x1a0e3a,
-        emissiveIntensity: 0.5,
-        roughness: 0.35,
-        metalness: 0.35
+      const stoneMat = new THREE.MeshStandardMaterial({
+        color: 0xbeb7aa,
+        emissive: 0x1e1c18,
+        emissiveIntensity: 0.2,
+        roughness: 0.78
+      });
+      const doorPaintMat = new THREE.MeshPhysicalMaterial({
+        color: 0x8f202a, // Classic painted Georgian heritage crimson front door
+        emissive: 0x2c070b,
+        emissiveIntensity: 0.34,
+        roughness: 0.28,
+        metalness: 0.06,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.25
+      });
+      const panelRecessMat = new THREE.MeshStandardMaterial({
+        color: 0x6e161f,
+        emissive: 0x1c0407,
+        emissiveIntensity: 0.28,
+        roughness: 0.35
+      });
+      const brassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe8c156,
+        emissive: 0x5c3e08,
+        emissiveIntensity: 0.35,
+        metalness: 0.88,
+        roughness: 0.2
+      });
+      const ironMat = new THREE.MeshStandardMaterial({
+        color: 0x1e222a,
+        metalness: 0.7,
+        roughness: 0.35
       });
 
-      // Stepped carved threshold sill
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(19.5, 1.8, 3.4), pillarMat);
-      sill.position.y = -9.5;
-      const sillTrim = new THREE.Mesh(new THREE.BoxGeometry(20.2, 0.45, 3.8), frameMat);
-      sillTrim.position.y = -8.5;
-      group.add(sill, sillTrim);
-
-      // Twin tall fluted columns + gilded trim caps
-      [-7.4, 7.4].forEach((px) => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 16.5, 12), pillarMat);
-        col.position.set(px, -0.4, 0);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.0, 3.1), frameMat);
-        cap.position.set(px, 7.9, 0);
-        const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 3.2), frameMat);
-        base.position.set(px, -8.1, 0);
-        group.add(col, cap, base);
-      });
-
-      // Grand gilded semicircular arch crowning the doorway
-      const arch = new THREE.Mesh(new THREE.TorusGeometry(7.4, 0.85, 12, 36, Math.PI), frameMat);
-      arch.position.set(0, 7.9, 0);
-      group.add(arch);
-
-      const outerArch = new THREE.Mesh(
-        new THREE.TorusGeometry(9.2, 0.3, 8, 40, Math.PI),
-        new THREE.MeshBasicMaterial({
-          color: 0x9ef0ff,
-          transparent: true,
-          opacity: 0.42,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
+      // Welcoming stone front doorstep + classic woven doormat
+      const step = new THREE.Mesh(new THREE.BoxGeometry(15.6, 1.5, 5.2), stoneMat);
+      step.position.set(0, -10.5, 1.1);
+      const stepLower = new THREE.Mesh(new THREE.BoxGeometry(17.4, 1.1, 6.8), stoneMat);
+      stepLower.position.set(0, -11.7, 1.5);
+      const matMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(7.2, 0.24, 2.6),
+        new THREE.MeshStandardMaterial({ color: 0xa67c46, roughness: 0.92 })
       );
-      outerArch.position.set(0, 7.9, 0);
-      group.add(outerArch);
+      matMesh.position.set(0, -9.65, 2.1);
+      group.add(step, stepLower, matMesh);
 
-      // Shimmering liquid-mirror portal pane filling the doorway
-      const portalMat = new THREE.MeshBasicMaterial({
-        color: 0xb6e8ff,
+      // White painted residential wooden doorframe & jambs
+      const jambL = new THREE.Mesh(new THREE.BoxGeometry(1.3, 21.0, 2.0), whiteWoodMat);
+      jambL.position.set(-5.85, 0.7, 0);
+      const jambR = jambL.clone();
+      jambR.position.x = 5.85;
+      const threshold = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.65, 2.3), whiteWoodMat);
+      threshold.position.set(0, -9.55, 0);
+      const transomBar = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.95, 2.2), whiteWoodMat);
+      transomBar.position.set(0, 10.65, 0);
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.2, 2.9), whiteWoodMat);
+      cornice.position.set(0, 11.75, 0.2);
+      group.add(jambL, jambR, threshold, transomBar, cornice);
+
+      // Classic semicircular glazed fanlight transom window above the doorway
+      const fanGlassMat = new THREE.MeshBasicMaterial({
+        color: 0xffefc2,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.65,
+        side: THREE.DoubleSide
+      });
+      const fanGlass = new THREE.Mesh(new THREE.CircleGeometry(5.2, 28, 0, Math.PI), fanGlassMat);
+      fanGlass.position.set(0, 11.9, 0);
+      const fanArch = new THREE.Mesh(new THREE.TorusGeometry(5.55, 0.55, 10, 32, Math.PI), whiteWoodMat);
+      fanArch.position.set(0, 11.9, 0);
+      group.add(fanGlass, fanArch);
+
+      // Delicate radiating white wooden fanlight spokes + inner Georgian fan arc
+      for (let s = 1; s <= 5; s++) {
+        const ang = (s / 6) * Math.PI;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.2, 0.34), whiteWoodMat);
+        spoke.position.set(Math.cos(ang) * 2.6, 11.9 + Math.sin(ang) * 2.6, 0);
+        spoke.rotation.z = ang - Math.PI / 2;
+        group.add(spoke);
+      }
+      const fanInnerArc = new THREE.Mesh(new THREE.TorusGeometry(1.85, 0.14, 8, 22, Math.PI), whiteWoodMat);
+      fanInnerArc.position.set(0, 11.9, 0);
+      group.add(fanInnerArc);
+
+      // Warm interior light glow filling the doorway opening (shines out as the door swings inward!)
+      const portalMat = new THREE.MeshBasicMaterial({
+        color: 0xffe49e,
+        transparent: true,
+        opacity: 0.24,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
-      const portalRect = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 16.2), portalMat);
-      portalRect.position.set(0, -0.3, 0);
-      const portalArch = new THREE.Mesh(new THREE.CircleGeometry(6.6, 32, 0, Math.PI), portalMat);
-      portalArch.position.set(0, 7.8, 0);
-      group.add(portalRect, portalArch);
+      const portalPlane = new THREE.Mesh(new THREE.PlaneGeometry(10.3, 19.4), portalMat);
+      portalPlane.position.set(0, 0.45, -0.05);
+      group.add(portalPlane);
 
-      // Soft ambient glow halo behind the Door
+      // --- HINGED 6-PANEL PAINTED FRONT DOOR SLAB (pivots on left jamb!) ---
+      const doorPivot = new THREE.Group();
+      doorPivot.position.set(-5.2, 0.45, 0.05);
+      group.add(doorPivot);
+
+      const slabW = 10.4;
+      const slabH = 19.6;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(slabW, slabH, 0.72), doorPaintMat);
+      slab.position.set(slabW * 0.5, 0, 0);
+      doorPivot.add(slab);
+
+      // 6 traditional rectangular raised/recessed front door panels on BOTH front & back faces
+      const panelRows = [
+        { y: 6.4, h: 3.4 },
+        { y: 0.4, h: 5.8 },
+        { y: -5.8, h: 4.2 }
+      ];
+      [-1, 1].forEach((faceZ) => {
+        panelRows.forEach((row) => {
+          [-2.35, 2.35].forEach((px) => {
+            const outer = new THREE.Mesh(new THREE.BoxGeometry(3.45, row.h, 0.14), panelRecessMat);
+            outer.position.set(slabW * 0.5 + px, row.y, faceZ * 0.36);
+            const inner = new THREE.Mesh(new THREE.BoxGeometry(2.78, row.h - 0.65, 0.16), doorPaintMat);
+            inner.position.set(slabW * 0.5 + px, row.y, faceZ * 0.41);
+            doorPivot.add(outer, inner);
+          });
+        });
+
+        // Brass kickplate along bottom rail
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.35, 0.08), brassMat);
+        kick.position.set(slabW * 0.5, -9.05, faceZ * 0.39);
+        doorPivot.add(kick);
+
+        // Polished brass doorknob + backplate cleanly mounted on the right vertical stile
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.66, 2.4, 0.1), brassMat);
+        plate.position.set(slabW - 0.58, -1.25, faceZ * 0.4);
+        const knobStem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.55, 10), brassMat);
+        knobStem.rotation.x = Math.PI / 2;
+        knobStem.position.set(slabW - 0.58, -0.95, faceZ * 0.62);
+        const knob = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 12), brassMat);
+        knob.position.set(slabW - 0.58, -0.95, faceZ * 0.94);
+        doorPivot.add(plate, knobStem, knob);
+
+        // Classic brass letterbox / mail slot centered cleanly on the middle lock rail
+        const mailSlot = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.72, 0.14), brassMat);
+        mailSlot.position.set(slabW * 0.5, -3.1, faceZ * 0.42);
+        const mailOpening = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.34, 0.16), ironMat);
+        mailOpening.position.set(slabW * 0.5, -3.1, faceZ * 0.44);
+        doorPivot.add(mailSlot, mailOpening);
+
+        // Classic brass ring door knocker on upper center rail
+        const knockerPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 14), brassMat);
+        knockerPlate.rotation.x = Math.PI / 2;
+        knockerPlate.position.set(slabW * 0.5, 4.25, faceZ * 0.41);
+        const knockerRing = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.11, 8, 20), brassMat);
+        knockerRing.position.set(slabW * 0.5, 3.75, faceZ * 0.52);
+        doorPivot.add(knockerPlate, knockerRing);
+      });
+
+      // 3 brass barrel hinges on the left edge
+      [-6.8, 0.4, 7.4].forEach((hy) => {
+        const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.9, 8), brassMat);
+        hinge.position.set(0.05, hy, 0.36);
+        doorPivot.add(hinge);
+      });
+
+      // Classic wall-mounted porch sconce lantern beside the right doorframe
+      const lanternArm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.24, 0.9), ironMat);
+      lanternArm.position.set(6.95, 5.8, 0.9);
+      const lanternGlassMat = new THREE.MeshBasicMaterial({ color: 0xffe49c });
+      const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.52, 1.75, 6), lanternGlassMat);
+      lanternGlass.position.set(7.45, 5.2, 1.25);
+      const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.85, 6), ironMat);
+      lanternCap.position.set(7.45, 6.45, 1.25);
+      const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.32, 0.42, 6), ironMat);
+      lanternBase.position.set(7.45, 4.15, 1.25);
+      group.add(lanternArm, lanternGlass, lanternCap, lanternBase);
+
+      // Classic brass doorbell plate + glowing push-button on the right jamb
+      const bellPlate = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.3, 0.14), brassMat);
+      bellPlate.position.set(5.85, 0.2, 1.05);
+      const bellButton = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.18, 0.18, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfff3c8 })
+      );
+      bellButton.rotation.x = Math.PI / 2;
+      bellButton.position.set(5.85, 0.2, 1.14);
+      group.add(bellPlate, bellButton);
+
+      // Soft warm porch glow halo so the floating house door stands out vividly from afar
       const doorGlow = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowTex,
-          color: 0x9eeaff,
+          color: 0xffdf96,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           transparent: true,
-          opacity: 0.52
+          opacity: 0.34
         })
       );
-      doorGlow.scale.set(34, 42, 1);
-      doorGlow.position.set(0, 2.5, -0.5);
+      doorGlow.scale.set(30, 38, 1);
+      doorGlow.position.set(0, 1.5, -0.8);
       group.add(doorGlow);
 
-      // Subtle vertical starlight column guiding the eagle from afar
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: 0xd9c2ff,
-        transparent: true,
-        opacity: 0.11,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.4, 210, 10, 1, true), beamMat);
-      group.add(beam);
-
-      // 9 Memory Crystal Pips arranged along the crown arch (each lights up as you gather a mushroom!)
+      // 9 Small warm porch/lintel bulbs lined cleanly across the cornice molding (1 per mushroom!)
       const crystals = [];
-      const crystalGeo = new THREE.OctahedronGeometry(0.75, 0);
+      const bulbGeo = new THREE.SphereGeometry(0.34, 10, 8);
       for (let i = 0; i < 9; i++) {
-        const ang = Math.PI * (0.1 + (i / 8) * 0.8);
+        const bx = -5.6 + (i / 8) * 11.2;
         const cMat = new THREE.MeshBasicMaterial({
-          color: 0x483878,
+          color: 0x4d4338,
           transparent: true,
           opacity: 0.55
         });
-        const c = new THREE.Mesh(crystalGeo, cMat);
-        c.position.set(Math.cos(ang) * 10.6, 7.9 + Math.sin(ang) * 10.6, 0.35);
-        group.add(c);
-        crystals.push({ mesh: c, mat: cMat });
+        const bulb = new THREE.Mesh(bulbGeo, cMat);
+        bulb.position.set(bx, 11.75, 1.72);
+        group.add(bulb);
+        crystals.push({ mesh: bulb, mat: cMat });
       }
 
-      // Floating subtle label above the arch
-      const labelSprite = createCanvasLabel(THREE, 'HALL OF MIRRORS', 'Fly through to inspect & sort', '#ffd86b');
-      labelSprite.position.set(0, 22.5, 0);
+      // Clean floating label above the front house door
+      const labelSprite = createCanvasLabel(THREE, 'HALL OF MIRRORS', 'Fly into the front door', '#ffd86b');
+      labelSprite.position.set(0, 20.6, 0);
       labelSprite.scale.set(22, 6.4, 1);
       group.add(labelSprite);
 
@@ -671,15 +787,16 @@
 
       return {
         group,
-        frameMat,
+        doorPivot,
+        fanGlassMat,
+        lanternGlassMat,
         portalMat,
-        outerArch,
         doorGlow,
-        beamMat,
         crystals,
         pos: pos.clone(),
         radius: 12.2,
         ready: false,
+        openAngle: 0,
         cooldown: 0
       };
     }
@@ -872,17 +989,17 @@
       mirrorDoor.ready = ready;
       mirrorDoor.crystals.forEach((cr, idx) => {
         const lit = idx < collectedCount;
-        cr.mat.color.setHex(lit ? (ready ? 0xffdf6e : 0x7ef2ff) : 0x483878);
+        cr.mat.color.setHex(lit ? (ready ? 0xffe47a : 0xffcf75) : 0x4d4338);
         cr.mat.opacity = lit ? 0.98 : 0.45;
-        cr.mesh.scale.setScalar(lit ? 1.22 : 0.88);
+        cr.mesh.scale.setScalar(lit ? 1.18 : 0.9);
       });
-      mirrorDoor.frameMat.emissiveIntensity = ready ? 0.95 : 0.48;
-      mirrorDoor.portalMat.color.setHex(ready ? 0xffe48c : 0xb6e8ff);
-      mirrorDoor.portalMat.opacity = ready ? 0.46 : 0.3;
-      mirrorDoor.outerArch.material.color.setHex(ready ? 0xffd86b : 0x9ef0ff);
-      mirrorDoor.doorGlow.material.color.setHex(ready ? 0xffd56b : 0x9eeaff);
-      mirrorDoor.beamMat.color.setHex(ready ? 0xffe28a : 0xd9c2ff);
-      mirrorDoor.beamMat.opacity = ready ? 0.18 : 0.1;
+      mirrorDoor.fanGlassMat.color.setHex(ready ? 0xfff3c4 : 0xffe6a8);
+      mirrorDoor.fanGlassMat.opacity = ready ? 0.9 : 0.62;
+      mirrorDoor.lanternGlassMat.color.setHex(ready ? 0xfff2b2 : 0xffda8c);
+      mirrorDoor.portalMat.color.setHex(ready ? 0xffe594 : 0xffd58a);
+      mirrorDoor.portalMat.opacity = ready ? 0.56 : 0.16;
+      mirrorDoor.doorGlow.material.color.setHex(ready ? 0xffdc7d : 0xffcf88);
+      mirrorDoor.doorGlow.material.opacity = ready ? 0.54 : 0.28;
     }
 
     function setDoorCooldown(seconds) {
@@ -1097,17 +1214,18 @@
         }
       }
 
-      // Stage 1 & 2 Door to the Hall of Mirrors
+      // Stage 1 & 2 Front House Door to the Hall of Mirrors
       let mirrorDoorEntered = false;
       if (mirrorDoor) {
         if (mirrorDoor.cooldown > 0) mirrorDoor.cooldown = Math.max(0, mirrorDoor.cooldown - dt);
-        mirrorDoor.group.position.y = mirrorDoor.pos.y + Math.sin(elapsed * 0.7) * 0.65;
-        mirrorDoor.crystals.forEach((cr, idx) => {
-          cr.mesh.rotation.y = elapsed * 1.1 + idx * 0.7;
-          cr.mesh.rotation.x = Math.sin(elapsed * 0.8 + idx) * 0.3;
-        });
-        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.4);
-        mirrorDoor.portalMat.opacity = (mirrorDoor.ready ? 0.36 : 0.24) + pulse * 0.14;
+        mirrorDoor.group.position.y = mirrorDoor.pos.y + Math.sin(elapsed * 0.7) * 0.55;
+        // Swing the crimson front house door gently inward once enough impressions are gathered
+        const targetOpen = mirrorDoor.ready ? 0.62 : 0.0;
+        mirrorDoor.openAngle += (targetOpen - mirrorDoor.openAngle) * Math.min(1, dt * 2.2);
+        mirrorDoor.doorPivot.rotation.y = mirrorDoor.openAngle;
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.1);
+        mirrorDoor.portalMat.opacity = (mirrorDoor.ready ? 0.48 : 0.14) + pulse * 0.1;
+        mirrorDoor.doorGlow.material.opacity = (mirrorDoor.ready ? 0.48 : 0.24) + pulse * 0.08;
         if (birdPos && mirrorDoor.cooldown <= 0) {
           const dDoor = mirrorDoor.pos.distanceTo(birdPos);
           if (dDoor < mirrorDoor.radius) {

@@ -252,7 +252,7 @@
         const total = stage.impressions.length;
         const ready = count >= stage.minToAnswer;
         hudProgress.textContent = ready
-          ? `${count} / ${total} · Door to Hall of Mirrors glows gold!`
+          ? `${count} / ${total} · Front door stands open!`
           : `${count} / ${total} (${stage.minToAnswer} needed)`;
         hudJournalBadge.textContent = `${count}/${total}`;
         btnOpenJournal.classList.remove('hidden');
@@ -362,7 +362,7 @@
       if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
         notifiedSevenReady = true;
         showWhisper(
-          `You have ${stage.minToAnswer} impressions! Fly through the golden Door (or press J) into the Hall of Mirrors to recover your truth.`,
+          `You have ${stage.minToAnswer} impressions! The front door now stands ajar — fly through it (or press J) into the Hall of Mirrors.`,
           6000
         );
       }
