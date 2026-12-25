@@ -135,6 +135,305 @@
     let orbitDist = 6.9;
     let userHasDragged = false;
 
+    // Live 3D Hall of Mirrors Gallery state (9 arched mirrors with visible cards!)
+    const GALLERY_RING_R = 10.4;
+    let galleryOffset = 2.45;
+    let targetGalleryYaw = null;
+    let galleryMirrors = [];
+    let galleryHitMeshes = [];
+    let galleryTextures = [];
+    let galleryStageSignature = '';
+    let galleryChandelierRing = null;
+    let galleryChandelierOrb = null;
+    let hoveredMirrorIdx = -1;
+    let selectedMirrorIdx = -1;
+    const snapshotImgCache = new Map();
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    const tmpWorldPos = new THREE.Vector3();
+
+    const CAT_META = {
+      past: { label: 'PAST', bg: '#6e573e', border: '#e3c79e', text: '#fff5e6', hex: 0xc9ae87 },
+      now: { label: 'PRESENT', bg: '#8a6210', border: '#ffd866', text: '#fff9df', hex: 0xffd566 },
+      future: { label: 'FUTURE', bg: '#155c78', border: '#7eeaff', text: '#e8fbff', hex: 0x76e8ff },
+      dream: { label: 'DREAM', bg: '#672c85', border: '#e39cff', text: '#fcebff', hex: 0xd98cff }
+    };
+
+    function drawRoundedRectPath(ctx, x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
+    function wrapCanvasLines(ctx, text, maxWidth, maxLines) {
+      if (!text) return [];
+      const words = String(text).split(/\s+/);
+      const lines = [];
+      let line = '';
+      for (let i = 0; i < words.length; i++) {
+        const test = line ? `${line} ${words[i]}` : words[i];
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = words[i];
+          if (lines.length >= maxLines) {
+            const last = lines[maxLines - 1];
+            lines[maxLines - 1] = last.length > 3 ? `${last.replace(/[.,;:\s]+$/, '')}…` : `${last}…`;
+            return lines;
+          }
+        } else {
+          line = test;
+        }
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      return lines;
+    }
+
+    function paintMirrorCardCanvas(entry, opts) {
+      const { canvas, tex, index } = entry;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const W = canvas.width;
+      const H = canvas.height;
+      const { imp, collected, locked, sortCat, snapshotUrl, showCheatAnswers } = opts;
+      const catInfo = sortCat && CAT_META[sortCat] ? CAT_META[sortCat] : null;
+
+      ctx.clearRect(0, 0, W, H);
+
+      if (!imp || !collected) {
+        // Misty uncollected mirror glass
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, '#22184a');
+        bg.addColorStop(0.5, '#150e33');
+        bg.addColorStop(1, '#261852');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft diagonal mirror reflection bands
+        ctx.save();
+        ctx.fillStyle = 'rgba(182, 210, 255, 0.06)';
+        ctx.beginPath();
+        ctx.moveTo(W * 0.08, 0);
+        ctx.lineTo(W * 0.34, 0);
+        ctx.lineTo(W * 0.02, H * 0.55);
+        ctx.lineTo(0, H * 0.35);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(W * 0.58, 0);
+        ctx.lineTo(W * 0.72, 0);
+        ctx.lineTo(W * 0.25, H);
+        ctx.lineTo(W * 0.12, H);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        // Subtle double inner frame
+        drawRoundedRectPath(ctx, 16, 16, W - 32, H - 32, 22);
+        ctx.strokeStyle = 'rgba(190, 174, 245, 0.28)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Center misty emblem
+        ctx.strokeStyle = 'rgba(176, 198, 255, 0.26)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.41, 66, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.41, 40, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(218, 210, 255, 0.62)';
+        ctx.font = '600 28px Georgia, serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`Memory #${index + 1}`, W * 0.5, H * 0.57);
+
+        ctx.fillStyle = 'rgba(186, 180, 228, 0.54)';
+        ctx.font = 'italic 22px Georgia, serif';
+        ctx.fillText('Still drifting in the void…', W * 0.5, H * 0.63);
+
+        tex.needsUpdate = true;
+        return;
+      }
+
+      // Collected Memory Card rendered brightly & crisply inside the 3D Mirror!
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      if (locked) {
+        bg.addColorStop(0, '#443012');
+        bg.addColorStop(0.55, '#261b26');
+        bg.addColorStop(1, '#1d142c');
+      } else {
+        bg.addColorStop(0, '#271c54');
+        bg.addColorStop(0.55, '#19123a');
+        bg.addColorStop(1, '#120d2c');
+      }
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle mirror sheen
+      ctx.save();
+      ctx.fillStyle = locked ? 'rgba(255, 226, 130, 0.08)' : 'rgba(185, 225, 255, 0.06)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(W * 0.42, 0);
+      ctx.lineTo(0, H * 0.38);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      // Ornate inner hairline border
+      drawRoundedRectPath(ctx, 14, 14, W - 28, H - 28, 22);
+      ctx.strokeStyle = locked ? '#ffd863' : catInfo ? catInfo.border : 'rgba(182, 222, 255, 0.52)';
+      ctx.lineWidth = locked ? 5 : 3;
+      ctx.stroke();
+
+      // Top Header Bar: Memory Number + Status/Gold Pill
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = locked ? '#ffe694' : 'rgba(220, 214, 255, 0.85)';
+      ctx.font = '700 22px system-ui, -apple-system, sans-serif';
+      ctx.fillText(`#${index + 1}`, 32, 48);
+
+      const badgeText = locked
+        ? '✦ LOCKED IN GOLD'
+        : catInfo
+          ? catInfo.label
+          : 'UNSORTED';
+      ctx.font = '700 19px system-ui, -apple-system, sans-serif';
+      const badgeW = Math.max(132, ctx.measureText(badgeText).width + 32);
+      const badgeX = W - 30 - badgeW;
+      drawRoundedRectPath(ctx, badgeX, 29, badgeW, 38, 19);
+      ctx.fillStyle = locked ? '#f5c74c' : catInfo ? catInfo.bg : 'rgba(255, 255, 255, 0.14)';
+      ctx.fill();
+      ctx.strokeStyle = locked ? '#fff2b2' : catInfo ? catInfo.border : 'rgba(255, 255, 255, 0.34)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = locked ? '#1e1203' : catInfo ? catInfo.text : '#eef2ff';
+      ctx.fillText(badgeText, badgeX + badgeW * 0.5, 49);
+
+      // Snapshot Painting Window (16:10)
+      const imgX = 28;
+      const imgY = 82;
+      const imgW = W - 56;
+      const imgH = 284;
+
+      ctx.save();
+      drawRoundedRectPath(ctx, imgX, imgY, imgW, imgH, 16);
+      ctx.clip();
+
+      // Rich fallback backdrop inside snapshot window
+      const sGrad = ctx.createRadialGradient(
+        imgX + imgW * 0.5,
+        imgY + imgH * 0.45,
+        18,
+        imgX + imgW * 0.5,
+        imgY + imgH * 0.5,
+        imgW * 0.65
+      );
+      sGrad.addColorStop(0, imp.style === 'past' ? '#6c5844' : imp.style === 'future' ? '#245882' : '#532d9c');
+      sGrad.addColorStop(1, '#140d29');
+      ctx.fillStyle = sGrad;
+      ctx.fillRect(imgX, imgY, imgW, imgH);
+
+      if (snapshotUrl) {
+        let cached = snapshotImgCache.get(snapshotUrl);
+        if (!cached) {
+          cached = { img: new Image(), loaded: false };
+          snapshotImgCache.set(snapshotUrl, cached);
+          cached.img.onload = () => {
+            cached.loaded = true;
+            if (galleryMode && galleryMirrors.includes(entry) && entry.lastOpts && entry.lastOpts.snapshotUrl === snapshotUrl) {
+              paintMirrorCardCanvas(entry, entry.lastOpts);
+            }
+          };
+          cached.img.src = snapshotUrl;
+        }
+        if (cached.loaded && cached.img.naturalWidth > 0) {
+          ctx.drawImage(cached.img, imgX, imgY, imgW, imgH);
+        }
+      }
+
+      // Subtle vignette at bottom of snapshot
+      const vig = ctx.createLinearGradient(0, imgY + imgH - 60, 0, imgY + imgH);
+      vig.addColorStop(0, 'rgba(14, 10, 32, 0)');
+      vig.addColorStop(1, 'rgba(14, 10, 32, 0.42)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(imgX, imgY + imgH - 60, imgW, 60);
+
+      // Optional DEV badge when Cheat Show Answers is active
+      if (showCheatAnswers) {
+        const devLabel = `DEV: ${(CAT_META[imp.category] ? CAT_META[imp.category].label : imp.category)}`;
+        ctx.font = '700 17px system-ui, sans-serif';
+        const dw = ctx.measureText(devLabel).width + 20;
+        drawRoundedRectPath(ctx, imgX + 10, imgY + 10, dw, 30, 8);
+        ctx.fillStyle = 'rgba(205, 52, 168, 0.88)';
+        ctx.fill();
+        ctx.fillStyle = '#fff0fb';
+        ctx.textAlign = 'left';
+        ctx.fillText(devLabel, imgX + 20, imgY + 26);
+      }
+      ctx.restore();
+
+      // Snapshot frame border
+      drawRoundedRectPath(ctx, imgX, imgY, imgW, imgH, 16);
+      ctx.strokeStyle = locked ? 'rgba(255, 224, 118, 0.85)' : 'rgba(218, 210, 255, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Card Title (Crisp Serif)
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = locked ? '#fff6d6' : '#ffffff';
+      ctx.font = '700 32px Georgia, "Times New Roman", serif';
+      const titleLines = wrapCanvasLines(ctx, imp.title, W - 64, 2);
+      let cursorY = imgY + imgH + 20;
+      for (const tl of titleLines) {
+        ctx.fillText(tl, 32, cursorY);
+        cursorY += 38;
+      }
+
+      // Clue Text Preview (Readable snippet inviting click to read full card)
+      cursorY += 6;
+      ctx.fillStyle = 'rgba(232, 226, 255, 0.88)';
+      ctx.font = '400 22px system-ui, -apple-system, sans-serif';
+      const maxClueLines = titleLines.length > 1 ? 4 : 5;
+      const clueLines = wrapCanvasLines(ctx, imp.text, W - 64, maxClueLines);
+      for (const cl of clueLines) {
+        ctx.fillText(cl, 32, cursorY);
+        cursorY += 30;
+      }
+
+      // Bottom Click Callout Pill
+      const btnY = H - 78;
+      drawRoundedRectPath(ctx, 32, btnY, W - 64, 48, 24);
+      ctx.fillStyle = locked ? 'rgba(247, 206, 104, 0.24)' : 'rgba(130, 222, 255, 0.18)';
+      ctx.fill();
+      ctx.strokeStyle = locked ? 'rgba(255, 224, 120, 0.78)' : 'rgba(155, 228, 255, 0.62)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = locked ? '#ffedb0' : '#dcf7ff';
+      ctx.font = '700 21px system-ui, -apple-system, sans-serif';
+      ctx.fillText('Click to view full card ↗', W * 0.5, btnY + 24);
+
+      tex.needsUpdate = true;
+    }
+
     function clearDiorama() {
       while (dioramaHolder.children.length > 0) dioramaHolder.remove(dioramaHolder.children[0]);
       while (floorReflectionHolder.children.length > 0)
@@ -143,6 +442,17 @@
         wallEchoesHolder.remove(wallEchoesHolder.children[0]);
       while (galleryHolder.children.length > 0)
         galleryHolder.remove(galleryHolder.children[0]);
+      for (const t of galleryTextures) {
+        if (t && t.dispose) t.dispose();
+      }
+      galleryTextures = [];
+      galleryMirrors = [];
+      galleryHitMeshes = [];
+      galleryStageSignature = '';
+      galleryChandelierRing = null;
+      galleryChandelierOrb = null;
+      hoveredMirrorIdx = -1;
+      selectedMirrorIdx = -1;
       activeDiorama = null;
       activeFloorEcho = null;
     }
@@ -249,138 +559,397 @@
         }
       });
 
+      camera.fov = 52;
+      camera.updateProjectionMatrix();
       updateCameraTransform();
     }
 
-    // Build the Grand Circular Hall of Mirrors Gallery behind the Door (9 arched mirrors!)
-    function loadGallery(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer) {
-      clearDiorama();
-      galleryMode = true;
-      activeImpression = null;
-      centerPlinth.visible = true;
-      applyStyleLighting('now');
-      nowWaveGroup.visible = false;
-      orbitPitch = 0.24;
-      orbitDist = 11.4;
-      userHasDragged = false;
+    function applyGalleryFov() {
+      const targetFov = camera.aspect < 0.75 ? 64 : 55;
+      if (Math.abs(camera.fov - targetFov) > 0.1) {
+        camera.fov = targetFov;
+        camera.updateProjectionMatrix();
+      }
+    }
 
+    function updateGalleryState(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer, snapshots, showCheatAnswers) {
+      if (!galleryMode || galleryMirrors.length === 0) return;
+      const list = impressions || [];
       const collectedCount = collectedIdsSet ? collectedIdsSet.size : 0;
       const isReady = collectedCount >= (minToAnswer || 7);
 
-      // Central radiant Threshold Altar of Return
-      const altarBase = new THREE.Mesh(
-        new THREE.CylinderGeometry(1.5, 2.0, 0.5, 6),
-        new THREE.MeshStandardMaterial({
-          color: 0x3b2270,
-          emissive: 0x20104a,
-          metalness: 0.45,
-          roughness: 0.3
-        })
-      );
-      altarBase.position.y = 0.25;
-      galleryHolder.add(altarBase);
+      if (galleryChandelierRing) {
+        galleryChandelierRing.material.color.setHex(isReady ? 0xffdf6e : 0x7beeff);
+        galleryChandelierRing.material.opacity = isReady ? 0.92 : 0.48;
+      }
+      if (galleryChandelierOrb) {
+        galleryChandelierOrb.material.color.setHex(isReady ? 0xffe68c : 0xa6e8ff);
+        galleryChandelierOrb.material.emissive.setHex(isReady ? 0xd99b26 : 0x3482cc);
+        galleryChandelierOrb.material.emissiveIntensity = isReady ? 0.95 : 0.45;
+      }
 
-      const altarRing = new THREE.Mesh(
-        new THREE.TorusGeometry(1.65, 0.08, 10, 36),
-        new THREE.MeshBasicMaterial({
-          color: isReady ? 0xffdf6e : 0x7beeff,
-          transparent: true,
-          opacity: isReady ? 0.92 : 0.48
-        })
-      );
-      altarRing.rotation.x = Math.PI / 2;
-      altarRing.position.y = 0.55;
-      galleryHolder.add(altarRing);
+      galleryMirrors.forEach((entry, i) => {
+        const imp = list[i] || null;
+        const collected = Boolean(imp && collectedIdsSet && collectedIdsSet.has(imp.id));
+        const locked = Boolean(imp && lockedIdsSet && lockedIdsSet.has(imp.id));
+        const sortCat = imp && userSorts ? userSorts[imp.id] : null;
+        const snapshotUrl = imp && snapshots ? snapshots[imp.id] || '' : '';
 
-      const orb = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.68, 1),
+        entry.impression = imp;
+        entry.collected = collected;
+        entry.locked = locked;
+        entry.sortCat = sortCat;
+        entry.hitMesh.userData = { index: i, impression: imp, collected, locked };
+
+        const catHex = sortCat && CAT_META[sortCat] ? CAT_META[sortCat].hex : 0x8be2ff;
+        const frameColor = locked ? 0xffdb5e : collected ? 0xd0ad68 : 0x5c4c86;
+        const frameEmissive = locked ? 0xb57a14 : collected ? 0x422d10 : 0x1b1236;
+        entry.baseEmissive = locked ? 0.92 : collected ? 0.42 : 0.2;
+        entry.frameMat.color.setHex(frameColor);
+        entry.frameMat.emissive.setHex(frameEmissive);
+        entry.frameMat.emissiveIntensity = entry.baseEmissive;
+
+        entry.archGlassMat.color.setHex(locked ? 0xffe384 : collected ? catHex : 0x1f1640);
+        entry.archGlassMat.opacity = locked ? 0.52 : collected ? 0.34 : 0.22;
+
+        if (entry.reflMat) {
+          entry.reflMat.color.setHex(locked ? 0xffd966 : collected ? catHex : 0x261a4a);
+          entry.reflMat.opacity = locked ? 0.24 : collected ? 0.14 : 0.08;
+        }
+        if (entry.crown) {
+          entry.crown.visible = locked;
+        }
+
+        const opts = {
+          imp,
+          collected,
+          locked,
+          sortCat,
+          snapshotUrl,
+          showCheatAnswers: Boolean(showCheatAnswers)
+        };
+        entry.lastOpts = opts;
+        paintMirrorCardCanvas(entry, opts);
+      });
+    }
+
+    // Build the Grand Circular Hall of Mirrors Gallery behind the Front Door (9 arched mirrors showing visible cards!)
+    function loadGallery(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer, snapshots, showCheatAnswers) {
+      const list = impressions || [];
+      const sig = list.map((x) => x.id).join('|');
+      if (galleryMode && galleryStageSignature === sig && galleryMirrors.length === Math.max(9, list.length)) {
+        updateGalleryState(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer, snapshots, showCheatAnswers);
+        return;
+      }
+
+      clearDiorama();
+      galleryMode = true;
+      galleryStageSignature = sig;
+      activeImpression = null;
+      centerPlinth.visible = false;
+      applyStyleLighting('now');
+      nowWaveGroup.visible = false;
+      // Keep the entire 360-degree mirror colonnade crystal clear without fog washout
+      scene.fog.near = 24;
+      scene.fog.far = 78;
+
+      orbitPitch = 0.04;
+      galleryOffset = 2.45;
+      userHasDragged = true; // Steady panorama so cards never drift away while you read/click them!
+
+      // Aim camera initially toward the first collected impression (or mirror #1)
+      let firstIdx = 0;
+      if (collectedIdsSet && collectedIdsSet.size > 0) {
+        const found = list.findIndex((imp) => collectedIdsSet.has(imp.id));
+        if (found >= 0) firstIdx = found;
+      }
+      const totalSlots = Math.max(9, list.length);
+      orbitYaw = -(firstIdx / totalSlots) * Math.PI * 2;
+      targetGalleryYaw = null;
+
+      // Polished circular glass floor medallion + radial gold spokes pointing to each mirror
+      const floorDisc = new THREE.Mesh(
+        new THREE.CylinderGeometry(GALLERY_RING_R + 2.3, GALLERY_RING_R + 2.5, 0.22, 36),
         new THREE.MeshPhysicalMaterial({
-          color: isReady ? 0xffe68c : 0xa6e8ff,
-          emissive: isReady ? 0xd99b26 : 0x3482cc,
-          emissiveIntensity: isReady ? 0.95 : 0.45,
+          color: 0x261550,
+          emissive: 0x12082e,
+          emissiveIntensity: 0.45,
+          roughness: 0.12,
+          metalness: 0.42,
+          transparent: true,
+          opacity: 0.74
+        })
+      );
+      floorDisc.position.y = -0.14;
+      galleryHolder.add(floorDisc);
+
+      const floorOuterRing = new THREE.Mesh(
+        new THREE.RingGeometry(GALLERY_RING_R - 0.15, GALLERY_RING_R + 0.08, 64),
+        new THREE.MeshBasicMaterial({
+          color: 0xffd86b,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide
+        })
+      );
+      floorOuterRing.rotation.x = -Math.PI / 2;
+      floorOuterRing.position.y = 0.01;
+      galleryHolder.add(floorOuterRing);
+
+      const floorCenterRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.1, 2.32, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0xa4dcff,
+          transparent: true,
+          opacity: 0.36,
+          side: THREE.DoubleSide
+        })
+      );
+      floorCenterRing.rotation.x = -Math.PI / 2;
+      floorCenterRing.position.y = 0.01;
+      galleryHolder.add(floorCenterRing);
+
+      // Suspended high overhead Threshold Crystal Chandelier (above eye level so mirrors are never blocked!)
+      galleryChandelierRing = new THREE.Mesh(
+        new THREE.TorusGeometry(2.3, 0.09, 10, 40),
+        new THREE.MeshBasicMaterial({
+          color: 0x7beeff,
+          transparent: true,
+          opacity: 0.55
+        })
+      );
+      galleryChandelierRing.rotation.x = Math.PI / 2;
+      galleryChandelierRing.position.y = 8.4;
+      galleryHolder.add(galleryChandelierRing);
+
+      galleryChandelierOrb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.75, 1),
+        new THREE.MeshPhysicalMaterial({
+          color: 0xa6e8ff,
+          emissive: 0x3482cc,
+          emissiveIntensity: 0.5,
           roughness: 0.14,
           metalness: 0.55
         })
       );
-      orb.position.y = 1.9;
-      orb.name = 'galleryOrb';
-      galleryHolder.add(orb);
+      galleryChandelierOrb.position.y = 8.45;
+      galleryChandelierOrb.name = 'galleryOrb';
+      galleryHolder.add(galleryChandelierOrb);
 
-      // 9 Tall Gilded Arched Mirrors standing in a grand circle around the Hall
-      const catTints = {
-        past: 0xc9ae87,
-        now: 0xffd566,
-        future: 0x76e8ff,
-        dream: 0xd98cff
-      };
-      const ringR = 9.4;
-      const list = impressions || [];
-      for (let i = 0; i < Math.max(9, list.length); i++) {
-        const imp = list[i];
-        const ang = (i / Math.max(9, list.length)) * Math.PI * 2;
-        const collected = imp && collectedIdsSet && collectedIdsSet.has(imp.id);
-        const locked = imp && lockedIdsSet && lockedIdsSet.has(imp.id);
-        const sortCat = imp && userSorts ? userSorts[imp.id] : null;
+      // 9 Tall Ornate Gilded Arched Mirrors standing around the Hall, each displaying its live Memory Card!
+      const spokeMat = new THREE.MeshBasicMaterial({
+        color: 0xffd86b,
+        transparent: true,
+        opacity: 0.22,
+        side: THREE.DoubleSide
+      });
 
+      for (let i = 0; i < totalSlots; i++) {
+        const ang = -(i / totalSlots) * Math.PI * 2;
         const mGroup = new THREE.Group();
-        mGroup.position.set(Math.sin(ang) * ringR, 0, Math.cos(ang) * ringR);
+        mGroup.position.set(Math.sin(ang) * GALLERY_RING_R, 0, Math.cos(ang) * GALLERY_RING_R);
         mGroup.lookAt(0, 0, 0);
 
-        const frameColor = locked ? 0xffd857 : collected ? 0xc2a162 : 0x56467a;
-        const frameEmissive = locked ? 0xa36e12 : collected ? 0x3a2810 : 0x181030;
+        // Subtle inlaid floor ray leading from center to this mirror
+        const spoke = new THREE.Mesh(new THREE.PlaneGeometry(0.08, GALLERY_RING_R - 2.4), spokeMat);
+        spoke.rotation.x = -Math.PI / 2;
+        spoke.position.set(0, 0.012, (GALLERY_RING_R - 2.4) * 0.5 + 0.15);
+        mGroup.add(spoke);
+
         const frameMat = new THREE.MeshStandardMaterial({
-          color: frameColor,
-          emissive: frameEmissive,
-          emissiveIntensity: locked ? 0.95 : collected ? 0.42 : 0.2,
-          metalness: 0.82,
+          color: 0xc2a162,
+          emissive: 0x3a2810,
+          emissiveIntensity: 0.42,
+          metalness: 0.8,
           roughness: 0.22
         });
 
-        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.6, 0.26), frameMat);
-        pL.position.set(-1.35, 2.3, 0);
+        // Ornate gilded mirror frame (pillars, molded base, transom bar, semicircular arch)
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 5.45, 0.3), frameMat);
+        pL.position.set(-1.92, 2.86, 0);
         const pR = pL.clone();
-        pR.position.x = 1.35;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.28, 0.34), frameMat);
-        base.position.set(0, 0.14, 0);
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.14, 8, 24, Math.PI), frameMat);
-        arch.position.set(0, 4.55, 0);
-        mGroup.add(pL, pR, base, arch);
+        pR.position.x = 1.92;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.34, 0.46), frameMat);
+        base.position.set(0, 0.17, 0.04);
+        const transom = new THREE.Mesh(new THREE.BoxGeometry(3.85, 0.16, 0.22), frameMat);
+        transom.position.set(0, 5.52, 0.02);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.16, 10, 28, Math.PI), frameMat);
+        arch.position.set(0, 5.52, 0);
+        mGroup.add(pL, pR, base, transom, arch);
 
-        const paneColor = locked
-          ? 0xffe082
-          : sortCat && catTints[sortCat]
-            ? catTints[sortCat]
-            : collected
-              ? 0x7fdcff
-              : 0x1a1336;
-        const paneMat = new THREE.MeshBasicMaterial({
-          color: paneColor,
+        // Dark backing behind the mirror card so it's crisp against the swirling kaleidoscope sky
+        const backPlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.68, 5.28),
+          new THREE.MeshBasicMaterial({ color: 0x0f0a22, side: THREE.DoubleSide })
+        );
+        backPlate.position.set(0, 2.88, -0.02);
+        mGroup.add(backPlate);
+
+        // Arched upper transom glass cap
+        const archGlassMat = new THREE.MeshBasicMaterial({
+          color: 0x7fdcff,
           transparent: true,
-          opacity: locked ? 0.56 : collected ? 0.38 : 0.22,
+          opacity: 0.32,
           side: THREE.DoubleSide
         });
-        const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 4.35), paneMat);
-        pane.position.set(0, 2.35, 0);
-        const paneTop = new THREE.Mesh(new THREE.CircleGeometry(1.22, 20, 0, Math.PI), paneMat);
-        paneTop.position.set(0, 4.52, 0);
-        mGroup.add(pane, paneTop);
+        const archGlass = new THREE.Mesh(new THREE.CircleGeometry(1.8, 24, 0, Math.PI), archGlassMat);
+        archGlass.position.set(0, 5.52, 0.04);
+        mGroup.add(archGlass);
 
-        if (locked) {
-          const crown = new THREE.Mesh(
-            new THREE.OctahedronGeometry(0.32, 0),
-            new THREE.MeshBasicMaterial({ color: 0xffe478 })
-          );
-          crown.position.set(0, 6.25, 0);
-          mGroup.add(crown);
+        // High-res CanvasTexture displaying the actual Memory Card directly inside the 3D Mirror!
+        const cardCanvas = document.createElement('canvas');
+        cardCanvas.width = 512;
+        cardCanvas.height = 744;
+        const cardTex = new THREE.CanvasTexture(cardCanvas);
+        cardTex.anisotropy = 4;
+        if ('SRGBColorSpace' in THREE) {
+          cardTex.colorSpace = THREE.SRGBColorSpace;
         }
+        galleryTextures.push(cardTex);
+
+        const cardMat = new THREE.MeshBasicMaterial({
+          map: cardTex,
+          side: THREE.FrontSide
+        });
+        const cardPane = new THREE.Mesh(new THREE.PlaneGeometry(3.56, 5.16), cardMat);
+        cardPane.position.set(0, 2.88, 0.08);
+        mGroup.add(cardPane);
+
+        // Subtle mirror reflection glow beneath the glossy floor
+        const reflMat = new THREE.MeshBasicMaterial({
+          color: 0x7fdcff,
+          transparent: true,
+          opacity: 0.14,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const reflPane = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 2.4), reflMat);
+        reflPane.position.set(0, -1.35, 0.06);
+        mGroup.add(reflPane);
+
+        // Floating golden crystal crown above locked mirrors
+        const crown = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.36, 0),
+          new THREE.MeshBasicMaterial({ color: 0xffe57a })
+        );
+        crown.position.set(0, 7.95, 0);
+        crown.visible = false;
+        mGroup.add(crown);
 
         galleryHolder.add(mGroup);
+        galleryHitMeshes.push(cardPane);
+        galleryMirrors.push({
+          index: i,
+          angle: ang,
+          group: mGroup,
+          frameMat,
+          archGlassMat,
+          reflMat,
+          crown,
+          canvas: cardCanvas,
+          tex: cardTex,
+          hitMesh: cardPane,
+          baseEmissive: 0.42,
+          scaleCur: 1.0,
+          impression: null,
+          collected: false,
+          locked: false,
+          sortCat: null,
+          lastOpts: null
+        });
       }
 
+      updateGalleryState(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer, snapshots, showCheatAnswers);
+      applyGalleryFov();
       updateCameraTransform();
     }
 
+    function focusMirror(indexOrId) {
+      if (!galleryMode || galleryMirrors.length === 0) return -1;
+      let idx = -1;
+      if (typeof indexOrId === 'number') {
+        idx = ((indexOrId % galleryMirrors.length) + galleryMirrors.length) % galleryMirrors.length;
+      } else {
+        idx = galleryMirrors.findIndex((m) => m.impression && m.impression.id === indexOrId);
+      }
+      if (idx < 0) return -1;
+      const desired = galleryMirrors[idx].angle;
+      const diff = Math.atan2(Math.sin(desired - orbitYaw), Math.cos(desired - orbitYaw));
+      targetGalleryYaw = orbitYaw + diff;
+      return idx;
+    }
+
+    function stepGalleryMirror(dir) {
+      if (!galleryMode || galleryMirrors.length === 0) return -1;
+      const count = galleryMirrors.length;
+      const step = (Math.PI * 2) / count;
+      const curBase = targetGalleryYaw !== null ? targetGalleryYaw : orbitYaw;
+      const curIdx = Math.round(-curBase / step);
+      const nextIdx = (((curIdx + (dir >= 0 ? 1 : -1)) % count) + count) % count;
+      return focusMirror(nextIdx);
+    }
+
+    function setHoveredMirror(idx) {
+      hoveredMirrorIdx = typeof idx === 'number' ? idx : -1;
+    }
+
+    function setSelectedMirror(indexOrId) {
+      if (indexOrId === null || indexOrId === undefined || indexOrId === -1) {
+        selectedMirrorIdx = -1;
+        return;
+      }
+      if (typeof indexOrId === 'number') {
+        selectedMirrorIdx = indexOrId;
+      } else {
+        selectedMirrorIdx = galleryMirrors.findIndex((m) => m.impression && m.impression.id === indexOrId);
+      }
+    }
+
+    function pickMirrorAt(clientX, clientY, domElement) {
+      if (!galleryMode || galleryHitMeshes.length === 0 || !domElement) return null;
+      const rect = domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      camera.updateMatrixWorld();
+      galleryHolder.updateMatrixWorld(true);
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(galleryHitMeshes, false);
+      if (hits.length === 0) return null;
+      return hits[0].object.userData || null;
+    }
+
+    function getMirrorScreenPoint(indexOrId, domElement) {
+      if (!galleryMode || galleryMirrors.length === 0 || !domElement) return null;
+      const idx =
+        typeof indexOrId === 'number'
+          ? indexOrId
+          : galleryMirrors.findIndex((m) => m.impression && m.impression.id === indexOrId);
+      if (idx < 0 || idx >= galleryMirrors.length) return null;
+      const rect = domElement.getBoundingClientRect();
+      camera.updateMatrixWorld();
+      galleryHolder.updateMatrixWorld(true);
+      tmpWorldPos.set(0, 2.88, 0.1);
+      galleryMirrors[idx].group.localToWorld(tmpWorldPos);
+      tmpWorldPos.project(camera);
+      return {
+        index: idx,
+        x: rect.left + (tmpWorldPos.x * 0.5 + 0.5) * rect.width,
+        y: rect.top + (-tmpWorldPos.y * 0.5 + 0.5) * rect.height,
+        inFront: tmpWorldPos.z > -1 && tmpWorldPos.z < 1
+      };
+    }
+
     function updateCameraTransform() {
+      if (galleryMode) {
+        const lx = Math.sin(orbitYaw);
+        const lz = Math.cos(orbitYaw);
+        const camY = 3.05 + orbitPitch * 2.1;
+        camera.position.set(-lx * galleryOffset, Math.max(1.2, camY), -lz * galleryOffset);
+        camera.lookAt(lx * GALLERY_RING_R, 3.15 - orbitPitch * 1.4, lz * GALLERY_RING_R);
+        hallSky.position.copy(camera.position);
+        return;
+      }
       const targetY = 1.1;
       const horizontal = Math.cos(orbitPitch) * orbitDist;
       const y = targetY + Math.sin(orbitPitch) * orbitDist;
@@ -394,12 +963,24 @@
     function rotateBy(dx, dy, sensitivity) {
       const sens = sensitivity || 1.0;
       userHasDragged = true;
+      if (galleryMode) {
+        targetGalleryYaw = null;
+        orbitYaw += dx * 0.0052 * sens;
+        orbitPitch = Math.max(-0.24, Math.min(0.32, orbitPitch + dy * 0.0038 * sens));
+        updateCameraTransform();
+        return;
+      }
       orbitYaw -= dx * 0.0075 * sens;
       orbitPitch = Math.max(0.08, Math.min(1.12, orbitPitch + dy * 0.0062 * sens));
       updateCameraTransform();
     }
 
     function zoomBy(delta) {
+      if (galleryMode) {
+        galleryOffset = Math.max(-1.4, Math.min(4.6, galleryOffset + delta * 0.7));
+        updateCameraTransform();
+        return;
+      }
       orbitDist = Math.max(4.4, Math.min(10.2, orbitDist + delta));
       updateCameraTransform();
     }
@@ -420,25 +1001,46 @@
       if (activeFloorEcho) activeFloorEcho.update(localTime, dt * tempo);
 
       if (galleryMode) {
-        const orb = galleryHolder.getObjectByName('galleryOrb');
-        if (orb) {
-          orb.rotation.y = localTime * 0.65;
-          orb.rotation.x = Math.sin(localTime * 0.4) * 0.25;
-          orb.position.y = 1.95 + Math.sin(localTime * 1.2) * 0.16;
+        if (galleryChandelierOrb) {
+          galleryChandelierOrb.rotation.y = localTime * 0.65;
+          galleryChandelierOrb.rotation.x = Math.sin(localTime * 0.4) * 0.25;
+          galleryChandelierOrb.position.y = 8.45 + Math.sin(localTime * 1.2) * 0.14;
+        }
+        if (targetGalleryYaw !== null) {
+          const rem = targetGalleryYaw - orbitYaw;
+          if (Math.abs(rem) < 0.0015) {
+            orbitYaw = targetGalleryYaw;
+            targetGalleryYaw = null;
+          } else {
+            orbitYaw += rem * Math.min(1, dt * 7.5);
+          }
+        }
+        // Gentle hover & selection lift on 3D mirror cards
+        for (const m of galleryMirrors) {
+          const isHot = (m.index === hoveredMirrorIdx && m.collected) || m.index === selectedMirrorIdx;
+          const targetScale = isHot ? 1.045 : 1.0;
+          m.scaleCur += (targetScale - m.scaleCur) * Math.min(1, dt * 10);
+          m.group.scale.setScalar(m.scaleCur);
+          m.frameMat.emissiveIntensity = isHot ? Math.max(m.baseEmissive + 0.45, 0.95) : m.baseEmissive;
+          if (m.crown && m.crown.visible) {
+            m.crown.rotation.y = localTime * 1.2 + m.index * 0.7;
+          }
         }
       }
 
-      // Gentle orbiting translucent bird overhead
+      // Gentle orbiting bird soaring high above the mirrors in gallery mode (or overhead in single miniworld)
+      const birdY = galleryMode ? 7.6 + Math.sin(localTime) * 0.25 : 3.6 + Math.sin(localTime) * 0.28;
+      const birdR = galleryMode ? 5.6 : 4.4;
       hallBird.group.position.set(
-        Math.cos(localTime * 0.5) * 4.4,
-        3.6 + Math.sin(localTime) * 0.28,
-        Math.sin(localTime * 0.5) * 4.4
+        Math.cos(localTime * 0.5) * birdR,
+        birdY,
+        Math.sin(localTime * 0.5) * birdR
       );
       hallBird.group.rotation.set(0, -localTime * 0.5, 0);
       hallBird.update(localTime);
 
-      // Very gentle showcase drift until the player drags to inspect
-      if (!userHasDragged) {
+      // Very gentle showcase drift ONLY in single miniworld mode until the player drags
+      if (!galleryMode && !userHasDragged) {
         orbitYaw += dt * 0.15;
       }
       updateCameraTransform();
@@ -469,6 +1071,7 @@
     }
 
     function getCanvasCssFilter() {
+      if (galleryMode) return 'none';
       if (currentStyle === 'past') {
         return 'sepia(0.75) saturate(0.45) contrast(0.86) brightness(0.94)';
       }
@@ -541,6 +1144,7 @@
 
     function setAspect(aspect) {
       camera.aspect = aspect;
+      if (galleryMode) applyGalleryFov();
       camera.updateProjectionMatrix();
     }
 
@@ -549,6 +1153,14 @@
       camera,
       loadImpression,
       loadGallery,
+      updateGalleryState,
+      focusMirror,
+      stepGalleryMirror,
+      setHoveredMirror,
+      setSelectedMirror,
+      pickMirrorAt,
+      getMirrorScreenPoint,
+      getGalleryMirrors: () => galleryMirrors,
       update,
       rotateBy,
       zoomBy,

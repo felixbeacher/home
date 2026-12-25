@@ -47,8 +47,12 @@
     const journalFeedback = document.getElementById('journal-feedback');
     const journalSortingView = document.getElementById('journal-sorting-view');
     const journalAnswerView = document.getElementById('journal-answer-view');
-    const journalFooter = document.getElementById('journal-footer');
+    const hallBottomDock = document.getElementById('hall-bottom-dock');
+    const hallCardStrip = document.getElementById('hall-card-strip');
+    const btnHallPrev = document.getElementById('btn-hall-prev');
+    const btnHallNext = document.getElementById('btn-hall-next');
     const tabSorting = document.getElementById('tab-sorting');
+    const tabGrid = document.getElementById('tab-grid');
     const tabAnswer = document.getElementById('tab-answer');
     const answerTitle = document.getElementById('answer-title');
     const answerSubtitle = document.getElementById('answer-subtitle');
@@ -56,6 +60,22 @@
     const answerFields = document.getElementById('answer-fields');
     const answerFeedback = document.getElementById('answer-feedback');
     const btnSubmitAnswer = document.getElementById('btn-submit-answer');
+
+    const fullCardModal = document.getElementById('full-card-modal');
+    const fullCardDialog = document.getElementById('full-card-dialog');
+    const fullCardIndex = document.getElementById('full-card-index');
+    const fullCardGoldBadge = document.getElementById('full-card-gold-badge');
+    const fullCardHero = document.getElementById('full-card-hero');
+    const fullCardImg = document.getElementById('full-card-img');
+    const btnFullCardInspect3D = document.getElementById('btn-full-card-inspect3d');
+    const fullCardTitle = document.getElementById('full-card-title');
+    const fullCardDev = document.getElementById('full-card-dev');
+    const fullCardText = document.getElementById('full-card-text');
+    const fullCardSortRow = document.getElementById('full-card-sort-row');
+    const btnFullCardPrev = document.getElementById('btn-full-card-prev');
+    const btnFullCardNext = document.getElementById('btn-full-card-next');
+    const btnFullCardDone = document.getElementById('btn-full-card-done');
+    const btnCloseFullCard = document.getElementById('btn-close-full-card');
 
     const rewardEyebrow = document.getElementById('reward-eyebrow');
     const rewardValue = document.getElementById('reward-value');
@@ -71,7 +91,6 @@
     const valSensitivity = document.getElementById('val-sensitivity');
     const btnToggleSound = document.getElementById('btn-toggle-sound');
     const btnToggleInvertPitch = document.getElementById('btn-toggle-invert-pitch');
-    const btnPeekHall = document.getElementById('btn-peek-hall');
 
     const cheatShowAnswersBtn = document.getElementById('cheat-show-answers');
     const cheatAnswersState = document.getElementById('cheat-answers-state');
@@ -129,9 +148,10 @@
     let edgeTurnCooldown = 0;
     let gazeWhisperCooldown = 0;
     let notifiedSevenReady = false;
-    let activeJournalTab = 'sorting';
+    let activeJournalTab = 'hall';
     let enteredHallViaDoor = false;
-    let peekingHall3D = false;
+    let activeFullCardId = null;
+    let hallDragMoved = 0;
 
     // --- INPUT STATE ---
     const keys = new Set();
@@ -272,6 +292,13 @@
       stageCompleteOverlay.classList.toggle('hidden', m !== 'stageComplete');
       enlightenmentOverlay.classList.toggle('hidden', m !== 'enlightened');
 
+      if (m !== 'journal') {
+        activeFullCardId = null;
+        fullCardModal.classList.add('hidden');
+        hall.setSelectedMirror(-1);
+        hall.setHoveredMirror(-1);
+        renderer.domElement.style.cursor = 'default';
+      }
       if (m !== 'mirror') {
         renderer.domElement.style.filter = 'none';
         mirrorShimmer.classList.remove('active');
@@ -347,10 +374,12 @@
     function leaveMirror() {
       audio.stopMirrorAmbience();
       const returnTo = game.state.mirrorReturnMode;
+      const lastImpId = game.state.activeImpressionId;
       game.state.activeImpressionId = null;
 
       if (returnTo === 'journal') {
         openJournal(activeJournalTab);
+        if (lastImpId) hall.focusMirror(lastImpId);
         return;
       }
 
@@ -369,10 +398,8 @@
     }
 
     // --- GRAND HALL OF MIRRORS & JOURNAL (BEHIND THE DOOR) ---
-    function setPeekHallMode(on) {
-      peekingHall3D = Boolean(on);
-      journalOverlay.classList.toggle('peek-mode', peekingHall3D);
-      btnPeekHall.textContent = peekingHall3D ? 'Show Cards' : 'Admire 3D Hall';
+    function isHall3DInteractive() {
+      return game.state.mode === 'journal' && activeJournalTab === 'hall' && !activeFullCardId;
     }
 
     function refreshGallery3D() {
@@ -383,22 +410,101 @@
         new Set(game.state.collectedOrder),
         game.state.userSorts,
         game.state.lockedIds,
-        stage.minToAnswer
+        stage.minToAnswer,
+        game.state.snapshots,
+        game.state.cheats.showAnswers
       );
+    }
+
+    function openFullCard(impId) {
+      const stage = game.getStage();
+      const collected = game.getCollectedImpressions();
+      const imp = collected.find((i) => i.id === impId);
+      if (!imp) return;
+      activeFullCardId = imp.id;
+      hall.focusMirror(imp.id);
+      hall.setSelectedMirror(imp.id);
+      hall.setHoveredMirror(-1);
+      renderer.domElement.style.cursor = 'default';
+      renderFullCard();
+      fullCardModal.classList.remove('hidden');
+      renderHallCardStrip();
+    }
+
+    function closeFullCard() {
+      activeFullCardId = null;
+      fullCardModal.classList.add('hidden');
+      hall.setSelectedMirror(-1);
+      renderHallCardStrip();
+    }
+
+    function stepFullCard(delta) {
+      const collected = game.getCollectedImpressions();
+      if (collected.length === 0) return;
+      const idx = collected.findIndex((i) => i.id === activeFullCardId);
+      const nextIdx =
+        idx < 0
+          ? 0
+          : (((idx + (delta >= 0 ? 1 : -1)) % collected.length) + collected.length) % collected.length;
+      audio.playSortTap();
+      openFullCard(collected[nextIdx].id);
+    }
+
+    function renderFullCard() {
+      if (!activeFullCardId) return;
+      const stage = game.getStage();
+      const collected = game.getCollectedImpressions();
+      const imp = collected.find((i) => i.id === activeFullCardId);
+      if (!imp) {
+        closeFullCard();
+        return;
+      }
+      const slotIdx = stage.impressions.findIndex((i) => i.id === imp.id);
+      const isLocked = game.state.lockedIds.has(imp.id);
+      const chosen = game.state.userSorts[imp.id];
+
+      fullCardDialog.classList.toggle('locked', isLocked);
+      fullCardIndex.textContent = `Memory #${slotIdx >= 0 ? slotIdx + 1 : 1} of ${stage.impressions.length}`;
+      fullCardGoldBadge.classList.toggle('hidden', !isLocked);
+      fullCardImg.src = game.state.snapshots[imp.id] || '';
+      fullCardImg.alt = imp.title;
+      fullCardTitle.textContent = imp.title;
+      fullCardText.textContent = imp.text;
+
+      if (game.state.cheats.showAnswers) {
+        fullCardDev.classList.remove('hidden');
+        fullCardDev.textContent = imp.impossibility
+          ? `DEV: ${(CAT_LABELS[imp.category] || imp.category).toUpperCase()} (${CAT_LABELS[imp.style] || imp.style}) — ${imp.impossibility}`
+          : `DEV: ${(CAT_LABELS[imp.category] || imp.category).toUpperCase()} (${CAT_LABELS[imp.style] || imp.style})`;
+      } else {
+        fullCardDev.classList.add('hidden');
+      }
+
+      fullCardSortRow.querySelectorAll('.sort-btn').forEach((btn) => {
+        const cat = btn.dataset.cat;
+        btn.classList.toggle('selected', chosen === cat);
+        btn.classList.toggle('locked-gold', isLocked && chosen === cat);
+        btn.disabled = isLocked;
+      });
+
+      const multi = collected.length > 1;
+      btnFullCardPrev.disabled = !multi;
+      btnFullCardNext.disabled = !multi;
     }
 
     function openJournal(tabName) {
       if (game.getStage().id === 3) return;
       audio.stopMirrorAmbience();
       game.state.mode = 'journal';
-      setPeekHallMode(false);
-      activeJournalTab = tabName || activeJournalTab || 'sorting';
+      closeFullCard();
+      const normalizedTab = tabName === 'sorting' ? 'hall' : tabName;
+      activeJournalTab = normalizedTab || activeJournalTab || 'hall';
       renderJournal();
       setActiveOverlays();
     }
 
     function closeJournalToFlight() {
-      setPeekHallMode(false);
+      closeFullCard();
       if (enteredHallViaDoor) {
         enteredHallViaDoor = false;
         const door = world.getMirrorDoor ? world.getMirrorDoor() : null;
@@ -415,15 +521,77 @@
     }
 
     function switchJournalTab(tabName) {
-      activeJournalTab = tabName;
-      tabSorting.classList.toggle('active', tabName === 'sorting');
-      tabAnswer.classList.toggle('active', tabName === 'answer');
-      journalSortingView.classList.toggle('hidden', tabName !== 'sorting');
-      journalAnswerView.classList.toggle('hidden', tabName !== 'answer');
-      journalFooter.classList.toggle('hidden', tabName !== 'sorting');
+      const tab = tabName === 'sorting' ? 'hall' : tabName;
+      activeJournalTab = tab;
+      if (tab === 'answer') {
+        closeFullCard();
+      }
+      journalOverlay.classList.toggle('hall-live-mode', tab === 'hall');
+      tabSorting.classList.toggle('active', tab === 'hall');
+      tabGrid.classList.toggle('active', tab === 'grid');
+      tabAnswer.classList.toggle('active', tab === 'answer');
+      journalSortingView.classList.toggle('hidden', tab !== 'grid');
+      journalAnswerView.classList.toggle('hidden', tab !== 'answer');
+      hallBottomDock.classList.toggle('hidden', tab === 'answer');
+      if (tab !== 'hall') {
+        hall.setHoveredMirror(-1);
+        renderer.domElement.style.cursor = 'default';
+      }
     }
 
     const CAT_LABELS = { past: 'Past', now: 'Present', future: 'Future', dream: 'Dream' };
+
+    function renderHallCardStrip() {
+      const stage = game.getStage();
+      const collected = game.getCollectedImpressions();
+      hallCardStrip.innerHTML = '';
+
+      if (collected.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'hall-strip-empty';
+        empty.textContent =
+          'The mirrors await your memories. Return to the void and fly into glowing mushrooms to fill this Hall.';
+        hallCardStrip.appendChild(empty);
+        return;
+      }
+
+      collected.forEach((imp) => {
+        const isLocked = game.state.lockedIds.has(imp.id);
+        const chosen = game.state.userSorts[imp.id];
+        const slotIdx = stage.impressions.findIndex((x) => x.id === imp.id);
+
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `mini-card-pill${isLocked ? ' locked' : ''}${activeFullCardId === imp.id ? ' active-card' : ''}`;
+        pill.dataset.impId = imp.id;
+        pill.title = `Click to view full card: ${imp.title}`;
+
+        const thumb = document.createElement('img');
+        thumb.className = 'mini-card-thumb';
+        thumb.alt = imp.title;
+        thumb.src = game.state.snapshots[imp.id] || '';
+        pill.appendChild(thumb);
+
+        const info = document.createElement('div');
+        info.className = 'mini-card-info';
+        const title = document.createElement('div');
+        title.className = 'mini-card-title';
+        title.textContent = `#${slotIdx + 1} ${imp.title}`;
+        const tag = document.createElement('div');
+        tag.className = `mini-card-tag${isLocked ? ' gold' : ''}`;
+        if (chosen) tag.dataset.cat = chosen;
+        tag.textContent = isLocked ? '✦ Gold' : chosen ? CAT_LABELS[chosen] : 'Unsorted';
+        info.append(title, tag);
+        pill.appendChild(info);
+
+        pill.addEventListener('click', () => {
+          audio.unlock();
+          audio.playSortTap();
+          openFullCard(imp.id);
+        });
+        hallCardStrip.appendChild(pill);
+      });
+    }
 
     function renderJournal() {
       const stage = game.getStage();
@@ -445,7 +613,10 @@
         : `Recover (${collected.length}/${stage.minToAnswer})`;
       switchJournalTab(activeJournalTab);
 
-      // Render Sorting Cards
+      // Render Compact Bottom Card Strip for the live 3D Hall
+      renderHallCardStrip();
+
+      // Render Optional Card Grid View (clicking any card opens the Full Card!)
       journalGrid.innerHTML = '';
       if (collected.length === 0) {
         const empty = document.createElement('div');
@@ -459,11 +630,16 @@
           const chosen = game.state.userSorts[imp.id];
           const card = document.createElement('article');
           card.className = `imp-card${isLocked ? ' locked' : ''}`;
+          card.dataset.impId = imp.id;
+          card.addEventListener('click', () => {
+            audio.unlock();
+            audio.playSortTap();
+            openFullCard(imp.id);
+          });
 
           const thumbWrap = document.createElement('div');
           thumbWrap.className = 'imp-thumb-wrap';
-          thumbWrap.title = 'Click to step inside this 3D mirror miniworld';
-          thumbWrap.addEventListener('click', () => enterMirror(imp, 'journal'));
+          thumbWrap.title = 'Click to view full card';
 
           const img = document.createElement('img');
           img.className = 'imp-thumb';
@@ -480,7 +656,7 @@
 
           const revisit = document.createElement('span');
           revisit.className = 'imp-revisit-pill';
-          revisit.textContent = 'Inspect 3D';
+          revisit.textContent = 'Full Card ↗';
           thumbWrap.appendChild(revisit);
           card.appendChild(thumbWrap);
 
@@ -515,7 +691,8 @@
             if (chosen === cat) btn.classList.add('selected');
             if (isLocked && chosen === cat) btn.classList.add('locked-gold');
             btn.disabled = isLocked;
-            btn.addEventListener('click', () => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
               audio.unlock();
               if (game.setSort(imp.id, cat)) {
                 audio.playSortTap();
@@ -528,6 +705,10 @@
           card.appendChild(body);
           journalGrid.appendChild(card);
         });
+      }
+
+      if (activeFullCardId) {
+        renderFullCard();
       }
 
       // Render Answer Panel
@@ -942,7 +1123,7 @@
       if (worldResult.mirrorDoorEntered) {
         audio.playMushroomEnter();
         enteredHallViaDoor = true;
-        openJournal(game.canAnswerStage() ? 'answer' : 'sorting');
+        openJournal('hall');
         return;
       }
       if (worldResult.collectedMushroomHit) {
@@ -1066,12 +1247,12 @@
 
     btnOpenJournal.addEventListener('click', () => {
       audio.unlock();
-      openJournal('sorting');
+      openJournal('hall');
     });
 
     document.getElementById('btn-mirror-journal').addEventListener('click', () => {
       audio.unlock();
-      openJournal('sorting');
+      openJournal('hall');
     });
 
     document.getElementById('btn-close-journal').addEventListener('click', () => {
@@ -1079,9 +1260,54 @@
       closeJournalToFlight();
     });
 
-    btnPeekHall.addEventListener('click', () => {
+    btnHallPrev.addEventListener('click', () => {
       audio.unlock();
-      setPeekHallMode(!peekingHall3D);
+      hall.stepGalleryMirror(-1);
+    });
+
+    btnHallNext.addEventListener('click', () => {
+      audio.unlock();
+      hall.stepGalleryMirror(1);
+    });
+
+    // Full Card Spotlight Modal bindings
+    btnCloseFullCard.addEventListener('click', closeFullCard);
+    btnFullCardDone.addEventListener('click', closeFullCard);
+    fullCardModal.addEventListener('click', (e) => {
+      if (e.target === fullCardModal) closeFullCard();
+    });
+    btnFullCardPrev.addEventListener('click', () => {
+      audio.unlock();
+      stepFullCard(-1);
+    });
+    btnFullCardNext.addEventListener('click', () => {
+      audio.unlock();
+      stepFullCard(1);
+    });
+
+    function inspectFullCardIn3D() {
+      if (!activeFullCardId) return;
+      const imp = game.getCollectedImpressions().find((i) => i.id === activeFullCardId);
+      if (!imp) return;
+      audio.unlock();
+      closeFullCard();
+      enterMirror(imp, 'journal');
+    }
+    btnFullCardInspect3D.addEventListener('click', (e) => {
+      e.stopPropagation();
+      inspectFullCardIn3D();
+    });
+    fullCardHero.addEventListener('click', inspectFullCardIn3D);
+
+    fullCardSortRow.querySelectorAll('.sort-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        audio.unlock();
+        if (!activeFullCardId) return;
+        if (game.setSort(activeFullCardId, btn.dataset.cat)) {
+          audio.playSortTap();
+          renderJournal();
+        }
+      });
     });
 
     document.getElementById('btn-title-settings').addEventListener('click', openSettings);
@@ -1102,7 +1328,8 @@
       });
     });
 
-    tabSorting.addEventListener('click', () => switchJournalTab('sorting'));
+    tabSorting.addEventListener('click', () => switchJournalTab('hall'));
+    tabGrid.addEventListener('click', () => switchJournalTab('grid'));
     tabAnswer.addEventListener('click', () => switchJournalTab('answer'));
 
     document.getElementById('btn-test-sorting').addEventListener('click', () => {
@@ -1295,13 +1522,33 @@
         return;
       }
 
-      if (game.state.mode === 'journal' && e.code === 'Escape') {
-        if (peekingHall3D) {
-          setPeekHallMode(false);
-        } else {
-          closeJournalToFlight();
+      if (game.state.mode === 'journal') {
+        if (e.code === 'Escape') {
+          if (activeFullCardId) {
+            closeFullCard();
+          } else {
+            closeJournalToFlight();
+          }
+          return;
         }
-        return;
+        if (e.code === 'ArrowLeft') {
+          e.preventDefault();
+          if (activeFullCardId) {
+            stepFullCard(-1);
+          } else if (activeJournalTab === 'hall') {
+            hall.stepGalleryMirror(-1);
+          }
+          return;
+        }
+        if (e.code === 'ArrowRight') {
+          e.preventDefault();
+          if (activeFullCardId) {
+            stepFullCard(1);
+          } else if (activeJournalTab === 'hall') {
+            hall.stepGalleryMirror(1);
+          }
+          return;
+        }
       }
 
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
@@ -1335,6 +1582,7 @@
         lastPointerY = e.clientY;
         dragSteerX = 0;
         dragSteerY = 0;
+        hallDragMoved = 0;
         try {
           canvasEl.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -1354,8 +1602,8 @@
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
 
-      // Two-finger pinch zoom inside Hall of Mirrors (miniworld OR grand 3D gallery)
-      if ((game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) && activeTouches.size === 2) {
+      // Two-finger pinch zoom inside Hall of Mirrors (miniworld OR live 3D gallery)
+      if ((game.state.mode === 'mirror' || isHall3DInteractive()) && activeTouches.size === 2) {
         const pts = Array.from(activeTouches.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (lastPinchDist !== null) {
@@ -1371,8 +1619,9 @@
         const dy = e.clientY - lastPointerY;
         lastPointerX = e.clientX;
         lastPointerY = e.clientY;
+        hallDragMoved += Math.hypot(dx, dy);
 
-        if (game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) {
+        if (game.state.mode === 'mirror' || isHall3DInteractive()) {
           hall.rotateBy(dx, dy, game.state.settings.lookSensitivity);
         } else if (game.state.mode === 'flying') {
           const maxR = 82;
@@ -1382,6 +1631,24 @@
           dragSteerY = Math.max(-1, Math.min(1, offY / maxR));
           steerDot.style.left = `${50 + dragSteerX * 36}%`;
           steerDot.style.top = `${50 + dragSteerY * 36}%`;
+        }
+        return;
+      }
+
+      // Desktop hover highlight over 3D mirror cards inside the Hall of Mirrors
+      if (e.pointerType === 'mouse' && isHall3DInteractive()) {
+        if (e.target !== canvasEl) {
+          hall.setHoveredMirror(-1);
+          canvasEl.style.cursor = 'default';
+        } else {
+          const hit = hall.pickMirrorAt(e.clientX, e.clientY, canvasEl);
+          if (hit && hit.collected) {
+            hall.setHoveredMirror(hit.index);
+            canvasEl.style.cursor = 'pointer';
+          } else {
+            hall.setHoveredMirror(-1);
+            canvasEl.style.cursor = 'grab';
+          }
         }
         return;
       }
@@ -1412,10 +1679,25 @@
       activeTouches.delete(e.pointerId);
       if (activeTouches.size < 2) lastPinchDist = null;
       if (activePointerId === e.pointerId) {
+        const wasTap = hallDragMoved < 10 && e.type === 'pointerup';
         activePointerId = null;
         dragSteerX = 0;
         dragSteerY = 0;
         steerIndicator.classList.remove('visible');
+
+        // Direct click/tap on a 3D mirror card inside the Hall of Mirrors opens its Full Card!
+        if (wasTap && isHall3DInteractive()) {
+          const hit = hall.pickMirrorAt(e.clientX, e.clientY, canvasEl);
+          if (hit && hit.impression) {
+            if (hit.collected) {
+              audio.playSortTap();
+              openFullCard(hit.impression.id);
+            } else {
+              journalFeedback.textContent = `Memory #${hit.index + 1} is still drifting in the void — fly into glowing mushrooms to uncover it.`;
+              journalFeedback.classList.remove('gold');
+            }
+          }
+        }
       }
     }
     window.addEventListener('pointerup', releasePointer);
@@ -1424,7 +1706,7 @@
     canvasEl.addEventListener(
       'wheel',
       (e) => {
-        if (game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) {
+        if (game.state.mode === 'mirror' || isHall3DInteractive()) {
           e.preventDefault();
           hall.zoomBy(e.deltaY * 0.005);
         }
@@ -1527,6 +1809,9 @@
       cheatSkipStage,
       cheatSwitchLife,
       openJournal,
+      openFullCard,
+      closeFullCard,
+      getActiveFullCardId: () => activeFullCardId,
       leaveMirror
     };
   }
