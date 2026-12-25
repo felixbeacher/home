@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Mirrors — The Curiosity Cabinet</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
+  <div id="canvas-container"></div>
+  <div id="speed-vignette" aria-hidden="true"></div>
+  <div id="gravity-vignette" aria-hidden="true"></div>
+  <div id="mirror-shimmer-overlay" aria-hidden="true"></div>
+  <div id="wayfinder-layer" aria-hidden="true"></div>
+
+  <div id="steer-indicator" aria-hidden="true">
+    <div id="steer-dot"></div>
+  </div>
+
+  <!-- Infinite Void Fall Fade -->
+  <div id="void-fade" aria-live="polite">
+    <div id="void-fade-text"></div>
+  </div>
+
+  <!-- 1. TITLE SCREEN -->
+  <section id="title-screen">
+    <div class="title-card">
+      <div class="title-eyebrow">A 3D Flying Memory Puzzle</div>
+      <h1 class="title-heading">MIRRORS</h1>
+      <p class="title-premise">
+        You are a translucent white bird who has forgotten a whole life.
+        Soar through the turning kaleidoscopic void into glowing mushrooms.
+        Each holds a mirrored 3D miniworld — Past, Now, Future, or an impossible Dream.
+      </p>
+      <div class="title-controls">
+        <div>
+          <strong>Steer</strong>
+          Mouse, WASD / Arrows, or Drag
+        </div>
+        <div>
+          <strong>Speed &amp; Glide</strong>
+          Space speeds up · Shift glides
+        </div>
+        <div>
+          <strong>Hall of Mirrors</strong>
+          Drag to look around · Inspect clues
+        </div>
+        <div>
+          <strong>Journal &amp; Time Code</strong>
+          Sort memories &amp; lock threes in gold
+        </div>
+      </div>
+      <button id="btn-start-flight" class="btn-primary">Begin Flight</button>
+    </div>
+  </section>
+
+  <!-- 2. IN-FLIGHT HUD -->
+  <div id="flight-hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-identity">
+        <div id="hud-identity-name" class="hud-name">Forgotten Life</div>
+        <div class="hud-stage-row">
+          <span id="hud-stage-title">Stage I · Who</span>
+          <span>·</span>
+          <span id="hud-progress" class="hud-progress">0 / 9 (7 needed)</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-open-journal" class="btn-glass" title="Open Journal (J)">
+          <span>Journal</span>
+          <span id="hud-journal-badge" class="hud-badge">0/9</span>
+        </button>
+        <button id="btn-open-settings" class="btn-glass" title="Settings">⚙</button>
+        <button id="btn-toggle-cheat" class="btn-glass" title="Development Cheat Menu (K)">K</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="hud-whisper" aria-live="polite"></div>
+      <div class="hud-controls-row">
+        <button id="btn-touch-glide" class="flight-pad-btn" type="button">Glide</button>
+        <div class="desktop-hint">Mouse / WASD / Drag to steer · Space boost · Shift glide · J journal · K cheats</div>
+        <button id="btn-touch-boost" class="flight-pad-btn boost-btn" type="button">Boost</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. HALL OF MIRRORS OVERLAY -->
+  <div id="mirror-overlay" class="hidden">
+    <div class="mirror-top">
+      <div class="mirror-title-box">
+        <h2 id="mirror-title" class="mirror-title">Impression</h2>
+        <div class="mirror-sub">Drag anywhere to look around · Scroll or pinch to zoom</div>
+        <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
+      </div>
+      <div class="mirror-top-actions">
+        <button id="btn-mirror-journal" class="btn-glass">Journal</button>
+        <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
+        <button id="btn-mirror-cheat" class="btn-glass" title="Cheat (K)">K</button>
+        <button id="btn-fly-on" class="btn-primary">Fly On</button>
+      </div>
+    </div>
+
+    <div class="mirror-bottom">
+      <p id="mirror-clue-text"></p>
+      <div class="mirror-bottom-bar">
+        <div class="quick-sort-group" id="mirror-quick-sort">
+          <span class="quick-sort-label">Sort:</span>
+          <button class="sort-btn" data-cat="past">Past</button>
+          <button class="sort-btn" data-cat="now">Now</button>
+          <button class="sort-btn" data-cat="future">Future</button>
+          <button class="sort-btn" data-cat="dream">Dream</button>
+        </div>
+        <span id="mirror-lock-status" class="quick-sort-label"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. JOURNAL & DEDUCTION OVERLAY -->
+  <section id="journal-overlay" class="hidden">
+    <div class="journal-shell">
+      <div class="journal-header">
+        <div class="journal-heading">
+          <h2 id="journal-stage-heading">Journal · Stage I</h2>
+          <div id="journal-meta" class="journal-meta"></div>
+        </div>
+        <div class="journal-tabs">
+          <button id="tab-sorting" class="tab-btn active">Impressions &amp; Sorting</button>
+          <button id="tab-answer" class="tab-btn">Answer Question</button>
+          <button id="btn-journal-cheat" class="btn-glass" title="Cheat (K)">K</button>
+          <button id="btn-close-journal" class="btn-primary">Fly On</button>
+        </div>
+      </div>
+
+      <!-- Time Code Legend (Always visible in Journal) -->
+      <div class="time-code-bar" aria-label="Time Code">
+        <div class="time-code-item tc-past">
+          <strong>Past</strong>
+          Looks faded &amp; muted
+        </div>
+        <div class="time-code-item tc-now">
+          <strong>Now</strong>
+          Vivid &amp; loud
+        </div>
+        <div class="time-code-item tc-future">
+          <strong>Future</strong>
+          Flickers gently
+        </div>
+        <div class="time-code-item tc-dream">
+          <strong>Dream</strong>
+          Any style, but impossible
+        </div>
+      </div>
+
+      <div class="journal-body">
+        <div id="journal-sorting-view">
+          <div id="journal-grid" class="journal-grid"></div>
+        </div>
+
+        <div id="journal-answer-view" class="hidden">
+          <div class="answer-panel">
+            <h3 id="answer-title">Who am I?</h3>
+            <p id="answer-subtitle" class="answer-subtitle"></p>
+            <div id="answer-dev-hint" class="dev-answer-pill hidden" style="margin-bottom: 14px;"></div>
+            <div id="answer-fields"></div>
+            <button id="btn-submit-answer" class="btn-gold">Declare My Truth</button>
+            <div id="answer-feedback"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="journal-footer" class="journal-footer">
+        <div id="journal-feedback">Sort impressions into Past, Now, Future, or Dream. Correct answers lock in gold in threes.</div>
+        <button id="btn-test-sorting" class="btn-gold">Test my sorting</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. STAGE COMPLETE REWARD MODAL -->
+  <div id="stage-complete-overlay" class="modal-backdrop hidden">
+    <div class="reward-card">
+      <div id="reward-eyebrow" class="reward-eyebrow">Your Name Returns</div>
+      <h2 id="reward-value" class="reward-value">Wolfgang Amadeus Mozart</h2>
+      <p id="reward-text" class="reward-text"></p>
+      <button id="btn-next-stage" class="btn-gold">Continue Flight</button>
+    </div>
+  </div>
+
+  <!-- 6. ENLIGHTENMENT & REBIRTH MODAL -->
+  <div id="enlightenment-overlay" class="modal-backdrop hidden">
+    <div class="reward-card">
+      <div class="reward-eyebrow">Enlightenment Reached</div>
+      <h2 id="enlightenment-name" class="reward-value">Wolfgang Amadeus Mozart</h2>
+      <div id="enlightenment-summary" class="rebirth-summary"></div>
+      <p class="reward-text">
+        You kept your gaze ahead, passed untouched beyond the growing voids, and flew whole through the golden ring.
+      </p>
+      <div class="rebirth-actions">
+        <button id="btn-be-born-again" class="btn-gold">Be Born Again Into Another Life</button>
+        <button id="btn-replay-life" class="btn-glass">Fly This Life Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. SETTINGS MODAL -->
+  <div id="settings-modal" class="modal-backdrop hidden">
+    <div class="settings-card">
+      <div class="settings-header">
+        <h3>Settings</h3>
+        <button id="btn-close-settings" class="btn-glass">Done</button>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <label for="slider-effects">Effects Intensity</label>
+          <span id="val-effects">75%</span>
+        </div>
+        <input id="slider-effects" type="range" min="0" max="100" step="5" value="75" />
+        <div class="setting-note">Scales kaleidoscopic richness and motion glow. Strictly no rapid flashing at any level.</div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <label for="slider-sensitivity">Look Sensitivity</label>
+          <span id="val-sensitivity">1.00×</span>
+        </div>
+        <input id="slider-sensitivity" type="range" min="25" max="250" step="5" value="100" />
+        <div class="setting-note">Adjusts mouse, keyboard, drag steering, and Hall of Mirrors look speed.</div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <span>Generated Ambient Sound &amp; Chimes</span>
+          <button id="btn-toggle-sound" class="btn-glass">Sound: ON</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. DEVELOPMENT CHEAT PANEL (K) -->
+  <aside id="cheat-panel" class="hidden" aria-label="Development Cheats">
+    <div class="cheat-header">
+      <span class="cheat-title">Dev Cheats (K)</span>
+      <button id="btn-close-cheat" class="btn-glass" style="min-height:30px;padding:4px 10px;">✕</button>
+    </div>
+    <div class="cheat-list">
+      <button id="cheat-show-answers" class="cheat-btn">
+        <span>Show Answers</span>
+        <span id="cheat-answers-state">OFF</span>
+      </button>
+      <button id="cheat-gather-all" class="cheat-btn">
+        <span>Gather Everything</span>
+        <span>✦</span>
+      </button>
+      <button id="cheat-skip-stage" class="cheat-btn">
+        <span>Skip Stage</span>
+        <span>→</span>
+      </button>
+      <button id="cheat-toggle-bh" class="cheat-btn">
+        <span>Black Holes</span>
+        <span id="cheat-bh-state">ON</span>
+      </button>
+      <button id="cheat-switch-life" class="cheat-btn">
+        <span>Switch Life</span>
+        <span id="cheat-life-label">Mozart</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Game Modules (classic scripts work identically on file:// and http://) -->
+  <script src="./js/data.js"></script>
+  <script src="./js/state.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/bird.js"></script>
+  <script src="./js/world.js"></script>
+  <script src="./js/dioramas.js"></script>
+  <script src="./js/mirrors.js"></script>
+  <script src="./js/main.js"></script>
+
+  <!-- Three.js Module Loader (prefers local vendor if present, falls back cleanly to CDN) -->
+  <script type="module">
+    async function loadThree() {
+      const candidates = [
+        './vendor/three.module.min.js',
+        'https://cdn.jsdelivr.net/npm/three@0.168.0/build/three.module.min.js',
+        'https://unpkg.com/three@0.168.0/build/three.module.min.js'
+      ];
+      for (const url of candidates) {
+        try {
+          const mod = await import(url);
+          if (mod && mod.Scene) return mod;
+        } catch (_) {
+          // Try next source
+        }
+      }
+      throw new Error('Unable to load Three.js');
+    }
+
+    loadThree()
+      .then((THREE) => {
+        window.THREE = THREE;
+        window.MirrorsGame.boot(THREE);
+      })
+      .catch((err) => {
+        console.error(err);
+        window.__BOOT_ERROR__ = (err && err.message ? err.message + '\n' : '') + String(err && err.stack ? err.stack : err);
+        const note = document.createElement('div');
+        note.style.cssText =
+          'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:99;background:rgba(16,12,34,0.95);color:#fff6df;border:1px solid rgba(247,206,104,0.6);padding:14px 20px;border-radius:14px;font:14px/1.5 sans-serif;text-align:center;max-width:90vw;';
+        note.textContent =
+          err && /WebGL/i.test(String(err.message || err))
+            ? 'WebGL is unavailable in this browser. Please enable hardware acceleration or try a modern browser.'
+            : 'Could not start Mirrors (Three.js failed to load). Please check your connection and reload.';
+        document.body.appendChild(note);
+      });
+  </script>
+</body>
+</html>
