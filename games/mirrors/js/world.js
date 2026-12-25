@@ -435,7 +435,7 @@
       const group = new THREE.Group();
       group.position.copy(basePos);
 
-      const baseEventRadius = isStage3 ? 11.0 : 8.5;
+      const baseEventRadius = isStage3 ? 8.0 : 6.0;
 
       // Pitch-black event horizon core
       const core = new THREE.Mesh(
@@ -453,7 +453,7 @@
         depthWrite: false
       });
       const photonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(baseEventRadius * 1.15, 0.36, 10, 48),
+        new THREE.TorusGeometry(baseEventRadius * 1.15, 0.26, 10, 48),
         photonRingMat
       );
       group.add(photonRing);
@@ -464,10 +464,10 @@
 
       const diskArcs = [];
       const arcSpecs = [
-        [1.32, 0.65, 0xffffff, 0.92],
-        [1.72, 0.56, 0xffa030, 0.82],
-        [2.18, 0.44, 0xff3b8c, 0.72],
-        [2.68, 0.32, 0x8d6bff, 0.62]
+        [1.3, 0.46, 0xffffff, 0.9],
+        [1.68, 0.4, 0xffa030, 0.8],
+        [2.1, 0.32, 0xff3b8c, 0.7],
+        [2.56, 0.24, 0x8d6bff, 0.58]
       ];
       arcSpecs.forEach(([mult, tube, col, op], i) => {
         const arc = new THREE.Mesh(
@@ -541,7 +541,7 @@
         basePos: basePos.clone(),
         pos: basePos.clone(),
         baseEventRadius,
-        basePullRadius: isStage3 ? 72 : 66,
+        basePullRadius: isStage3 ? 52 : 46,
         growthScale: 1.0,
         gazeIntensity: 0.0,
         phase: index * 2.7
@@ -1033,14 +1033,14 @@
             if (lookDot > 0.925) {
               isLooking = true;
               const directness = Math.min(1, (lookDot - 0.925) / 0.065);
-              bh.gazeIntensity = Math.min(1, bh.gazeIntensity + dt * (2.0 + directness * 2.5));
-              bh.growthScale = Math.min(4.2, bh.growthScale + dt * (0.65 + directness * 1.65));
+              bh.gazeIntensity = Math.min(1, bh.gazeIntensity + dt * (1.8 + directness * 2.2));
+              bh.growthScale = Math.min(3.1, bh.growthScale + dt * (0.55 + directness * 1.25));
             }
           }
           if (!isLooking) {
             bh.gazeIntensity = Math.max(0, bh.gazeIntensity - dt * 1.6);
             // Looking away lets the black hole slowly recede back toward base size
-            bh.growthScale = Math.max(1.0, bh.growthScale - dt * 0.28);
+            bh.growthScale = Math.max(1.0, bh.growthScale - dt * 0.34);
           }
           maxGazeIntensity = Math.max(maxGazeIntensity, bh.gazeIntensity);
         } else {
@@ -1081,15 +1081,15 @@
         if (birdPos) {
           tmpVec.subVectors(bh.pos, birdPos);
           const dist = tmpVec.length();
-          const effectiveHorizon = bh.baseEventRadius * bh.growthScale * 0.98;
-          const effectivePullRange = bh.basePullRadius * (0.85 + bh.growthScale * 0.62);
+          const effectiveHorizon = bh.baseEventRadius * bh.growthScale * 0.96;
+          const effectivePullRange = bh.basePullRadius * (0.85 + bh.growthScale * 0.52);
 
           if (dist < effectiveHorizon) {
             swallowedBy = bh;
             maxPullNorm = 1.0;
           } else if (dist < effectivePullRange) {
             const closeness = 1.0 - (dist - effectiveHorizon) / (effectivePullRange - effectiveHorizon);
-            const pullStrength = Math.pow(closeness, 2.15) * (34.0 + bh.growthScale * 14.0);
+            const pullStrength = Math.pow(closeness, 2.35) * (20.0 + bh.growthScale * 9.0);
             tmpVec.normalize().multiplyScalar(pullStrength);
             pullVector.add(tmpVec);
             maxPullNorm = Math.max(maxPullNorm, closeness);
