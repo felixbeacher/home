@@ -7,7 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -20,29 +20,34 @@
   <div id="flight-reticle" aria-hidden="true"></div>
   <div id="aim-cursor"></div>
 
-  <!-- Subtle edge-of-screen starlight wayfinder for Giant Crystal Spheres -->
+  <!-- Projected 3D world labels for NPC Birds & Sky Shop -->
+  <div id="world-markers" aria-hidden="true"></div>
+
+  <!-- Subtle edge-of-screen wayfinder (points to active Race Gate or Target Sphere) -->
   <div id="wayfinder" aria-hidden="true">
     <svg viewBox="0 0 24 24">
       <polygon points="12,2 20,12 12,22 4,12" />
     </svg>
   </div>
 
-  <!-- 0. OPENING BUDDHA INVITATION SCREEN -->
+  <!-- 0. OPENING STORY PROLOGUE SCREEN -->
   <section id="welcome-screen" class="overlay">
     <div class="modal-shell welcome-shell">
       <div class="welcome-portrait-wrap">
         <div class="welcome-halo" aria-hidden="true"></div>
-        <div class="buddha-portrait-ring answered welcome-portrait">
-          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="116" height="116" />
-        </div>
+        <div id="welcome-tristan-portrait" class="tristan-portrait-ring"></div>
       </div>
 
-      <div class="modal-eyebrow welcome-eyebrow">TRISTAN</div>
-      <h1 class="welcome-question">“Are you ready to begin a journey of enlightenment?”</h1>
+      <div class="modal-eyebrow welcome-eyebrow">A SKY-FLIGHT ADVENTURE</div>
+      <h1 class="welcome-title">TRISTAN</h1>
+      <div class="welcome-sub">Chronicle of the Seven Sky Shards</div>
+      <p id="welcome-story-text" class="welcome-story-text">
+        When the fallen Storm Condor Vaelor shattered the Crown of the Sun-Wind, the Seven Skies fell silent and the bird clans drifted apart. Spread your wings as Tristan the Eagle — gather the lost Sky Shards, race rival birds, earn coins for sky-tailored gear, and unite the flocks.
+      </p>
 
       <div class="modal-actions welcome-actions">
-        <button id="welcome-ready-btn" class="btn-primary" type="button">I am ready</button>
-        <button id="welcome-later-btn" class="btn-ghost" type="button">Not yet</button>
+        <button id="welcome-ready-btn" class="btn-primary" type="button">Begin Adventure</button>
+        <button id="welcome-later-btn" class="btn-ghost" type="button">Title Menu</button>
       </div>
     </div>
   </section>
@@ -62,24 +67,25 @@
         </defs>
       </svg>
       <h1 class="game-title">TRISTAN</h1>
-      <p class="title-tagline">Seek Enlightenment across seven realms</p>
+      <p class="title-tagline">Seven Realms · Chronicle of the Sun-Wind Crown</p>
     </div>
 
     <div class="title-action">
       <div class="title-buttons">
         <button id="play-btn" class="btn-primary" type="button">Play</button>
-        <button id="title-rules-btn" class="btn-ghost" type="button">Controls &amp; Rules</button>
-        <button id="title-codex-btn" class="btn-ghost" type="button">Codex</button>
+        <button id="title-shop-btn" class="btn-ghost" type="button">Sky Shop</button>
+        <button id="title-rules-btn" class="btn-ghost" type="button">Controls &amp; Story</button>
+        <button id="title-journal-btn" class="btn-ghost" type="button">Journal &amp; Quests</button>
       </div>
     </div>
   </section>
 
-  <!-- 2. BEGINNING CONTROLS & RULES SCREEN -->
+  <!-- 2. CONTROLS, RULES & REALM SELECT SCREEN -->
   <section id="briefing-screen" class="overlay hidden">
     <div class="modal-shell">
       <header class="modal-header">
-        <div class="modal-eyebrow">Quest for Wisdom</div>
-        <h2 class="modal-title">Controls &amp; Rules</h2>
+        <div class="modal-eyebrow">Tristan’s Flight Guide</div>
+        <h2 class="modal-title">Controls &amp; Adventure</h2>
       </header>
 
       <div class="briefing-grid">
@@ -88,18 +94,22 @@
           <ul class="control-list">
             <li>
               <span class="control-keys"><kbd>Mouse</kbd> / <kbd>WASD</kbd> / <kbd>↑↓←→</kbd></span>
-              <span class="control-desc">Steer · Gamepad</span>
+              <span class="control-desc">Smooth Steer · Gamepad</span>
             </li>
             <li>
-              <span class="control-keys"><kbd>Space</kbd> / <kbd>Click</kbd></span>
-              <span class="control-desc">Flap &amp; Gust</span>
+              <span class="control-keys"><kbd>Shift</kbd> / <kbd>RMB</kbd> / <kbd>Boost</kbd></span>
+              <span class="control-desc">Sky Boost Surge</span>
             </li>
             <li>
-              <span class="control-keys"><kbd>Shift</kbd> · <kbd>Q</kbd>/<kbd>E</kbd></span>
-              <span class="control-desc">Dive · Barrel Roll</span>
+              <span class="control-keys"><kbd>Space</kbd> / <kbd>Click</kbd> · <kbd>C</kbd></span>
+              <span class="control-desc">Flap &amp; Gust · Dive</span>
             </li>
             <li>
-              <span class="control-keys"><kbd>[</kbd> / <kbd>]</kbd> · <kbd>P</kbd> · <kbd>M</kbd> · <kbd>F</kbd></span>
+              <span class="control-keys"><kbd>Q</kbd>/<kbd>E</kbd> · <kbd>T</kbd> · <kbd>B</kbd> · <kbd>J</kbd></span>
+              <span class="control-desc">Roll · Talk · Shop · Journal</span>
+            </li>
+            <li>
+              <span class="control-keys"><kbd>[</kbd>/<kbd>]</kbd> · <kbd>P</kbd> · <kbd>M</kbd> · <kbd>F</kbd></span>
               <span class="control-desc">Speed · Pause · Mute · Fullscreen</span>
             </li>
           </ul>
@@ -137,20 +147,16 @@
         </div>
 
         <div class="info-card rules-card">
-          <h3>Instructions</h3>
+          <h3>Your Quest</h3>
           <p class="game-object-statement">
-            The object of this game is to achieve Enlightenment.
-          </p>
-          <p class="game-object-statement">
-            You can gain it by:
+            Soar as <strong>Tristan the Eagle</strong> across seven skies to recover the shattered <strong>Crown of the Sun-Wind</strong>.
           </p>
           <ul class="briefing-ol">
-            <li>Clearing all orbs in each of seven realms</li>
-            <li><strong>AND</strong> giving good answers to all of the Buddha’s riddles along the way.</li>
+            <li>Clear each realm’s glowing <strong>Sky Shard Orbs</strong> to unlock the next story cutscene and realm.</li>
+            <li>Collect spinning <strong>Gold Coins</strong> (+1 each), pop orbs (+5/+10), and complete <strong>Bird Side Quests &amp; Races</strong> — every coin earned counts 1-for-1!</li>
+            <li>Fly up to marked birds and press <kbd>T</kbd> to chat, accept side quests, or race them through sky gates!</li>
+            <li>Visit Pippin’s <strong>Sky Shop</strong> (<kbd>B</kbd>) in every level to buy &amp; equip new <strong>Bird Skins</strong> and <strong>3D Clothes</strong> (hats, scarves, capes, armor &amp; eyewear).</li>
           </ul>
-          <p class="rules-detail">
-            At the end of each realm the Buddha will give you a riddle. To progress, your answer must be good (<strong>2 Enlightenment points</strong>) or reasonable (<strong>1 Enlightenment point</strong>).
-          </p>
         </div>
       </div>
 
@@ -168,9 +174,50 @@
     </div>
   </section>
 
-  <!-- 3. MINIMALIST IN-GAME HUD -->
+  <!-- 3. IN-GAME HUD (COINS, QUESTS, SHOP, RACE TRACKER, ORBS & BOOST BUTTON) -->
   <div id="hud">
+    <!-- Top-Left: Exact Coin Counter, Realm Chapter & Active Side Quest -->
+    <div class="hud-top-left">
+      <div id="hud-coin-pill" class="hud-coin-pill" title="Your exact Gold Coins">
+        <span class="coin-glyph" aria-hidden="true">●</span>
+        <span id="hud-coins" class="hud-coins-val">0</span>
+        <span class="hud-coins-unit">COINS</span>
+        <div id="coin-float-layer" class="coin-float-layer" aria-hidden="true"></div>
+      </div>
+      <div id="hud-realm-pill" class="hud-realm-pill">I · Sunlit Sanctuary</div>
+      <div id="hud-quest-pill" class="hud-quest-pill hidden">
+        <span class="quest-dot" aria-hidden="true">✦</span>
+        <span id="hud-quest-text">Quest: ...</span>
+      </div>
+    </div>
+
+    <!-- Top-Center: Active 3D Bird Race Tracker -->
+    <div id="race-hud" class="race-hud hidden">
+      <div class="race-hud-top">
+        <span id="race-title" class="race-title">Sunlit Valley Sprint</span>
+        <button id="race-cancel-btn" class="race-cancel-btn" type="button" title="Leave Race">✕</button>
+      </div>
+      <div class="race-hud-stats">
+        <span id="race-pos" class="race-stat race-pos">1ST</span>
+        <span id="race-gates" class="race-stat">GATE 1 / 6</span>
+        <span id="race-timer" class="race-stat">0.0s</span>
+      </div>
+    </div>
+
+    <!-- Center-Screen Big 3-2-1-FLY Race Countdown -->
+    <div id="race-countdown" class="race-countdown hidden" aria-live="assertive">3</div>
+
+    <!-- Top-Right: Shop, Journal, Fullscreen & Pause -->
     <div class="hud-top-right">
+      <button id="hud-shop-btn" class="hud-action-btn hud-shop-btn" type="button" title="Open Level Sky Shop (B)">
+        <span aria-hidden="true">✦</span>
+        <span>Shop</span>
+        <kbd>B</kbd>
+      </button>
+      <button id="hud-journal-btn" class="hud-action-btn" type="button" title="Story Journal &amp; Side Quests (J)">
+        <span>Quests</span>
+        <kbd>J</kbd>
+      </button>
       <button id="fullscreen-btn" type="button" aria-label="Toggle Fullscreen" title="Toggle Fullscreen (F)">
         <svg class="fs-enter-icon" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
@@ -188,6 +235,13 @@
       </button>
     </div>
 
+    <!-- Dynamic Bottom Interaction Prompt (Nearby NPC Bird or Sky Shop) -->
+    <button id="interact-prompt" class="interact-prompt hidden" type="button">
+      <span id="interact-prompt-key" class="interact-key">T</span>
+      <span id="interact-prompt-text">Speak with Zephyr</span>
+    </button>
+
+    <!-- Bottom-Center: Current Realm Target Orbs Bar -->
     <div class="hud-growth-cluster">
       <div class="target-hud-row">
         <div class="hud-icon-slot">
@@ -203,40 +257,20 @@
           </div>
         </div>
       </div>
+    </div>
 
-      <div class="target-hud-row ep-hud-row">
-        <div class="hud-icon-slot">
-          <div id="ep-medallion" class="ep-medallion" aria-hidden="true">
-            <svg viewBox="0 0 40 40" fill="none">
-              <defs>
-                <radialGradient id="ep-lotus-glow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.9"/>
-                  <stop offset="100%" stop-color="#f2b84b" stop-opacity="0"/>
-                </radialGradient>
-              </defs>
-              <circle cx="20" cy="20" r="18" fill="url(#ep-lotus-glow)" opacity="0.55"/>
-              <path d="M20 7 C23.6 13 24.4 19 20 26 C15.6 19 16.4 13 20 7 Z" fill="#fff7d8"/>
-              <path d="M20 26 C14.8 21 9.8 18 6.8 20 C9.4 25 14.5 28 20 27.5 Z" fill="#ffd982" opacity="0.9"/>
-              <path d="M20 26 C25.2 21 30.2 18 33.2 20 C30.6 25 25.5 28 20 27.5 Z" fill="#ffd982" opacity="0.9"/>
-              <path d="M20 26.5 C13 26.5 8.5 27.6 6 30.2 C11 31.9 15.8 31.2 20 29 Z" fill="#f3bd5c" opacity="0.74"/>
-              <path d="M20 26.5 C27 26.5 31.5 27.6 34 30.2 C29 31.9 24.2 31.2 20 29 Z" fill="#f3bd5c" opacity="0.74"/>
-              <circle cx="20" cy="17.5" r="2.1" fill="#ffffff"/>
-            </svg>
-          </div>
+    <!-- Bottom-Right: Dedicated Interactive BOOST Button & Energy Meter! -->
+    <div class="hud-boost-wrap">
+      <button id="boost-btn" class="boost-btn" type="button" aria-label="Sky Boost (Hold Shift, Right-Click, or Hold/Click Button)">
+        <div class="boost-btn-top">
+          <span class="boost-bolt" aria-hidden="true">⚡</span>
+          <span class="boost-label">BOOST</span>
+          <span class="boost-key-hint">SHIFT</span>
         </div>
-        <div class="target-hud-bar-col">
-          <div class="tier-header ep-tier-header">
-            <span id="ep-bar-label">Enlightenment Points</span>
-            <span id="ep-bar-count">0 / 14 Points</span>
-          </div>
-          <div class="growth-bar-frame ep-bar-frame">
-            <div id="ep-bar-fill"></div>
-            <div class="ep-bar-ticks" aria-hidden="true">
-              <span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span>
-            </div>
-          </div>
+        <div class="boost-meter-track">
+          <div id="boost-fill" class="boost-meter-fill" style="width: 100%"></div>
         </div>
-      </div>
+      </button>
     </div>
   </div>
 
@@ -250,11 +284,11 @@
       <div class="pause-realm-summary">
         <div id="pause-realm-title">I · Sunlit Sanctuary</div>
         <div class="pause-stats-strip">
-          <span id="pause-goal-status">0/22</span>
+          <span id="pause-goal-status">0/12</span>
           <span class="stat-dot">·</span>
-          <span id="pause-wisdom-status">✦ 0 · Seeker</span>
+          <span id="pause-coin-status">● 0 Coins</span>
           <span class="stat-dot">·</span>
-          <span id="pause-evo-status">Bald Eagle</span>
+          <span id="pause-skin-status">Bald Eagle</span>
         </div>
       </div>
 
@@ -300,8 +334,9 @@
 
       <div class="modal-actions">
         <button id="pause-resume-btn" class="btn-primary" type="button">Resume</button>
+        <button id="pause-shop-btn" class="btn-ghost" type="button">Sky Shop</button>
+        <button id="pause-journal-btn" class="btn-ghost" type="button">Journal &amp; Quests</button>
         <button id="pause-inspect-btn" class="btn-ghost" type="button">Inspect Bird</button>
-        <button id="pause-codex-btn" class="btn-ghost" type="button">Codex</button>
         <button id="pause-rules-btn" class="btn-ghost" type="button">Controls</button>
         <button id="pause-restart-btn" class="btn-ghost" type="button">Restart</button>
         <button id="pause-fullscreen-btn" class="btn-ghost" type="button">Fullscreen</button>
@@ -317,69 +352,126 @@
     <button id="inspect-done-btn" class="btn-ghost" type="button">Back</button>
   </div>
 
-  <!-- 5. WISDOM CODEX & 3D BIRD EVOLUTION GALLERY -->
-  <section id="codex-screen" class="overlay codex-overlay hidden">
-    <div class="codex-panel">
-      <header class="modal-header" style="text-align:left">
-        <div class="modal-eyebrow">Wisdom Codex</div>
-        <h2 id="codex-rank" class="modal-title">Seeker</h2>
+  <!-- 5. LEVEL SKY SHOP & BIRD WARDROBE (LIVE 360° 3D DRESS-UP PREVIEW!) -->
+  <section id="shop-screen" class="overlay codex-overlay hidden">
+    <div class="codex-panel shop-panel">
+      <header class="shop-header">
+        <div>
+          <div id="shop-level-tag" class="modal-eyebrow">Realm I Sky Shop</div>
+          <h2 id="shop-title" class="modal-title">Sunlit Perch Outfitter</h2>
+        </div>
+        <div class="shop-wallet-pill">
+          <span class="coin-glyph" aria-hidden="true">●</span>
+          <strong id="shop-wallet">0</strong>
+        </div>
       </header>
 
-      <div class="codex-stats-row">
-        <div><small>Enlightenment</small><strong id="codex-ep">✦ 0 / 14</strong></div>
-        <div><small>Insights</small><strong id="codex-count">0</strong></div>
+      <div class="shop-keeper-row">
+        <div id="shop-keeper-portrait" class="mini-portrait"></div>
+        <p id="shop-greeting" class="shop-greeting">Welcome, Tristan!</p>
       </div>
 
-      <div class="codex-section">
-        <div class="codex-subhead">Bird Evolutions <small>Click to preview · Drag sky to spin</small></div>
-        <div id="codex-evo-list" class="codex-evo-list"></div>
+      <div class="shop-tabs" role="tablist">
+        <button type="button" class="shop-tab active" data-tab="level">This Level</button>
+        <button type="button" class="shop-tab" data-tab="skins">Birds</button>
+        <button type="button" class="shop-tab" data-tab="hats">Hats</button>
+        <button type="button" class="shop-tab" data-tab="outfits">Outfits</button>
+        <button type="button" class="shop-tab" data-tab="eyewear">Eyewear</button>
       </div>
 
-      <div class="codex-section">
-        <div class="codex-subhead">Collected Insights <small>Wisdom earned from the Buddha’s riddles</small></div>
-        <div id="codex-insights" class="codex-insights"></div>
+      <div id="shop-items-grid" class="shop-items-grid"></div>
+
+      <div class="shop-preview-bar">
+        <div id="shop-preview-info" class="shop-preview-info">
+          <strong id="shop-preview-name">Bald Eagle</strong>
+          <span id="shop-preview-desc">Drag the sky on the right to inspect Tristan 360°</span>
+        </div>
+        <button id="shop-buy-btn" class="btn-primary shop-buy-btn" type="button">Equipped</button>
       </div>
 
       <div class="codex-footer">
-        <button id="codex-reset-btn" class="btn-text-subtle" type="button">Reset Save</button>
-        <button id="codex-close-btn" class="btn-primary" type="button">Close</button>
+        <span class="shop-orbit-tip">Drag sky to spin · Scroll to zoom</span>
+        <button id="shop-close-btn" class="btn-ghost" type="button">Close Shop</button>
       </div>
     </div>
   </section>
 
-  <!-- 6. END-OF-LEVEL BUDDHA RIDDLE OVERLAY (ZERO REDUNDANCY, ZERO SCROLL) -->
-  <section id="level-complete-screen" class="overlay hidden">
-    <div id="conundrum-shell" class="modal-shell conundrum-shell">
-      <header class="buddha-header">
-        <div id="buddha-portrait-ring" class="buddha-portrait-ring">
-          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="92" height="92" />
-        </div>
-        <div class="buddha-intro">
-          <div id="complete-realm-done" class="modal-eyebrow">I · Sunlit Sanctuary</div>
-          <p id="conundrum-question" class="conundrum-question"></p>
-          <h3 id="outcome-verdict" class="outcome-verdict hidden">Well done</h3>
-        </div>
+  <!-- 5B. STORY JOURNAL & SIDE QUESTS LOG -->
+  <section id="journal-screen" class="overlay hidden">
+    <div class="modal-shell journal-shell">
+      <header class="modal-header">
+        <div class="modal-eyebrow">Tristan’s Chronicle</div>
+        <h2 class="modal-title">Story &amp; Side Quests</h2>
       </header>
 
-      <div id="conundrum-choices" class="conundrum-choices"></div>
+      <div class="journal-stats-strip">
+        <div><small>Shards</small><strong id="journal-shards">0 / 7</strong></div>
+        <div><small>Races Won</small><strong id="journal-races">0 / 7</strong></div>
+        <div><small>Side Quests</small><strong id="journal-quests">0 / 7</strong></div>
+        <div><small>Coins</small><strong id="journal-coins">0</strong></div>
+      </div>
 
-      <div id="conundrum-outcome" class="conundrum-outcome hidden">
-        <div id="outcome-score-row" class="outcome-score-row">
-          <span id="outcome-pips" class="outcome-pips" aria-hidden="true">✦ ✦</span>
-          <span id="outcome-ep-badge" class="outcome-ep-badge">+2 Enlightenment Points</span>
+      <div class="shop-tabs">
+        <button type="button" class="journal-tab active" data-jtab="story">Story Chapters</button>
+        <button type="button" class="journal-tab" data-jtab="quests">Birds &amp; Races</button>
+      </div>
+
+      <div id="journal-list" class="journal-list"></div>
+
+      <div class="codex-footer">
+        <button id="journal-reset-btn" class="btn-text-subtle" type="button">Reset Save</button>
+        <button id="journal-close-btn" class="btn-primary" type="button">Close</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. NPC BIRD DIALOGUE & RACE CHALLENGE OVERLAY -->
+  <section id="dialogue-screen" class="overlay dialogue-overlay hidden">
+    <div class="dialogue-box">
+      <div id="dialogue-portrait" class="dialogue-portrait"></div>
+      <div class="dialogue-content">
+        <div class="dialogue-head">
+          <div>
+            <span id="dialogue-name" class="dialogue-name">Zephyr</span>
+            <span id="dialogue-species" class="dialogue-species">Peregrine Falcon</span>
+          </div>
+          <span id="dialogue-badge" class="dialogue-badge">Race · +40 Coins</span>
         </div>
-        <p id="outcome-reflection" class="outcome-reflection"></p>
-        <div id="outcome-rank-line" class="outcome-rank-line"></div>
+        <p id="dialogue-text" class="dialogue-text"></p>
+        <div id="dialogue-actions" class="dialogue-actions"></div>
+      </div>
+    </div>
+  </section>
 
-        <div class="modal-actions">
-          <button id="complete-stay-btn" class="btn-ghost" type="button">Stay</button>
-          <button id="complete-next-btn" class="btn-primary" type="button">Ascend →</button>
+  <!-- 7. LIVE 3D CINEMATIC STORY CUTSCENE OVERLAY (AFTER EVERY LEVEL!) -->
+  <section id="cutscene-screen" class="cutscene-overlay hidden">
+    <div class="cutscene-bar-top">
+      <div class="cutscene-meta">
+        <div id="cutscene-chapter" class="cutscene-chapter">CHAPTER I · THE AWAKENING WING</div>
+        <div id="cutscene-shard-pill" class="cutscene-shard-pill">✦ Dawn Shard Restored · +35 Coins</div>
+      </div>
+      <button id="cutscene-skip-btn" class="btn-ghost cutscene-skip-btn" type="button">Skip →</button>
+    </div>
+
+    <div class="cutscene-bar-bottom">
+      <div class="cutscene-theater">
+        <div id="cutscene-portrait" class="cutscene-portrait"></div>
+        <div class="cutscene-copy">
+          <div class="cutscene-speaker-row">
+            <strong id="cutscene-speaker-name">Elder Aurelia</strong>
+            <span id="cutscene-speaker-title">Keeper of the Sky-Song</span>
+          </div>
+          <p id="cutscene-text" class="cutscene-text"></p>
+          <div class="cutscene-controls">
+            <div id="cutscene-dots" class="cutscene-dots"></div>
+            <div id="cutscene-actions" class="cutscene-actions"></div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- 7. GRAND ENLIGHTENMENT FINALE FANFARE OVERLAY -->
+  <!-- 8. GRAND STORY ENDING FINALE SCREEN (AFTER LEVEL 7 CUTSCENE!) -->
   <section id="enlightenment-screen" class="overlay hidden">
     <div id="enlightenment-petals" class="enlightenment-petals" aria-hidden="true"></div>
     <div class="modal-shell enlightenment-shell">
@@ -395,76 +487,52 @@
           <circle cx="110" cy="110" r="106" fill="url(#mandala-rad)"/>
           <circle cx="110" cy="110" r="92" stroke="#ffe59c" stroke-opacity="0.48" stroke-width="1.2" stroke-dasharray="4 6"/>
           <circle cx="110" cy="110" r="76" stroke="#fff3c4" stroke-opacity="0.62" stroke-width="1.4"/>
-          <g stroke="#ffe7a3" stroke-width="1.3" stroke-opacity="0.72">
-            <polygon points="110,12 122,42 98,42"/>
-            <polygon points="110,208 122,178 98,178"/>
-            <polygon points="12,110 42,98 42,122"/>
-            <polygon points="208,110 178,98 178,122"/>
-            <polygon points="41,41 68,54 54,68"/>
-            <polygon points="179,179 152,166 166,152"/>
-            <polygon points="179,41 166,68 152,54"/>
-            <polygon points="41,179 54,152 68,166"/>
-          </g>
         </svg>
-        <div class="buddha-portrait-ring answered enlightenment-portrait">
-          <img class="buddha-portrait" src="./buddha.jpg" alt="The Buddha" width="108" height="108" />
-        </div>
+        <div id="finale-tristan-portrait" class="tristan-portrait-ring finale-portrait"></div>
       </div>
 
       <div class="enlightenment-heading">
-        <div class="modal-eyebrow enlightenment-eyebrow">✦ Seven Realms Complete · Awakening ✦</div>
-        <h2 id="enlightenment-title" class="enlightenment-title">Enlightenment Attained</h2>
-      </div>
-
-      <div id="enlightenment-riddle-pill" class="outcome-score-row ep-2">
-        <span id="enlightenment-pips" class="outcome-pips" aria-hidden="true">✦ ✦</span>
-        <span id="enlightenment-ep-delta" class="outcome-ep-badge">+2 Enlightenment Points</span>
+        <div class="modal-eyebrow enlightenment-eyebrow">✦ Story Complete · Crown of the Sun-Wind Restored ✦</div>
+        <h2 id="enlightenment-title" class="enlightenment-title">Champion of the Seven Skies</h2>
       </div>
 
       <p id="enlightenment-blessing" class="enlightenment-blessing">
-        All seven skies open into one boundless radiance. Wing, wind, and stillness move as one.
+        United by Tristan’s fearless wings, the flocks of all seven realms fly together once more. Even Vaelor’s tempest has softened into golden dawn — and the Crown of the Sun-Wind has been gifted to your wardrobe forever!
       </p>
 
-      <div class="enlightenment-final-bar-wrap">
-        <div class="tier-header ep-tier-header">
-          <span id="enlightenment-final-rank">Enlightenment Points</span>
-          <span id="enlightenment-final-count">14 / 14 Points</span>
-        </div>
-        <div class="growth-bar-frame ep-bar-frame">
-          <div id="enlightenment-final-fill"></div>
-          <div class="ep-bar-ticks" aria-hidden="true">
-            <span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span><span class="major"></span><span></span>
-          </div>
-        </div>
-      </div>
-
-      <div class="enlightenment-stats">
-        <div><small>Realms</small><strong>7 / 7</strong></div>
-        <div><small>Enlightenment</small><strong id="enlightenment-stat-ep">✦ 14 / 14</strong></div>
-        <div><small>Wisdom</small><strong id="enlightenment-stat-rank">Awakened</strong></div>
+      <div class="enlightenment-stats finale-stats-4">
+        <div><small>Shards</small><strong id="finale-shards">7 / 7</strong></div>
+        <div><small>Coins</small><strong id="finale-coins">0</strong></div>
+        <div><small>Races Won</small><strong id="finale-races">0 / 7</strong></div>
+        <div><small>Wardrobe</small><strong id="finale-wardrobe">1</strong></div>
       </div>
 
       <div class="modal-actions">
-        <button id="enlightenment-new-btn" class="btn-primary" type="button">Journey Anew</button>
-        <button id="enlightenment-codex-btn" class="btn-ghost" type="button">Wisdom Codex</button>
+        <button id="enlightenment-freefly-btn" class="btn-primary" type="button">Keep Flying</button>
+        <button id="enlightenment-shop-btn" class="btn-ghost" type="button">Sky Shop</button>
+        <button id="enlightenment-new-btn" class="btn-ghost" type="button">New Adventure</button>
       </div>
     </div>
   </section>
 
-  <!-- FLEETING TIER / REALM BANNER -->
+  <!-- FLEETING BANNER TOAST -->
   <div id="tier-banner">
-    <div id="tier-banner-title">SOARER</div>
-    <div id="tier-banner-sub">Wind Gusts Unlocked</div>
+    <div id="tier-banner-title">TRISTAN</div>
+    <div id="tier-banner-sub">Spread Your Wings</div>
   </div>
 
   <!-- Classic script tags load cleanly over both file:// and http:// with zero CORS errors -->
   <script src="./js/config.js"></script>
+  <script src="./js/story.js"></script>
+  <script src="./js/shop.js"></script>
   <script src="./js/levels.js"></script>
   <script src="./js/audio.js"></script>
+  <script src="./js/wardrobe3d.js"></script>
   <script src="./js/bird.js"></script>
   <script src="./js/effects.js"></script>
   <script src="./js/world.js"></script>
   <script src="./js/bubbles.js"></script>
+  <script src="./js/sidequests.js"></script>
   <script src="./js/main.js"></script>
 
   <!-- Import map lets Three.js addons (GLTFLoader) resolve 'three' cleanly over HTTPS & GitHub Pages -->
@@ -495,7 +563,7 @@
           const gltfMod = await import('https://esm.sh/three@0.170.0/examples/jsm/loaders/GLTFLoader.js');
           window.GaleGame.GLTFLoader = gltfMod.GLTFLoader;
         } catch {
-          // Procedural sculpted Buddha remains as automatic fallback
+          // Procedural fallback
         }
       }
       window.GaleGame.boot(THREE);

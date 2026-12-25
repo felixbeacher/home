@@ -339,6 +339,41 @@ function createOcellusFeatherTexture() {
   return tex;
 }
 
+/**
+ * Lifelike avian radial iris texture with fine striated fibers and crisp dark limbal ring.
+ */
+function createIrisTexture() {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const ctx = c.getContext('2d');
+  const cx = s * 0.5;
+  const cy = s * 0.5;
+  const g = ctx.createRadialGradient(cx, cy, s * 0.14, cx, cy, s * 0.49);
+  g.addColorStop(0.0, '#ffffff');
+  g.addColorStop(0.32, '#f0f0f0');
+  g.addColorStop(0.76, '#c8c8c8');
+  g.addColorStop(0.92, '#424242');
+  g.addColorStop(1.0, '#121212');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, s, s);
+
+  // Fine radial iris muscle striations (neutral luminance so species iris colors tint purely!)
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.36)' : 'rgba(30, 30, 30, 0.32)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * s * 0.16, cy + Math.sin(a) * s * 0.16);
+    ctx.lineTo(cx + Math.cos(a) * s * 0.46, cy + Math.sin(a) * s * 0.46);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 /* ============================================================================
    CUSTOM SCULPTED AVIAN GEOMETRY BUILDERS
    ============================================================================ */
@@ -365,6 +400,7 @@ function buildAvianTorsoGeometry() {
   const positions = [];
   const uvs = [];
   const colors = [];
+  const zones = []; // Per-vertex zone weights for instant realistic bird-skin recoloring!
   const indices = [];
 
   // Authentic Iconic Adult Bald Eagle Plumage: snow-white hood & deep espresso-chocolate body!
@@ -411,11 +447,13 @@ function buildAvianTorsoGeometry() {
       }
 
       // Clean white transition at the very tip of the rump where the snow-white tail coverts root
-      if (st.z > 1.46) {
-        colTmp.lerp(colWhiteHood, smoothstep(1.48, 1.88, st.z) * 0.88);
+      const rumpMix = st.z > 1.46 ? smoothstep(1.48, 1.88, st.z) * 0.88 : 0;
+      if (rumpMix > 0.001) {
+        colTmp.lerp(colWhiteHood, rumpMix);
       }
 
       colors.push(colTmp.r, colTmp.g, colTmp.b);
+      zones.push({ sinT, hoodMix: whiteHoodMix, rumpMix });
     }
   }
 
@@ -434,6 +472,7 @@ function buildAvianTorsoGeometry() {
   positions.push(0, 0.43, -2.42);
   uvs.push(0.5, 0);
   colors.push(colWhiteHood.r, colWhiteHood.g, colWhiteHood.b);
+  zones.push({ sinT: 0, hoodMix: 1.0, rumpMix: 0 });
   for (let r = 0; r < radialSegs; r++) indices.push(frontCenter, r + 1, r);
 
   const backCenter = positions.length / 3;
@@ -441,6 +480,7 @@ function buildAvianTorsoGeometry() {
   positions.push(0, 0.06, 1.94);
   uvs.push(0.5, 1);
   colors.push(colWhiteHood.r, colWhiteHood.g, colWhiteHood.b);
+  zones.push({ sinT: 0, hoodMix: 0, rumpMix: 1.0 });
   for (let r = 0; r < radialSegs; r++) indices.push(backCenter, lastRingStart + r, lastRingStart + r + 1);
 
   const geo = new THREE.BufferGeometry();
@@ -449,6 +489,7 @@ function buildAvianTorsoGeometry() {
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.userData.colorZones = zones;
   return geo;
 }
 
@@ -527,6 +568,7 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
   const positions = [];
   const uvs = [];
   const colors = [];
+  const wingZones = [];
   const indices = [];
 
   // Authentic deep espresso-chocolate Bald Eagle upper & lower wing plumage
@@ -562,6 +604,7 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
         colTmp.copy(colUnder).lerp(colEdge, (1.0 - p) * 0.25);
       }
       colors.push(colTmp.r, colTmp.g, colTmp.b);
+      wingZones.push({ isTop, edgeMix: isTop ? (1.0 - p) * 0.42 : (1.0 - p) * 0.25 });
     }
   }
 
@@ -586,6 +629,7 @@ function buildWingAirfoilGeometry(side, spanLen, rootChord, tipChord, rootThick,
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
+  geo.userData.wingZones = wingZones;
   return geo;
 }
 
@@ -763,6 +807,7 @@ function createRealisticBird(scene) {
   const covertFeatherTex = createFlightFeatherTexture('covert');
   const whiteFeatherTex = createFlightFeatherTexture('white');
   const ocellusFeatherTex = createOcellusFeatherTexture();
+  const irisTex = createIrisTexture();
 
   const bodyMat = new THREE.MeshPhysicalMaterial({
     vertexColors: true,
@@ -902,10 +947,19 @@ function createRealisticBird(scene) {
   });
 
   // 1. Sculpted Organic Bald Eagle Torso + Seamless Snow-White Hooded Neck
-  const torsoMesh = new THREE.Mesh(buildAvianTorsoGeometry(), bodyMat);
+  const torsoGeo = buildAvianTorsoGeometry();
+  const torsoMesh = new THREE.Mesh(torsoGeo, bodyMat);
   torsoMesh.castShadow = true;
   torsoMesh.receiveShadow = true;
   bodyGroup.add(torsoMesh);
+
+  // Sculpted throat/breast hackle plumes blending the hooded neck seamlessly into the chest
+  for (let h = -2; h <= 2; h++) {
+    const throatPlume = new THREE.Mesh(buildCurvedFeatherGeometry(0.24, 0.56 - Math.abs(h) * 0.04, -0.02, 0.01, false, 0.0, true), whiteHoodFeatherMat);
+    throatPlume.position.set(h * 0.14, 0.14 - Math.abs(h) * 0.04, -1.78 + Math.abs(h) * 0.06);
+    throatPlume.rotation.set(-0.34, h * 0.18, h * 0.24);
+    bodyGroup.add(throatPlume);
+  }
 
   // Rich dark-chocolate shingled dorsal mantle feathers hugging the broad upper back & rump
   for (let row = 0; row < 3; row++) {
@@ -926,18 +980,20 @@ function createRealisticBird(scene) {
   skull.castShadow = true;
   headPivot.add(skull);
 
-  // Fierce bright golden-yellow Bald Eagle eyes + sculpted flush overhanging snow-white brow ridge
+  // Fierce bright golden-yellow Bald Eagle eyes with striated iris + animated blinking eyelids!
   const eyeOuterMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf8ce28,
+    color: 0xffffff,
+    map: irisTex,
     emissive: 0x8a5804,
-    emissiveIntensity: 0.22,
-    roughness: 0.07,
-    metalness: 0.08,
+    emissiveIntensity: 0.24,
+    roughness: 0.05,
+    metalness: 0.06,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04
+    clearcoatRoughness: 0.03
   });
   const pupilMat = new THREE.MeshPhysicalMaterial({ color: 0x050608, roughness: 0.04, clearcoat: 1.0 });
   const glintMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const eyelids = [];
 
   [-1, 1].forEach((side) => {
     // Sculpted flush snow-white overhanging eagle brow ridge shading the fierce golden eye (zero gap!)
@@ -952,9 +1008,20 @@ function createRealisticBird(scene) {
     lidRim.rotation.y = side * (Math.PI * 0.42);
     headPivot.add(lidRim);
 
-    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.086, 12, 10), eyeOuterMat);
+    const iris = new THREE.Mesh(new THREE.SphereGeometry(0.086, 14, 12), eyeOuterMat);
     iris.position.set(side * 0.268, 0.092, -0.30);
+    iris.rotation.y = side * Math.PI * 0.5;
     headPivot.add(iris);
+
+    // Animated upper eyelid hemisphere for natural periodic blinking!
+    const eyelid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.093, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.52),
+      headPlumageMat
+    );
+    eyelid.position.set(side * 0.270, 0.092, -0.30);
+    eyelid.rotation.set(-0.85, side * 0.14, side * -0.12);
+    headPivot.add(eyelid);
+    eyelids.push({ mesh: eyelid, side });
 
     const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 10), pupilMat);
     pupil.position.set(side * 0.304, 0.092, -0.320);
@@ -1080,20 +1147,32 @@ function createRealisticBird(scene) {
     tailPivot.add(lCov);
   }
 
-  // 5. Commanding Broad Plank-Like Soaring Eagle Wings (Scapulars -> Coverts -> Broad Secondaries -> 9 Splayed Fingered Primaries!)
+  // 5. Commanding Broad Plank-Like Soaring Eagle Wings (Scapulars -> Coverts -> Underwing Coverts -> Broad Secondaries -> 9 Splayed Fingered Primaries!)
+  const wingFoils = [];
   function buildRealisticWing(side) {
     const shoulder = new THREE.Group();
     shoulder.position.set(side * 0.60, 0.18, -0.50);
 
     // INNER WING (Broad muscular Humerus / Scapulars): length 1.82, broad eagle chord 1.62 -> 1.44
     const innerSpan = 1.82;
+    const innerFoilGeo = buildWingAirfoilGeometry(side, innerSpan, 1.62, 1.44, 0.28, 0.20, 0.14);
+    wingFoils.push(innerFoilGeo);
     const innerFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, innerSpan, 1.62, 1.44, 0.28, 0.20, 0.14),
+      innerFoilGeo,
       wingAirfoilMat
     );
     innerFoil.castShadow = true;
     innerFoil.receiveShadow = true;
     shoulder.add(innerFoil);
+
+    // Lush underwing lining coverts so banking & overhead swoops look richly feathered from below!
+    for (let u = 0; u < 6; u++) {
+      const uf = u / 5;
+      const uCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.46, 0.96 - uf * 0.08, -0.04, -0.01), covertFeatherMat);
+      uCov.position.set(side * (0.12 + uf * (innerSpan - 0.16)), -0.06, 0.36 + uf * 0.14);
+      uCov.rotation.set(-0.06, side * (-0.05 - uf * 0.05), 0);
+      shoulder.add(uCov);
+    }
 
     // Dense dark-chocolate shingled scapular & greater upper covert rows across the broad inner wing
     for (let s = 0; s < 7; s++) {
@@ -1127,13 +1206,24 @@ function createRealisticBird(scene) {
     shoulder.add(elbow);
 
     const midSpan = 1.72;
+    const midFoilGeo = buildWingAirfoilGeometry(side, midSpan, 1.42, 1.12, 0.20, 0.13, 0.16);
+    wingFoils.push(midFoilGeo);
     const midFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, midSpan, 1.42, 1.12, 0.20, 0.13, 0.16),
+      midFoilGeo,
       wingAirfoilMat
     );
     midFoil.castShadow = true;
     midFoil.receiveShadow = true;
     elbow.add(midFoil);
+
+    // Underwing forearm coverts
+    for (let u = 0; u < 5; u++) {
+      const uf = u / 4;
+      const uCov = new THREE.Mesh(buildCurvedFeatherGeometry(0.42, 0.88 - uf * 0.14, -0.03, -0.01), covertFeatherMat);
+      uCov.position.set(side * (0.10 + uf * (midSpan - 0.16)), -0.045, 0.34 + uf * 0.12);
+      uCov.rotation.set(-0.05, side * (-0.08 - uf * 0.07), 0);
+      elbow.add(uCov);
+    }
 
     // Shingled dorsal forearm coverts
     for (let s = 0; s < 7; s++) {
@@ -1162,8 +1252,10 @@ function createRealisticBird(scene) {
     elbow.add(wrist);
 
     const handSpan = 1.06;
+    const handFoilGeo = buildWingAirfoilGeometry(side, handSpan, 1.10, 0.48, 0.13, 0.06, 0.22);
+    wingFoils.push(handFoilGeo);
     const handFoil = new THREE.Mesh(
-      buildWingAirfoilGeometry(side, handSpan, 1.10, 0.48, 0.13, 0.06, 0.22),
+      handFoilGeo,
       wingAirfoilMat
     );
     handFoil.castShadow = true;
@@ -1430,38 +1522,171 @@ function createRealisticBird(scene) {
     }
   ];
 
+  const wardrobe = G.buildWardrobeRig ? G.buildWardrobeRig(THREE, headPivot, bodyGroup) : null;
   let currentEvolutionStage = 0;
+  let activeSkin = null;
+  let activeTrailColor = new THREE.Color(0xfff1d2);
+  let blinkTimer = 2.6;
+  let blinkProgress = 0;
+
+  function recolorTorsoGeometry(pal) {
+    const zones = torsoGeo.userData.colorZones;
+    const colAttr = torsoGeo.attributes.color;
+    if (!zones || !colAttr) return;
+    const cBack = new THREE.Color(pal.back);
+    const cSh = new THREE.Color(pal.shoulder);
+    const cCh = new THREE.Color(pal.chest);
+    const cHood = new THREE.Color(pal.hood);
+    const cRump = new THREE.Color(pal.rump !== undefined ? pal.rump : pal.hood);
+    const tmp = new THREE.Color();
+    for (let i = 0; i < zones.length; i++) {
+      const z = zones[i];
+      if (z.sinT > 0.05) {
+        tmp.copy(cSh).lerp(cBack, smoothstep(0.05, 0.72, z.sinT));
+      } else {
+        tmp.copy(cCh).lerp(cSh, smoothstep(-0.55, 0.12, z.sinT) * 0.45);
+      }
+      if (z.hoodMix > 0.001) tmp.lerp(cHood, z.hoodMix);
+      if (z.rumpMix > 0.001) tmp.lerp(cRump, z.rumpMix);
+      colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+    }
+    colAttr.needsUpdate = true;
+  }
+
+  function recolorWingFoils(pal) {
+    const cTop = new THREE.Color(pal.wingTop);
+    const cEdge = new THREE.Color(pal.wingEdge);
+    const cUnder = new THREE.Color(pal.wingUnder);
+    const tmp = new THREE.Color();
+    for (let f = 0; f < wingFoils.length; f++) {
+      const geo = wingFoils[f];
+      const wz = geo.userData.wingZones;
+      const colAttr = geo.attributes.color;
+      if (!wz || !colAttr) continue;
+      for (let i = 0; i < wz.length; i++) {
+        const z = wz[i];
+        tmp.copy(z.isTop ? cTop : cUnder).lerp(cEdge, z.edgeMix);
+        colAttr.setXYZ(i, tmp.r, tmp.g, tmp.b);
+      }
+      colAttr.needsUpdate = true;
+    }
+  }
+
+  function applySkin(skinDef) {
+    if (!skinDef || !skinDef.palette) return;
+    activeSkin = skinDef;
+    const pal = skinDef.palette;
+
+    recolorTorsoGeometry(pal);
+    recolorWingFoils(pal);
+
+    // Note: Flight/covert/secondary feather textures are dark brown by default for Bald Eagle;
+    // when a brightly colored bird (Macaw, Snowy Owl, Blue Jay, Solar Phoenix, Celestial, Albatross) is equipped,
+    // swap to the clean white feather base texture so vibrant species colors render authentically without muddying!
+    const isDarkEagleFeather = skinDef.id === 'bald-eagle' || skinDef.id === 'golden-eagle';
+    const baseCovTex = isDarkEagleFeather ? covertFeatherTex : whiteFeatherTex;
+    const baseSecTex = isDarkEagleFeather ? secondaryFeatherTex : whiteFeatherTex;
+    const basePriTex = isDarkEagleFeather ? flightFeatherTex : whiteFeatherTex;
+
+    covertFeatherMat.map = baseCovTex;
+    covertFeatherMat.needsUpdate = true;
+    secondaryFeatherMat.map = baseSecTex;
+    secondaryFeatherMat.needsUpdate = true;
+    flightFeatherMat.map = basePriTex;
+    flightFeatherMat.needsUpdate = true;
+
+    bodyMat.color.setHex(0xffffff);
+    bodyMat.emissive.setHex(pal.emissive || 0x000000);
+    bodyMat.emissiveIntensity = pal.emissiveInt || 0;
+    bodyMat.metalness = pal.metallic || 0.06;
+    if (bodyMat.sheenColor) bodyMat.sheenColor.setHex(pal.sheen || 0xc8a47c);
+
+    headPlumageMat.color.setHex(pal.headTint || 0xffffff);
+    headPlumageMat.emissive.setHex(pal.emissive || 0x000000);
+    headPlumageMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.45;
+    whiteHoodFeatherMat.color.setHex(pal.headTint || 0xffffff);
+
+    wingAirfoilMat.color.setHex(0xffffff);
+    wingAirfoilMat.emissive.setHex(pal.emissive || 0x000000);
+    wingAirfoilMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.72;
+    wingAirfoilMat.metalness = pal.metallic || 0.06;
+
+    covertFeatherMat.color.setHex(pal.covertTint || 0xf6eee4);
+    covertFeatherMat.emissive.setHex(pal.emissive || 0x000000);
+    covertFeatherMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.55;
+
+    flightFeatherMat.color.setHex(pal.primaryTint || 0xf4ece2);
+    flightFeatherMat.emissive.setHex(pal.emissive || 0x000000);
+    flightFeatherMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.45;
+
+    secondaryFeatherMat.color.setHex(pal.primaryTint || 0xf4ece2);
+    secondaryFeatherMat.emissive.setHex(pal.emissive || 0x000000);
+    secondaryFeatherMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.45;
+
+    tailFeatherMat.color.setHex(pal.tailTint || 0xffffff);
+    tailFeatherMat.emissive.setHex(pal.emissive || 0x000000);
+    tailFeatherMat.emissiveIntensity = (pal.emissiveInt || 0) * 0.45;
+
+    beakHornMat.color.setHex(pal.beak || 0xf7bd24);
+    cereGoldMat.color.setHex(pal.cere || pal.beak || 0xf4b620);
+
+    eyeOuterMat.color.setHex(pal.eye || 0xf8ce28);
+    eyeOuterMat.emissive.setHex(pal.eye || 0x8a5804);
+    eyeOuterMat.emissiveIntensity = 0.28;
+
+    activeTrailColor.setHex(pal.trail || 0xfff1d2);
+
+    if (wardrobe) {
+      wardrobe.applySpeciesCrest(
+        pal.crestStyle || 'none',
+        pal.headTint || pal.hood || 0xffffff,
+        pal.emissive || 0x000000,
+        (pal.emissiveInt || 0) * 0.8
+      );
+    }
+  }
+
+  function applyClothing(loadout) {
+    if (wardrobe) wardrobe.applyClothing(loadout);
+  }
+
+  function getTrailColor() {
+    return activeTrailColor;
+  }
 
   function setEvolutionStage(stageIdx) {
     const s = clamp(Math.floor(stageIdx), 0, EVO_PRESETS.length - 1);
     currentEvolutionStage = s;
     const p = EVO_PRESETS[s];
 
-    bodyMat.color.setHex(p.bodyTint);
-    bodyMat.emissive.setHex(p.bodyEmissive);
-    bodyMat.emissiveIntensity = p.bodyEmissiveInt;
-    bodyMat.metalness = 0.05 + s * 0.025;
+    // If a custom bird skin is equipped, keep its faithful species plumage colors and apply subtle evolution aura accents only!
+    if (!activeSkin || activeSkin.id === 'bald-eagle') {
+      bodyMat.color.setHex(p.bodyTint);
+      bodyMat.emissive.setHex(p.bodyEmissive);
+      bodyMat.emissiveIntensity = p.bodyEmissiveInt;
+      bodyMat.metalness = 0.05 + s * 0.025;
 
-    headPlumageMat.color.setHex(p.headColor);
-    whiteHoodFeatherMat.color.setHex(p.headColor);
-    wingAirfoilMat.color.setHex(p.wingTint);
-    wingAirfoilMat.emissive.setHex(p.bodyEmissive);
-    wingAirfoilMat.emissiveIntensity = p.bodyEmissiveInt * 0.72;
-    covertFeatherMat.color.setHex(p.covertTint || p.wingTint);
-    covertFeatherMat.emissive.setHex(p.bodyEmissive);
-    covertFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.60;
-    flightFeatherMat.color.setHex(p.featherTint);
-    flightFeatherMat.emissive.setHex(p.bodyEmissive);
-    flightFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
-    secondaryFeatherMat.color.setHex(p.featherTint);
-    secondaryFeatherMat.emissive.setHex(p.bodyEmissive);
-    secondaryFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
-    tailFeatherMat.color.setHex(p.tailTint);
-    beakHornMat.color.setHex(p.beakColor);
-    beakHornMat.metalness = 0.12 + s * 0.04;
-    eyeOuterMat.color.setHex(p.eyeColor);
-    eyeOuterMat.emissive.setHex(p.eyeColor);
-    eyeOuterMat.emissiveIntensity = s >= 2 ? 0.34 + s * 0.08 : 0.22;
+      headPlumageMat.color.setHex(p.headColor);
+      whiteHoodFeatherMat.color.setHex(p.headColor);
+      wingAirfoilMat.color.setHex(p.wingTint);
+      wingAirfoilMat.emissive.setHex(p.bodyEmissive);
+      wingAirfoilMat.emissiveIntensity = p.bodyEmissiveInt * 0.72;
+      covertFeatherMat.color.setHex(p.covertTint || p.wingTint);
+      covertFeatherMat.emissive.setHex(p.bodyEmissive);
+      covertFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.60;
+      flightFeatherMat.color.setHex(p.featherTint);
+      flightFeatherMat.emissive.setHex(p.bodyEmissive);
+      flightFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
+      secondaryFeatherMat.color.setHex(p.featherTint);
+      secondaryFeatherMat.emissive.setHex(p.bodyEmissive);
+      secondaryFeatherMat.emissiveIntensity = p.bodyEmissiveInt * 0.45;
+      tailFeatherMat.color.setHex(p.tailTint);
+      beakHornMat.color.setHex(p.beakColor);
+      beakHornMat.metalness = 0.12 + s * 0.04;
+      eyeOuterMat.color.setHex(p.eyeColor);
+      eyeOuterMat.emissive.setHex(p.eyeColor);
+      eyeOuterMat.emissiveIntensity = s >= 2 ? 0.34 + s * 0.08 : 0.22;
+    }
 
     evoAccentMat.color.setHex(p.accentColor);
     evoAccentMat.emissive.setHex(p.accentEmissive);
@@ -1477,17 +1702,17 @@ function createRealisticBird(scene) {
 
     evoSpiritWingMat.color.setHex(p.haloColor);
 
-    evoCrestGroup.visible = s >= 1;
-    evoCrestGroup.scale.setScalar(s >= 4 ? 1.16 : s >= 2 ? 1.06 : 0.92);
+    evoCrestGroup.visible = s >= 2 && (!activeSkin || activeSkin.id === 'bald-eagle');
+    evoCrestGroup.scale.setScalar(s >= 4 ? 1.14 : 1.0);
 
     evoShoulderGroups.forEach((sg) => {
-      sg.visible = s >= 2;
-      sg.scale.setScalar(s >= 4 ? 1.14 : 1.0);
+      sg.visible = s >= 3;
+      sg.scale.setScalar(s >= 5 ? 1.12 : 1.0);
     });
 
     evoTailStreamers.forEach((ts) => {
-      ts.seg1.visible = ts.isCenter ? s >= 4 : s >= 2;
-      const lenScale = s >= 4 ? 1.18 : 1.0;
+      ts.seg1.visible = ts.isCenter ? s >= 5 : s >= 3;
+      const lenScale = s >= 5 ? 1.15 : 1.0;
       ts.seg1.scale.set(1, 1, lenScale);
     });
 
@@ -1578,8 +1803,9 @@ function createRealisticBird(scene) {
    */
   function updateAnimation(dt, elapsed, info) {
     const { tier, tierIndex, speed, flapTimer, glideCycle, diveBlend, yawVel, pitchVel, roll } = info;
-    const speedNorm = clamp(speed / tier.cruiseSpeed, 0.5, 2.3);
-    const liftLoad = clamp(speedNorm * 0.075 + Math.abs(roll) * 0.14, 0, 0.28) * (1 - diveBlend * 0.85);
+    const boostBlend = clamp(info.boostBlend || 0, 0, 1);
+    const speedNorm = clamp(speed / tier.cruiseSpeed, 0.5, 2.5);
+    const liftLoad = clamp(speedNorm * 0.075 + Math.abs(roll) * 0.14, 0, 0.28) * (1 - Math.max(diveBlend, boostBlend * 0.75) * 0.85);
 
     let shFlapZ, shProtractY, shTwistX;
     let elFlexZ, elFoldY;
@@ -1604,37 +1830,40 @@ function createRealisticBird(scene) {
       bodyBobY = downStroke * 0.2;
       bodyPitchBob = -downStroke * 0.055;
     } else {
-      // Majestic unhurried Bald Eagle soaring plank posture with occasional deep commanding wingbeats
-      const breath = Math.sin(glideCycle) * 0.038;
+      // Majestic unhurried Bald Eagle soaring plank posture with organic micro-turbulence & occasional commanding wingbeats
+      const breath = Math.sin(glideCycle) * 0.036;
+      const soarMicro = Math.sin(elapsed * 2.1) * 0.016 + Math.cos(elapsed * 3.7) * 0.010;
       const calmBeatEnv = Math.pow(Math.max(0, Math.sin(elapsed * 0.42)), 10);
       const calmBeat = calmBeatEnv * Math.sin(elapsed * 5.6);
 
-      shFlapZ = 0.05 + breath - calmBeat * 0.36;
+      shFlapZ = 0.05 + breath + soarMicro - calmBeat * 0.36;
       shProtractY = 0.03 - calmBeat * 0.07;
       shTwistX = 0.03 + calmBeat * 0.08;
 
       elFlexZ = -0.02 + liftLoad * 0.85 - calmBeat * 0.28 + Math.sin(glideCycle - 0.5) * 0.025;
       elFoldY = 0.04 + Math.max(0, -calmBeat) * 0.16;
 
-      wrFlexZ = 0.06 + liftLoad * 1.35 - calmBeat * 0.34;
+      wrFlexZ = 0.06 + liftLoad * 1.35 - calmBeat * 0.34 + soarMicro * 1.5;
       wrFoldY = 0.05 + Math.max(0, -calmBeat) * 0.2;
 
       bodyBobY = calmBeat * 0.11;
       bodyPitchBob = -calmBeat * 0.024;
     }
 
-    const d = diveBlend;
-    const finalShZ = lerp(shFlapZ, -0.14, d);
+    // Smooth falcon/eagle high-speed sweep during Dive OR Boost!
+    const d = Math.max(diveBlend, boostBlend * 0.72);
+    const boostFlutter = boostBlend * Math.sin(elapsed * 28.0) * 0.035;
+    const finalShZ = lerp(shFlapZ, -0.14, d) + boostFlutter * 0.4;
     const finalShY = lerp(shProtractY, 0.72, d);
     const finalShX = lerp(shTwistX, -0.16, d);
 
-    const finalElZ = lerp(elFlexZ, -0.24, d);
+    const finalElZ = lerp(elFlexZ, -0.24, d) + boostFlutter * 0.6;
     const finalElY = lerp(elFoldY, 0.62, d);
 
-    const finalWrZ = lerp(wrFlexZ, -0.16, d);
+    const finalWrZ = lerp(wrFlexZ, -0.16, d) + boostFlutter;
     const finalWrY = lerp(wrFoldY, 0.48, d);
 
-    const rollTrim = clamp(yawVel * 0.045, -0.09, 0.09);
+    const rollTrim = clamp(yawVel * 0.048, -0.11, 0.11);
 
     rightWing.shoulder.rotation.set(finalShX, -finalShY, finalShZ - rollTrim);
     leftWing.shoulder.rotation.set(finalShX, finalShY, -finalShZ - rollTrim);
@@ -1650,7 +1879,7 @@ function createRealisticBird(scene) {
     leftWing.alulaPivot.rotation.set(-alulaFlare, 0, -alulaFlare * 0.7);
 
     const splayExtra = (flapTimer > 0 ? 0.10 : 0.04) + liftLoad * 0.24;
-    const microFlutter = Math.sin(elapsed * (14 + speedNorm * 5)) * 0.014 * speedNorm;
+    const microFlutter = Math.sin(elapsed * (14 + speedNorm * 6 + boostBlend * 12)) * (0.014 + boostBlend * 0.018) * speedNorm;
     for (let i = 0; i < rightWing.primaries.length; i++) {
       const rp = rightWing.primaries[i];
       const lp = leftWing.primaries[i];
@@ -1669,20 +1898,45 @@ function createRealisticBird(scene) {
     for (let i = 0; i < tailFeathers.length; i++) {
       const tf = tailFeathers[i];
       tf.pivot.rotation.y = tf.norm * fanSpread;
-      tf.pivot.rotation.x = Math.sin(elapsed * 9 + i * 0.7) * 0.018 * speedNorm;
+      tf.pivot.rotation.x = Math.sin(elapsed * 9 + i * 0.7) * (0.018 + boostBlend * 0.014) * speedNorm;
     }
 
-    headPivot.rotation.y = damp(headPivot.rotation.y, clamp(yawVel * 0.26, -0.42, 0.42), 7, dt);
-    headPivot.rotation.x = damp(headPivot.rotation.x, clamp(pitchVel * 0.16 + d * 0.12, -0.28, 0.28), 7, dt);
-    headPivot.rotation.z = damp(headPivot.rotation.z, clamp(-roll * 0.35, -0.35, 0.35), 6, dt);
+    // Natural head gaze anticipation + aerodynamic neck stretch during boost/dive!
+    headPivot.rotation.y = damp(headPivot.rotation.y, clamp(yawVel * 0.28, -0.44, 0.44), 7.5, dt);
+    headPivot.rotation.x = damp(headPivot.rotation.x, clamp(pitchVel * 0.18 + d * 0.14, -0.30, 0.30), 7.5, dt);
+    headPivot.rotation.z = damp(headPivot.rotation.z, clamp(-roll * 0.36, -0.36, 0.36), 6.5, dt);
+    headPivot.position.z = damp(headPivot.position.z, -2.28 - d * 0.14, 7.0, dt);
 
-    feetGroup.rotation.x = lerp(0.05 + (flapTimer > 0 ? -0.14 : 0), 0.22, d);
+    // Lifelike periodic eyelid blinking + subtle fierce high-speed squint
+    blinkTimer -= dt;
+    if (blinkTimer <= 0) {
+      blinkTimer = 3.2 + Math.random() * 3.4;
+      blinkProgress = 1.0;
+    }
+    if (blinkProgress > 0) {
+      blinkProgress = Math.max(0, blinkProgress - dt * 5.8);
+    }
+    const blinkAmt = Math.sin(blinkProgress * Math.PI);
+    const lidRotX = lerp(-0.88 + d * 0.22, 0.16, blinkAmt);
+    for (let i = 0; i < eyelids.length; i++) {
+      eyelids[i].mesh.rotation.x = lidRotX;
+    }
+
+    // Subtle organic thoracic breathing expansion
+    const chestBreath = 1.0 + Math.sin(elapsed * 2.4) * 0.018;
+    bodyGroup.scale.set(chestBreath, 1.0 + Math.sin(elapsed * 2.4) * 0.014, 1.0);
+
+    feetGroup.rotation.x = lerp(0.05 + (flapTimer > 0 ? -0.14 : 0), 0.26, d);
 
     bodyGroup.position.y = bodyBobY;
     bodyGroup.rotation.x = bodyPitchBob;
     bodyGroup.rotation.z = info.barrelSpin || 0;
 
-    if (currentEvolutionStage >= 1) {
+    if (wardrobe) {
+      wardrobe.updateFlutter(elapsed, speedNorm, yawVel, boostBlend);
+    }
+
+    if (currentEvolutionStage >= 1 && evoCrestGroup.visible) {
       for (let i = 0; i < evoCrestPlumes.length; i++) {
         const cp = evoCrestPlumes[i];
         cp.mesh.rotation.x = cp.baseX + Math.sin(elapsed * 6.5 + i) * 0.045 * speedNorm - d * 0.22;
@@ -1705,7 +1959,7 @@ function createRealisticBird(scene) {
 
     if (currentEvolutionStage >= 6) {
       const spiritFlap = Math.sin(elapsed * 3.4) * 0.16 + finalShZ * 0.62;
-      evoSpiritWingMat.opacity = 0.18 + 0.09 * Math.sin(elapsed * 4.2) + flapTimer * 0.12;
+      evoSpiritWingMat.opacity = 0.18 + 0.09 * Math.sin(elapsed * 4.2) + flapTimer * 0.12 + boostBlend * 0.16;
       for (let i = 0; i < evoSpiritWings.length; i++) {
         const sw = evoSpiritWings[i];
         sw.group.rotation.z = sw.side * spiritFlap + sw.side * 0.22;
@@ -1713,29 +1967,31 @@ function createRealisticBird(scene) {
       }
     }
 
-    // Subtle sunlit feather-tip glow (clean & elegant — lets individual sculpted feathers shine!)
+    // Subtle sunlit feather-tip glow (boost amplifies trail gleam cleanly!)
     const glowPulse = 0.90 + 0.10 * Math.sin(elapsed * (3.2 + tierIndex));
-    const boostExtra = flapTimer * 0.35 + d * 0.2 + currentEvolutionStage * 0.08;
-    const targetGlowCol = currentEvolutionStage >= 1
-      ? tier.glowColor.clone().lerp(evoAccentMat.emissive, 0.45)
-      : tier.glowColor;
-    featherGlowMat.emissive.lerp(targetGlowCol, 1 - Math.exp(-3.2 * dt));
-    featherGlowMat.emissiveIntensity = (0.35 + tierIndex * 0.28 + boostExtra) * glowPulse;
-    featherGlowMat.opacity = clamp(0.24 + tierIndex * 0.12 + boostExtra * 0.14, 0.2, 0.72);
+    const boostExtra = flapTimer * 0.35 + d * 0.22 + boostBlend * 0.55 + currentEvolutionStage * 0.08;
+    const targetGlowCol = boostBlend > 0.15
+      ? activeTrailColor.clone().lerp(new THREE.Color(0x7ef7ff), boostBlend * 0.55)
+      : activeTrailColor;
+    featherGlowMat.emissive.lerp(targetGlowCol, 1 - Math.exp(-3.6 * dt));
+    featherGlowMat.emissiveIntensity = (0.32 + tierIndex * 0.25 + boostExtra) * glowPulse;
+    featherGlowMat.opacity = clamp(0.20 + tierIndex * 0.10 + boostExtra * 0.16, 0.18, 0.78);
 
     tipGlowMat.color.copy(targetGlowCol);
-    tipGlowMat.opacity = clamp(0.06 + tierIndex * 0.05 + boostExtra * 0.08, 0.05, 0.26);
-    const glowScale = 0.85 + tierIndex * 0.16 + boostExtra * 0.25;
+    tipGlowMat.opacity = clamp(0.06 + tierIndex * 0.05 + boostExtra * 0.12, 0.05, 0.42);
+    const glowScale = 0.85 + tierIndex * 0.16 + boostExtra * 0.34;
     leftTipGlow.scale.set(glowScale, glowScale, 1);
     rightTipGlow.scale.set(glowScale, glowScale, 1);
 
-    const sonicFactor =
-      tierIndex >= 2 ? smoothstep(tier.cruiseSpeed * 1.18, tier.maxSpeed * 1.06, speed) : 0;
+    const sonicFactor = Math.max(
+      boostBlend * 0.92,
+      tierIndex >= 2 ? smoothstep(tier.cruiseSpeed * 1.18, tier.maxSpeed * 1.06, speed) : 0
+    );
     machMat.uniforms.uTime.value = elapsed;
     machMat.uniforms.uOpacity.value = damp(
       machMat.uniforms.uOpacity.value,
-      sonicFactor * (tierIndex >= 3 ? 0.34 : 0.20),
-      6,
+      sonicFactor * 0.36,
+      7.5,
       dt
     );
     machCone.visible = machMat.uniforms.uOpacity.value > 0.015;
@@ -1744,6 +2000,7 @@ function createRealisticBird(scene) {
   return {
     root,
     bodyGroup,
+    headPivot,
     leftWing,
     rightWing,
     tailPivot,
@@ -1752,6 +2009,9 @@ function createRealisticBird(scene) {
     auraTex,
     machCone,
     machMat,
+    applySkin,
+    applyClothing,
+    getTrailColor,
     setEvolutionStage,
     updateAnimation
   };
