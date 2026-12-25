@@ -239,7 +239,7 @@
         },
         {
           speaker: 'tristan',
-          text: 'I felt the valley winds answer when the last pearl burst! Who broke the Crown, Elder Aurelia?'
+          text: 'I felt the whole kaleidoscope sky shimmer and sing when the last gem burst! Who broke the Crown, Elder Aurelia?'
         },
         {
           speaker: 'aurelia',
@@ -376,7 +376,7 @@
         },
         {
           speaker: 'zephyr',
-          text: 'Sunlit Sanctuary answers! And Pip, Corvus, Nova, Ignis, Marina, and Seraphina are right on our wingtips! The Seven Flocks fly as one again!'
+          text: 'Kaleidoscope Wonderland answers! And Pip, Corvus, Nova, Ignis, Marina, and Seraphina are right on our wingtips! The Seven Flocks fly as one again!'
         },
         {
           speaker: 'vaelor',

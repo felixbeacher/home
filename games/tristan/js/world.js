@@ -1004,7 +1004,8 @@ function createSkyShaderMaterial(levelCfg) {
     interplanetary: 3,
     volcanic: 4,
     astral: 5,
-    undersea: 6
+    undersea: 6,
+    kaleidoscope: 7
   };
   const modeId = modeMap[levelCfg.skyType] ?? 0;
 
@@ -1238,7 +1239,7 @@ function createSkyShaderMaterial(levelCfg) {
           col += vec3(1.0, 0.92, 0.68) * (pow(sunDot, 8.0) * 0.48 + smoothstep(0.998, 0.9995, sunDot));
           col += vec3(0.72, 0.96, 1.0) * (pow(sun2Dot, 12.0) * 0.42 + smoothstep(0.9984, 0.9996, sun2Dot) * 0.9);
           col = mix(col, vec3(0.88, 0.85, 0.96), exp(-abs(y) * 8.5) * 0.42);
-        } else {
+        } else if (uMode < 6.5) {
           // 6: UNDERSEA ABYSSAL DEEP — sunlit turquoise ocean ceiling, Snell's window ripples & midnight abyss!
           vec3 abyssBot  = vec3(0.015, 0.06, 0.14);
           vec3 deepTeal  = vec3(0.035, 0.21, 0.32);
@@ -1270,6 +1271,55 @@ function createSkyShaderMaterial(levelCfg) {
           float rayMask = smoothstep(-0.22, 0.38, y) * (1.0 - smoothstep(0.62, 0.96, y));
           col += vec3(0.36, 0.90, 0.94) * (rayBand * 0.26 + rayBand2 * 0.18) * rayMask;
           col = mix(col, deepTeal * 1.12, exp(-abs(y) * 5.2) * 0.45);
+        } else {
+          // 7: KALEIDOSCOPE WONDERLAND — 12-fold polar-mirrored stained-glass kaleidoscope sky!
+          float az = atan(dir.z, dir.x);
+          float elev = acos(clamp(y, -1.0, 1.0)); // 0 at zenith, PI/2 at horizon
+
+          // True 12-fold kaleidoscope mirror folding!
+          float sector = 3.14159265 / 6.0;
+          float rotA = az + uTime * 0.055;
+          float foldA = abs(mod(rotA, sector) - sector * 0.5);
+          float rotB = -az + uTime * 0.038;
+          float foldB = abs(mod(rotB, sector) - sector * 0.5);
+
+          vec2 kUv1 = vec2(cos(foldA), sin(foldA)) * (elev * 3.4);
+          vec2 kUv2 = vec2(cos(foldB), sin(foldB)) * (elev * 5.2);
+
+          // Layered stained-glass diamond & rosette facets
+          float petals1 = sin(kUv1.x * 5.5 + uTime * 0.45) * cos(kUv1.y * 7.5 - uTime * 0.35);
+          float petals2 = sin((kUv2.x + kUv2.y) * 4.8 - uTime * 0.52) * cos((kUv2.x - kUv2.y) * 4.8 + uTime * 0.32);
+          float rings = sin(elev * 18.0 - uTime * 0.72 + petals1 * 2.2) * 0.5 + 0.5;
+          float facet = smoothstep(-0.35, 0.75, petals1 * 0.6 + petals2 * 0.45);
+
+          // Rich jewel stained-glass palette (sapphire, turquoise, magenta, emerald, gold!)
+          float huePhase = foldA * 8.0 + elev * 3.2 + petals1 * 1.4 + uTime * 0.28;
+          vec3 jewel = 0.52 + 0.46 * cos(huePhase + vec3(0.0, 2.094, 4.188));
+          vec3 deepVelvet = vec3(0.11, 0.06, 0.28);
+          vec3 aquaGlass  = vec3(0.14, 0.88, 0.94);
+          vec3 roseGlass  = vec3(0.95, 0.28, 0.74);
+          vec3 goldLead   = vec3(1.0, 0.89, 0.54);
+
+          col = mix(deepVelvet, jewel, 0.55 + facet * 0.38);
+          col = mix(col, mix(aquaGlass, roseGlass, rings), smoothstep(0.42, 0.92, abs(petals2)) * 0.52);
+
+          // Crisp shimmering gold stained-glass filigree mullions along kaleidoscope mirror planes!
+          float seamA = 1.0 - smoothstep(0.0, 0.018, abs(foldA - sector * 0.5));
+          float seamB = 1.0 - smoothstep(0.0, 0.016, foldA);
+          float seamR = pow(1.0 - abs(sin(elev * 9.0 - uTime * 0.25)), 18.0);
+          float diamondLead = pow(1.0 - abs(petals1), 12.0) * 0.42;
+          float filigree = clamp(seamA * 0.75 + seamB * 0.65 + seamR * 0.55 + diamondLead, 0.0, 1.0);
+          col = mix(col, goldLead, filigree * (0.45 + 0.35 * smoothstep(-0.15, 0.55, y)));
+
+          // Radiant 12-pointed prism sun-rosette!
+          float sunAng = acos(clamp(sunDot, 0.0, 1.0));
+          float sunRays = pow(0.5 + 0.5 * cos(az * 12.0 + uTime * 0.85), 3.0);
+          float prismHalo = sin(sunAng * 32.0 - uTime * 2.2) * 0.5 + 0.5;
+          col += mix(aquaGlass, goldLead, prismHalo) * pow(sunDot, 5.5) * (0.48 + sunRays * 0.32);
+          col = mix(col, vec3(1.0, 0.99, 0.94), smoothstep(0.997, 0.9994, sunDot));
+
+          // Dreamy amethyst-teal horizon glow so floating islands & birds read with crystal clarity!
+          col = mix(col, vec3(0.27, 0.14, 0.46), exp(-abs(y) * 5.8) * 0.58);
         }
 
         gl_FragColor = vec4(col, 1.0);
@@ -1314,6 +1364,7 @@ class LevelWorld {
     this.whirlpools = [];
     this.seaCave = null;
     this.underseaShafts = [];
+    this.kaleidoscopeWonders = [];
     this.buddhaLandmark = null;
     this.skyDome = null;
 
@@ -1386,6 +1437,7 @@ class LevelWorld {
     this.whirlpools = [];
     this.seaCave = null;
     this.underseaShafts = [];
+    this.kaleidoscopeWonders = [];
     this.buddhaLandmark = null;
     this.skyDome = null;
     this.skyMat = null;
@@ -1453,9 +1505,12 @@ class LevelWorld {
     this._buildFloraInstances(levelCfg, floraPlacements);
     this._buildLandscapeBuddha(levelCfg);
 
-    // 4B. Painterly Floating Hot Air Balloons (Sunlit Sanctuary)
+    // 4B. Painterly Floating Hot Air Balloons (Sunlit Sanctuary) & Kaleidoscope Wonderland Setpieces
     if (levelCfg.hasBalloons) {
       this._buildHotAirBalloons(levelCfg, rand);
+    }
+    if (levelCfg.hasKaleidoscopeWonders) {
+      this._buildKaleidoscopeWonderland(levelCfg, rand);
     }
 
     // 4C. Spooky Gothic Scenery, Spectral Ghosts & Forked Storm Lightning (Ashen Bastion)
@@ -1526,7 +1581,8 @@ class LevelWorld {
       nebulaVoid: 3,
       stormSea: 4,
       mirrorSea: 5,
-      underseaFloor: 6
+      underseaFloor: 6,
+      kaleidoscopeSea: 7
     };
     const styleVal = styleMap[cfg.seaType] !== undefined ? styleMap[cfg.seaType] : 0;
     const isVoid = cfg.seaType === 'nebulaVoid';
@@ -1681,7 +1737,7 @@ class LevelWorld {
               float spec = pow(max(0.0, dot(mirN, H)), 32.0);
               float fres = pow(1.0 - max(0.0, dot(vec3(0.0, 1.0, 0.0), V)), 3.0);
               base = mix(base, vec3(1.0, 0.96, 0.86), fres * 0.42) + uSunCol * spec * 0.72;
-            } else {
+            } else if (uStyle < 6.5) {
               // Abyssal Deep: sculpted sunlit sandy seabed rippling with glowing underwater caustics!
               vec2 uv = xz * 0.012;
               float dune = sin(xz.x * 0.045 + fbm(uv * 1.3) * 3.0) * 0.5 + 0.5;
@@ -1692,6 +1748,24 @@ class LevelWorld {
               float c2 = abs(fbm(uv * 4.4 - vec2(uTime * 0.13, uTime * 0.17)) - 0.5);
               float causticWeb = (1.0 - smoothstep(0.02, 0.14, c1)) + (1.0 - smoothstep(0.02, 0.14, c2));
               base += vec3(0.38, 0.96, 0.96) * clamp(causticWeb, 0.0, 1.4) * 0.38;
+            } else {
+              // Kaleidoscope Wonderland: 12-fold mirrored stained-glass mosaic ocean floor!
+              float ang = atan(xz.y, xz.x) + uTime * 0.04;
+              float rad = length(xz) * 0.0095;
+              float sec = 3.14159265 / 6.0;
+              float fa = abs(mod(ang, sec) - sec * 0.5);
+              vec2 kp = vec2(cos(fa), sin(fa)) * rad;
+              float pat1 = sin(kp.x * 5.2 - uTime * 0.6) * cos(kp.y * 6.8 + uTime * 0.42);
+              float pat2 = sin(rad * 6.0 - uTime * 0.85 + pat1 * 2.0) * 0.5 + 0.5;
+              vec3 mosaic = 0.5 + 0.48 * cos(fa * 9.0 + rad * 1.9 + pat1 * 1.6 + uTime * 0.35 + vec3(0.0, 2.094, 4.188));
+              base = mix(uColA * 0.85, mosaic, 0.68);
+              base = mix(base, uColB, pat2 * 0.28);
+              float seam = (1.0 - smoothstep(0.0, 0.025, abs(fa - sec * 0.5))) + (1.0 - smoothstep(0.0, 0.02, fa));
+              float ringSeam = pow(1.0 - abs(sin(rad * 3.14159 - uTime * 0.22)), 20.0);
+              base = mix(base, vec3(1.0, 0.91, 0.58), clamp(seam * 0.6 + ringSeam * 0.5, 0.0, 0.85));
+              vec3 mirN = normalize(vec3(pat1 * 0.22, 1.0, (pat2 - 0.5) * 0.22));
+              float spec = pow(max(0.0, dot(mirN, H)), 28.0);
+              base += uSunCol * spec * 0.65;
             }
 
             float fogFactor = 1.0 - exp(-uFogDensity * uFogDensity * vFogDepth * vFogDepth);
@@ -1772,7 +1846,7 @@ class LevelWorld {
         ? new THREE.Color(0xfff1dc)
         : cfg.skyType === 'volcanic'
         ? new THREE.Color(0xff7836)
-        : cfg.skyType === 'psychedelic'
+        : cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope'
         ? new THREE.Color(0x9cfaff)
         : cfg.skyType === 'astral'
         ? new THREE.Color(0xffffff)
@@ -2117,16 +2191,16 @@ class LevelWorld {
         map: cliffTex,
         bumpMap: cliffTex,
         bumpScale: cfg.islandShape === 'jagged' ? 0.55 : 0.38,
-        roughness: cfg.skyType === 'astral' ? 0.62 : 0.88,
-        metalness: cfg.skyType === 'astral' ? 0.14 : 0.04
+        roughness: cfg.skyType === 'kaleidoscope' ? 0.34 : cfg.skyType === 'astral' ? 0.62 : 0.88,
+        metalness: cfg.skyType === 'kaleidoscope' ? 0.32 : cfg.skyType === 'astral' ? 0.14 : 0.04
       }),
       turfMat: new THREE.MeshStandardMaterial({
         vertexColors: true,
         map: turfTex,
         bumpMap: turfTex,
         bumpScale: 0.18,
-        roughness: cfg.skyType === 'psychedelic' ? 0.58 : cfg.skyType === 'astral' ? 0.48 : 0.84,
-        metalness: cfg.skyType === 'astral' ? 0.12 : 0.02
+        roughness: cfg.skyType === 'kaleidoscope' ? 0.38 : cfg.skyType === 'psychedelic' ? 0.58 : cfg.skyType === 'astral' ? 0.48 : 0.84,
+        metalness: cfg.skyType === 'kaleidoscope' ? 0.24 : cfg.skyType === 'astral' ? 0.12 : 0.02
       }),
       asteroidMat: regolithTex
         ? new THREE.MeshStandardMaterial({
@@ -2142,7 +2216,7 @@ class LevelWorld {
         color:
           cfg.skyType === 'golden'
             ? 0x3b7a4c
-            : cfg.skyType === 'psychedelic'
+            : cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope'
             ? 0x45f5dc
             : cfg.skyType === 'bleak'
             ? 0x323940
@@ -2152,8 +2226,8 @@ class LevelWorld {
             ? 0x24b898
             : 0xf4dc96,
         emissive:
-          cfg.skyType === 'psychedelic'
-            ? 0x168078
+          cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope'
+            ? 0x2496a8
             : cfg.skyType === 'undersea'
             ? 0x12665e
             : cfg.skyType === 'volcanic'
@@ -2161,9 +2235,9 @@ class LevelWorld {
             : cfg.skyType === 'astral'
             ? 0x8c6f28
             : 0x000000,
-        emissiveIntensity: cfg.skyType === 'psychedelic' || cfg.skyType === 'astral' ? 0.65 : cfg.skyType === 'undersea' ? 0.5 : cfg.skyType === 'volcanic' ? 0.45 : 0,
-        roughness: cfg.skyType === 'astral' ? 0.3 : 0.78,
-        metalness: cfg.skyType === 'astral' ? 0.68 : 0.05
+        emissiveIntensity: cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope' || cfg.skyType === 'astral' ? 0.72 : cfg.skyType === 'undersea' ? 0.5 : cfg.skyType === 'volcanic' ? 0.45 : 0,
+        roughness: cfg.skyType === 'astral' || cfg.skyType === 'kaleidoscope' ? 0.28 : 0.78,
+        metalness: cfg.skyType === 'astral' || cfg.skyType === 'kaleidoscope' ? 0.68 : 0.05
       }),
       satRockMat: new THREE.MeshStandardMaterial({
         color: cfg.islandPalette.cliffA,
@@ -2429,8 +2503,8 @@ class LevelWorld {
         // Realm-specific glowing cliff mineral / magma fissures
         if (cfg.skyType === 'volcanic' && rib < -0.045 && normY > 0.15 && normY < 0.82) {
           cTmp.lerp(lavaGlow, clamp((-rib - 0.045) * 14, 0, 0.82));
-        } else if (cfg.skyType === 'psychedelic' && Math.abs(strata) > 0.025 && normY > 0.25 && normY < 0.85) {
-          cTmp.lerp(prismVein, 0.34);
+        } else if ((cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope') && Math.abs(strata) > 0.025 && normY > 0.25 && normY < 0.85) {
+          cTmp.lerp(prismVein, cfg.skyType === 'kaleidoscope' ? 0.48 : 0.34);
         }
 
         const finalS = clamp(bandShade * overhangAO * ribAO * litBoost, 0.52, 1.24);
@@ -3024,9 +3098,9 @@ class LevelWorld {
     // 2. Realm-Specific Ground Cover Details (Meadow Tufts & Wildflowers, Glowing Ferns, Crystals, Basalt Columns, Lotus Lanterns)
     if (details.length === 0) return;
 
-    if (cfg.skyType === 'golden' || cfg.skyType === 'psychedelic') {
+    if (cfg.skyType === 'golden' || cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope') {
       // Lush crossed meadow grass / glowing bioluminescent fern fronds + delicate wildflower / spore blooms
-      const isPrism = cfg.skyType === 'psychedelic';
+      const isPrism = cfg.skyType === 'psychedelic' || cfg.skyType === 'kaleidoscope';
       const tuftGeo = new THREE.BufferGeometry();
       const tPos = [];
       const tIdx = [];
@@ -8801,6 +8875,10 @@ class LevelWorld {
       ep.mat.emissiveIntensity = ep.base + Math.sin(elapsed * ep.speed + ep.phase) * ep.amp;
     }
 
+    if (this.kaleidoscopeWonders.length) {
+      this._updateKaleidoscope(dt, elapsed);
+    }
+
     // Serene subtle halo & meditation orb shimmer on each realm's landscape Buddha
     if (this.buddhaLandmark) {
       const bl = this.buddhaLandmark;
@@ -11604,6 +11682,198 @@ class LevelWorld {
           lerp(-wp.funnelH * 0.46, wp.funnelH * 0.46, bb.frac),
           Math.sin(bb.ang) * rad
         );
+      }
+    }
+  }
+
+  /* ==========================================================================
+     KALEIDOSCOPE WONDERLAND 3D SETPIECES (GIANT ROSE-WINDOW MANDALAS,
+     COUNTER-ROTATING CRYSTAL PRISM GYROS & HEXAGONAL MIRROR PORTALS!)
+     ========================================================================== */
+  _buildKaleidoscopeWonderland(cfg, rand) {
+    const jewelColors = [0xff4fd8, 0x36f5ff, 0xffe047, 0x9b5cff, 0x4dffaa, 0xff6b8b];
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xffde70,
+      emissive: 0x8c5a08,
+      emissiveIntensity: 0.35,
+      roughness: 0.18,
+      metalness: 0.86,
+      clearcoat: 0.7
+    });
+
+    const jewelMats = jewelColors.map((hex) =>
+      new THREE.MeshPhysicalMaterial({
+        color: hex,
+        emissive: hex,
+        emissiveIntensity: 0.42,
+        roughness: 0.12,
+        metalness: 0.22,
+        transparent: true,
+        opacity: 0.78,
+        clearcoat: 1.0,
+        side: THREE.DoubleSide
+      })
+    );
+
+    const petalGeo = new THREE.OctahedronGeometry(1, 0);
+    const frameGeo = new THREE.TorusGeometry(1, 0.042, 8, 36);
+    const hexRingGeo = new THREE.TorusGeometry(18, 0.52, 8, 6);
+
+    // 1. 4 Colossal Sky-High Stained-Glass Kaleidoscope Rose-Window Mandalas
+    for (let m = 0; m < 4; m++) {
+      const ang = (m / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const dist = 248;
+      const rootG = new THREE.Group();
+      rootG.position.set(Math.cos(ang) * dist, 108 + (m % 2) * 28, Math.sin(ang) * dist);
+      rootG.lookAt(0, 75, 0);
+
+      // Outer gilded ring + 12 radiant stained-glass diamond petals!
+      const outerWheel = new THREE.Group();
+      const outerTorus = new THREE.Mesh(frameGeo, goldMat);
+      outerTorus.scale.setScalar(34);
+      outerWheel.add(outerTorus);
+
+      for (let k = 0; k < 12; k++) {
+        const ka = (k / 12) * Math.PI * 2;
+        const petal = new THREE.Mesh(petalGeo, jewelMats[(k + m) % jewelMats.length]);
+        petal.scale.set(4.6, 11.5, 1.4);
+        petal.position.set(Math.cos(ka) * 25.5, Math.sin(ka) * 25.5, 0);
+        petal.rotation.z = ka - Math.PI * 0.5;
+        outerWheel.add(petal);
+      }
+      rootG.add(outerWheel);
+
+      // Counter-rotating middle stained-glass star ring
+      const midWheel = new THREE.Group();
+      const midTorus = new THREE.Mesh(frameGeo, goldMat);
+      midTorus.scale.setScalar(19.5);
+      midWheel.add(midTorus);
+
+      for (let k = 0; k < 12; k++) {
+        const ka = (k / 12) * Math.PI * 2 + Math.PI / 12;
+        const shard = new THREE.Mesh(petalGeo, jewelMats[(k * 2 + m + 2) % jewelMats.length]);
+        shard.scale.set(2.8, 7.2, 1.2);
+        shard.position.set(Math.cos(ka) * 14.5, Math.sin(ka) * 14.5, 1.2);
+        shard.rotation.z = ka - Math.PI * 0.5;
+        midWheel.add(shard);
+      }
+      rootG.add(midWheel);
+
+      // Central blazing kaleidoscope jewel core
+      const core = new THREE.Mesh(new THREE.IcosahedronGeometry(6.8, 0), jewelMats[(m * 2) % jewelMats.length]);
+      rootG.add(core);
+
+      this.root.add(rootG);
+      this.kaleidoscopeWonders.push({
+        type: 'mandala',
+        rootG,
+        outerWheel,
+        midWheel,
+        core,
+        baseY: rootG.position.y,
+        phase: m * 1.57,
+        speed: 0.24 + (m % 2) * 0.08
+      });
+    }
+
+    // 2. 12 Floating Counter-Rotating Mirror-Prism Gyros & Faceted Crystal Chandeliers
+    for (let i = 0; i < 12; i++) {
+      const ang = (i / 12) * Math.PI * 2 + 0.14;
+      const rad = 115 + (i % 3) * 56 + (rand() - 0.5) * 20;
+      const py = 54 + (i % 4) * 22 + rand() * 14;
+      const rootG = new THREE.Group();
+      rootG.position.set(Math.cos(ang) * rad, py, Math.sin(ang) * rad);
+
+      const sc = 1.0 + rand() * 0.65;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(4.4 * sc, 0), jewelMats[i % jewelMats.length]);
+      rootG.add(gem);
+
+      const ringA = new THREE.Mesh(frameGeo, goldMat);
+      ringA.scale.setScalar(6.8 * sc);
+      rootG.add(ringA);
+
+      const ringB = new THREE.Mesh(frameGeo, goldMat);
+      ringB.scale.setScalar(8.4 * sc);
+      ringB.rotation.x = Math.PI * 0.5;
+      rootG.add(ringB);
+
+      // 6 tiny orbiting prism diamonds
+      const orbitGroup = new THREE.Group();
+      for (let d = 0; d < 6; d++) {
+        const da = (d / 6) * Math.PI * 2;
+        const mini = new THREE.Mesh(petalGeo, jewelMats[(i + d) % jewelMats.length]);
+        mini.scale.set(0.9 * sc, 1.9 * sc, 0.9 * sc);
+        mini.position.set(Math.cos(da) * 9.8 * sc, Math.sin(da) * 9.8 * sc, 0);
+        mini.rotation.z = da;
+        orbitGroup.add(mini);
+      }
+      rootG.add(orbitGroup);
+
+      this.root.add(rootG);
+      this.kaleidoscopeWonders.push({
+        type: 'gyro',
+        rootG,
+        gem,
+        ringA,
+        ringB,
+        orbitGroup,
+        baseY: py,
+        phase: i * 0.9,
+        speed: 0.45 + rand() * 0.4
+      });
+    }
+
+    // 3. 6 Giant Hexagonal Stained-Glass Kaleidoscope Frames hovering in open sky lanes!
+    for (let h = 0; h < 6; h++) {
+      const ang = (h / 6) * Math.PI * 2 + 0.52;
+      const rad = 148 + (h % 2) * 44;
+      const py = 58 + (h % 3) * 18;
+      const rootG = new THREE.Group();
+      rootG.position.set(Math.cos(ang) * rad, py, Math.sin(ang) * rad);
+      rootG.rotation.y = ang + Math.PI * 0.5;
+
+      const hexOuter = new THREE.Mesh(hexRingGeo, goldMat);
+      rootG.add(hexOuter);
+      const hexInner = new THREE.Mesh(hexRingGeo, jewelMats[h % jewelMats.length]);
+      hexInner.scale.setScalar(0.86);
+      hexInner.rotation.z = Math.PI / 6;
+      rootG.add(hexInner);
+
+      this.root.add(rootG);
+      this.kaleidoscopeWonders.push({
+        type: 'hexFrame',
+        rootG,
+        hexOuter,
+        hexInner,
+        baseY: py,
+        phase: h * 1.1,
+        speed: 0.35
+      });
+    }
+  }
+
+  _updateKaleidoscope(dt, elapsed) {
+    for (let i = 0; i < this.kaleidoscopeWonders.length; i++) {
+      const kw = this.kaleidoscopeWonders[i];
+      if (kw.type === 'mandala') {
+        kw.outerWheel.rotation.z += kw.speed * dt;
+        kw.midWheel.rotation.z -= kw.speed * 1.45 * dt;
+        kw.core.rotation.x += dt * 0.45;
+        kw.core.rotation.y += dt * 0.62;
+        kw.rootG.position.y = kw.baseY + Math.sin(elapsed * 0.6 + kw.phase) * 3.8;
+      } else if (kw.type === 'gyro') {
+        kw.gem.rotation.y += kw.speed * dt;
+        kw.gem.rotation.x += kw.speed * 0.55 * dt;
+        kw.ringA.rotation.x += kw.speed * 0.85 * dt;
+        kw.ringA.rotation.y += kw.speed * 0.4 * dt;
+        kw.ringB.rotation.y -= kw.speed * 0.9 * dt;
+        kw.ringB.rotation.z += kw.speed * 0.5 * dt;
+        kw.orbitGroup.rotation.z += kw.speed * 0.7 * dt;
+        kw.rootG.position.y = kw.baseY + Math.sin(elapsed * 1.1 + kw.phase) * 3.2;
+      } else if (kw.type === 'hexFrame') {
+        kw.hexOuter.rotation.z += kw.speed * dt;
+        kw.hexInner.rotation.z -= kw.speed * 1.35 * dt;
+        kw.rootG.position.y = kw.baseY + Math.sin(elapsed * 0.9 + kw.phase) * 2.6;
       }
     }
   }

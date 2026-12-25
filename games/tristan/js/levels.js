@@ -2,24 +2,24 @@
   G.createLevels = function (THREE) {
     return [
   {
-    id: 'sunlit-sanctuary',
+    id: 'kaleidoscope-wonderland',
     index: 0,
     numeral: 'I',
-    name: 'Sunlit Sanctuary',
-    themeTag: 'Golden Valley',
-    description: 'A serene golden-hour sky valley of emerald floating islands, ancient sandstone arches, and gentle sunlit currents.',
-    accentHex: '#ffe094',
-    accentGlow: 'rgba(255, 210, 128, 0.55)',
+    name: 'Kaleidoscope Wonderland',
+    themeTag: 'Mirrored Prism',
+    description: 'A dazzling 12-fold kaleidoscope wonderland of mirrored stained-glass skies, spinning rose-window mandalas, tumbling crystal prisms, jewel-faceted floating islands, and rainbow prism cascades.',
+    accentHex: '#6ff7ff',
+    accentGlow: 'rgba(111, 247, 255, 0.58)',
     seed: 20261221,
     objective: {
       targetStyle: 'pearl',
-      targetLabel: 'Sunlit Pearls',
-      targetShort: 'Sunlit Pearls',
-      targetIcon: '●',
-      targetRadius: 4.8,
+      targetLabel: 'Kaleidoscope Gems',
+      targetShort: 'Kaleidoscope Gems',
+      targetIcon: '◈',
+      targetRadius: 4.9,
       count: 12,
       minTier: 0,
-      summary: 'Clear all 12 Sunlit Pearls'
+      summary: 'Clear all 12 Kaleidoscope Gems'
     },
     evolution: {
       stage: 0,
@@ -30,7 +30,7 @@
       type: 'thermals',
       dragScale: 1.0,
       gravityScale: 1.0,
-      label: 'Warm Thermals'
+      label: 'Prismatic Updrafts'
     },
     conundrums: [
       {
@@ -88,85 +88,87 @@
         ]
       }
     ],
-    skyType: 'golden',
-    sunDir: new THREE.Vector3(0.56, 0.34, -0.75).normalize(),
-    fogColor: 0xe9b48a,
-    fogDensity: 0.00112,
-    exposure: 1.08,
+    skyType: 'kaleidoscope',
+    sunDir: new THREE.Vector3(0.46, 0.42, -0.78).normalize(),
+    fogColor: 0x3b1f66,
+    fogDensity: 0.00084,
+    exposure: 1.12,
     lights: {
-      hemiSky: 0x9ad3f5,
-      hemiGround: 0xe89962,
-      hemiInt: 0.86,
-      sunColor: 0xfff0cc,
+      hemiSky: 0x7ef8ff,
+      hemiGround: 0xff62d4,
+      hemiInt: 1.02,
+      sunColor: 0xfff5d4,
       sunInt: 2.35,
-      rimColor: 0x7ac7ea,
-      rimInt: 0.58,
-      bounceColor: 0xff9e5e,
-      bounceInt: 0.42
+      rimColor: 0x52f2ff,
+      rimInt: 1.05,
+      bounceColor: 0xff70d8,
+      bounceInt: 0.78
     },
-    seaType: 'cloudSea',
-    seaColors: [0xd6967f, 0xfdd4ab],
+    seaType: 'kaleidoscopeSea',
+    seaColors: [0x211454, 0x2ef2e8],
     mountains: {
       enabled: true,
-      inner: [0xc78974, 0xf2b588],
-      outer: [0x9b7986, 0xdfb298]
+      inner: [0x351d7a, 0xff52c8],
+      outer: [0x142c66, 0x3cf5ea]
     },
     islandShape: 'floating',
     islandPalette: {
-      tops: [0x62a866, 0x97b455, 0x459472],
-      topSun: 0xc2d46e,
-      cliffA: 0xc58d67,
-      cliffB: 0x9b6652,
-      cliffC: 0x69484b,
+      tops: [0x24e5c8, 0xff54c8, 0x6c6eff],
+      topSun: 0xffe466,
+      cliffA: 0x6236a8,
+      cliffB: 0x332070,
+      cliffC: 0x181345,
       hasPools: true,
-      poolColor: 0x5be3d8,
-      poolEmissive: 0x1a7f86,
-      wfColorA: [0.55, 0.92, 0.92],
-      wfColorB: [1.0, 0.98, 0.94]
+      poolColor: 0x52fff0,
+      poolEmissive: 0x18a8c4,
+      wfColorA: [0.35, 1.0, 0.94],
+      wfColorB: [1.0, 0.48, 0.92]
     },
-    floraType: 'trees',
-    floraColors: [0x2e7d6d, 0x4b9365, 0x6eae65, 0xe0a548, 0xeb8d78],
-    hasBalloons: true,
+    floraType: 'crystals',
+    floraColors: [0xff4fd8, 0x36f5ff, 0xffe047, 0x9b5cff, 0x4dffaa],
+    hasBalloons: false,
+    hasKaleidoscopeWonders: true,
+    hasRainbows: true,
     buddhaStyle: {
       islandIdx: 5,
-      body: 0xd9b57e,
-      robe: 0xc28f52,
-      hair: 0x463932,
-      pedestal: 0xc8a982,
-      halo: 0xffe084,
-      emissive: 0x996b20,
-      metalness: 0.24,
-      roughness: 0.54
+      body: 0xd9f5ff,
+      robe: 0xff98e6,
+      hair: 0x3a2468,
+      pedestal: 0x7450b8,
+      halo: 0xffe478,
+      emissive: 0x3a88c8,
+      metalness: 0.42,
+      roughness: 0.28
     },
-    archStyle: 'sandstone',
-    archColors: { main: 0xe2cba7, trim: 0xc49f77, rune: 0xffc660 },
-    windRingColors: { a: [0.68, 0.96, 0.95], b: [1.0, 0.92, 0.68], wisp: 0xd9fff8 },
+    archStyle: 'crystal',
+    archColors: { main: 0x7ef6ff, trim: 0xffe07d, rune: 0xff62dc },
+    windRingColors: { a: [0.35, 0.98, 1.0], b: [1.0, 0.48, 0.92], wisp: 0xfff09e },
     cloudStyle: {
       enabled: true,
-      count: 44,
-      shadowCol: [0.75, 0.58, 0.62],
-      midCol: [0.96, 0.81, 0.72],
-      litCol: [1.0, 0.96, 0.89],
-      rimCol: [1.0, 0.86, 0.62],
-      opacity: 0.88,
+      count: 28,
+      shadowCol: [0.34, 0.18, 0.56],
+      midCol: [0.76, 0.44, 0.88],
+      litCol: [0.92, 0.96, 1.0],
+      rimCol: [1.0, 0.86, 0.56],
+      opacity: 0.58,
       speedMult: 1.0
     },
     weatherType: 'pollen',
-    weatherColor: [1.0, 0.94, 0.76],
+    weatherColor: [1.0, 0.92, 0.62],
     bubblePalettes: {
-      // High-contrast jewel turquoise, sapphire, rose-magenta & vivid mint pop unmistakably against golden skies!
-      pastel: [0x22e8ff, 0x3b9eff, 0xff4596, 0x26f2a6, 0xb86bff],
-      medium: [0x00e5ff, 0xff3d8b, 0x2cff9c, 0x7a6bff],
-      crystal: [0x14f0ff, 0xff4da6, 0xffe247],
-      bonus: [0x42f5ff, 0xff62b2, 0x52ffbb, 0xffe866]
+      // Blazing solar gold, diamond white, luminous emerald & coral-ruby pop crisply over the kaleidoscope sky!
+      pastel: [0xffe047, 0x52ffbb, 0xff7096, 0x8ef8ff, 0xffffff],
+      medium: [0xffd838, 0x38ffaa, 0xff5288, 0x7ef6ff],
+      crystal: [0xffe866, 0x72fff0, 0xff78c8],
+      bonus: [0xfff07a, 0x62ffca, 0xff82b8, 0x9ef8ff]
     },
     audio: {
-      // Serene C-major Zen pentatonic — silk koto & airy bamboo flute
+      // Sparkling bright crystal-koto & pentatonic wonder chimes!
       musicStyle: 'sanctuary',
       scaleFreqs: [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98, 1760.0],
       zenNotes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25],
       padFreqs: [130.81, 196.0],
-      windBaseFreq: 320,
+      windBaseFreq: 340,
       lightning: false
     }
   },

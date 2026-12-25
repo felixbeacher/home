@@ -6,7 +6,7 @@
    */
 
   const SHOP_THEMES = [
-    { levelIndex: 0, shopName: 'Sunlit Perch Outfitter', keeper: 'Pippin the Sky-Tailor', greeting: 'Welcome, Tristan! Fresh aviator gear and golden plumage for your first flight!' },
+    { levelIndex: 0, shopName: 'Kaleidoscope Glass Outfitter', keeper: 'Pippin the Sky-Tailor', greeting: 'Welcome to Kaleidoscope Wonderland, Tristan! Fresh aviator gear and shining feathers for your first flight!' },
     { levelIndex: 1, shopName: 'Prism Plume Boutique', keeper: 'Pippin the Sky-Tailor', greeting: 'Rainbow dyes and exotic feathers straight from the Prism blooms!' },
     { levelIndex: 2, shopName: 'Bastion Storm-Tailor', keeper: 'Pippin the Sky-Tailor', greeting: 'Sturdy midnight cloaks, pirate tricornes, and sleek storm plumage!' },
     { levelIndex: 3, shopName: 'Orbital Star-Hangar', keeper: 'Pippin the Sky-Tailor', greeting: 'Cosmic visors, starlight flight jackets, and nebula feathers for high-G racers!' },
