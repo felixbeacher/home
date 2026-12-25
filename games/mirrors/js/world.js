@@ -38,22 +38,33 @@
     return sprite;
   }
 
-  function createWorld(THREE, scene) {
-    const worldGroup = new THREE.Group();
-    scene.add(worldGroup);
+  function createGlowTexture(THREE) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,255,255,0.88)');
+    grad.addColorStop(0.42, 'rgba(255,255,255,0.34)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    return tex;
+  }
 
-    // 1. Slowly turning kaleidoscopic void sky dome (NO rapid flashing)
-    const skyUniforms = {
+  function createKaleidoscopeSkyMaterial(THREE, initialSeg) {
+    const uniforms = {
       uTime: { value: 0 },
-      uIntensity: { value: 0.75 },
-      uColorA: { value: new THREE.Vector3(0.16, 0.08, 0.32) },
-      uColorB: { value: new THREE.Vector3(0.06, 0.25, 0.34) },
-      uColorC: { value: new THREE.Vector3(0.58, 0.22, 0.44) },
-      uEnlightenment: { value: 0.0 }
+      uIntensity: { value: 0.8 },
+      uBloom: { value: 0.0 },
+      uSeg: { value: initialSeg || 12.0 },
+      uHueShift: { value: 0.0 }
     };
 
-    const skyMat = new THREE.ShaderMaterial({
-      uniforms: skyUniforms,
+    const material = new THREE.ShaderMaterial({
+      uniforms,
       side: THREE.BackSide,
       depthWrite: false,
       vertexShader: `
@@ -66,65 +77,62 @@
       fragmentShader: `
         uniform float uTime;
         uniform float uIntensity;
-        uniform vec3 uColorA;
-        uniform vec3 uColorB;
-        uniform vec3 uColorC;
-        uniform float uEnlightenment;
+        uniform float uBloom;
+        uniform float uSeg;
+        uniform float uHueShift;
         varying vec3 vDir;
 
-        mat2 rot(float a) {
-          float s = sin(a), c = cos(a);
-          return mat2(c, -s, s, c);
+        vec3 pal(float x) {
+          return 0.5 + 0.5 * cos(6.2831853 * (x + vec3(0.0, 0.33, 0.62)));
         }
 
         void main() {
           vec3 d = normalize(vDir);
-          // Very slow, hypnotic kaleidoscopic drift
-          float t = uTime * 0.09;
-          vec3 p = d;
-          p.xz = rot(t * 0.55) * p.xz;
-          p.xy = rot(t * 0.32) * p.xy;
+          float r = acos(clamp(-d.z, -1.0, 1.0));
+          float a = atan(d.y, d.x + 1e-5) + uTime * 0.025;
+          float k = 6.2831853 / max(4.0, uSeg);
+          a = abs(mod(a, k) - k * 0.5);
 
-          float angle = atan(p.y, p.x + 1e-5);
-          float elev = acos(clamp(p.z, -1.0, 1.0));
+          vec2 q = vec2(cos(a), sin(a)) * r * 2.2;
+          q.x -= uTime * 0.05;
+          q = abs(fract(q * 0.55) - 0.5) * 2.4;
 
-          // 8-fold smooth mirror kaleidoscope fold
-          float seg = 6.2831853 / 8.0;
-          float folded = abs(mod(angle + t * 0.4, seg) - seg * 0.5);
+          vec3 col = vec3(0.0);
+          float m = 1000.0;
+          for (int i = 0; i < 4; i++) {
+            q = abs(q) / clamp(dot(q, q), 0.3, 1.6) - vec2(0.82 + 0.06 * sin(uTime * 0.09), 0.7);
+            float l = abs(length(q) - 0.55);
+            m = min(m, l);
+            col += pal(float(i) * 0.17 + r * 0.25 - uTime * 0.02 + uHueShift) * exp(-l * 7.0);
+          }
+          col = col * 0.34 + pal(m + r * 0.4 + uTime * 0.015 + uHueShift) * 0.16;
 
-          // Layered organic stained-glass interference waves (strictly low-frequency)
-          float w1 = sin(folded * 9.0 + elev * 5.0 - t * 1.1);
-          float w2 = cos(folded * 14.0 - elev * 7.0 + t * 0.85);
-          float w3 = sin((folded * 6.0 + sin(elev * 4.0 + t * 0.7)) * 2.5);
-          float mandala = (w1 * 0.45 + w2 * 0.35 + w3 * 0.2) * 0.5 + 0.5;
-
-          float ribs = smoothstep(0.62, 0.96, abs(sin(folded * 12.0 + w3 * 1.1)));
-          float petals = smoothstep(0.35, 0.88, sin(elev * 6.0 + w1 * 1.4) * 0.5 + 0.5);
-
-          vec3 baseDark = vec3(0.035, 0.028, 0.075);
-          vec3 col = mix(uColorA, uColorB, mandala);
-          col = mix(col, uColorC, petals * 0.55);
-          col += vec3(0.75, 0.65, 1.0) * ribs * 0.22;
-
-          // Subtle pearl-gold radiance in Enlightenment stage
-          if (uEnlightenment > 0.01) {
+          // Gentle golden forward radiance during Stage 3 Enlightenment
+          if (uBloom > 0.01) {
             float fg = max(0.0, -d.z);
             float forwardGlow = fg * fg * fg * fg;
-            col += vec3(0.55, 0.45, 0.22) * forwardGlow * uEnlightenment;
+            col += vec3(0.55, 0.45, 0.22) * forwardGlow * uBloom * 0.6;
           }
 
-          // Blend smoothly with Effects Intensity slider (0 = serene deep starry twilight)
-          vec3 finalCol = mix(baseDark + uColorA * 0.22, col, clamp(uIntensity, 0.0, 1.0));
-
-          // Subtle non-flashing distant cosmic star shimmer
-          float starSeed = fract(sin(dot(floor(d * 180.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          float star = smoothstep(0.992, 0.999, starSeed);
-          finalCol += vec3(0.85, 0.9, 1.0) * star * (0.35 + 0.2 * sin(uTime * 0.6 + starSeed * 30.0));
-
+          vec3 finalCol = vec3(0.06, 0.03, 0.16) + col * (0.24 + 0.64 * clamp(uIntensity, 0.0, 1.0) + uBloom * 0.32);
           gl_FragColor = vec4(finalCol, 1.0);
         }
       `
     });
+
+    return { material, uniforms };
+  }
+
+  function createWorld(THREE, scene) {
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const glowTex = createGlowTexture(THREE);
+
+    // 1. Vivid fractal kaleidoscope sky dome (12 -> 16 -> 24 fold symmetry, slow hypnotic drift)
+    const skyPack = createKaleidoscopeSkyMaterial(THREE, 12.0);
+    const skyUniforms = skyPack.uniforms;
+    const skyMat = skyPack.material;
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(950, 40, 28), skyMat);
     scene.add(skyDome);
 
@@ -209,11 +217,10 @@
       const group = new THREE.Group();
       group.position.copy(basePos);
 
-      // Gentle jewel hues (independent of true category so it never spoils the puzzle)
-      const huePalette = [0.52, 0.76, 0.86, 0.44, 0.62, 0.09, 0.34, 0.92, 0.56];
-      const hue = huePalette[index % huePalette.length];
-      const capColor = new THREE.Color().setHSL(hue, 0.78, 0.64);
-      const glowColor = new THREE.Color().setHSL((hue + 0.08) % 1, 0.92, 0.74);
+      // Vivid psychedelic jewel hues (independent of true category so it never spoils the puzzle)
+      const capHexPalette = [0xff3b5c, 0x2ff3e0, 0xffd84d, 0x9b6bff, 0xff5fb8, 0x38f5a8, 0xff8c42, 0x52b6ff, 0xe86bff];
+      const capColor = new THREE.Color(capHexPalette[index % capHexPalette.length]);
+      const glowColor = capColor.clone().offsetHSL(0.03, 0.08, 0.12);
 
       // Tapered curved stem
       const stemCurvePts = [
@@ -288,16 +295,30 @@
         group.add(spot);
       }
 
-      // Outer halo aura ring so mushrooms read clearly from across the void
+      // Soft radial glow sprite halo + ring so mushrooms shine vividly inside the kaleidoscope
+      const glowSprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: capColor,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          transparent: true,
+          opacity: 0.56
+        })
+      );
+      glowSprite.scale.set(13.5, 13.5, 1);
+      glowSprite.position.y = 1.6;
+      group.add(glowSprite);
+
       const haloMat = new THREE.MeshBasicMaterial({
         color: glowColor,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.34,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide
       });
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.12, 8, 32), haloMat);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.14, 8, 32), haloMat);
       halo.rotation.x = Math.PI * 0.35;
       group.add(halo);
 
@@ -336,38 +357,45 @@
       };
     }
 
-    // Build a kaleidoscope speed hoop
+    // Build a tri-color nested geometric kaleidoscope speed hoop
     function createHoopEntity(pos, lookTarget, index) {
       const group = new THREE.Group();
       group.position.copy(pos);
       group.lookAt(lookTarget);
 
-      const outerMat = new THREE.MeshPhysicalMaterial({
-        color: 0xffffff,
-        emissive: new THREE.Color().setHSL((0.12 + index * 0.14) % 1, 0.9, 0.58),
-        emissiveIntensity: 0.72,
-        roughness: 0.15,
-        metalness: 0.3,
-        transparent: true,
-        opacity: 0.88
-      });
-      const outerRing = new THREE.Mesh(new THREE.TorusGeometry(9.2, 0.48, 8, 24), outerMat);
-      group.add(outerRing);
+      // 3 nested counter-rotating cyan / gold / hot-pink kaleidoscope polygons
+      const ringColors = [0x2ff3e0, 0xffd84d, 0xff5fb8];
+      const polyRings = [];
+      for (let i = 0; i < 3; i++) {
+        const radius = 9.4 * (1 - i * 0.16);
+        const sides = 6 + i * 3;
+        const rMesh = new THREE.Mesh(
+          new THREE.TorusGeometry(radius, 0.34 - i * 0.05, 8, sides),
+          new THREE.MeshBasicMaterial({
+            color: ringColors[i],
+            transparent: true,
+            opacity: 0.92 - i * 0.08
+          })
+        );
+        group.add(rMesh);
+        polyRings.push(rMesh);
+      }
+      const outerRing = polyRings[0];
 
-      // Faceted kaleidoscope inner petals
+      // Faceted kaleidoscope prism shards around the rim
       const innerGroup = new THREE.Group();
-      const shardGeo = new THREE.OctahedronGeometry(0.95, 0);
+      const shardGeo = new THREE.OctahedronGeometry(0.85, 0);
       for (let i = 0; i < 12; i++) {
         const ang = (i / 12) * Math.PI * 2;
         const sMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color().setHSL((i / 12 + index * 0.1) % 1, 0.85, 0.72),
+          color: new THREE.Color().setHSL((i / 12 + index * 0.1) % 1, 0.9, 0.72),
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.8,
           blending: THREE.AdditiveBlending,
           depthWrite: false
         });
         const shard = new THREE.Mesh(shardGeo, sMat);
-        shard.position.set(Math.cos(ang) * 8.1, Math.sin(ang) * 8.1, 0);
+        shard.position.set(Math.cos(ang) * 8.4, Math.sin(ang) * 8.4, 0);
         shard.rotation.z = ang;
         innerGroup.add(shard);
       }
@@ -375,9 +403,9 @@
 
       // Translucent shimmering membrane
       const membraneMat = new THREE.MeshBasicMaterial({
-        color: 0x9ef0ff,
+        color: 0x2ff3e0,
         transparent: true,
-        opacity: 0.08,
+        opacity: 0.09,
         side: THREE.DoubleSide,
         blending: THREE.AdditiveBlending,
         depthWrite: false
@@ -390,6 +418,7 @@
       return {
         group,
         outerRing,
+        polyRings,
         innerGroup,
         membraneMat,
         pos: pos.clone(),
@@ -399,7 +428,7 @@
       };
     }
 
-    // Build a dramatic black hole with swirling accretion ring & gaze-growth support
+    // Build a dramatic black hole with multi-band swirling accretion arcs & gaze-growth support
     function createBlackHoleEntity(basePos, index, isStage3) {
       const group = new THREE.Group();
       group.position.copy(basePos);
@@ -415,52 +444,49 @@
 
       // Luminous photon ring halo
       const photonRingMat = new THREE.MeshBasicMaterial({
-        color: 0xd980ff,
+        color: 0xffffff,
         transparent: true,
-        opacity: 0.78,
+        opacity: 0.85,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
       const photonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(baseEventRadius * 1.18, 0.42, 10, 48),
+        new THREE.TorusGeometry(baseEventRadius * 1.15, 0.36, 10, 48),
         photonRingMat
       );
       group.add(photonRing);
 
-      // Tilted swirling accretion disk
+      // Tilted multi-band swirling accretion arcs (white -> orange -> magenta -> electric violet)
       const diskGroup = new THREE.Group();
-      diskGroup.rotation.set(0.45 + index * 0.3, 0.2, index === 0 ? 0.32 : -0.36);
+      diskGroup.rotation.set(1.12, 0.18, index === 0 ? 0.25 : -0.28);
 
-      const disk1 = new THREE.Mesh(
-        new THREE.TorusGeometry(baseEventRadius * 1.85, 1.05, 8, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0x6f28d9,
-          transparent: true,
-          opacity: 0.48,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      disk1.scale.z = 0.25;
-      diskGroup.add(disk1);
-
-      const disk2 = new THREE.Mesh(
-        new THREE.TorusGeometry(baseEventRadius * 2.5, 0.65, 8, 48),
-        new THREE.MeshBasicMaterial({
-          color: 0xff6299,
-          transparent: true,
-          opacity: 0.34,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false
-        })
-      );
-      disk2.scale.z = 0.2;
-      diskGroup.add(disk2);
+      const diskArcs = [];
+      const arcSpecs = [
+        [1.32, 0.65, 0xffffff, 0.92],
+        [1.72, 0.56, 0xffa030, 0.82],
+        [2.18, 0.44, 0xff3b8c, 0.72],
+        [2.68, 0.32, 0x8d6bff, 0.62]
+      ];
+      arcSpecs.forEach(([mult, tube, col, op], i) => {
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(baseEventRadius * mult, tube, 8, 48, Math.PI * 1.72),
+          new THREE.MeshBasicMaterial({
+            color: col,
+            transparent: true,
+            opacity: op,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          })
+        );
+        arc.rotation.z = i * 1.6;
+        diskGroup.add(arc);
+        diskArcs.push(arc);
+      });
       group.add(diskGroup);
 
       // Gaze-reactive ominous aura shell (especially visible when growing in Stage 3)
       const gazeAuraMat = new THREE.MeshBasicMaterial({
-        color: 0xff3b7d,
+        color: 0xff3b8c,
         transparent: true,
         opacity: 0.0,
         wireframe: true,
@@ -473,22 +499,22 @@
       );
       group.add(gazeAura);
 
-      // Inward-spiraling captured light motes
-      const moteCount = 64;
+      // Inward-spiraling captured stardust motes
+      const moteCount = 128;
       const motePos = new Float32Array(moteCount * 3);
       const moteAngles = new Float32Array(moteCount);
       const moteRadii = new Float32Array(moteCount);
       for (let i = 0; i < moteCount; i++) {
         moteAngles[i] = Math.random() * Math.PI * 2;
-        moteRadii[i] = baseEventRadius * (1.25 + Math.random() * 2.6);
+        moteRadii[i] = baseEventRadius * (1.2 + Math.random() * 2.8);
       }
       const moteGeo = new THREE.BufferGeometry();
       moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
       const moteMat = new THREE.PointsMaterial({
-        color: 0xf4c8ff,
-        size: 0.85,
+        color: 0xffd0ff,
+        size: 0.95,
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.82,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
@@ -503,6 +529,7 @@
         photonRing,
         photonRingMat,
         diskGroup,
+        diskArcs,
         gazeAura,
         gazeAuraMat,
         moteGeo,
@@ -600,12 +627,10 @@
       clearStageEntities();
       currentStageNum = stage.id;
 
-      // Update sky palette for this life & stage
-      const pal = life.palette;
-      skyUniforms.uColorA.value.set(pal.voidA[0], pal.voidA[1], pal.voidA[2]);
-      skyUniforms.uColorB.value.set(pal.voidB[0], pal.voidB[1], pal.voidB[2]);
-      skyUniforms.uColorC.value.set(pal.voidC[0], pal.voidC[1], pal.voidC[2]);
-      skyUniforms.uEnlightenment.value = stage.id === 3 ? 1.0 : 0.0;
+      // Escalate kaleidoscope symmetry per stage (12 -> 16 -> 24) and tint hue subtly per life
+      skyUniforms.uSeg.value = stage.id === 1 ? 12.0 : stage.id === 2 ? 16.0 : 24.0;
+      skyUniforms.uHueShift.value = life.id === 'ada' ? 0.14 : 0.0;
+      skyUniforms.uBloom.value = stage.id === 3 ? 0.55 : 0.0;
 
       if (stage.id === 3) {
         // Stage 3: Enlightenment — NO mushrooms, 2 gaze-growing black holes, distant golden ring
@@ -781,11 +806,17 @@
         }
       }
 
-      // Update Kaleidoscope Hoops
+      // Update Kaleidoscope Hoops (counter-rotating nested polygons)
       let hoopTriggered = false;
       for (const h of hoops) {
         h.innerGroup.rotation.z = elapsed * 0.85;
-        h.outerRing.rotation.z = -elapsed * 0.35;
+        if (h.polyRings) {
+          h.polyRings.forEach((ringMesh, j) => {
+            ringMesh.rotation.z = elapsed * (j % 2 === 0 ? 0.45 : -0.55);
+          });
+        } else {
+          h.outerRing.rotation.z = -elapsed * 0.35;
+        }
         if (h.cooldown > 0) h.cooldown = Math.max(0, h.cooldown - dt);
         if (h.flare > 0) {
           h.flare = Math.max(0, h.flare - dt * 1.4);
@@ -853,7 +884,13 @@
 
         bh.group.scale.setScalar(bh.growthScale);
         bh.photonRing.lookAt(camera.position);
-        bh.diskGroup.rotation.y = elapsed * (0.85 + bh.gazeIntensity * 1.4);
+        if (bh.diskArcs) {
+          bh.diskArcs.forEach((arc, j) => {
+            arc.rotation.z += dt * (2.2 - j * 0.42) * (1.0 + bh.gazeIntensity * 0.8);
+          });
+        } else {
+          bh.diskGroup.rotation.y = elapsed * (0.85 + bh.gazeIntensity * 1.4);
+        }
         bh.gazeAura.rotation.x = elapsed * 0.6;
         bh.gazeAura.rotation.y = -elapsed * 0.8;
         bh.gazeAuraMat.opacity = bh.gazeIntensity * (0.25 + effectsIntensity * 0.35);
@@ -954,6 +991,9 @@
       setMushroomCollected,
       resetBlackHoleGrowth,
       setShowCheatLabels,
+      setBloom: (v) => {
+        skyUniforms.uBloom.value = v;
+      },
       getBoundaryInfo,
       getWaypoints,
       getFirstUncollectedMushroom,
@@ -963,5 +1003,5 @@
     };
   }
 
-  window.MirrorsWorld = { createWorld };
+  window.MirrorsWorld = { createWorld, createKaleidoscopeSkyMaterial };
 })();

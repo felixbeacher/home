@@ -547,6 +547,7 @@
     function triggerEnlightenment() {
       const life = game.getLife();
       game.completeEnlightenment();
+      if (world.setBloom) world.setBloom(1.0);
       audio.playVictoryFanfare();
       enlightenmentName.textContent = `${life.fullName}`;
       enlightenmentSummary.innerHTML = `<strong>${life.eraSummary}</strong><br/>${life.epilogue}`;
