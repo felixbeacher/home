@@ -197,6 +197,7 @@
     let hoops = [];
     let blackHoles = [];
     let enlightenmentRing = null;
+    let mirrorDoor = null;
     let currentStageNum = 1;
     let currentSoftRadius = 185;
     let currentHardRadius = 232;
@@ -210,6 +211,7 @@
       hoops = [];
       blackHoles = [];
       enlightenmentRing = null;
+      mirrorDoor = null;
     }
 
     // Build a sculptural bioluminescent glowing mushroom
@@ -546,6 +548,142 @@
       };
     }
 
+    // Build the monumental floating Door into the Hall of Mirrors (Stages I & II)
+    function createMirrorDoor(pos) {
+      const group = new THREE.Group();
+      group.position.copy(pos);
+
+      const frameMat = new THREE.MeshPhysicalMaterial({
+        color: 0xe6bf65,
+        emissive: 0x6b4710,
+        emissiveIntensity: 0.48,
+        metalness: 0.8,
+        roughness: 0.22
+      });
+      const pillarMat = new THREE.MeshStandardMaterial({
+        color: 0x26174d,
+        emissive: 0x1a0e3a,
+        emissiveIntensity: 0.5,
+        roughness: 0.35,
+        metalness: 0.35
+      });
+
+      // Stepped carved threshold sill
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(19.5, 1.8, 3.4), pillarMat);
+      sill.position.y = -9.5;
+      const sillTrim = new THREE.Mesh(new THREE.BoxGeometry(20.2, 0.45, 3.8), frameMat);
+      sillTrim.position.y = -8.5;
+      group.add(sill, sillTrim);
+
+      // Twin tall fluted columns + gilded trim caps
+      [-7.4, 7.4].forEach((px) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.35, 16.5, 12), pillarMat);
+        col.position.set(px, -0.4, 0);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.0, 3.1), frameMat);
+        cap.position.set(px, 7.9, 0);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 3.2), frameMat);
+        base.position.set(px, -8.1, 0);
+        group.add(col, cap, base);
+      });
+
+      // Grand gilded semicircular arch crowning the doorway
+      const arch = new THREE.Mesh(new THREE.TorusGeometry(7.4, 0.85, 12, 36, Math.PI), frameMat);
+      arch.position.set(0, 7.9, 0);
+      group.add(arch);
+
+      const outerArch = new THREE.Mesh(
+        new THREE.TorusGeometry(9.2, 0.3, 8, 40, Math.PI),
+        new THREE.MeshBasicMaterial({
+          color: 0x9ef0ff,
+          transparent: true,
+          opacity: 0.42,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        })
+      );
+      outerArch.position.set(0, 7.9, 0);
+      group.add(outerArch);
+
+      // Shimmering liquid-mirror portal pane filling the doorway
+      const portalMat = new THREE.MeshBasicMaterial({
+        color: 0xb6e8ff,
+        transparent: true,
+        opacity: 0.34,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const portalRect = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 16.2), portalMat);
+      portalRect.position.set(0, -0.3, 0);
+      const portalArch = new THREE.Mesh(new THREE.CircleGeometry(6.6, 32, 0, Math.PI), portalMat);
+      portalArch.position.set(0, 7.8, 0);
+      group.add(portalRect, portalArch);
+
+      // Soft ambient glow halo behind the Door
+      const doorGlow = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex,
+          color: 0x9eeaff,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          transparent: true,
+          opacity: 0.52
+        })
+      );
+      doorGlow.scale.set(34, 42, 1);
+      doorGlow.position.set(0, 2.5, -0.5);
+      group.add(doorGlow);
+
+      // Subtle vertical starlight column guiding the eagle from afar
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: 0xd9c2ff,
+        transparent: true,
+        opacity: 0.11,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 2.4, 210, 10, 1, true), beamMat);
+      group.add(beam);
+
+      // 9 Memory Crystal Pips arranged along the crown arch (each lights up as you gather a mushroom!)
+      const crystals = [];
+      const crystalGeo = new THREE.OctahedronGeometry(0.75, 0);
+      for (let i = 0; i < 9; i++) {
+        const ang = Math.PI * (0.1 + (i / 8) * 0.8);
+        const cMat = new THREE.MeshBasicMaterial({
+          color: 0x483878,
+          transparent: true,
+          opacity: 0.55
+        });
+        const c = new THREE.Mesh(crystalGeo, cMat);
+        c.position.set(Math.cos(ang) * 10.6, 7.9 + Math.sin(ang) * 10.6, 0.35);
+        group.add(c);
+        crystals.push({ mesh: c, mat: cMat });
+      }
+
+      // Floating subtle label above the arch
+      const labelSprite = createCanvasLabel(THREE, 'HALL OF MIRRORS', 'Fly through to inspect & sort', '#ffd86b');
+      labelSprite.position.set(0, 22.5, 0);
+      labelSprite.scale.set(22, 6.4, 1);
+      group.add(labelSprite);
+
+      stageEntitiesGroup.add(group);
+
+      return {
+        group,
+        frameMat,
+        portalMat,
+        outerArch,
+        doorGlow,
+        beamMat,
+        crystals,
+        pos: pos.clone(),
+        radius: 12.2,
+        ready: false,
+        cooldown: 0
+      };
+    }
+
     // Build Stage 3's Distant Ring of Enlightenment
     function createEnlightenmentRing(pos) {
       const group = new THREE.Group();
@@ -721,6 +859,34 @@
         const target = mushPositions[(idx + 1) % mushPositions.length];
         hoops.push(createHoopEntity(p, target, idx));
       });
+
+      // Monumental Door to the Hall of Mirrors standing on the far horizon of the realm
+      const doorPos = stage.id === 1 ? new THREE.Vector3(0, 4, -108) : new THREE.Vector3(0, 6, -112);
+      mirrorDoor = createMirrorDoor(doorPos);
+      updateDoorProgress(collectedIdsSet ? collectedIdsSet.size : 0, stage.minToAnswer || 7);
+    }
+
+    function updateDoorProgress(collectedCount, minToAnswer) {
+      if (!mirrorDoor) return;
+      const ready = collectedCount >= (minToAnswer || 7);
+      mirrorDoor.ready = ready;
+      mirrorDoor.crystals.forEach((cr, idx) => {
+        const lit = idx < collectedCount;
+        cr.mat.color.setHex(lit ? (ready ? 0xffdf6e : 0x7ef2ff) : 0x483878);
+        cr.mat.opacity = lit ? 0.98 : 0.45;
+        cr.mesh.scale.setScalar(lit ? 1.22 : 0.88);
+      });
+      mirrorDoor.frameMat.emissiveIntensity = ready ? 0.95 : 0.48;
+      mirrorDoor.portalMat.color.setHex(ready ? 0xffe48c : 0xb6e8ff);
+      mirrorDoor.portalMat.opacity = ready ? 0.46 : 0.3;
+      mirrorDoor.outerArch.material.color.setHex(ready ? 0xffd86b : 0x9ef0ff);
+      mirrorDoor.doorGlow.material.color.setHex(ready ? 0xffd56b : 0x9eeaff);
+      mirrorDoor.beamMat.color.setHex(ready ? 0xffe28a : 0xd9c2ff);
+      mirrorDoor.beamMat.opacity = ready ? 0.18 : 0.1;
+    }
+
+    function setDoorCooldown(seconds) {
+      if (mirrorDoor) mirrorDoor.cooldown = Math.max(0, seconds || 0);
     }
 
     function setMushroomCollected(id, collected) {
@@ -931,6 +1097,26 @@
         }
       }
 
+      // Stage 1 & 2 Door to the Hall of Mirrors
+      let mirrorDoorEntered = false;
+      if (mirrorDoor) {
+        if (mirrorDoor.cooldown > 0) mirrorDoor.cooldown = Math.max(0, mirrorDoor.cooldown - dt);
+        mirrorDoor.group.position.y = mirrorDoor.pos.y + Math.sin(elapsed * 0.7) * 0.65;
+        mirrorDoor.crystals.forEach((cr, idx) => {
+          cr.mesh.rotation.y = elapsed * 1.1 + idx * 0.7;
+          cr.mesh.rotation.x = Math.sin(elapsed * 0.8 + idx) * 0.3;
+        });
+        const pulse = 0.5 + 0.5 * Math.sin(elapsed * 1.4);
+        mirrorDoor.portalMat.opacity = (mirrorDoor.ready ? 0.36 : 0.24) + pulse * 0.14;
+        if (birdPos && mirrorDoor.cooldown <= 0) {
+          const dDoor = mirrorDoor.pos.distanceTo(birdPos);
+          if (dDoor < mirrorDoor.radius) {
+            mirrorDoorEntered = true;
+            mirrorDoor.cooldown = 3.5;
+          }
+        }
+      }
+
       // Stage 3 Distant Ring of Enlightenment
       let reachedEnlightenment = false;
       if (enlightenmentRing) {
@@ -953,6 +1139,7 @@
         maxPullNorm,
         swallowedBy,
         maxGazeIntensity,
+        mirrorDoorEntered,
         reachedEnlightenment
       };
     }
@@ -973,6 +1160,9 @@
       if (enlightenmentRing) {
         list.push({ type: 'ring', pos: enlightenmentRing.pos.clone(), label: 'Ring' });
       }
+      if (mirrorDoor) {
+        list.push({ type: 'door', pos: mirrorDoor.pos.clone(), ready: mirrorDoor.ready, label: 'Door' });
+      }
       for (const m of mushrooms) {
         if (!m.collected) {
           list.push({ type: 'mushroom', pos: m.pos.clone(), id: m.id });
@@ -989,6 +1179,8 @@
       loadStage,
       update,
       setMushroomCollected,
+      updateDoorProgress,
+      setDoorCooldown,
       resetBlackHoleGrowth,
       setShowCheatLabels,
       setBloom: (v) => {
@@ -999,6 +1191,7 @@
       getFirstUncollectedMushroom,
       getMushrooms: () => mushrooms,
       getBlackHoles: () => blackHoles,
+      getMirrorDoor: () => mirrorDoor,
       getEnlightenmentRing: () => enlightenmentRing
     };
   }

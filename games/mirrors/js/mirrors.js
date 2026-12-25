@@ -118,9 +118,13 @@
     const wallEchoesHolder = new THREE.Group();
     scene.add(wallEchoesHolder);
 
+    const galleryHolder = new THREE.Group();
+    scene.add(galleryHolder);
+
     let activeDiorama = null;
     let activeFloorEcho = null;
     let activeImpression = null;
+    let galleryMode = false;
     let currentStyle = 'now';
     let localTime = 0;
     let skyTime = 0;
@@ -137,6 +141,8 @@
         floorReflectionHolder.remove(floorReflectionHolder.children[0]);
       while (wallEchoesHolder.children.length > 0)
         wallEchoesHolder.remove(wallEchoesHolder.children[0]);
+      while (galleryHolder.children.length > 0)
+        galleryHolder.remove(galleryHolder.children[0]);
       activeDiorama = null;
       activeFloorEcho = null;
     }
@@ -205,6 +211,8 @@
 
     function loadImpression(impression) {
       clearDiorama();
+      galleryMode = false;
+      centerPlinth.visible = true;
       activeImpression = impression;
       localTime = 0;
       orbitYaw = 0.28;
@@ -240,6 +248,134 @@
           wallEchoesHolder.add(copy, p);
         }
       });
+
+      updateCameraTransform();
+    }
+
+    // Build the Grand Circular Hall of Mirrors Gallery behind the Door (9 arched mirrors!)
+    function loadGallery(impressions, collectedIdsSet, userSorts, lockedIdsSet, minToAnswer) {
+      clearDiorama();
+      galleryMode = true;
+      activeImpression = null;
+      centerPlinth.visible = true;
+      applyStyleLighting('now');
+      nowWaveGroup.visible = false;
+      orbitPitch = 0.24;
+      orbitDist = 11.4;
+      userHasDragged = false;
+
+      const collectedCount = collectedIdsSet ? collectedIdsSet.size : 0;
+      const isReady = collectedCount >= (minToAnswer || 7);
+
+      // Central radiant Threshold Altar of Return
+      const altarBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.5, 2.0, 0.5, 6),
+        new THREE.MeshStandardMaterial({
+          color: 0x3b2270,
+          emissive: 0x20104a,
+          metalness: 0.45,
+          roughness: 0.3
+        })
+      );
+      altarBase.position.y = 0.25;
+      galleryHolder.add(altarBase);
+
+      const altarRing = new THREE.Mesh(
+        new THREE.TorusGeometry(1.65, 0.08, 10, 36),
+        new THREE.MeshBasicMaterial({
+          color: isReady ? 0xffdf6e : 0x7beeff,
+          transparent: true,
+          opacity: isReady ? 0.92 : 0.48
+        })
+      );
+      altarRing.rotation.x = Math.PI / 2;
+      altarRing.position.y = 0.55;
+      galleryHolder.add(altarRing);
+
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.68, 1),
+        new THREE.MeshPhysicalMaterial({
+          color: isReady ? 0xffe68c : 0xa6e8ff,
+          emissive: isReady ? 0xd99b26 : 0x3482cc,
+          emissiveIntensity: isReady ? 0.95 : 0.45,
+          roughness: 0.14,
+          metalness: 0.55
+        })
+      );
+      orb.position.y = 1.9;
+      orb.name = 'galleryOrb';
+      galleryHolder.add(orb);
+
+      // 9 Tall Gilded Arched Mirrors standing in a grand circle around the Hall
+      const catTints = {
+        past: 0xc9ae87,
+        now: 0xffd566,
+        future: 0x76e8ff,
+        dream: 0xd98cff
+      };
+      const ringR = 9.4;
+      const list = impressions || [];
+      for (let i = 0; i < Math.max(9, list.length); i++) {
+        const imp = list[i];
+        const ang = (i / Math.max(9, list.length)) * Math.PI * 2;
+        const collected = imp && collectedIdsSet && collectedIdsSet.has(imp.id);
+        const locked = imp && lockedIdsSet && lockedIdsSet.has(imp.id);
+        const sortCat = imp && userSorts ? userSorts[imp.id] : null;
+
+        const mGroup = new THREE.Group();
+        mGroup.position.set(Math.sin(ang) * ringR, 0, Math.cos(ang) * ringR);
+        mGroup.lookAt(0, 0, 0);
+
+        const frameColor = locked ? 0xffd857 : collected ? 0xc2a162 : 0x56467a;
+        const frameEmissive = locked ? 0xa36e12 : collected ? 0x3a2810 : 0x181030;
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: frameColor,
+          emissive: frameEmissive,
+          emissiveIntensity: locked ? 0.95 : collected ? 0.42 : 0.2,
+          metalness: 0.82,
+          roughness: 0.22
+        });
+
+        const pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.6, 0.26), frameMat);
+        pL.position.set(-1.35, 2.3, 0);
+        const pR = pL.clone();
+        pR.position.x = 1.35;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.28, 0.34), frameMat);
+        base.position.set(0, 0.14, 0);
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.14, 8, 24, Math.PI), frameMat);
+        arch.position.set(0, 4.55, 0);
+        mGroup.add(pL, pR, base, arch);
+
+        const paneColor = locked
+          ? 0xffe082
+          : sortCat && catTints[sortCat]
+            ? catTints[sortCat]
+            : collected
+              ? 0x7fdcff
+              : 0x1a1336;
+        const paneMat = new THREE.MeshBasicMaterial({
+          color: paneColor,
+          transparent: true,
+          opacity: locked ? 0.56 : collected ? 0.38 : 0.22,
+          side: THREE.DoubleSide
+        });
+        const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.45, 4.35), paneMat);
+        pane.position.set(0, 2.35, 0);
+        const paneTop = new THREE.Mesh(new THREE.CircleGeometry(1.22, 20, 0, Math.PI), paneMat);
+        paneTop.position.set(0, 4.52, 0);
+        mGroup.add(pane, paneTop);
+
+        if (locked) {
+          const crown = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.32, 0),
+            new THREE.MeshBasicMaterial({ color: 0xffe478 })
+          );
+          crown.position.set(0, 6.25, 0);
+          mGroup.add(crown);
+        }
+
+        galleryHolder.add(mGroup);
+      }
 
       updateCameraTransform();
     }
@@ -282,6 +418,15 @@
 
       if (activeDiorama) activeDiorama.update(localTime, dt * tempo);
       if (activeFloorEcho) activeFloorEcho.update(localTime, dt * tempo);
+
+      if (galleryMode) {
+        const orb = galleryHolder.getObjectByName('galleryOrb');
+        if (orb) {
+          orb.rotation.y = localTime * 0.65;
+          orb.rotation.x = Math.sin(localTime * 0.4) * 0.25;
+          orb.position.y = 1.95 + Math.sin(localTime * 1.2) * 0.16;
+        }
+      }
 
       // Gentle orbiting translucent bird overhead
       hallBird.group.position.set(
@@ -403,12 +548,14 @@
       scene,
       camera,
       loadImpression,
+      loadGallery,
       update,
       rotateBy,
       zoomBy,
       setAspect,
       getCanvasCssFilter,
       captureSnapshot,
+      isGalleryMode: () => galleryMode,
       getCurrentStyle: () => currentStyle
     };
   }

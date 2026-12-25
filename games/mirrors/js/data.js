@@ -10,7 +10,7 @@
     },
     {
       id: 'now',
-      label: 'Now',
+      label: 'Present',
       short: 'Vivid & Loud',
       description: 'Vivid colors, lively motion, and fuller sound.'
     },
@@ -55,7 +55,7 @@
           objective: 'Gather at least 7 of 9 impressions to discover what you do and who you love now.',
           minToAnswer: 7,
           questionTitle: 'Who am I?',
-          questionSubtitle: 'Deduce from your Now impressions (beware faded past loves, friends, and impossible dreams).',
+          questionSubtitle: 'Deduce from your Present impressions (beware faded past loves, friends, and impossible dreams).',
           rewardLabel: 'Your Name Returns',
           rewardValue: 'Wolfgang Amadeus Mozart',
           rewardText:
@@ -172,7 +172,7 @@
           objective: 'Gather at least 7 of 9 impressions to uncover your city and year from landmarks and dated objects.',
           minToAnswer: 7,
           questionTitle: 'When and where am I now?',
-          questionSubtitle: 'Read the landmarks and dated objects carefully — separate vivid Now from faded Past, flickering Future, and impossible Dreams.',
+          questionSubtitle: 'Read the landmarks and dated objects carefully — separate vivid Present from faded Past, flickering Future, and impossible Dreams.',
           rewardLabel: 'Your Place & Hour Restored',
           rewardValue: 'Vienna, 1791',
           rewardText:
@@ -313,7 +313,7 @@
           objective: 'Gather at least 7 of 9 impressions to discover what you do and who you love now.',
           minToAnswer: 7,
           questionTitle: 'Who am I?',
-          questionSubtitle: 'Deduce from your Now impressions (beware faded past loves, friends, and impossible dreams).',
+          questionSubtitle: 'Deduce from your Present impressions (beware faded past loves, friends, and impossible dreams).',
           rewardLabel: 'Your Name Returns',
           rewardValue: 'Ada Lovelace',
           rewardText:
@@ -430,7 +430,7 @@
           objective: 'Gather at least 7 of 9 impressions to uncover your city and year from landmarks and dated objects.',
           minToAnswer: 7,
           questionTitle: 'When and where am I now?',
-          questionSubtitle: 'Inspect the landmarks and dated prints — separate vivid Now from faded Past, flickering Future, and impossible Dreams.',
+          questionSubtitle: 'Inspect the landmarks and dated prints — separate vivid Present from faded Past, flickering Future, and impossible Dreams.',
           rewardLabel: 'Your Place & Hour Restored',
           rewardValue: 'London, 1843',
           rewardText:

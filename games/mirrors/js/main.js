@@ -71,6 +71,7 @@
     const valSensitivity = document.getElementById('val-sensitivity');
     const btnToggleSound = document.getElementById('btn-toggle-sound');
     const btnToggleInvertPitch = document.getElementById('btn-toggle-invert-pitch');
+    const btnPeekHall = document.getElementById('btn-peek-hall');
 
     const cheatShowAnswersBtn = document.getElementById('cheat-show-answers');
     const cheatAnswersState = document.getElementById('cheat-answers-state');
@@ -129,6 +130,8 @@
     let gazeWhisperCooldown = 0;
     let notifiedSevenReady = false;
     let activeJournalTab = 'sorting';
+    let enteredHallViaDoor = false;
+    let peekingHall3D = false;
 
     // --- INPUT STATE ---
     const keys = new Set();
@@ -214,16 +217,25 @@
       updateHud();
       updateCheatPanelUI();
       journalFeedback.textContent =
-        'Sort impressions into Past, Now, Future, or Dream. Correct answers lock in gold in threes.';
+        'Sort impressions into Past, Present, Future, or Dream. Correct answers lock in gold in threes.';
       journalFeedback.classList.remove('gold');
       answerFeedback.textContent = '';
 
       if (stage.id === 1) {
-        showWhisper('Fly into glowing mushrooms to recover fragments of your forgotten life.', 5200);
+        showWhisper(
+          'Fly into glowing mushrooms to gather impressions, then pass through the Door into the Hall of Mirrors.',
+          5800
+        );
       } else if (stage.id === 2) {
-        showWhisper('Stage II: Discover your city and year from landmarks and dated objects.', 5200);
+        showWhisper(
+          'Stage II: Recover your Present — city and year — then fly through the Door to the Hall of Mirrors.',
+          5800
+        );
       } else {
-        showWhisper('Stage III: Black holes grow while you look at them. Look ahead to the distant golden ring.', 6500);
+        showWhisper(
+          'Stage III: Re-enter your life. Black holes grow while you look at them — look ahead to the golden ring.',
+          6500
+        );
       }
     }
 
@@ -233,18 +245,21 @@
       hudStageTitle.textContent = stage.title;
 
       if (stage.id === 3) {
-        hudProgress.textContent = 'Look ahead · Fly through the golden ring';
+        hudProgress.textContent = 'Look ahead · Soar through the golden ring';
         btnOpenJournal.classList.add('hidden');
       } else {
         const count = game.state.collectedOrder.length;
         const total = stage.impressions.length;
         const ready = count >= stage.minToAnswer;
         hudProgress.textContent = ready
-          ? `${count} / ${total} · Ready to answer!`
+          ? `${count} / ${total} · Door to Hall of Mirrors glows gold!`
           : `${count} / ${total} (${stage.minToAnswer} needed)`;
         hudJournalBadge.textContent = `${count}/${total}`;
         btnOpenJournal.classList.remove('hidden');
         btnOpenJournal.classList.toggle('ready-glow', ready);
+        if (world.updateDoorProgress) {
+          world.updateDoorProgress(count, stage.minToAnswer);
+        }
       }
     }
 
@@ -347,20 +362,56 @@
       if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
         notifiedSevenReady = true;
         showWhisper(
-          `You have ${stage.minToAnswer} impressions! Open your Journal (J) to sort and answer when ready.`,
-          5500
+          `You have ${stage.minToAnswer} impressions! Fly through the golden Door (or press J) into the Hall of Mirrors to recover your truth.`,
+          6000
         );
       }
     }
 
-    // --- JOURNAL & DEDUCTION UI ---
+    // --- GRAND HALL OF MIRRORS & JOURNAL (BEHIND THE DOOR) ---
+    function setPeekHallMode(on) {
+      peekingHall3D = Boolean(on);
+      journalOverlay.classList.toggle('peek-mode', peekingHall3D);
+      btnPeekHall.textContent = peekingHall3D ? 'Show Cards' : 'Admire 3D Hall';
+    }
+
+    function refreshGallery3D() {
+      const stage = game.getStage();
+      if (stage.id >= 3) return;
+      hall.loadGallery(
+        stage.impressions,
+        new Set(game.state.collectedOrder),
+        game.state.userSorts,
+        game.state.lockedIds,
+        stage.minToAnswer
+      );
+    }
+
     function openJournal(tabName) {
       if (game.getStage().id === 3) return;
       audio.stopMirrorAmbience();
       game.state.mode = 'journal';
+      setPeekHallMode(false);
       activeJournalTab = tabName || activeJournalTab || 'sorting';
       renderJournal();
       setActiveOverlays();
+    }
+
+    function closeJournalToFlight() {
+      setPeekHallMode(false);
+      if (enteredHallViaDoor) {
+        enteredHallViaDoor = false;
+        const door = world.getMirrorDoor ? world.getMirrorDoor() : null;
+        if (door) {
+          birdPos.set(door.pos.x, door.pos.y, door.pos.z + 24);
+          birdYaw = Math.PI; // gracefully exit back into the open realm
+          birdPitch = 0;
+          world.setDoorCooldown(3.5);
+        }
+      }
+      game.state.mode = 'flying';
+      setActiveOverlays();
+      updateHud();
     }
 
     function switchJournalTab(tabName) {
@@ -372,18 +423,26 @@
       journalFooter.classList.toggle('hidden', tabName !== 'sorting');
     }
 
+    const CAT_LABELS = { past: 'Past', now: 'Present', future: 'Future', dream: 'Dream' };
+
     function renderJournal() {
       const stage = game.getStage();
       const collected = game.getCollectedImpressions();
       const total = stage.impressions.length;
       const ready = game.canAnswerStage();
 
-      journalStageHeading.textContent = `Journal · ${stage.title}`;
+      refreshGallery3D();
+
+      journalStageHeading.textContent = `Hall of Mirrors · ${stage.title}`;
       journalMeta.textContent = `Collected ${collected.length} of ${total} impressions · ${game.state.lockedIds.size} locked in gold · ${
-        ready ? 'Ready to answer!' : `Need ${stage.minToAnswer - collected.length} more to answer`
+        ready ? 'Ready to recover your truth!' : `Need ${stage.minToAnswer - collected.length} more to recover your truth`
       }`;
 
-      tabAnswer.textContent = ready ? 'Answer Question ✦' : `Answer (${collected.length}/${stage.minToAnswer})`;
+      tabAnswer.textContent = ready
+        ? stage.id === 1
+          ? 'Recover Identity ✦'
+          : 'Recover Present ✦'
+        : `Recover (${collected.length}/${stage.minToAnswer})`;
       switchJournalTab(activeJournalTab);
 
       // Render Sorting Cards
@@ -392,7 +451,7 @@
         const empty = document.createElement('div');
         empty.className = 'journal-empty';
         empty.textContent =
-          'No impressions gathered yet. Fly into glowing mushrooms in the kaleidoscopic void to fill your Journal.';
+          'The mirrors await your memories. Return to the void and fly into glowing mushrooms to fill this Hall.';
         journalGrid.appendChild(empty);
       } else {
         collected.forEach((imp) => {
@@ -403,7 +462,7 @@
 
           const thumbWrap = document.createElement('div');
           thumbWrap.className = 'imp-thumb-wrap';
-          thumbWrap.title = 'Click to revisit this 3D miniworld';
+          thumbWrap.title = 'Click to step inside this 3D mirror miniworld';
           thumbWrap.addEventListener('click', () => enterMirror(imp, 'journal'));
 
           const img = document.createElement('img');
@@ -421,7 +480,7 @@
 
           const revisit = document.createElement('span');
           revisit.className = 'imp-revisit-pill';
-          revisit.textContent = 'Revisit 3D';
+          revisit.textContent = 'Inspect 3D';
           thumbWrap.appendChild(revisit);
           card.appendChild(thumbWrap);
 
@@ -436,7 +495,7 @@
           if (game.state.cheats.showAnswers) {
             const dev = document.createElement('div');
             dev.className = 'dev-answer-pill';
-            dev.textContent = `DEV: ${imp.category.toUpperCase()} (${imp.style})`;
+            dev.textContent = `DEV: ${(CAT_LABELS[imp.category] || imp.category).toUpperCase()} (${CAT_LABELS[imp.style] || imp.style})`;
             body.appendChild(dev);
           }
 
@@ -452,7 +511,7 @@
             btn.type = 'button';
             btn.className = 'sort-btn';
             btn.dataset.cat = cat;
-            btn.textContent = cat.charAt(0).toUpperCase() + cat.slice(1);
+            btn.textContent = CAT_LABELS[cat];
             if (chosen === cat) btn.classList.add('selected');
             if (isLocked && chosen === cat) btn.classList.add('locked-gold');
             btn.disabled = isLocked;
@@ -685,7 +744,13 @@
           sy = cy + dy * edgeScale;
         }
 
-        el.className = wp.type === 'ring' ? 'wayfinder-pip ring-pip' : 'wayfinder-pip';
+        if (wp.type === 'ring') {
+          el.className = 'wayfinder-pip ring-pip';
+        } else if (wp.type === 'door') {
+          el.className = wp.ready ? 'wayfinder-pip door-pip ready' : 'wayfinder-pip door-pip';
+        } else {
+          el.className = 'wayfinder-pip';
+        }
         el.style.left = `${sx}px`;
         el.style.top = `${sy}px`;
         el.style.display = 'block';
@@ -865,13 +930,19 @@
       audio.updateFlight(dt, speedNorm, Math.max(worldResult.maxPullNorm, worldResult.maxGazeIntensity * 0.65), true);
       updateWayfinder();
 
-      // Check collisions (Enlightenment Ring, Black Hole Swallow, Mushroom Pickup)
+      // Check collisions (Enlightenment Ring, Black Hole Swallow, Door to Hall of Mirrors, Mushroom Pickup)
       if (worldResult.reachedEnlightenment) {
         triggerEnlightenment();
         return;
       }
       if (respawnGraceTimer <= 0 && worldResult.swallowedBy) {
         startBlackHoleFall(worldResult.swallowedBy);
+        return;
+      }
+      if (worldResult.mirrorDoorEntered) {
+        audio.playMushroomEnter();
+        enteredHallViaDoor = true;
+        openJournal(game.canAnswerStage() ? 'answer' : 'sorting');
         return;
       }
       if (worldResult.collectedMushroomHit) {
@@ -1005,10 +1076,15 @@
 
     document.getElementById('btn-close-journal').addEventListener('click', () => {
       audio.unlock();
-      game.state.mode = 'flying';
-      setActiveOverlays();
-      updateHud();
+      closeJournalToFlight();
     });
+
+    btnPeekHall.addEventListener('click', () => {
+      audio.unlock();
+      setPeekHallMode(!peekingHall3D);
+    });
+
+    document.getElementById('btn-title-settings').addEventListener('click', openSettings);
 
     document.getElementById('btn-fly-on').addEventListener('click', () => {
       audio.unlock();
@@ -1206,8 +1282,7 @@
           }
         } else if (game.state.mode === 'journal') {
           e.preventDefault();
-          game.state.mode = 'flying';
-          setActiveOverlays();
+          closeJournalToFlight();
         }
         return;
       }
@@ -1221,8 +1296,11 @@
       }
 
       if (game.state.mode === 'journal' && e.code === 'Escape') {
-        game.state.mode = 'flying';
-        setActiveOverlays();
+        if (peekingHall3D) {
+          setPeekHallMode(false);
+        } else {
+          closeJournalToFlight();
+        }
         return;
       }
 
@@ -1276,8 +1354,8 @@
         activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       }
 
-      // Two-finger pinch zoom inside Hall of Mirrors
-      if (game.state.mode === 'mirror' && activeTouches.size === 2) {
+      // Two-finger pinch zoom inside Hall of Mirrors (miniworld OR grand 3D gallery)
+      if ((game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) && activeTouches.size === 2) {
         const pts = Array.from(activeTouches.values());
         const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         if (lastPinchDist !== null) {
@@ -1294,7 +1372,7 @@
         lastPointerX = e.clientX;
         lastPointerY = e.clientY;
 
-        if (game.state.mode === 'mirror') {
+        if (game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) {
           hall.rotateBy(dx, dy, game.state.settings.lookSensitivity);
         } else if (game.state.mode === 'flying') {
           const maxR = 82;
@@ -1346,7 +1424,7 @@
     canvasEl.addEventListener(
       'wheel',
       (e) => {
-        if (game.state.mode === 'mirror') {
+        if (game.state.mode === 'mirror' || (game.state.mode === 'journal' && peekingHall3D)) {
           e.preventDefault();
           hall.zoomBy(e.deltaY * 0.005);
         }
@@ -1387,12 +1465,12 @@
       } else if (mode === 'falling') {
         updateBlackHoleFall(dt);
         renderer.render(flightScene, flightCamera);
-      } else if (mode === 'mirror') {
+      } else if (mode === 'mirror' || mode === 'journal') {
         hall.update(dt, game.state.settings.effectsIntensity);
         audio.updateFlight(dt, 0, 0, false);
         renderer.render(hall.scene, hall.camera);
       } else {
-        // Journal, Stage Complete, Enlightenment — slow ambient void background
+        // Stage Complete, Enlightenment — slow ambient void background
         audio.updateFlight(dt, 0, 0, false);
         world.update(dt * 0.35, elapsed, {
           birdPos: null,
@@ -1431,6 +1509,13 @@
           return true;
         }
         return false;
+      },
+      flyIntoMirrorDoor: () => {
+        const door = world.getMirrorDoor();
+        if (!door) return false;
+        world.setDoorCooldown(0);
+        birdPos.copy(door.pos);
+        return true;
       },
       flyIntoEnlightenmentRing: () => {
         const ring = world.getEnlightenmentRing();

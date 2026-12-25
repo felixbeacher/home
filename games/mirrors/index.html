@@ -30,9 +30,11 @@
       <div class="title-eyebrow">A 3D Flying Memory Puzzle</div>
       <h1 class="title-heading">MIRRORS</h1>
       <p class="title-premise">
-        You are a golden eagle who has forgotten a whole life.
-        Soar through the turning kaleidoscopic void into glowing mushrooms.
-        Each holds a mirrored 3D miniworld — Past, Now, Future, or an impossible Dream.
+        You have forgotten your entire life. Your spirit is an eagle lost in a void.
+        You must rediscover who you are and when you are. Each mushroom contains impressions
+        and clues from the Past, Present, or Future — and some are glimpses of a mere dream.
+        Fly through the realm’s Door into the Hall of Mirrors to inspect and sort your memories,
+        recover your true identity and your present, and re-enter your life.
       </p>
       <div class="title-controls">
         <div>
@@ -44,15 +46,18 @@
           Space speeds up · Shift glides
         </div>
         <div>
-          <strong>Hall of Mirrors</strong>
-          Drag to look around · Inspect clues
+          <strong>The Door &amp; Hall of Mirrors</strong>
+          Fly through the Door · Drag to look around
         </div>
         <div>
           <strong>Journal &amp; Time Code</strong>
-          Sort memories &amp; lock threes in gold
+          Sort Past, Present, Future &amp; Dream · Lock threes in gold
         </div>
       </div>
-      <button id="btn-start-flight" class="btn-primary">Begin Flight</button>
+      <div class="title-actions">
+        <button id="btn-start-flight" class="btn-primary">Begin Flight</button>
+        <button id="btn-title-settings" class="btn-glass">⚙ Settings</button>
+      </div>
     </div>
   </section>
 
@@ -69,8 +74,8 @@
       </div>
 
       <div class="hud-actions">
-        <button id="btn-open-journal" class="btn-glass" title="Open Journal (J)">
-          <span>Journal</span>
+        <button id="btn-open-journal" class="btn-glass" title="Enter Hall of Mirrors (J)">
+          <span>Hall of Mirrors</span>
           <span id="hud-journal-badge" class="hud-badge">0/9</span>
         </button>
         <button id="btn-open-settings" class="btn-glass" title="Settings">⚙</button>
@@ -82,13 +87,13 @@
       <div id="hud-whisper" aria-live="polite"></div>
       <div class="hud-controls-row">
         <button id="btn-touch-glide" class="flight-pad-btn" type="button">Glide</button>
-        <div class="desktop-hint">Mouse / WASD / Drag to steer · Space boost · Shift glide · J journal · K cheats</div>
+        <div class="desktop-hint">Mouse / WASD / Drag to steer · Space boost · Shift glide · Fly through the Door or press J for Hall of Mirrors · K cheats</div>
         <button id="btn-touch-boost" class="flight-pad-btn boost-btn" type="button">Boost</button>
       </div>
     </div>
   </div>
 
-  <!-- 3. HALL OF MIRRORS OVERLAY -->
+  <!-- 3. IMPRESSION MINIWORLD VIEW (HALL OF MIRRORS CLOSE-UP) -->
   <div id="mirror-overlay" class="hidden">
     <div class="mirror-top">
       <div class="mirror-title-box">
@@ -97,7 +102,7 @@
         <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
       </div>
       <div class="mirror-top-actions">
-        <button id="btn-mirror-journal" class="btn-glass">Journal</button>
+        <button id="btn-mirror-journal" class="btn-glass">Hall of Mirrors</button>
         <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
         <button id="btn-mirror-cheat" class="btn-glass" title="Cheat (K)">K</button>
         <button id="btn-fly-on" class="btn-primary">Fly On</button>
@@ -110,7 +115,7 @@
         <div class="quick-sort-group" id="mirror-quick-sort">
           <span class="quick-sort-label">Sort:</span>
           <button class="sort-btn" data-cat="past">Past</button>
-          <button class="sort-btn" data-cat="now">Now</button>
+          <button class="sort-btn" data-cat="now">Present</button>
           <button class="sort-btn" data-cat="future">Future</button>
           <button class="sort-btn" data-cat="dream">Dream</button>
         </div>
@@ -119,31 +124,32 @@
     </div>
   </div>
 
-  <!-- 4. JOURNAL & DEDUCTION OVERLAY -->
+  <!-- 4. GRAND HALL OF MIRRORS & JOURNAL OVERLAY (BEHIND THE DOOR) -->
   <section id="journal-overlay" class="hidden">
     <div class="journal-shell">
       <div class="journal-header">
         <div class="journal-heading">
-          <h2 id="journal-stage-heading">Journal · Stage I</h2>
+          <h2 id="journal-stage-heading">Hall of Mirrors · Stage I</h2>
           <div id="journal-meta" class="journal-meta"></div>
         </div>
         <div class="journal-tabs">
           <button id="tab-sorting" class="tab-btn active">Impressions &amp; Sorting</button>
-          <button id="tab-answer" class="tab-btn">Answer Question</button>
+          <button id="tab-answer" class="tab-btn">Recover Truth</button>
+          <button id="btn-peek-hall" class="btn-glass" title="Hide cards to orbit the 3D Hall of Mirrors">Admire 3D Hall</button>
           <button id="btn-journal-cheat" class="btn-glass" title="Cheat (K)">K</button>
-          <button id="btn-close-journal" class="btn-primary">Fly On</button>
+          <button id="btn-close-journal" class="btn-primary">Return to Void</button>
         </div>
       </div>
 
-      <!-- Time Code Legend (Always visible in Journal) -->
+      <!-- Time Code Legend (Always visible in Hall of Mirrors) -->
       <div class="time-code-bar" aria-label="Time Code">
         <div class="time-code-item tc-past">
           <strong>Past</strong>
-          Looks faded &amp; muted
+          Looks faded &amp; distant
         </div>
         <div class="time-code-item tc-now">
-          <strong>Now</strong>
-          Vivid &amp; loud
+          <strong>Present</strong>
+          Vivid, near &amp; loud
         </div>
         <div class="time-code-item tc-future">
           <strong>Future</strong>
@@ -151,7 +157,7 @@
         </div>
         <div class="time-code-item tc-dream">
           <strong>Dream</strong>
-          Any style, but impossible
+          Any style, yet impossible
         </div>
       </div>
 
@@ -173,7 +179,7 @@
       </div>
 
       <div id="journal-footer" class="journal-footer">
-        <div id="journal-feedback">Sort impressions into Past, Now, Future, or Dream. Correct answers lock in gold in threes.</div>
+        <div id="journal-feedback">Sort impressions into Past, Present, Future, or Dream. Correct answers lock in gold in threes.</div>
         <button id="btn-test-sorting" class="btn-gold">Test my sorting</button>
       </div>
     </div>
@@ -189,14 +195,14 @@
     </div>
   </div>
 
-  <!-- 6. ENLIGHTENMENT & REBIRTH MODAL -->
+  <!-- 6. LIFE RE-ENTERED & REBIRTH MODAL -->
   <div id="enlightenment-overlay" class="modal-backdrop hidden">
     <div class="reward-card">
-      <div class="reward-eyebrow">Enlightenment Reached</div>
+      <div class="reward-eyebrow">Life Re-Entered</div>
       <h2 id="enlightenment-name" class="reward-value">Wolfgang Amadeus Mozart</h2>
       <div id="enlightenment-summary" class="rebirth-summary"></div>
       <p class="reward-text">
-        You kept your gaze ahead, passed untouched beyond the growing voids, and flew whole through the golden ring.
+        You remembered who you are, recovered your present, kept your gaze ahead beyond the growing voids, and soared through the golden ring back into your life.
       </p>
       <div class="rebirth-actions">
         <button id="btn-be-born-again" class="btn-gold">Be Born Again Into Another Life</button>

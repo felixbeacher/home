@@ -172,7 +172,7 @@
         return {
           lockedNow: [],
           status: 'unassigned',
-          message: 'Assign Past, Now, Future, or Dream to at least 3 unlocked impressions first.'
+          message: 'Assign Past, Present, Future, or Dream to at least 3 unlocked impressions first.'
         };
       }
 
@@ -226,7 +226,7 @@
         return {
           correct: false,
           message:
-            'Not quite — check your vivid, grounded Now impressions and watch out for faded past memories, friends, or impossible dreams.'
+            'Not quite — check your vivid, grounded Present impressions and watch out for faded past memories, friends, or impossible dreams.'
         };
       }
 
