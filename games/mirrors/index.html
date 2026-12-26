@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Mirrors — The Curiosity Cabinet</title>
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=8" />
+  <link rel="stylesheet" href="./styles.css?v=9" />
 </head>
 <body>
   <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
@@ -86,33 +86,37 @@
     </div>
   </div>
 
-  <!-- 3. IMPRESSION MINIWORLD VIEW -->
+  <!-- 3. IMPRESSION MINIWORLD VIEW (SINGLE UNIFIED BOTTOM PANEL) -->
   <div id="mirror-overlay" class="hidden">
-    <div class="mirror-top">
-      <div class="mirror-title-box">
-        <div id="mirror-headline" class="mirror-headline">An impression: is it Past, Present, Future, or Dream?</div>
-        <h2 id="mirror-title" class="mirror-title">Impression</h2>
-        <div class="mirror-sub">Drag to orbit · Scroll or pinch to zoom</div>
-        <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
-      </div>
-      <div class="mirror-top-actions">
-        <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
-        <button id="btn-mirror-cheat" class="btn-glass" title="Cheats (K)">K</button>
-        <button id="btn-fly-on" class="btn-primary">Fly On</button>
-      </div>
-    </div>
-
     <div class="mirror-bottom">
-      <p id="mirror-clue-text"></p>
-      <div class="mirror-bottom-bar">
-        <div class="quick-sort-group" id="mirror-quick-sort">
-          <button class="sort-btn" data-cat="past">Past</button>
-          <button class="sort-btn" data-cat="now">Present</button>
-          <button class="sort-btn" data-cat="future">Future</button>
-          <button class="sort-btn" data-cat="dream">Dream</button>
+      <div class="mirror-panel-head">
+        <div class="mirror-title-group">
+          <div id="mirror-headline" class="mirror-headline">An impression: is it Past, Present, Future, or Dream?</div>
+          <h2 id="mirror-title" class="mirror-title">Impression</h2>
         </div>
-        <span id="mirror-lock-status" class="quick-sort-label"></span>
+        <div class="mirror-sub">Drag to orbit · Scroll or pinch to zoom</div>
       </div>
+      <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
+
+      <p id="mirror-clue-text"></p>
+
+      <div class="mirror-bottom-bar">
+        <div class="mirror-sort-cluster">
+          <div class="quick-sort-group" id="mirror-quick-sort">
+            <button class="sort-btn" data-cat="past">Past</button>
+            <button class="sort-btn" data-cat="now">Present</button>
+            <button class="sort-btn" data-cat="future">Future</button>
+            <button class="sort-btn" data-cat="dream">Dream</button>
+          </div>
+          <span id="mirror-lock-status" class="quick-sort-label"></span>
+        </div>
+        <div class="mirror-panel-actions">
+          <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
+          <button id="btn-mirror-cheat" class="btn-glass" title="Cheats (K)">K</button>
+          <button id="btn-fly-on" class="btn-primary">Fly On</button>
+        </div>
+      </div>
+
       <div id="mirror-timecode-hint" class="mirror-timecode-hint" aria-label="Time Code">
         <span><strong class="tc-past-lbl">Past</strong> faded</span>
         <span>·</span>
@@ -350,14 +354,14 @@
   </aside>
 
   <!-- Game Modules (classic scripts work identically on file:// and http://) -->
-  <script src="./js/data.js?v=8"></script>
-  <script src="./js/state.js?v=8"></script>
-  <script src="./js/audio.js?v=8"></script>
-  <script src="./js/bird.js?v=8"></script>
-  <script src="./js/world.js?v=8"></script>
-  <script src="./js/dioramas.js?v=8"></script>
-  <script src="./js/mirrors.js?v=8"></script>
-  <script src="./js/main.js?v=8"></script>
+  <script src="./js/data.js?v=9"></script>
+  <script src="./js/state.js?v=9"></script>
+  <script src="./js/audio.js?v=9"></script>
+  <script src="./js/bird.js?v=9"></script>
+  <script src="./js/world.js?v=9"></script>
+  <script src="./js/dioramas.js?v=9"></script>
+  <script src="./js/mirrors.js?v=9"></script>
+  <script src="./js/main.js?v=9"></script>
 
   <!-- Three.js Module Loader (prefers local vendor if present, falls back cleanly to CDN) -->
   <script type="module">
