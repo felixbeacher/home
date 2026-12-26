@@ -24,10 +24,12 @@
     <div id="void-fade-text"></div>
   </div>
 
+  <!-- Smooth Scene Transition Curtain (Mushroom / Hall of Mirrors Fade to Black) -->
+  <div id="scene-fade" aria-hidden="true"></div>
+
   <!-- 1. TITLE SCREEN -->
   <section id="title-screen">
     <div class="title-card">
-      <div class="title-eyebrow">A 3D Flying Memory Puzzle</div>
       <h1 class="title-heading">MIRRORS</h1>
       <p class="title-premise">
         You have forgotten your entire life. Your spirit is lost in the infinite divine realms.
@@ -44,10 +46,6 @@
         <div>
           <strong>Speed</strong>
           Space boosts · Shift glides
-        </div>
-        <div>
-          <strong>Hall of Mirrors</strong>
-          Fly through the front door
         </div>
       </div>
       <div class="title-actions">
@@ -90,6 +88,7 @@
   <div id="mirror-overlay" class="hidden">
     <div class="mirror-top">
       <div class="mirror-title-box">
+        <div id="mirror-headline" class="mirror-headline">An impression: is it Past, Present, Future, or Fantasy?</div>
         <h2 id="mirror-title" class="mirror-title">Impression</h2>
         <div class="mirror-sub">Drag to orbit · Scroll or pinch to zoom</div>
         <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>

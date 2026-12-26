@@ -16,6 +16,7 @@
     const steerDot = document.getElementById('steer-dot');
     const voidFade = document.getElementById('void-fade');
     const voidFadeText = document.getElementById('void-fade-text');
+    const sceneFade = document.getElementById('scene-fade');
 
     const titleScreen = document.getElementById('title-screen');
     const flightHud = document.getElementById('flight-hud');
@@ -298,8 +299,48 @@
       }
     }
 
+    // --- SMOOTH FADE-TO-BLACK TRANSITION CURTAIN ---
+    let sceneFadeBusy = false;
+    let sceneFadeTimer1 = null;
+    let sceneFadeTimer2 = null;
+
+    function cancelSceneFade() {
+      if (sceneFadeTimer1) {
+        clearTimeout(sceneFadeTimer1);
+        sceneFadeTimer1 = null;
+      }
+      if (sceneFadeTimer2) {
+        clearTimeout(sceneFadeTimer2);
+        sceneFadeTimer2 = null;
+      }
+      sceneFadeBusy = false;
+      if (sceneFade) sceneFade.classList.remove('visible');
+    }
+
+    function runFadeToBlackTransition(onBlack, fadeOutMs, holdMs) {
+      if (sceneFadeBusy) return;
+      sceneFadeBusy = true;
+      const outMs = fadeOutMs || 320;
+      const midHold = holdMs || 70;
+      if (sceneFade) sceneFade.classList.add('visible');
+
+      sceneFadeTimer1 = setTimeout(() => {
+        sceneFadeTimer1 = null;
+        try {
+          onBlack();
+        } catch (err) {
+          console.error(err);
+        }
+        sceneFadeTimer2 = setTimeout(() => {
+          sceneFadeTimer2 = null;
+          if (sceneFade) sceneFade.classList.remove('visible');
+          sceneFadeBusy = false;
+        }, midHold);
+      }, outMs);
+    }
+
     // --- HALL OF MIRRORS ---
-    function enterMirror(impression, returnMode) {
+    function enterMirror(impression, returnMode, skipEnterChime) {
       game.state.mode = 'mirror';
       game.state.activeImpressionId = impression.id;
       game.state.mirrorReturnMode = returnMode || 'flying';
@@ -320,7 +361,7 @@
       mirrorShimmer.classList.toggle('active', impression.style === 'future');
 
       // Time Code acoustic ambience
-      audio.playMushroomEnter();
+      if (!skipEnterChime) audio.playMushroomEnter();
       audio.startMirrorAmbience(impression.style);
 
       // Populate UI
@@ -357,26 +398,30 @@
     }
 
     function leaveMirror() {
+      if (sceneFadeBusy || game.state.mode !== 'mirror') return;
       audio.stopMirrorAmbience();
       const returnTo = game.state.mirrorReturnMode;
       const lastImpId = game.state.activeImpressionId;
-      game.state.activeImpressionId = null;
 
-      if (returnTo === 'journal') {
-        openJournal(activeJournalTab);
-        if (lastImpId) hall.focusMirror(lastImpId);
-        return;
-      }
+      runFadeToBlackTransition(() => {
+        game.state.activeImpressionId = null;
 
-      game.state.mode = 'flying';
-      setActiveOverlays();
-      updateHud();
+        if (returnTo === 'journal') {
+          openJournal(activeJournalTab);
+          if (lastImpId) hall.focusMirror(lastImpId);
+          return;
+        }
 
-      const stage = game.getStage();
-      if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
-        notifiedSevenReady = true;
-        showWhisper(`${stage.minToAnswer} impressions gathered — the front door stands open.`, 5200);
-      }
+        game.state.mode = 'flying';
+        setActiveOverlays();
+        updateHud();
+
+        const stage = game.getStage();
+        if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
+          notifiedSevenReady = true;
+          showWhisper(`${stage.minToAnswer} impressions gathered — the front door stands open.`, 5200);
+        }
+      }, 300, 70);
     }
 
     // --- GRAND HALL OF MIRRORS & JOURNAL (BEHIND THE DOOR) ---
@@ -999,6 +1044,7 @@
       updateWayfinder();
 
       // Check collisions (Enlightenment Ring, Black Hole Swallow, Door to Hall of Mirrors, Mushroom Pickup)
+      if (sceneFadeBusy) return;
       if (worldResult.reachedEnlightenment) {
         triggerEnlightenment();
         return;
@@ -1018,7 +1064,10 @@
         game.collectImpression(hit.id);
         world.setMushroomCollected(hit.id, true);
         updateHud();
-        enterMirror(hit.impression, 'flying');
+        audio.playMushroomEnter();
+        runFadeToBlackTransition(() => {
+          enterMirror(hit.impression, 'flying', true);
+        }, 320, 70);
       }
     }
 
@@ -1095,6 +1144,7 @@
     }
 
     function cheatSkipStage() {
+      cancelSceneFade();
       audio.stopMirrorAmbience();
       if (game.state.mode === 'title') {
         game.state.mode = 'flying';
@@ -1115,6 +1165,7 @@
     }
 
     function cheatSwitchLife() {
+      cancelSceneFade();
       audio.stopMirrorAmbience();
       const nextId = Data.getNextLifeId(game.state.lifeId);
       game.startLife(nextId);
@@ -1258,12 +1309,15 @@
     });
 
     function inspectFullCardIn3D() {
-      if (!activeFullCardId) return;
+      if (!activeFullCardId || sceneFadeBusy) return;
       const imp = game.getCollectedImpressions().find((i) => i.id === activeFullCardId);
       if (!imp) return;
       audio.unlock();
-      closeFullCard();
-      enterMirror(imp, 'journal');
+      audio.playMushroomEnter();
+      runFadeToBlackTransition(() => {
+        closeFullCard();
+        enterMirror(imp, 'journal', true);
+      }, 280, 60);
     }
     btnFullCardInspect3D.addEventListener('click', (e) => {
       e.stopPropagation();
