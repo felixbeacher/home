@@ -1419,6 +1419,13 @@ button:active {
   color: var(--text-muted);
 }
 
+.enlightenment-question {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 1.14rem;
+  color: #fff6dc;
+  margin-bottom: 18px;
+}
+
 .rebirth-summary {
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.12);

@@ -30,7 +30,6 @@
     const hudStageTitle = document.getElementById('hud-stage-title');
     const hudProgress = document.getElementById('hud-progress');
     const hudWhisper = document.getElementById('hud-whisper');
-    const btnOpenJournal = document.getElementById('btn-open-journal');
     const btnToggleFullscreen = document.getElementById('btn-toggle-fullscreen');
     const btnJournalFullscreen = document.getElementById('btn-journal-fullscreen');
     const btnSettingsFullscreen = document.getElementById('btn-settings-fullscreen');
@@ -45,16 +44,13 @@
 
     const journalStageHeading = document.getElementById('journal-stage-heading');
     const journalMeta = document.getElementById('journal-meta');
-    const journalGrid = document.getElementById('journal-grid');
     const journalFeedback = document.getElementById('journal-feedback');
-    const journalSortingView = document.getElementById('journal-sorting-view');
     const journalAnswerView = document.getElementById('journal-answer-view');
     const hallBottomDock = document.getElementById('hall-bottom-dock');
     const hallCardStrip = document.getElementById('hall-card-strip');
     const btnHallPrev = document.getElementById('btn-hall-prev');
     const btnHallNext = document.getElementById('btn-hall-next');
     const tabSorting = document.getElementById('tab-sorting');
-    const tabGrid = document.getElementById('tab-grid');
     const tabAnswer = document.getElementById('tab-answer');
     const answerTitle = document.getElementById('answer-title');
     const answerSubtitle = document.getElementById('answer-subtitle');
@@ -233,6 +229,7 @@
       const stage = game.getStage();
       notifiedSevenReady = game.state.collectedOrder.length >= stage.minToAnswer;
       world.loadStage(life, stage, new Set(game.state.collectedOrder));
+      if (hall.setRealm) hall.setRealm(life.id === 'ada' ? 1.0 : 0.0);
       world.setShowCheatLabels(game.state.cheats.showAnswers);
       audio.setStageMood(life.id, stage.id);
       resetFlightTransform();
@@ -243,7 +240,7 @@
       answerFeedback.textContent = '';
 
       if (stage.id === 1) {
-        showWhisper('Fly into glowing mushrooms to recover your memories.', 4800);
+        showWhisper('Touch the mushrooms to recover memories, then enter the front door.', 5000);
       } else if (stage.id === 2) {
         showWhisper('Stage II — discover where and when you live.', 4800);
       } else {
@@ -258,7 +255,6 @@
 
       if (stage.id === 3) {
         hudProgress.textContent = 'Look ahead · Soar through the golden ring';
-        btnOpenJournal.classList.add('hidden');
       } else {
         const count = game.state.collectedOrder.length;
         const total = stage.impressions.length;
@@ -266,8 +262,6 @@
         hudProgress.textContent = ready
           ? `${count} / ${total} · Front door open!`
           : `${count} / ${total} (${stage.minToAnswer} needed)`;
-        btnOpenJournal.classList.remove('hidden');
-        btnOpenJournal.classList.toggle('ready-glow', ready);
         if (world.updateDoorProgress) {
           world.updateDoorProgress(count, stage.minToAnswer);
         }
@@ -509,16 +503,14 @@
     }
 
     function switchJournalTab(tabName) {
-      const tab = tabName === 'sorting' ? 'hall' : tabName;
+      const tab = tabName === 'answer' ? 'answer' : 'hall';
       activeJournalTab = tab;
       if (tab === 'answer') {
         closeFullCard();
       }
       journalOverlay.classList.toggle('hall-live-mode', tab === 'hall');
       tabSorting.classList.toggle('active', tab === 'hall');
-      tabGrid.classList.toggle('active', tab === 'grid');
       tabAnswer.classList.toggle('active', tab === 'answer');
-      journalSortingView.classList.toggle('hidden', tab !== 'grid');
       journalAnswerView.classList.toggle('hidden', tab !== 'answer');
       hallBottomDock.classList.toggle('hidden', tab === 'answer');
       if (tab !== 'hall') {
@@ -601,97 +593,6 @@
 
       // Render Compact Bottom Card Strip for the live 3D Hall
       renderHallCardStrip();
-
-      // Render Optional Card Grid View (clicking any card opens the Full Card!)
-      journalGrid.innerHTML = '';
-      if (collected.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'journal-empty';
-        empty.textContent =
-          'The mirrors await your memories. Return to the void and fly into glowing mushrooms to fill this Hall.';
-        journalGrid.appendChild(empty);
-      } else {
-        collected.forEach((imp) => {
-          const isLocked = game.state.lockedIds.has(imp.id);
-          const chosen = game.state.userSorts[imp.id];
-          const card = document.createElement('article');
-          card.className = `imp-card${isLocked ? ' locked' : ''}`;
-          card.dataset.impId = imp.id;
-          card.addEventListener('click', () => {
-            audio.unlock();
-            audio.playSortTap();
-            openFullCard(imp.id);
-          });
-
-          const thumbWrap = document.createElement('div');
-          thumbWrap.className = 'imp-thumb-wrap';
-          thumbWrap.title = 'Click to view full card';
-
-          const img = document.createElement('img');
-          img.className = 'imp-thumb';
-          img.alt = imp.title;
-          img.src = game.state.snapshots[imp.id] || '';
-          thumbWrap.appendChild(img);
-
-          if (isLocked) {
-            const badge = document.createElement('span');
-            badge.className = 'imp-gold-badge';
-            badge.textContent = '✦ GOLD';
-            thumbWrap.appendChild(badge);
-          }
-
-          const revisit = document.createElement('span');
-          revisit.className = 'imp-revisit-pill';
-          revisit.textContent = 'Full Card ↗';
-          thumbWrap.appendChild(revisit);
-          card.appendChild(thumbWrap);
-
-          const body = document.createElement('div');
-          body.className = 'imp-content';
-
-          const h3 = document.createElement('h3');
-          h3.className = 'imp-title';
-          h3.textContent = imp.title;
-          body.appendChild(h3);
-
-          if (game.state.cheats.showAnswers) {
-            const dev = document.createElement('div');
-            dev.className = 'dev-answer-pill';
-            dev.textContent = `DEV: ${(CAT_LABELS[imp.category] || imp.category).toUpperCase()} (${CAT_LABELS[imp.style] || imp.style})`;
-            body.appendChild(dev);
-          }
-
-          const p = document.createElement('p');
-          p.className = 'imp-text';
-          p.textContent = imp.text;
-          body.appendChild(p);
-
-          const sortRow = document.createElement('div');
-          sortRow.className = 'imp-sort-row';
-          ['past', 'now', 'future', 'dream'].forEach((cat) => {
-            const btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'sort-btn';
-            btn.dataset.cat = cat;
-            btn.textContent = CAT_LABELS[cat];
-            if (chosen === cat) btn.classList.add('selected');
-            if (isLocked && chosen === cat) btn.classList.add('locked-gold');
-            btn.disabled = isLocked;
-            btn.addEventListener('click', (e) => {
-              e.stopPropagation();
-              audio.unlock();
-              if (game.setSort(imp.id, cat)) {
-                audio.playSortTap();
-                renderJournal();
-              }
-            });
-            sortRow.appendChild(btn);
-          });
-          body.appendChild(sortRow);
-          card.appendChild(body);
-          journalGrid.appendChild(card);
-        });
-      }
 
       if (activeFullCardId) {
         renderFullCard();
@@ -1223,13 +1124,20 @@
       showWhisper(`Dev Cheat: Switched life to ${game.getLife().fullName} (${game.getLife().eraSummary}).`, 3600);
     }
 
-    // --- FULLSCREEN SUPPORT (ENTERS FULLSCREEN BY DEFAULT ON START) ---
+    // --- FULLSCREEN BY DEFAULT ---
+    let userManuallyExitedFullscreen = false;
+    let wasFullscreen = false;
+
     function isFullscreenActive() {
       return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
     }
 
     function syncFullscreenUI() {
       const fs = isFullscreenActive();
+      if (wasFullscreen && !fs) {
+        userManuallyExitedFullscreen = true;
+      }
+      wasFullscreen = fs;
       if (btnToggleFullscreen) {
         btnToggleFullscreen.textContent = fs ? '⤢' : '⛶';
         btnToggleFullscreen.title = fs ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)';
@@ -1246,6 +1154,7 @@
     function requestGameFullscreen(isAuto) {
       if (window.__HEADLESS_RENDERER_ACTIVE__) return;
       if (isAuto) {
+        if (userManuallyExitedFullscreen) return;
         try {
           if (window.self !== window.top) return; // Keep embedded test iframes untouched on auto-start
         } catch (_) {}
@@ -1262,6 +1171,7 @@
     }
 
     function exitGameFullscreen() {
+      userManuallyExitedFullscreen = true;
       if (!isFullscreenActive()) return;
       const fn = document.exitFullscreen || document.webkitExitFullscreen;
       if (typeof fn === 'function') {
@@ -1276,6 +1186,7 @@
       if (isFullscreenActive()) {
         exitGameFullscreen();
       } else {
+        userManuallyExitedFullscreen = false;
         requestGameFullscreen(false);
       }
     }
@@ -1290,6 +1201,19 @@
     });
     syncFullscreenUI();
 
+    // Enter fullscreen immediately if permitted, and on the very first user gesture anywhere in the app
+    requestGameFullscreen(true);
+    function ensureDefaultFullscreenOnFirstGesture(e) {
+      if (userManuallyExitedFullscreen || isFullscreenActive()) return;
+      if (e && e.target && e.target.closest && e.target.closest('#btn-toggle-fullscreen, #btn-journal-fullscreen, #btn-settings-fullscreen')) {
+        return;
+      }
+      if (e && e.code && (e.code === 'KeyF' || e.code === 'Escape')) return;
+      requestGameFullscreen(true);
+    }
+    window.addEventListener('pointerdown', ensureDefaultFullscreenOnFirstGesture, { passive: true });
+    window.addEventListener('keydown', ensureDefaultFullscreenOnFirstGesture, { passive: true });
+
     // --- EVENT BINDINGS ---
     document.getElementById('btn-start-flight').addEventListener('click', () => {
       audio.unlock();
@@ -1302,16 +1226,6 @@
     if (btnToggleFullscreen) btnToggleFullscreen.addEventListener('click', toggleGameFullscreen);
     if (btnJournalFullscreen) btnJournalFullscreen.addEventListener('click', toggleGameFullscreen);
     if (btnSettingsFullscreen) btnSettingsFullscreen.addEventListener('click', toggleGameFullscreen);
-
-    btnOpenJournal.addEventListener('click', () => {
-      audio.unlock();
-      openJournal('hall');
-    });
-
-    document.getElementById('btn-mirror-journal').addEventListener('click', () => {
-      audio.unlock();
-      openJournal('hall');
-    });
 
     document.getElementById('btn-close-journal').addEventListener('click', () => {
       audio.unlock();
@@ -1387,7 +1301,6 @@
     });
 
     tabSorting.addEventListener('click', () => switchJournalTab('hall'));
-    tabGrid.addEventListener('click', () => switchJournalTab('grid'));
     tabAnswer.addEventListener('click', () => switchJournalTab('answer'));
 
     document.getElementById('btn-test-sorting').addEventListener('click', () => {
@@ -1562,19 +1475,6 @@
 
       if (!settingsModal.classList.contains('hidden')) {
         if (e.code === 'Escape') closeSettings();
-        return;
-      }
-
-      if (e.code === 'KeyJ' || e.code === 'Tab') {
-        if (game.state.mode === 'flying' || game.state.mode === 'mirror') {
-          if (game.getStage().id < 3) {
-            e.preventDefault();
-            openJournal('sorting');
-          }
-        } else if (game.state.mode === 'journal') {
-          e.preventDefault();
-          closeJournalToFlight();
-        }
         return;
       }
 

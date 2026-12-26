@@ -668,12 +668,13 @@
       targetGalleryYaw = null;
 
       // Polished circular glass floor medallion + radial gold spokes pointing to each mirror
+      const isAdaRealm = hallSkyUniforms.uRealm && hallSkyUniforms.uRealm.value > 0.5;
       const floorDisc = new THREE.Mesh(
         new THREE.CylinderGeometry(GALLERY_RING_R + 2.3, GALLERY_RING_R + 2.5, 0.22, 36),
         new THREE.MeshPhysicalMaterial({
-          color: 0x261550,
-          emissive: 0x12082e,
-          emissiveIntensity: 0.45,
+          color: isAdaRealm ? 0x0b3642 : 0x261550,
+          emissive: isAdaRealm ? 0x051c24 : 0x12082e,
+          emissiveIntensity: 0.48,
           roughness: 0.12,
           metalness: 0.42,
           transparent: true,
@@ -1142,6 +1143,13 @@
       return dataUrl;
     }
 
+    function setRealm(realmVal) {
+      if (hallSkyUniforms.uRealm) {
+        hallSkyUniforms.uRealm.value = realmVal ? 1.0 : 0.0;
+      }
+      galleryStageSignature = '';
+    }
+
     function setAspect(aspect) {
       camera.aspect = aspect;
       if (galleryMode) applyGalleryFov();
@@ -1164,6 +1172,7 @@
       update,
       rotateBy,
       zoomBy,
+      setRealm,
       setAspect,
       getCanvasCssFilter,
       captureSnapshot,

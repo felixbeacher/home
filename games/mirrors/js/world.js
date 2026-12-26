@@ -60,7 +60,8 @@
       uIntensity: { value: 0.8 },
       uBloom: { value: 0.0 },
       uSeg: { value: initialSeg || 12.0 },
-      uHueShift: { value: 0.0 }
+      uHueShift: { value: 0.0 },
+      uRealm: { value: 0.0 }
     };
 
     const material = new THREE.ShaderMaterial({
@@ -80,41 +81,95 @@
         uniform float uBloom;
         uniform float uSeg;
         uniform float uHueShift;
+        uniform float uRealm;
         varying vec3 vDir;
 
         vec3 pal(float x) {
           return 0.5 + 0.5 * cos(6.2831853 * (x + vec3(0.0, 0.33, 0.62)));
         }
 
+        vec3 palAda(float x) {
+          // Luminous emerald / teal / sapphire / antique brass-gold palette for Life 2
+          vec3 c0 = vec3(0.03, 0.28, 0.32);
+          vec3 c1 = vec3(0.10, 0.78, 0.66);
+          vec3 c2 = vec3(0.20, 0.50, 0.94);
+          vec3 c3 = vec3(0.96, 0.74, 0.30);
+          float f = fract(x);
+          vec3 col = mix(c0, c1, smoothstep(0.0, 0.32, f));
+          col = mix(col, c2, smoothstep(0.28, 0.62, f));
+          col = mix(col, c3, smoothstep(0.58, 0.86, f));
+          col = mix(col, c0, smoothstep(0.84, 1.0, f));
+          return col;
+        }
+
         void main() {
           vec3 d = normalize(vDir);
           float r = acos(clamp(-d.z, -1.0, 1.0));
-          float a = atan(d.y, d.x + 1e-5) + uTime * 0.025;
-          float k = 6.2831853 / max(4.0, uSeg);
-          a = abs(mod(a, k) - k * 0.5);
+          float rawA = atan(d.y, d.x + 1e-5);
+          float inten = clamp(uIntensity, 0.0, 1.0);
 
-          vec2 q = vec2(cos(a), sin(a)) * r * 2.2;
-          q.x -= uTime * 0.05;
-          q = abs(fract(q * 0.55) - 0.5) * 2.4;
+          vec3 finalCol;
+          if (uRealm > 0.5) {
+            // LIFE 2 REALM: Celestial Astrolabe, Flowing Emerald-Sapphire Aurora & Golden Mathematical Lattice
+            float lat = asin(clamp(d.y, -1.0, 1.0));
+            float lon = atan(d.x, -d.z);
+            float t = uTime * 0.08;
 
-          vec3 col = vec3(0.0);
-          float m = 1000.0;
-          for (int i = 0; i < 4; i++) {
-            q = abs(q) / clamp(dot(q, q), 0.3, 1.6) - vec2(0.82 + 0.06 * sin(uTime * 0.09), 0.7);
-            float l = abs(length(q) - 0.55);
-            m = min(m, l);
-            col += pal(float(i) * 0.17 + r * 0.25 - uTime * 0.02 + uHueShift) * exp(-l * 7.0);
+            // Layered silk aurora curtains sweeping across the sky dome
+            float wave1 = sin(lon * 3.0 + t * 1.4 + sin(lat * 4.0 - t) * 1.3);
+            float wave2 = cos(lon * 5.0 - t * 1.1 + cos(lat * 6.0 + t * 0.8) * 1.2);
+            float ribbon = smoothstep(-0.2, 0.95, wave1 * 0.55 + wave2 * 0.45);
+            float ribbon2 = smoothstep(0.1, 0.98, sin(r * 3.8 - t * 1.5 + wave2 * 1.4));
+            vec3 aurora = palAda(ribbon * 0.45 + lat * 0.22 + uHueShift + t * 0.12) * (0.28 + 0.48 * ribbon);
+            aurora += palAda(ribbon2 * 0.5 + 0.38 + uHueShift) * ribbon2 * 0.24;
+
+            // Rotating brass celestial astrolabe & interlocking logarithmic-spiral sacred lattice
+            float seg = max(6.0, uSeg);
+            float aFold = abs(fract((rawA + uTime * 0.018) * seg / 6.2831853) - 0.5) * 2.0;
+            float meridian = exp(-aFold * 22.0);
+            float parallel = exp(-abs(fract(r * 2.4 - uTime * 0.03) - 0.5) * 26.0);
+            float spiral = exp(-abs(fract((rawA * 4.0 / 6.2831853) + r * 1.35 - uTime * 0.04) - 0.5) * 24.0);
+            float spiralRev = exp(-abs(fract((-rawA * 4.0 / 6.2831853) + r * 1.35 + uTime * 0.035) - 0.5) * 24.0);
+
+            float brassLines = max(meridian * 0.65, parallel * 0.72) + (spiral + spiralRev) * 0.42;
+            vec3 goldGlow = vec3(0.98, 0.79, 0.38) * brassLines * 0.55;
+            vec3 tealSpark = vec3(0.24, 0.95, 0.86) * (meridian * parallel) * 1.15;
+
+            vec3 col = aurora + goldGlow + tealSpark;
+            if (uBloom > 0.01) {
+              float fg = max(0.0, -d.z);
+              float forwardGlow = fg * fg * fg * fg;
+              col += vec3(0.45, 0.62, 0.42) * forwardGlow * uBloom * 0.65;
+            }
+            finalCol = vec3(0.015, 0.068, 0.092) + col * (0.28 + 0.64 * inten + uBloom * 0.28);
+          } else {
+            // LIFE 1 REALM: Velvet Violet-Gold Stained-Glass Kali Fractal Kaleidoscope
+            float a = rawA + uTime * 0.025;
+            float k = 6.2831853 / max(4.0, uSeg);
+            a = abs(mod(a, k) - k * 0.5);
+
+            vec2 q = vec2(cos(a), sin(a)) * r * 2.2;
+            q.x -= uTime * 0.05;
+            q = abs(fract(q * 0.55) - 0.5) * 2.4;
+
+            vec3 col = vec3(0.0);
+            float m = 1000.0;
+            for (int i = 0; i < 4; i++) {
+              q = abs(q) / clamp(dot(q, q), 0.3, 1.6) - vec2(0.82 + 0.06 * sin(uTime * 0.09), 0.7);
+              float l = abs(length(q) - 0.55);
+              m = min(m, l);
+              col += pal(float(i) * 0.17 + r * 0.25 - uTime * 0.02 + uHueShift) * exp(-l * 7.0);
+            }
+            col = col * 0.34 + pal(m + r * 0.4 + uTime * 0.015 + uHueShift) * 0.16;
+
+            if (uBloom > 0.01) {
+              float fg = max(0.0, -d.z);
+              float forwardGlow = fg * fg * fg * fg;
+              col += vec3(0.55, 0.45, 0.22) * forwardGlow * uBloom * 0.6;
+            }
+            finalCol = vec3(0.06, 0.03, 0.16) + col * (0.24 + 0.64 * inten + uBloom * 0.32);
           }
-          col = col * 0.34 + pal(m + r * 0.4 + uTime * 0.015 + uHueShift) * 0.16;
 
-          // Gentle golden forward radiance during Stage 3 Enlightenment
-          if (uBloom > 0.01) {
-            float fg = max(0.0, -d.z);
-            float forwardGlow = fg * fg * fg * fg;
-            col += vec3(0.55, 0.45, 0.22) * forwardGlow * uBloom * 0.6;
-          }
-
-          vec3 finalCol = vec3(0.06, 0.03, 0.16) + col * (0.24 + 0.64 * clamp(uIntensity, 0.0, 1.0) + uBloom * 0.32);
           gl_FragColor = vec4(finalCol, 1.0);
         }
       `
@@ -573,13 +628,15 @@
       return { geo, rootPos: curve.getPointAt(0.03), collarPos: curve.getPointAt(0.76) };
     }
 
-    // Build a sculpted, high-detail bioluminescent botanical mushroom
-    function createMushroomEntity(impression, basePos, index) {
+    // Build a sculpted, high-detail bioluminescent botanical mushroom (clean silhouette, zero outer rings!)
+    function createMushroomEntity(impression, basePos, index, isAda) {
       const group = new THREE.Group();
       group.position.copy(basePos);
 
-      // Rich psychedelic bioluminescent jewel hues (independent of category so it never spoils the puzzle)
-      const capHexPalette = [0xe82b54, 0x1ee8d8, 0xf2b938, 0x8a5bff, 0xf44ea8, 0x2de698, 0xf57834, 0x3da8ff, 0xd85cff];
+      // Distinct realm palettes (independent of category so it never spoils the puzzle)
+      const capHexPalette = isAda
+        ? [0x1be0a8, 0x2e88ff, 0xf2c144, 0x16c9d6, 0xe88b3a, 0x52f29c, 0x6ba6ff, 0xdfb25c, 0x2ad9c6]
+        : [0xe82b54, 0x1ee8d8, 0xf2b938, 0x8a5bff, 0xf44ea8, 0x2de698, 0xf57834, 0x3da8ff, 0xd85cff];
       const capColor = new THREE.Color(capHexPalette[index % capHexPalette.length]);
       const glowColor = capColor.clone().offsetHSL(0.04, 0.1, 0.14);
 
@@ -661,15 +718,15 @@
         map: capTextures.map,
         emissive: new THREE.Color(0xffffff),
         emissiveMap: capTextures.emissiveMap,
-        emissiveIntensity: 0.68,
+        emissiveIntensity: 0.8,
         bumpMap: capTextures.bumpMap,
         bumpScale: 0.12,
         roughness: 0.24,
         metalness: 0.04,
-        clearcoat: 0.68,
+        clearcoat: 0.72,
         clearcoatRoughness: 0.18,
         transparent: true,
-        opacity: 0.94,
+        opacity: 0.96,
         side: THREE.DoubleSide
       });
       const cap = new THREE.Mesh(capBuilt.geo, capMat);
@@ -680,8 +737,8 @@
       const gillMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
         emissive: glowColor.clone().lerp(new THREE.Color(0xfff0c8), 0.55),
-        emissiveIntensity: 0.62,
-        roughness: 0.38,
+        emissiveIntensity: 0.76,
+        roughness: 0.36,
         side: THREE.DoubleSide
       });
       const gills = new THREE.Mesh(gillGeo, gillMat);
@@ -712,45 +769,6 @@
         group.add(nub);
       }
 
-      // 7. Ethereal bioluminescent rising spore mist & soft ambient aura
-      const sporeCount = 26;
-      const sporePos = new Float32Array(sporeCount * 3);
-      const sporePhases = new Float32Array(sporeCount);
-      for (let i = 0; i < sporeCount; i++) {
-        const a = (i / sporeCount) * Math.PI * 2 + index;
-        const r = 1.4 + (i % 5) * 0.65;
-        sporePhases[i] = i / sporeCount;
-        sporePos[i * 3] = Math.cos(a) * r;
-        sporePos[i * 3 + 1] = -0.8 + sporePhases[i] * 5.2;
-        sporePos[i * 3 + 2] = Math.sin(a) * r;
-      }
-      const mSporeGeo = new THREE.BufferGeometry();
-      mSporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
-      const mSporeMat = new THREE.PointsMaterial({
-        color: glowColor.clone().lerp(new THREE.Color(0xfff8dc), 0.55),
-        size: 0.44,
-        transparent: true,
-        opacity: 0.78,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const sporeCloud = new THREE.Points(mSporeGeo, mSporeMat);
-      group.add(sporeCloud);
-
-      const glowSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: glowTex,
-          color: glowColor,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          transparent: true,
-          opacity: 0.46
-        })
-      );
-      glowSprite.scale.set(13.5, 13.5, 1);
-      glowSprite.position.y = 1.65;
-      group.add(glowSprite);
-
       // Dev Cheat badge (hidden unless Cheat "Show Answers" enabled)
       const catColors = {
         past: '#d6b78d',
@@ -774,10 +792,6 @@
         id: impression.id,
         impression,
         group,
-        sporeCloud,
-        sporeGeo: mSporeGeo,
-        sporePos,
-        sporePhases,
         cheatSprite,
         basePos: basePos.clone(),
         pos: basePos.clone(),
@@ -789,18 +803,19 @@
       };
     }
 
-    // Build a tri-color nested geometric kaleidoscope speed hoop
-    function createHoopEntity(pos, lookTarget, index) {
+    // Build a nested geometric kaleidoscope / astrolabe speed hoop (themed per realm!)
+    function createHoopEntity(pos, lookTarget, index, isAda) {
       const group = new THREE.Group();
       group.position.copy(pos);
       group.lookAt(lookTarget);
 
-      // 3 nested counter-rotating cyan / gold / hot-pink kaleidoscope polygons
-      const ringColors = [0x2ff3e0, 0xffd84d, 0xff5fb8];
+      // Life 1: vibrant cyan / gold / hot-pink kaleidoscope polygons
+      // Life 2: burnished brass / emerald-jade / celestial ivory octagonal astrolabe loom rings
+      const ringColors = isAda ? [0xe8bd58, 0x26e8b5, 0x84d2ff] : [0x2ff3e0, 0xffd84d, 0xff5fb8];
       const polyRings = [];
       for (let i = 0; i < 3; i++) {
         const radius = 9.4 * (1 - i * 0.16);
-        const sides = 6 + i * 3;
+        const sides = isAda ? (i === 1 ? 4 : 8) : 6 + i * 3;
         const rMesh = new THREE.Mesh(
           new THREE.TorusGeometry(radius, 0.34 - i * 0.05, 8, sides),
           new THREE.MeshBasicMaterial({
@@ -814,13 +829,16 @@
       }
       const outerRing = polyRings[0];
 
-      // Faceted kaleidoscope prism shards around the rim
+      // Faceted prism shards around the rim
       const innerGroup = new THREE.Group();
       const shardGeo = new THREE.OctahedronGeometry(0.85, 0);
       for (let i = 0; i < 12; i++) {
         const ang = (i / 12) * Math.PI * 2;
+        const sColor = isAda
+          ? new THREE.Color().setHSL((0.12 + (i % 3) * 0.17) % 1, 0.82, 0.68)
+          : new THREE.Color().setHSL((i / 12 + index * 0.1) % 1, 0.9, 0.72);
         const sMat = new THREE.MeshBasicMaterial({
-          color: new THREE.Color().setHSL((i / 12 + index * 0.1) % 1, 0.9, 0.72),
+          color: sColor,
           transparent: true,
           opacity: 0.8,
           blending: THREE.AdditiveBlending,
@@ -835,7 +853,7 @@
 
       // Translucent shimmering membrane
       const membraneMat = new THREE.MeshBasicMaterial({
-        color: 0x2ff3e0,
+        color: isAda ? 0x3ef0be : 0x2ff3e0,
         transparent: true,
         opacity: 0.09,
         side: THREE.DoubleSide,
@@ -1191,35 +1209,35 @@
     }
 
     // Build a classic, unmistakable residential front house door floating in the void (Stages I & II)
-    function createMirrorDoor(pos) {
+    function createMirrorDoor(pos, isAda) {
       const group = new THREE.Group();
       group.position.copy(pos);
 
       const whiteWoodMat = new THREE.MeshStandardMaterial({
-        color: 0xf4f0e8,
+        color: isAda ? 0xf5eedb : 0xf4f0e8,
         emissive: 0x26221c,
         emissiveIntensity: 0.25,
         roughness: 0.36,
         metalness: 0.04
       });
       const stoneMat = new THREE.MeshStandardMaterial({
-        color: 0xbeb7aa,
+        color: isAda ? 0x9aa4a0 : 0xbeb7aa,
         emissive: 0x1e1c18,
         emissiveIntensity: 0.2,
         roughness: 0.78
       });
       const doorPaintMat = new THREE.MeshPhysicalMaterial({
-        color: 0x8f202a, // Classic painted Georgian heritage crimson front door
-        emissive: 0x2c070b,
-        emissiveIntensity: 0.34,
-        roughness: 0.28,
+        color: isAda ? 0x125448 : 0x8f202a, // Life 1: Georgian crimson; Life 2: Victorian London racing-green/teal!
+        emissive: isAda ? 0x051e1a : 0x2c070b,
+        emissiveIntensity: 0.36,
+        roughness: 0.26,
         metalness: 0.06,
-        clearcoat: 0.45,
-        clearcoatRoughness: 0.25
+        clearcoat: 0.5,
+        clearcoatRoughness: 0.22
       });
       const panelRecessMat = new THREE.MeshStandardMaterial({
-        color: 0x6e161f,
-        emissive: 0x1c0407,
+        color: isAda ? 0x0b3c33 : 0x6e161f,
+        emissive: isAda ? 0x031411 : 0x1c0407,
         emissiveIntensity: 0.28,
         roughness: 0.35
       });
@@ -1520,14 +1538,91 @@
       };
     }
 
+    // Build giant floating Celestial Brass Astrolabe & Golden Prism Shards exclusively for Life 2's Void!
+    let realmDecorGroup = null;
+    function populateAdaVoidDecor(center, scaleMult) {
+      realmDecorGroup = new THREE.Group();
+      realmDecorGroup.position.copy(center);
+
+      const brassBandMat = new THREE.MeshStandardMaterial({
+        color: 0xe6be5c,
+        emissive: 0x6b4b0e,
+        emissiveIntensity: 0.5,
+        metalness: 0.85,
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.42
+      });
+      const tealArcMat = new THREE.MeshBasicMaterial({
+        color: 0x2ef0c8,
+        transparent: true,
+        opacity: 0.28,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+
+      const rBase = 175 * scaleMult;
+      const astrolabe1 = new THREE.Mesh(new THREE.TorusGeometry(rBase, 1.35 * scaleMult, 10, 72), brassBandMat);
+      astrolabe1.rotation.set(0.35, 0.2, 0.12);
+      const astrolabe2 = new THREE.Mesh(new THREE.TorusGeometry(rBase * 0.86, 0.9 * scaleMult, 10, 64), tealArcMat);
+      astrolabe2.rotation.set(-0.55, 0.85, 0.4);
+      const astrolabe3 = new THREE.Mesh(new THREE.TorusGeometry(rBase * 1.12, 1.1 * scaleMult, 10, 72), brassBandMat);
+      astrolabe3.rotation.set(1.15, -0.4, 0.65);
+      realmDecorGroup.add(astrolabe1, astrolabe2, astrolabe3);
+
+      // Slowly drifting crystalline golden prism diamonds suspended around the teal observatory abyss
+      const prismGeo = new THREE.OctahedronGeometry(2.6 * scaleMult, 0);
+      const prismMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffdf82,
+        emissive: 0x42b89b,
+        emissiveIntensity: 0.45,
+        metalness: 0.72,
+        roughness: 0.16,
+        transparent: true,
+        opacity: 0.65
+      });
+      for (let i = 0; i < 28; i++) {
+        const ang = (i / 28) * Math.PI * 2;
+        const elev = ((i % 7) - 3) * 26 * scaleMult;
+        const rad = (118 + (i % 4) * 24) * scaleMult;
+        const prism = new THREE.Mesh(prismGeo, prismMat);
+        prism.position.set(Math.cos(ang) * rad, elev, Math.sin(ang) * rad);
+        prism.scale.set(0.7, 1.9, 0.7);
+        prism.rotation.set(i * 0.4, i * 0.9, i * 0.2);
+        realmDecorGroup.add(prism);
+      }
+
+      stageEntitiesGroup.add(realmDecorGroup);
+    }
+
     function loadStage(life, stage, collectedIdsSet) {
       clearStageEntities();
+      realmDecorGroup = null;
       currentStageNum = stage.id;
+      const isAda = life.id === 'ada';
 
-      // Escalate kaleidoscope symmetry per stage (12 -> 16 -> 24) and tint hue subtly per life
+      // Transform the entire divine void between Life 1 (Mozart Violet Kaleidoscope) & Life 2 (Ada Emerald-Brass Astrolabe)!
+      skyUniforms.uRealm.value = isAda ? 1.0 : 0.0;
       skyUniforms.uSeg.value = stage.id === 1 ? 12.0 : stage.id === 2 ? 16.0 : 24.0;
-      skyUniforms.uHueShift.value = life.id === 'ada' ? 0.14 : 0.0;
+      skyUniforms.uHueShift.value = stage.id === 2 ? 0.12 : stage.id === 3 ? 0.06 : 0.0;
       skyUniforms.uBloom.value = stage.id === 3 ? 0.55 : 0.0;
+
+      // Adapt ambient void lighting, boundary geometry, and floating dust color per realm!
+      if (isAda) {
+        hemiLight.color.setHex(0xb8fff0);
+        hemiLight.groundColor.setHex(0x103846);
+        dirLight.color.setHex(0xffe8b8);
+        boundaryMat.color.setHex(0xe8bd58);
+        boundaryMat.wireframe = false;
+        sporeMat.color.setHex(0xb8ffe8);
+      } else {
+        hemiLight.color.setHex(0xd9e8ff);
+        hemiLight.groundColor.setHex(0x3b2466);
+        dirLight.color.setHex(0xfff1dc);
+        boundaryMat.color.setHex(0xb69eff);
+        boundaryMat.wireframe = true;
+        sporeMat.color.setHex(0xffffff);
+      }
 
       if (stage.id === 3) {
         // Stage 3: Enlightenment — NO mushrooms, 2 gaze-growing black holes, distant golden ring
@@ -1536,6 +1631,7 @@
         currentCenter.set(0, 0, -200);
         boundaryGroup.position.copy(currentCenter);
         boundaryGroup.scale.setScalar(2.2);
+        if (isAda) populateAdaVoidDecor(currentCenter, 2.0);
 
         const ringPos = new THREE.Vector3(0, 4, -395);
         enlightenmentRing = createEnlightenmentRing(ringPos);
@@ -1545,49 +1641,64 @@
         blackHoles.push(createBlackHoleEntity(new THREE.Vector3(-62, 6, -135), 0, true));
         blackHoles.push(createBlackHoleEntity(new THREE.Vector3(68, -7, -265), 1, true));
 
-        // Helpful kaleidoscope speed hoops along the forward path
+        // Helpful speed hoops along the forward path
         const hoopCoords = [
           [0, 2, -62],
           [16, -2, -172],
           [-14, 5, -295]
         ];
         hoopCoords.forEach((c, idx) => {
-          hoops.push(createHoopEntity(new THREE.Vector3(c[0], c[1], c[2]), ringPos, idx));
+          hoops.push(createHoopEntity(new THREE.Vector3(c[0], c[1], c[2]), ringPos, idx, isAda));
         });
         return;
       }
 
-      // Stages 1 & 2: 9 glowing mushrooms + 7 kaleidoscope hoops + 2 black holes
+      // Stages 1 & 2: 9 glowing mushrooms + 7 speed hoops + 2 black holes + Front House Door
       currentSoftRadius = 175;
       currentHardRadius = 225;
       currentCenter.set(0, 0, -25);
       boundaryGroup.position.copy(currentCenter);
       boundaryGroup.scale.setScalar(1.0);
+      if (isAda) populateAdaVoidDecor(currentCenter, 1.0);
 
-      // Harmonious 3D constellation coordinates for the 9 mushrooms (clear of spawn & black holes)
-      const stageOffset = stage.id === 2 ? 0.55 : 0.0;
-      const mushPositions = [
-        new THREE.Vector3(-34, 10, -42),
-        new THREE.Vector3(38, 16, -48),
-        new THREE.Vector3(-8, -14, -78),
-        new THREE.Vector3(-88, 24, -18),
-        new THREE.Vector3(92, -12, -26),
-        new THREE.Vector3(-56, -24, -124),
-        new THREE.Vector3(64, 28, -128),
-        new THREE.Vector3(6, 36, -152),
-        new THREE.Vector3(-12, -16, 62)
-      ];
+      // Distinct 3D constellation coordinates across Life 1, Life 2, and Stage 2
+      const stageOffset = (stage.id === 2 ? 0.58 : 0.0) + (isAda ? 0.35 : 0.0);
+      const mushPositions = isAda
+        ? [
+            new THREE.Vector3(36, 14, -40),
+            new THREE.Vector3(-42, 20, -48),
+            new THREE.Vector3(12, -18, -82),
+            new THREE.Vector3(90, 26, -14),
+            new THREE.Vector3(-86, -16, -22),
+            new THREE.Vector3(62, -26, -120),
+            new THREE.Vector3(-58, 32, -126),
+            new THREE.Vector3(-8, 40, -148),
+            new THREE.Vector3(18, -14, 60)
+          ]
+        : [
+            new THREE.Vector3(-34, 10, -42),
+            new THREE.Vector3(38, 16, -48),
+            new THREE.Vector3(-8, -14, -78),
+            new THREE.Vector3(-88, 24, -18),
+            new THREE.Vector3(92, -12, -26),
+            new THREE.Vector3(-56, -24, -124),
+            new THREE.Vector3(64, 28, -128),
+            new THREE.Vector3(6, 36, -152),
+            new THREE.Vector3(-12, -16, 62)
+          ];
 
       stage.impressions.forEach((imp, idx) => {
         const p = mushPositions[idx % mushPositions.length].clone();
-        // Slight per-stage rotation around center so Stage 2 feels fresh
         if (stageOffset > 0) {
           const dx = p.x - currentCenter.x;
           const dz = p.z - currentCenter.z;
           p.x = currentCenter.x + dx * Math.cos(stageOffset) - dz * Math.sin(stageOffset);
           p.z = currentCenter.z + dx * Math.sin(stageOffset) + dz * Math.cos(stageOffset);
         }
-        const m = createMushroomEntity(imp, p, idx);
+        if (stage.id === 2) {
+          p.y *= 1.18;
+        }
+        const m = createMushroomEntity(imp, p, idx, isAda);
         if (collectedIdsSet && collectedIdsSet.has(imp.id)) {
           m.collected = true;
           m.group.visible = false;
@@ -1598,13 +1709,15 @@
       // 2 Black Holes positioned with room to maneuver around them
       const bhPositions =
         stage.id === 1
-          ? [new THREE.Vector3(-68, 8, -76), new THREE.Vector3(74, -14, -84)]
+          ? isAda
+            ? [new THREE.Vector3(70, 12, -74), new THREE.Vector3(-74, -14, -86)]
+            : [new THREE.Vector3(-68, 8, -76), new THREE.Vector3(74, -14, -84)]
           : [new THREE.Vector3(66, 16, -68), new THREE.Vector3(-72, -18, -104)];
       bhPositions.forEach((p, idx) => {
         blackHoles.push(createBlackHoleEntity(p, idx, false));
       });
 
-      // 7 Kaleidoscope Speed Hoops creating fun scenic flight lines
+      // 7 Speed Hoops creating fun scenic flight lines
       const hoopPositions = [
         new THREE.Vector3(0, 4, -24),
         new THREE.Vector3(-54, 18, -32),
@@ -1616,12 +1729,12 @@
       ];
       hoopPositions.forEach((p, idx) => {
         const target = mushPositions[(idx + 1) % mushPositions.length];
-        hoops.push(createHoopEntity(p, target, idx));
+        hoops.push(createHoopEntity(p, target, idx, isAda));
       });
 
-      // Monumental Door to the Hall of Mirrors standing on the far horizon of the realm
-      const doorPos = stage.id === 1 ? new THREE.Vector3(0, 4, -108) : new THREE.Vector3(0, 6, -112);
-      mirrorDoor = createMirrorDoor(doorPos);
+      // Front House Door to the Hall of Mirrors standing on the horizon of the realm
+      const doorPos = stage.id === 1 ? new THREE.Vector3(0, 4, -108) : new THREE.Vector3(0, 10, -114);
+      mirrorDoor = createMirrorDoor(doorPos, isAda);
       updateDoorProgress(collectedIdsSet ? collectedIdsSet.size : 0, stage.minToAnswer || 7);
     }
 
@@ -1701,6 +1814,10 @@
       boundaryMat.opacity = 0.05 + effectsIntensity * 0.12;
       boundaryGroup.rotation.y = elapsed * 0.02;
       boundaryGroup.rotation.x = Math.sin(elapsed * 0.015) * 0.15;
+      if (realmDecorGroup) {
+        realmDecorGroup.rotation.y = -elapsed * 0.028;
+        realmDecorGroup.rotation.z = Math.sin(elapsed * 0.02) * 0.08;
+      }
 
       // Update Mushrooms
       let collectedMushroomHit = null;
@@ -1719,20 +1836,6 @@
         m.group.position.copy(m.pos);
         m.group.rotation.y = elapsed * 0.24 + m.phase;
         m.group.rotation.z = Math.sin(t) * 0.07;
-        // Animate gentle rising bioluminescent spore mist beneath the gills
-        if (m.sporeGeo && m.sporePos) {
-          const sp = m.sporePos;
-          const ph = m.sporePhases;
-          for (let i = 0; i < ph.length; i++) {
-            ph[i] = (ph[i] + dt * 0.14) % 1.0;
-            const a = (i / ph.length) * Math.PI * 2 + elapsed * 0.35 + m.phase;
-            const rad = 1.45 + Math.sin(ph[i] * Math.PI) * 2.35;
-            sp[i * 3] = Math.cos(a) * rad;
-            sp[i * 3 + 1] = -0.7 + ph[i] * 5.2;
-            sp[i * 3 + 2] = Math.sin(a) * rad;
-          }
-          m.sporeGeo.attributes.position.needsUpdate = true;
-        }
 
         // Regrowth animation after black hole memory loss
         if (m.regrowTimer < 1.0) {
@@ -1984,7 +2087,8 @@
       getMushrooms: () => mushrooms,
       getBlackHoles: () => blackHoles,
       getMirrorDoor: () => mirrorDoor,
-      getEnlightenmentRing: () => enlightenmentRing
+      getEnlightenmentRing: () => enlightenmentRing,
+      getSkyRealm: () => skyUniforms.uRealm.value
     };
   }
 

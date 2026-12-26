@@ -30,9 +30,11 @@
       <div class="title-eyebrow">A 3D Flying Memory Puzzle</div>
       <h1 class="title-heading">MIRRORS</h1>
       <p class="title-premise">
-        Your spirit is an eagle lost in a void, your life forgotten.
-        Gather impressions from glowing mushrooms — Past, Present, Future, or mere dream.
-        Enter the Door to the Hall of Mirrors to sort your memories, recover who and when you are, and re-enter your life.
+        You have forgotten your entire life. Your spirit is lost in the infinite divine realms.
+        You must rediscover who you are and when you are. Touch each of the mushrooms to recover
+        impressions from the Past, Present or Future, but some are glimpses of mere dreams.
+        These impressions will be collected in a Hall of Mirrors, which you can access through a door.
+        Sort the impressions to help you recover your true identity and re-enter your life.
       </p>
       <div class="title-controls">
         <div>
@@ -45,7 +47,7 @@
         </div>
         <div>
           <strong>Hall of Mirrors</strong>
-          Fly through the Door (or press J)
+          Fly through the front door
         </div>
       </div>
       <div class="title-actions">
@@ -68,7 +70,6 @@
       </div>
 
       <div class="hud-actions">
-        <button id="btn-open-journal" class="btn-glass" title="Hall of Mirrors (J)">Hall of Mirrors</button>
         <button id="btn-toggle-fullscreen" class="btn-glass" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
         <button id="btn-open-settings" class="btn-glass" title="Settings">⚙</button>
         <button id="btn-toggle-cheat" class="btn-glass" title="Cheats (K)">K</button>
@@ -79,7 +80,7 @@
       <div id="hud-whisper" aria-live="polite"></div>
       <div class="hud-controls-row">
         <button id="btn-touch-glide" class="flight-pad-btn" type="button">Glide</button>
-        <div class="desktop-hint">Space boost · Shift glide · J Hall · F fullscreen</div>
+        <div class="desktop-hint">Space boost · Shift glide · Fly through the door · F fullscreen</div>
         <button id="btn-touch-boost" class="flight-pad-btn boost-btn" type="button">Boost</button>
       </div>
     </div>
@@ -94,7 +95,6 @@
         <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
       </div>
       <div class="mirror-top-actions">
-        <button id="btn-mirror-journal" class="btn-glass">Hall of Mirrors</button>
         <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
         <button id="btn-mirror-cheat" class="btn-glass" title="Cheats (K)">K</button>
         <button id="btn-fly-on" class="btn-primary">Fly On</button>
@@ -115,7 +115,7 @@
     </div>
   </div>
 
-  <!-- 4. GRAND HALL OF MIRRORS & JOURNAL OVERLAY (BEHIND THE DOOR) -->
+  <!-- 4. GRAND HALL OF MIRRORS (BEHIND THE DOOR) -->
   <section id="journal-overlay" class="hidden hall-live-mode">
     <div class="journal-shell">
       <div class="journal-header">
@@ -124,32 +124,11 @@
           <div id="journal-meta" class="journal-meta"></div>
         </div>
         <div class="journal-tabs">
-          <button id="tab-sorting" class="tab-btn active">3D Hall</button>
-          <button id="tab-grid" class="tab-btn">Card Grid</button>
+          <button id="tab-sorting" class="tab-btn active">Hall of Mirrors</button>
           <button id="tab-answer" class="tab-btn">Recover Truth</button>
           <button id="btn-journal-fullscreen" class="btn-glass" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
           <button id="btn-journal-cheat" class="btn-glass" title="Cheats (K)">K</button>
           <button id="btn-close-journal" class="btn-primary">Return to Void</button>
-        </div>
-      </div>
-
-      <!-- Time Code Legend (Shown in Card Grid / Answer views) -->
-      <div class="time-code-bar" aria-label="Time Code">
-        <div class="time-code-item tc-past">
-          <strong>Past</strong>
-          Faded &amp; distant
-        </div>
-        <div class="time-code-item tc-now">
-          <strong>Present</strong>
-          Vivid &amp; loud
-        </div>
-        <div class="time-code-item tc-future">
-          <strong>Future</strong>
-          Flickers gently
-        </div>
-        <div class="time-code-item tc-dream">
-          <strong>Dream</strong>
-          Impossible
         </div>
       </div>
 
@@ -160,10 +139,6 @@
       </div>
 
       <div class="journal-body">
-        <div id="journal-sorting-view" class="hidden">
-          <div id="journal-grid" class="journal-grid"></div>
-        </div>
-
         <div id="journal-answer-view" class="hidden">
           <div class="answer-panel">
             <h3 id="answer-title">Who am I?</h3>
@@ -253,11 +228,11 @@
       <div class="reward-eyebrow">Life Re-Entered</div>
       <h2 id="enlightenment-name" class="reward-value">Wolfgang Amadeus Mozart</h2>
       <div id="enlightenment-summary" class="rebirth-summary"></div>
-      <p class="reward-text">
-        You kept your gaze ahead beyond the growing voids and soared through the golden ring back into your life.
+      <p id="enlightenment-question" class="reward-text enlightenment-question">
+        Would you like to recover another life?
       </p>
       <div class="rebirth-actions">
-        <button id="btn-be-born-again" class="btn-gold">Be Born Again Into Another Life</button>
+        <button id="btn-be-born-again" class="btn-gold">Yes — Recover Another Life</button>
         <button id="btn-replay-life" class="btn-glass">Fly This Life Again</button>
       </div>
     </div>
