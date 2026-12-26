@@ -30,28 +30,22 @@
       <div class="title-eyebrow">A 3D Flying Memory Puzzle</div>
       <h1 class="title-heading">MIRRORS</h1>
       <p class="title-premise">
-        You have forgotten your entire life. Your spirit is an eagle lost in a void.
-        You must rediscover who you are and when you are. Each mushroom contains impressions
-        and clues from the Past, Present, or Future — and some are glimpses of a mere dream.
-        Fly through the realm’s Door into the Hall of Mirrors to inspect and sort your memories,
-        recover your true identity and your present, and re-enter your life.
+        Your spirit is an eagle lost in a void, your life forgotten.
+        Gather impressions from glowing mushrooms — Past, Present, Future, or mere dream.
+        Enter the Door to the Hall of Mirrors to sort your memories, recover who and when you are, and re-enter your life.
       </p>
       <div class="title-controls">
         <div>
-          <strong>Steer</strong>
+          <strong>Fly</strong>
           Mouse, WASD / Arrows, or Drag
         </div>
         <div>
-          <strong>Speed &amp; Glide</strong>
-          Space speeds up · Shift glides
+          <strong>Speed</strong>
+          Space boosts · Shift glides
         </div>
         <div>
-          <strong>The Door &amp; Hall of Mirrors</strong>
-          Fly through the Door · Drag to look around
-        </div>
-        <div>
-          <strong>Journal &amp; Time Code</strong>
-          Sort Past, Present, Future &amp; Dream · Lock threes in gold
+          <strong>Hall of Mirrors</strong>
+          Fly through the Door (or press J)
         </div>
       </div>
       <div class="title-actions">
@@ -74,12 +68,10 @@
       </div>
 
       <div class="hud-actions">
-        <button id="btn-open-journal" class="btn-glass" title="Enter Hall of Mirrors (J)">
-          <span>Hall of Mirrors</span>
-          <span id="hud-journal-badge" class="hud-badge">0/9</span>
-        </button>
+        <button id="btn-open-journal" class="btn-glass" title="Hall of Mirrors (J)">Hall of Mirrors</button>
+        <button id="btn-toggle-fullscreen" class="btn-glass" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
         <button id="btn-open-settings" class="btn-glass" title="Settings">⚙</button>
-        <button id="btn-toggle-cheat" class="btn-glass" title="Development Cheat Menu (K)">K</button>
+        <button id="btn-toggle-cheat" class="btn-glass" title="Cheats (K)">K</button>
       </div>
     </div>
 
@@ -87,24 +79,24 @@
       <div id="hud-whisper" aria-live="polite"></div>
       <div class="hud-controls-row">
         <button id="btn-touch-glide" class="flight-pad-btn" type="button">Glide</button>
-        <div class="desktop-hint">Mouse / WASD / Drag to steer · Space boost · Shift glide · Fly through the Door or press J for Hall of Mirrors · K cheats</div>
+        <div class="desktop-hint">Space boost · Shift glide · J Hall · F fullscreen</div>
         <button id="btn-touch-boost" class="flight-pad-btn boost-btn" type="button">Boost</button>
       </div>
     </div>
   </div>
 
-  <!-- 3. IMPRESSION MINIWORLD VIEW (HALL OF MIRRORS CLOSE-UP) -->
+  <!-- 3. IMPRESSION MINIWORLD VIEW -->
   <div id="mirror-overlay" class="hidden">
     <div class="mirror-top">
       <div class="mirror-title-box">
         <h2 id="mirror-title" class="mirror-title">Impression</h2>
-        <div class="mirror-sub">Drag anywhere to look around · Scroll or pinch to zoom</div>
+        <div class="mirror-sub">Drag to orbit · Scroll or pinch to zoom</div>
         <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
       </div>
       <div class="mirror-top-actions">
         <button id="btn-mirror-journal" class="btn-glass">Hall of Mirrors</button>
         <button id="btn-mirror-settings" class="btn-glass" title="Settings">⚙</button>
-        <button id="btn-mirror-cheat" class="btn-glass" title="Cheat (K)">K</button>
+        <button id="btn-mirror-cheat" class="btn-glass" title="Cheats (K)">K</button>
         <button id="btn-fly-on" class="btn-primary">Fly On</button>
       </div>
     </div>
@@ -113,7 +105,6 @@
       <p id="mirror-clue-text"></p>
       <div class="mirror-bottom-bar">
         <div class="quick-sort-group" id="mirror-quick-sort">
-          <span class="quick-sort-label">Sort:</span>
           <button class="sort-btn" data-cat="past">Past</button>
           <button class="sort-btn" data-cat="now">Present</button>
           <button class="sort-btn" data-cat="future">Future</button>
@@ -136,7 +127,8 @@
           <button id="tab-sorting" class="tab-btn active">3D Hall</button>
           <button id="tab-grid" class="tab-btn">Card Grid</button>
           <button id="tab-answer" class="tab-btn">Recover Truth</button>
-          <button id="btn-journal-cheat" class="btn-glass" title="Cheat (K)">K</button>
+          <button id="btn-journal-fullscreen" class="btn-glass" title="Toggle Fullscreen (F)" aria-label="Toggle Fullscreen">⛶</button>
+          <button id="btn-journal-cheat" class="btn-glass" title="Cheats (K)">K</button>
           <button id="btn-close-journal" class="btn-primary">Return to Void</button>
         </div>
       </div>
@@ -145,11 +137,11 @@
       <div class="time-code-bar" aria-label="Time Code">
         <div class="time-code-item tc-past">
           <strong>Past</strong>
-          Looks faded &amp; distant
+          Faded &amp; distant
         </div>
         <div class="time-code-item tc-now">
           <strong>Present</strong>
-          Vivid, near &amp; loud
+          Vivid &amp; loud
         </div>
         <div class="time-code-item tc-future">
           <strong>Future</strong>
@@ -157,14 +149,13 @@
         </div>
         <div class="time-code-item tc-dream">
           <strong>Dream</strong>
-          Any style, yet impossible
+          Impossible
         </div>
       </div>
 
-      <!-- Live 3D Hall Controls (floating softly over the open 3D mirror gallery) -->
+      <!-- Live 3D Hall Navigation Arrows -->
       <div id="hall-stage-controls" class="hall-stage-controls">
         <button id="btn-hall-prev" class="hall-nav-btn" type="button" aria-label="Previous mirror">‹</button>
-        <div id="hall-hint-pill" class="hall-hint-pill">Drag to look around · Click any mirror card to see the full card</div>
         <button id="btn-hall-next" class="hall-nav-btn" type="button" aria-label="Next mirror">›</button>
       </div>
 
@@ -198,7 +189,7 @@
           <span><strong class="tc-dream-lbl">Dream</strong> impossible</span>
         </div>
         <div id="journal-footer" class="journal-footer">
-          <div id="journal-feedback">Click any card to read &amp; sort into Past, Present, Future, or Dream. Correct answers lock in gold in threes.</div>
+          <div id="journal-feedback">Correct sorts lock in gold in threes.</div>
           <button id="btn-test-sorting" class="btn-gold">Test my sorting</button>
         </div>
       </div>
@@ -218,7 +209,7 @@
 
       <div id="full-card-hero" class="full-card-hero">
         <img id="full-card-img" class="full-card-img" alt="Memory snapshot" />
-        <button id="btn-full-card-inspect3d" class="btn-glass full-card-inspect-btn" type="button">✦ Inspect 3D Miniworld</button>
+        <button id="btn-full-card-inspect3d" class="btn-glass full-card-inspect-btn" type="button">✦ View in 3D</button>
       </div>
 
       <div class="full-card-body">
@@ -227,18 +218,11 @@
         <p id="full-card-text" class="full-card-text"></p>
 
         <div class="full-card-sort-wrap">
-          <div class="full-card-sort-label">Sort this impression:</div>
           <div id="full-card-sort-row" class="imp-sort-row full-card-sort-row">
             <button type="button" class="sort-btn" data-cat="past">Past</button>
             <button type="button" class="sort-btn" data-cat="now">Present</button>
             <button type="button" class="sort-btn" data-cat="future">Future</button>
             <button type="button" class="sort-btn" data-cat="dream">Dream</button>
-          </div>
-          <div class="full-card-timecode">
-            <strong class="tc-past-lbl">Past</strong> faded ·
-            <strong class="tc-now-lbl">Present</strong> vivid &amp; loud ·
-            <strong class="tc-future-lbl">Future</strong> flickers gently ·
-            <strong class="tc-dream-lbl">Dream</strong> impossible
           </div>
         </div>
       </div>
@@ -248,7 +232,7 @@
           <button id="btn-full-card-prev" class="btn-glass" type="button">‹ Prev</button>
           <button id="btn-full-card-next" class="btn-glass" type="button">Next ›</button>
         </div>
-        <button id="btn-full-card-done" class="btn-primary" type="button">Back to Hall</button>
+        <button id="btn-full-card-done" class="btn-primary" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -270,7 +254,7 @@
       <h2 id="enlightenment-name" class="reward-value">Wolfgang Amadeus Mozart</h2>
       <div id="enlightenment-summary" class="rebirth-summary"></div>
       <p class="reward-text">
-        You remembered who you are, recovered your present, kept your gaze ahead beyond the growing voids, and soared through the golden ring back into your life.
+        You kept your gaze ahead beyond the growing voids and soared through the golden ring back into your life.
       </p>
       <div class="rebirth-actions">
         <button id="btn-be-born-again" class="btn-gold">Be Born Again Into Another Life</button>
@@ -293,7 +277,7 @@
           <span id="val-effects">75%</span>
         </div>
         <input id="slider-effects" type="range" min="0" max="100" step="5" value="75" />
-        <div class="setting-note">Scales kaleidoscopic richness and motion glow. Strictly no rapid flashing at any level.</div>
+        <div class="setting-note">Kaleidoscopic glow strength. No rapid flashing.</div>
       </div>
 
       <div class="setting-row">
@@ -302,7 +286,7 @@
           <span id="val-sensitivity">1.00×</span>
         </div>
         <input id="slider-sensitivity" type="range" min="25" max="250" step="5" value="100" />
-        <div class="setting-note">Adjusts mouse, keyboard, drag steering, and Hall of Mirrors look speed.</div>
+        <div class="setting-note">Flight steering and Hall of Mirrors turn speed.</div>
       </div>
 
       <div class="setting-row">
@@ -310,12 +294,19 @@
           <span>Invert Keyboard Up / Down</span>
           <button id="btn-toggle-invert-pitch" class="btn-glass">Inverted: OFF</button>
         </div>
-        <div class="setting-note">When ON, W / Up pitches down and S / Down climbs up (flight-stick style).</div>
+        <div class="setting-note">W / Up dives, S / Down climbs.</div>
       </div>
 
       <div class="setting-row">
         <div class="setting-label">
-          <span>Generated Ambient Sound &amp; Chimes</span>
+          <span>Fullscreen (F)</span>
+          <button id="btn-settings-fullscreen" class="btn-glass">Enter Fullscreen</button>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div class="setting-label">
+          <span>Ambient Sound &amp; Chimes</span>
           <button id="btn-toggle-sound" class="btn-glass">Sound: ON</button>
         </div>
       </div>

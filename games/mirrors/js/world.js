@@ -214,115 +214,542 @@
       mirrorDoor = null;
     }
 
-    // Build a sculptural bioluminescent glowing mushroom
+    // --- PROCEDURAL HIGH-FIDELITY MUSHROOM TEXTURES & GEOMETRY HELPERS ---
+    const mushroomStemTexCache = new Map();
+
+    function createMushroomStemTexture(accentColor) {
+      const key = accentColor.getHexString();
+      if (mushroomStemTexCache.has(key)) return mushroomStemTexCache.get(key);
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        const baseHex = `#${accentColor.clone().lerp(new THREE.Color(0xffffff), 0.55).getHexString()}`;
+        const rootHex = `#${accentColor.clone().multiplyScalar(0.75).getHexString()}`;
+        const grad = ctx.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0, '#fff9f0');
+        grad.addColorStop(0.58, '#f1e8f8');
+        grad.addColorStop(0.84, baseHex);
+        grad.addColorStop(1, rootHex);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 128, 256);
+
+        // Organic vertical silky fibrous striations
+        for (let i = 0; i < 64; i++) {
+          const x = (i / 64) * 128;
+          ctx.strokeStyle = i % 3 === 0 ? 'rgba(95, 72, 130, 0.16)' : 'rgba(255, 255, 255, 0.24)';
+          ctx.lineWidth = 1 + (i % 2);
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.bezierCurveTo(x + Math.sin(i * 1.7) * 2.5, 90, x - Math.cos(i * 1.3) * 2.5, 175, x, 256);
+          ctx.stroke();
+        }
+        // Subtle horizontal botanical growth rings
+        for (let r = 0; r < 10; r++) {
+          const y = 24 + r * 22;
+          ctx.fillStyle = 'rgba(255, 250, 240, 0.08)';
+          ctx.fillRect(0, y, 128, 3);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+      mushroomStemTexCache.set(key, tex);
+      return tex;
+    }
+
+    function createMushroomCapTextures(capColor, glowColor, seed) {
+      const size = 256;
+      const colCanvas = document.createElement('canvas');
+      colCanvas.width = size;
+      colCanvas.height = size;
+      const cctx = colCanvas.getContext('2d');
+
+      const emCanvas = document.createElement('canvas');
+      emCanvas.width = size;
+      emCanvas.height = size;
+      const ectx = emCanvas.getContext('2d');
+
+      const bmpCanvas = document.createElement('canvas');
+      bmpCanvas.width = size;
+      bmpCanvas.height = size;
+      const bctx = bmpCanvas.getContext('2d');
+
+      const cx = size * 0.5;
+      const cy = size * 0.5;
+      const maxR = size * 0.49;
+
+      const crownHex = `#${capColor.clone().multiplyScalar(0.52).getHexString()}`;
+      const midHex = `#${capColor.getHexString()}`;
+      const rimHex = `#${glowColor.clone().lerp(new THREE.Color(0xffffff), 0.35).getHexString()}`;
+
+      if (cctx && ectx && bctx) {
+        // Rich velvety radial color gradient from deep jewel crown to luminous translucent margin
+        const rGrad = cctx.createRadialGradient(cx, cy, 4, cx, cy, maxR);
+        rGrad.addColorStop(0, crownHex);
+        rGrad.addColorStop(0.55, midHex);
+        rGrad.addColorStop(0.86, rimHex);
+        rGrad.addColorStop(1, '#fff6e8');
+        cctx.fillStyle = rGrad;
+        cctx.fillRect(0, 0, size, size);
+
+        // Emissive map: glowing rim & bioluminescent veins/spots
+        const eGrad = ectx.createRadialGradient(cx, cy, 6, cx, cy, maxR);
+        eGrad.addColorStop(0, '#140c1e');
+        eGrad.addColorStop(0.62, `#${capColor.clone().multiplyScalar(0.42).getHexString()}`);
+        eGrad.addColorStop(0.88, `#${glowColor.getHexString()}`);
+        eGrad.addColorStop(1, '#ffffff');
+        ectx.fillStyle = eGrad;
+        ectx.fillRect(0, 0, size, size);
+
+        // Neutral bump base
+        bctx.fillStyle = '#808080';
+        bctx.fillRect(0, 0, size, size);
+
+        // 56 Delicate organic radial cap striations & glowing veins
+        for (let i = 0; i < 56; i++) {
+          const ang = (i / 56) * Math.PI * 2 + seed * 0.3;
+          const x0 = cx + Math.cos(ang) * 14;
+          const y0 = cy + Math.sin(ang) * 14;
+          const x1 = cx + Math.cos(ang) * maxR;
+          const y1 = cy + Math.sin(ang) * maxR;
+          cctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.14)' : 'rgba(20, 8, 36, 0.15)';
+          cctx.lineWidth = i % 4 === 0 ? 2.2 : 1.1;
+          cctx.beginPath();
+          cctx.moveTo(x0, y0);
+          cctx.lineTo(x1, y1);
+          cctx.stroke();
+
+          if (i % 2 === 0) {
+            ectx.strokeStyle = 'rgba(255, 248, 224, 0.24)';
+            ectx.lineWidth = 1.3;
+            ectx.beginPath();
+            ectx.moveTo(cx + Math.cos(ang) * (maxR * 0.35), cy + Math.sin(ang) * (maxR * 0.35));
+            ectx.lineTo(x1, y1);
+            ectx.stroke();
+          }
+
+          bctx.strokeStyle = i % 2 === 0 ? 'rgba(220, 220, 220, 0.32)' : 'rgba(40, 40, 40, 0.28)';
+          bctx.lineWidth = 1.6;
+          bctx.beginPath();
+          bctx.moveTo(x0, y0);
+          bctx.lineTo(x1, y1);
+          bctx.stroke();
+        }
+
+        // Organic bioluminescent veil flecks/spots with feathered luminous halos
+        let rng = (seed * 9301 + 49297) % 233280;
+        const nextRand = () => {
+          rng = (rng * 9301 + 49297) % 233280;
+          return rng / 233280;
+        };
+        for (let s = 0; s < 26; s++) {
+          const ang = nextRand() * Math.PI * 2;
+          const rr = (0.16 + Math.pow(nextRand(), 0.72) * 0.68) * maxR;
+          const sx = cx + Math.cos(ang) * rr;
+          const sy = cy + Math.sin(ang) * rr;
+          const rad = (4.5 + nextRand() * 9.5) * (1.15 - (rr / maxR) * 0.42);
+
+          const spotG = cctx.createRadialGradient(sx, sy, 0, sx, sy, rad);
+          spotG.addColorStop(0, 'rgba(255, 253, 242, 0.96)');
+          spotG.addColorStop(0.55, 'rgba(255, 244, 215, 0.72)');
+          spotG.addColorStop(1, 'rgba(255, 240, 200, 0)');
+          cctx.fillStyle = spotG;
+          cctx.beginPath();
+          cctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          cctx.fill();
+
+          const emG = ectx.createRadialGradient(sx, sy, 0, sx, sy, rad * 1.35);
+          emG.addColorStop(0, 'rgba(255, 252, 232, 0.95)');
+          emG.addColorStop(0.5, 'rgba(255, 235, 190, 0.45)');
+          emG.addColorStop(1, 'rgba(255, 220, 160, 0)');
+          ectx.fillStyle = emG;
+          ectx.beginPath();
+          ectx.arc(sx, sy, rad * 1.35, 0, Math.PI * 2);
+          ectx.fill();
+
+          const bG = bctx.createRadialGradient(sx, sy, 0, sx, sy, rad);
+          bG.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+          bG.addColorStop(1, 'rgba(128, 128, 128, 0)');
+          bctx.fillStyle = bG;
+          bctx.beginPath();
+          bctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          bctx.fill();
+        }
+      }
+
+      const map = new THREE.CanvasTexture(colCanvas);
+      const emissiveMap = new THREE.CanvasTexture(emCanvas);
+      const bumpMap = new THREE.CanvasTexture(bmpCanvas);
+      if ('SRGBColorSpace' in THREE) {
+        map.colorSpace = THREE.SRGBColorSpace;
+        emissiveMap.colorSpace = THREE.SRGBColorSpace;
+      }
+      return { map, emissiveMap, bumpMap };
+    }
+
+    function buildSculptedCapGeometry(variant, ruffleFreq, phase) {
+      const radSegs = 48;
+      const ringSegs = 20;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      function evalCapProfile(t, theta) {
+        // t in [0..1] from apex to curled underside margin
+        const ruffle =
+          (Math.sin(theta * ruffleFreq + phase) * 0.14 + Math.cos(theta * (ruffleFreq - 2) - phase * 0.7) * 0.06) *
+          Math.pow(Math.min(1, t / 0.88), 2.4);
+        let r, y;
+        if (variant === 0) {
+          // Graceful parasol bell with gently flared ruffled brim
+          const s = Math.min(1, t / 0.88);
+          r = Math.pow(s, 0.82) * 3.95 + (t > 0.88 ? -(t - 0.88) * 3.8 : 0);
+          y = 3.72 - Math.pow(s, 1.55) * 2.75 + Math.sin(s * Math.PI) * 0.25 + (t > 0.88 ? -(t - 0.88) * 1.15 : 0);
+        } else if (variant === 1) {
+          // Classic plump woodland amanita dome with turned lip
+          const ang = t * Math.PI * 0.62;
+          r = Math.sin(ang) * 3.82;
+          y = 1.32 + Math.cos(ang) * 2.42;
+        } else {
+          // Sculpted bioluminescent fairy-bell with fluted scalloped rim
+          const s = Math.min(1, t / 0.88);
+          r = Math.pow(s, 0.92) * 3.72 * (1.0 + 0.08 * Math.sin(s * Math.PI * 1.6));
+          y = 4.05 - Math.pow(s, 1.35) * 3.1 + (t > 0.88 ? -(t - 0.88) * 1.0 : 0);
+        }
+        return {
+          r: Math.max(0.004, r * (1.0 + ruffle * 0.24)),
+          y: y + ruffle * 0.85
+        };
+      }
+
+      for (let ri = 0; ri <= ringSegs; ri++) {
+        const t = ri / ringSegs;
+        for (let ai = 0; ai <= radSegs; ai++) {
+          const theta = (ai / radSegs) * Math.PI * 2;
+          const pt = evalCapProfile(t, theta);
+          positions.push(Math.cos(theta) * pt.r, pt.y, Math.sin(theta) * pt.r);
+          // Seamless planar polar UVs (zero apex pinch, zero radial seam!)
+          const uvR = Math.min(0.49, (pt.r / 4.15) * 0.48);
+          uvs.push(0.5 + Math.cos(theta) * uvR, 0.5 + Math.sin(theta) * uvR);
+        }
+      }
+
+      const stride = radSegs + 1;
+      for (let ri = 0; ri < ringSegs; ri++) {
+        for (let ai = 0; ai < radSegs; ai++) {
+          const a = ri * stride + ai;
+          const b = a + stride;
+          const c = b + 1;
+          const d = a + 1;
+          indices.push(a, d, b);
+          indices.push(d, c, b);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return { geo, evalCapProfile };
+    }
+
+    function buildFlutedGillsGeometry(evalCapProfile) {
+      // 38 Crisp 3D radial lamellae gill blades radiating from the stem out to the ruffled margin
+      const bladeCount = 38;
+      const segs = bladeCount * 2; // alternating ridge & trough
+      const rings = 6;
+      const positions = [];
+      const colors = [];
+      const indices = [];
+
+      const innerCol = new THREE.Color(0xfff4cf);
+      const midCol = new THREE.Color(0xffdfa0);
+      const outerCol = new THREE.Color(0xfffaf0);
+      const tmpC = new THREE.Color();
+
+      for (let ri = 0; ri <= rings; ri++) {
+        const s = ri / rings; // 0 = stem collar, 1 = outer cap edge
+        for (let ai = 0; ai <= segs; ai++) {
+          const theta = (ai / segs) * Math.PI * 2;
+          const isBladeEdge = ai % 2 === 0;
+          const edgePt = evalCapProfile(0.88, theta);
+          const r = 0.56 + (edgePt.r * 0.94 - 0.56) * s;
+          const archY = 1.28 + (edgePt.y - 1.28) * s + Math.sin(s * Math.PI) * 0.34;
+          const bladeDepth = Math.sin(s * Math.PI) * (isBladeEdge ? -0.24 : 0.14);
+          positions.push(Math.cos(theta) * r, archY + bladeDepth, Math.sin(theta) * r);
+
+          if (isBladeEdge) {
+            tmpC.copy(innerCol).lerp(outerCol, s);
+          } else {
+            tmpC.copy(midCol).multiplyScalar(0.68 + s * 0.25);
+          }
+          colors.push(tmpC.r, tmpC.g, tmpC.b);
+        }
+      }
+
+      const stride = segs + 1;
+      for (let ri = 0; ri < rings; ri++) {
+        for (let ai = 0; ai < segs; ai++) {
+          const a = ri * stride + ai;
+          const b = a + stride;
+          const c = b + 1;
+          const d = a + 1;
+          indices.push(a, b, d);
+          indices.push(d, b, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildCurvedStemGeometry(index) {
+      const leanX = Math.sin(index * 1.9 + 0.5) * 0.45;
+      const leanZ = Math.cos(index * 1.4 + 0.3) * 0.35;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-leanX * 0.5, -3.55, -leanZ * 0.5),
+        new THREE.Vector3(leanX * 0.4, -2.15, leanZ * 0.4),
+        new THREE.Vector3(leanX * 0.85, -0.55, leanZ * 0.7),
+        new THREE.Vector3(leanX * 0.25, 0.7, leanZ * 0.2),
+        new THREE.Vector3(0, 1.55, 0)
+      ]);
+      const lengthSegs = 22;
+      const radSegs = 20;
+      const frames = curve.computeFrenetFrames(lengthSegs, false);
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      for (let i = 0; i <= lengthSegs; i++) {
+        const t = i / lengthSegs;
+        const p = curve.getPointAt(t);
+        const N = frames.normals[i];
+        const B = frames.binormals[i];
+        // Organic silhouette: bulbous mycelial root -> tapered waist -> soft gill flare
+        const bulb = Math.exp(-Math.pow((t - 0.14) / 0.16, 2)) * 0.46;
+        const taper = 0.44 + (1 - t) * 0.22;
+        const topFlare = Math.pow(Math.max(0, (t - 0.72) / 0.28), 2) * 0.28;
+        const baseClose = t < 0.05 ? Math.max(0.06, t / 0.05) : 1.0;
+        const radius = (taper + bulb + topFlare) * baseClose;
+
+        for (let j = 0; j <= radSegs; j++) {
+          const u = j / radSegs;
+          const ang = u * Math.PI * 2;
+          const rib = 1.0 + Math.sin(ang * 7 + t * 2.5) * 0.04;
+          const r = radius * rib;
+          const nx = Math.cos(ang) * N.x + Math.sin(ang) * B.x;
+          const ny = Math.cos(ang) * N.y + Math.sin(ang) * B.y;
+          const nz = Math.cos(ang) * N.z + Math.sin(ang) * B.z;
+          positions.push(p.x + nx * r, p.y + ny * r, p.z + nz * r);
+          uvs.push(u, 1.0 - t);
+        }
+      }
+
+      const stride = radSegs + 1;
+      for (let i = 0; i < lengthSegs; i++) {
+        for (let j = 0; j < radSegs; j++) {
+          const a = i * stride + j;
+          const b = a + stride;
+          const c = b + 1;
+          const d = a + 1;
+          indices.push(a, b, d);
+          indices.push(d, b, c);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return { geo, rootPos: curve.getPointAt(0.03), collarPos: curve.getPointAt(0.76) };
+    }
+
+    // Build a sculpted, high-detail bioluminescent botanical mushroom
     function createMushroomEntity(impression, basePos, index) {
       const group = new THREE.Group();
       group.position.copy(basePos);
 
-      // Vivid psychedelic jewel hues (independent of true category so it never spoils the puzzle)
-      const capHexPalette = [0xff3b5c, 0x2ff3e0, 0xffd84d, 0x9b6bff, 0xff5fb8, 0x38f5a8, 0xff8c42, 0x52b6ff, 0xe86bff];
+      // Rich psychedelic bioluminescent jewel hues (independent of category so it never spoils the puzzle)
+      const capHexPalette = [0xe82b54, 0x1ee8d8, 0xf2b938, 0x8a5bff, 0xf44ea8, 0x2de698, 0xf57834, 0x3da8ff, 0xd85cff];
       const capColor = new THREE.Color(capHexPalette[index % capHexPalette.length]);
-      const glowColor = capColor.clone().offsetHSL(0.03, 0.08, 0.12);
+      const glowColor = capColor.clone().offsetHSL(0.04, 0.1, 0.14);
 
-      // Tapered curved stem
-      const stemCurvePts = [
-        new THREE.Vector2(0.01, -3.3),
-        new THREE.Vector2(0.75, -2.9),
-        new THREE.Vector2(0.56, -1.2),
-        new THREE.Vector2(0.42, 0.4),
-        new THREE.Vector2(0.68, 1.35)
-      ];
-      const stemGeo = new THREE.LatheGeometry(stemCurvePts, 16);
-      const stemMat = new THREE.MeshStandardMaterial({
-        color: 0xf7f2ff,
+      // 1. Organic S-curved fibrous pearlescent stem
+      const stemBuilt = buildCurvedStemGeometry(index);
+      const stemTex = createMushroomStemTexture(glowColor);
+      const stemMat = new THREE.MeshPhysicalMaterial({
+        map: stemTex,
+        color: 0xffffff,
         emissive: glowColor,
-        emissiveIntensity: 0.35,
-        roughness: 0.3,
-        transparent: true,
-        opacity: 0.88
+        emissiveIntensity: 0.24,
+        roughness: 0.34,
+        metalness: 0.02,
+        clearcoat: 0.28,
+        clearcoatRoughness: 0.35
       });
-      const stem = new THREE.Mesh(stemGeo, stemMat);
+      const stem = new THREE.Mesh(stemBuilt.geo, stemMat);
       group.add(stem);
 
-      // Sculpted translucent undulating cap
-      const capPts = [
-        new THREE.Vector2(0.01, 3.6),
-        new THREE.Vector2(1.25, 3.45),
-        new THREE.Vector2(2.65, 2.75),
-        new THREE.Vector2(3.65, 1.55),
-        new THREE.Vector2(3.85, 0.85),
-        new THREE.Vector2(3.15, 0.72),
-        new THREE.Vector2(0.7, 1.15)
+      // 2. Delicate translucent ruffled veil skirt (annulus) around upper stem
+      const veilPts = [
+        new THREE.Vector2(0.46, 0.28),
+        new THREE.Vector2(0.68, 0.08),
+        new THREE.Vector2(1.06, -0.32),
+        new THREE.Vector2(0.98, -0.44)
       ];
-      const capGeo = new THREE.LatheGeometry(capPts, 26);
-      const capMat = new THREE.MeshPhysicalMaterial({
-        color: capColor,
+      const veilGeo = new THREE.LatheGeometry(veilPts, 28);
+      const vPos = veilGeo.attributes.position;
+      for (let vi = 0; vi < vPos.count; vi++) {
+        const vx = vPos.getX(vi);
+        const vy = vPos.getY(vi);
+        const vz = vPos.getZ(vi);
+        if (vy < 0.05) {
+          const a = Math.atan2(vz, vx);
+          const wave = Math.sin(a * 9 + index) * 0.12;
+          vPos.setY(vi, vy + wave);
+          vPos.setX(vi, vx * (1 + wave * 0.6));
+          vPos.setZ(vi, vz * (1 + wave * 0.6));
+        }
+      }
+      veilGeo.computeVertexNormals();
+      const veilMat = new THREE.MeshPhysicalMaterial({
+        color: 0xfff6eb,
         emissive: glowColor,
-        emissiveIntensity: 0.62,
-        roughness: 0.2,
-        metalness: 0.05,
+        emissiveIntensity: 0.32,
+        roughness: 0.3,
         transparent: true,
-        opacity: 0.86,
+        opacity: 0.68,
         side: THREE.DoubleSide
       });
-      const cap = new THREE.Mesh(capGeo, capMat);
+      const veil = new THREE.Mesh(veilGeo, veilMat);
+      veil.position.copy(stemBuilt.collarPos);
+      group.add(veil);
+
+      // 3. Delicate trailing glowing mycelial root filaments beneath the bulbous base
+      const rootMat = new THREE.MeshBasicMaterial({
+        color: glowColor.clone().lerp(new THREE.Color(0xffffff), 0.45),
+        transparent: true,
+        opacity: 0.52
+      });
+      for (let r = 0; r < 5; r++) {
+        const ang = (r / 5) * Math.PI * 2 + index * 0.8;
+        const len = 1.45 + (r % 3) * 0.48;
+        const rCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(stemBuilt.rootPos.x + Math.cos(ang) * 0.28, stemBuilt.rootPos.y + 0.1, stemBuilt.rootPos.z + Math.sin(ang) * 0.28),
+          new THREE.Vector3(stemBuilt.rootPos.x + Math.cos(ang) * 0.62, stemBuilt.rootPos.y - len * 0.48, stemBuilt.rootPos.z + Math.sin(ang) * 0.62),
+          new THREE.Vector3(stemBuilt.rootPos.x + Math.cos(ang + 0.35) * 0.42, stemBuilt.rootPos.y - len, stemBuilt.rootPos.z + Math.sin(ang + 0.35) * 0.42)
+        ]);
+        const tendril = new THREE.Mesh(new THREE.TubeGeometry(rCurve, 8, 0.055, 5, false), rootMat);
+        group.add(tendril);
+      }
+
+      // 4. Sculpted ruffled bioluminescent cap with procedural painted map, emissiveMap & micro-bump relief
+      const variant = index % 3;
+      const ruffleFreq = 5 + (index % 4);
+      const capBuilt = buildSculptedCapGeometry(variant, ruffleFreq, index * 1.1);
+      const capTextures = createMushroomCapTextures(capColor, glowColor, index + 1);
+      const capMat = new THREE.MeshPhysicalMaterial({
+        map: capTextures.map,
+        emissive: new THREE.Color(0xffffff),
+        emissiveMap: capTextures.emissiveMap,
+        emissiveIntensity: 0.68,
+        bumpMap: capTextures.bumpMap,
+        bumpScale: 0.12,
+        roughness: 0.24,
+        metalness: 0.04,
+        clearcoat: 0.68,
+        clearcoatRoughness: 0.18,
+        transparent: true,
+        opacity: 0.94,
+        side: THREE.DoubleSide
+      });
+      const cap = new THREE.Mesh(capBuilt.geo, capMat);
       group.add(cap);
 
-      // Glowing underside gill ring
-      const gillMat = new THREE.MeshBasicMaterial({
-        color: 0xfff4d6,
+      // 5. Real 3D fluted radial bioluminescent gills (38 sculpted lamellae blades!)
+      const gillGeo = buildFlutedGillsGeometry(capBuilt.evalCapProfile);
+      const gillMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        emissive: glowColor.clone().lerp(new THREE.Color(0xfff0c8), 0.55),
+        emissiveIntensity: 0.62,
+        roughness: 0.38,
+        side: THREE.DoubleSide
+      });
+      const gills = new THREE.Mesh(gillGeo, gillMat);
+      group.add(gills);
+
+      // 6. Small pearlescent raised veil scales seated cleanly flush along the sculpted cap surface
+      const scaleMat = new THREE.MeshStandardMaterial({
+        color: 0xfff8ec,
+        emissive: 0xffe9b8,
+        emissiveIntensity: 0.45,
+        roughness: 0.28
+      });
+      const scaleGeo = new THREE.SphereGeometry(0.18, 10, 8);
+      for (let s = 0; s < 9; s++) {
+        const theta = (s / 9) * Math.PI * 2 + index * 0.7;
+        const tVal = 0.26 + (s % 3) * 0.18;
+        const p0 = capBuilt.evalCapProfile(tVal, theta);
+        const p1 = capBuilt.evalCapProfile(Math.min(0.86, tVal + 0.04), theta);
+        const dr = p1.r - p0.r;
+        const dy = p1.y - p0.y;
+        const slopeAng = Math.atan2(-dy, dr);
+        const nub = new THREE.Mesh(scaleGeo, scaleMat);
+        const sz = 0.65 + (s % 3) * 0.28;
+        nub.scale.set(sz, sz * 0.42, sz);
+        nub.position.set(Math.cos(theta) * p0.r, p0.y + 0.03, Math.sin(theta) * p0.r);
+        nub.rotation.y = -theta;
+        nub.rotation.z = -slopeAng;
+        group.add(nub);
+      }
+
+      // 7. Ethereal bioluminescent rising spore mist & soft ambient aura
+      const sporeCount = 26;
+      const sporePos = new Float32Array(sporeCount * 3);
+      const sporePhases = new Float32Array(sporeCount);
+      for (let i = 0; i < sporeCount; i++) {
+        const a = (i / sporeCount) * Math.PI * 2 + index;
+        const r = 1.4 + (i % 5) * 0.65;
+        sporePhases[i] = i / sporeCount;
+        sporePos[i * 3] = Math.cos(a) * r;
+        sporePos[i * 3 + 1] = -0.8 + sporePhases[i] * 5.2;
+        sporePos[i * 3 + 2] = Math.sin(a) * r;
+      }
+      const mSporeGeo = new THREE.BufferGeometry();
+      mSporeGeo.setAttribute('position', new THREE.BufferAttribute(sporePos, 3));
+      const mSporeMat = new THREE.PointsMaterial({
+        color: glowColor.clone().lerp(new THREE.Color(0xfff8dc), 0.55),
+        size: 0.44,
         transparent: true,
-        opacity: 0.65,
-        side: THREE.DoubleSide,
+        opacity: 0.78,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
-      const gills = new THREE.Mesh(new THREE.RingGeometry(0.65, 3.45, 24), gillMat);
-      gills.rotation.x = Math.PI / 2;
-      gills.position.y = 0.92;
-      group.add(gills);
+      const sporeCloud = new THREE.Points(mSporeGeo, mSporeMat);
+      group.add(sporeCloud);
 
-      // Luminous spots on the cap
-      const spotMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.85
-      });
-      for (let s = 0; s < 8; s++) {
-        const ang = (s / 8) * Math.PI * 2 + index;
-        const rad = 1.45 + (s % 2) * 1.15;
-        const y = 3.1 - rad * 0.45;
-        const spot = new THREE.Mesh(new THREE.SphereGeometry(0.24 + (s % 3) * 0.07, 8, 8), spotMat);
-        spot.position.set(Math.cos(ang) * rad, y, Math.sin(ang) * rad);
-        group.add(spot);
-      }
-
-      // Soft radial glow sprite halo + ring so mushrooms shine vividly inside the kaleidoscope
       const glowSprite = new THREE.Sprite(
         new THREE.SpriteMaterial({
           map: glowTex,
-          color: capColor,
+          color: glowColor,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           transparent: true,
-          opacity: 0.56
+          opacity: 0.46
         })
       );
       glowSprite.scale.set(13.5, 13.5, 1);
-      glowSprite.position.y = 1.6;
+      glowSprite.position.y = 1.65;
       group.add(glowSprite);
-
-      const haloMat = new THREE.MeshBasicMaterial({
-        color: glowColor,
-        transparent: true,
-        opacity: 0.34,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        side: THREE.DoubleSide
-      });
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.14, 8, 32), haloMat);
-      halo.rotation.x = Math.PI * 0.35;
-      group.add(halo);
 
       // Dev Cheat badge (hidden unless Cheat "Show Answers" enabled)
       const catColors = {
@@ -347,7 +774,10 @@
         id: impression.id,
         impression,
         group,
-        halo,
+        sporeCloud,
+        sporeGeo: mSporeGeo,
+        sporePos,
+        sporePhases,
         cheatSprite,
         basePos: basePos.clone(),
         pos: basePos.clone(),
@@ -430,110 +860,322 @@
       };
     }
 
-    // Build a dramatic black hole with multi-band swirling accretion arcs & gaze-growth support
+    // --- VERIDICAL RELATIVISTIC BLACK HOLE SHADERS (BLACKBODY ACCRETION DISK + GRAVITATIONAL LENSING HALO) ---
+    function createAccretionDiskMaterial(innerR, outerR, spinSign) {
+      const uniforms = {
+        uTime: { value: 0 },
+        uInnerR: { value: innerR },
+        uOuterR: { value: outerR },
+        uGaze: { value: 0 },
+        uIntensity: { value: 0.75 },
+        uSpinSign: { value: spinSign }
+      };
+
+      const vertexShader = `
+        uniform float uSpinSign;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldVel;
+        void main() {
+          vLocalPos = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          // Tangential Keplerian orbital velocity in the equatorial XZ plane (matches lensing billboard Doppler!)
+          float r = max(0.001, length(position.xz));
+          vec3 localVel = vec3(position.z / r, 0.0, -position.x / r) * uSpinSign;
+          vWorldVel = normalize(mat3(modelMatrix) * localVel);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `;
+
+      const fragmentShader = `
+        precision highp float;
+        uniform float uTime;
+        uniform float uInnerR;
+        uniform float uOuterR;
+        uniform float uGaze;
+        uniform float uIntensity;
+        uniform float uSpinSign;
+        varying vec3 vLocalPos;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldVel;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          for (int i = 0; i < 4; i++) {
+            v += a * noise2(p);
+            p = p * 2.05 + vec2(13.7, 7.1);
+            a *= 0.5;
+          }
+          return v;
+        }
+
+        vec3 blackbody(float t) {
+          vec3 c0 = vec3(0.28, 0.03, 0.005); // cool deep ember
+          vec3 c1 = vec3(0.88, 0.25, 0.03);  // hot orange-amber plasma
+          vec3 c2 = vec3(1.0, 0.72, 0.28);   // golden yellow
+          vec3 c3 = vec3(0.97, 0.96, 1.0);   // scorching blue-white ISCO
+          vec3 col = mix(c0, c1, smoothstep(0.0, 0.38, t));
+          col = mix(col, c2, smoothstep(0.32, 0.76, t));
+          col = mix(col, c3, smoothstep(0.72, 1.2, t));
+          return col;
+        }
+
+        void main() {
+          float r = length(vLocalPos.xz);
+          float rn = (r - uInnerR) / max(0.001, uOuterR - uInnerR);
+          if (rn < 0.0 || rn > 1.0) discard;
+
+          float ang = atan(vLocalPos.z, vLocalPos.x);
+          // Keplerian differential shear: inner gas orbits much faster than outer gas in true spin direction
+          float omega = (1.55 + uGaze * 0.85) / pow(rn + 0.26, 1.25);
+          float spiralAng = ang * uSpinSign + uTime * omega + log(rn + 0.14) * 5.2;
+
+          // Seamless periodic sampling around the full 2*PI circle
+          vec2 polarCoord = vec2(cos(spiralAng), sin(spiralAng)) * (2.6 + rn * 2.2);
+          float wisps = fbm(polarCoord + vec2(rn * 9.5, uTime * 0.14));
+          float fineStreaks = fbm(vec2(cos(spiralAng * 2.0), sin(spiralAng * 2.0)) * 3.8 + vec2(rn * 17.0, -uTime * 0.2));
+          float bands = 0.55 + 0.45 * sin(rn * 22.0 + wisps * 4.5 - uTime * 0.5);
+          float density = mix(0.45, 1.25, wisps * 0.65 + fineStreaks * 0.35) * (0.72 + 0.28 * bands);
+
+          // Radial profile: sharp luminous ISCO inner plunge + smooth wispy outer taper
+          float innerEdge = smoothstep(0.0, 0.075, rn);
+          float outerEdge = pow(max(0.0001, 1.0 - smoothstep(0.04, 1.0, rn)), 1.65);
+          float radialProfile = innerEdge * outerEdge;
+
+          // Relativistic Doppler beaming (approaching side brighter & bluer, receding side dimmer & redder)
+          vec3 viewDir = normalize(cameraPosition - vWorldPos);
+          float betaDot = clamp(dot(normalize(vWorldVel), viewDir), -1.0, 1.0);
+          float doppler = pow(max(0.05, 1.0 + 0.36 * betaDot), 2.5);
+
+          float temp = clamp(pow(max(0.0001, 1.0 - rn), 0.82) * 1.08 + (wisps - 0.45) * 0.28 + betaDot * 0.22 + uGaze * 0.18, 0.0, 1.25);
+          vec3 col = blackbody(temp);
+          float brightness = radialProfile * density * doppler * (0.85 + 0.35 * uIntensity + 0.45 * uGaze);
+          float alpha = clamp(brightness * 0.92, 0.0, 1.0);
+          gl_FragColor = vec4(col * brightness, alpha);
+        }
+      `;
+
+      return new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function createLensingHaloMaterial(spinSign) {
+      const uniforms = {
+        uTime: { value: 0 },
+        uGaze: { value: 0 },
+        uIntensity: { value: 0.75 },
+        uSpinSign: { value: spinSign },
+        uEdgeFactor: { value: 0.85 }
+      };
+
+      const vertexShader = `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `;
+
+      const fragmentShader = `
+        precision highp float;
+        uniform float uTime;
+        uniform float uGaze;
+        uniform float uIntensity;
+        uniform float uSpinSign;
+        uniform float uEdgeFactor;
+        varying vec2 vUv;
+
+        float hash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.5);
+          return fract(p.x * p.y);
+        }
+
+        float noise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+            mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        vec3 blackbody(float t) {
+          vec3 c0 = vec3(0.32, 0.04, 0.008);
+          vec3 c1 = vec3(0.92, 0.30, 0.04);
+          vec3 c2 = vec3(1.0, 0.78, 0.36);
+          vec3 c3 = vec3(0.98, 0.97, 1.0);
+          vec3 col = mix(c0, c1, smoothstep(0.0, 0.36, t));
+          col = mix(col, c2, smoothstep(0.32, 0.76, t));
+          col = mix(col, c3, smoothstep(0.74, 1.18, t));
+          return col;
+        }
+
+        void main() {
+          // Plane spans [-4.2, +4.2] event horizon shadow radii; r = 1.0 is the exact Schwarzschild shadow edge!
+          vec2 p = (vUv - 0.5) * 8.4;
+          float r = length(p);
+          if (r > 4.15) discard;
+
+          // Strictly preserve the pure pitch-black Event Horizon shadow interior
+          float outsideShadow = smoothstep(0.985, 1.022, r);
+          if (outsideShadow <= 0.001) discard;
+
+          float ang = atan(p.y, p.x);
+          // Approaching side matches the 3D equatorial accretion disk Doppler beaming
+          float approach = clamp((-p.x / max(r, 0.001)) * uSpinSign, -1.0, 1.0);
+          float doppler = pow(max(0.05, 1.0 + 0.32 * approach), 2.2);
+
+          // 1. Razor-sharp relativistic Photon Sphere Ring hugging the exact shadow boundary
+          float dCore = (r - 1.032) / 0.036;
+          float dSoft = (r - 1.075) / 0.14;
+          float photonCore = exp(-(dCore * dCore));
+          float photonSoft = exp(-(dSoft * dSoft)) * 0.42;
+          float photonRing = (photonCore * 1.45 + photonSoft) * (0.78 + 0.32 * doppler) * (1.0 + uGaze * 0.65);
+
+          // 2. Gravitationally Lensed Far-Side Accretion Disk Arches (bending over top & under bottom of shadow!)
+          float swirl = noise2(vec2(cos(ang * 2.0 + uTime * 0.6 * uSpinSign), sin(ang * 2.0 + uTime * 0.6 * uSpinSign)) * 2.8 + vec2(r * 4.2, uTime * 0.18));
+          float swirl2 = noise2(vec2(p.x * 1.15 + uTime * 0.28 * uSpinSign, r * 5.8));
+          float filaments = 0.62 + 0.38 * (swirl * 0.65 + swirl2 * 0.35);
+
+          float topMask = smoothstep(-0.18, 0.42, p.y / max(r, 0.001));
+          float botMask = smoothstep(-0.18, 0.48, -p.y / max(r, 0.001));
+
+          // Primary upper lensed arch (broader, brighter light from far side of disk bent over the top)
+          float upperRadial = smoothstep(1.01, 1.08, r) * exp(-pow(max(0.0001, (r - 1.16) / 0.56), 1.55));
+          float upperArch = upperRadial * topMask * filaments * doppler * (0.34 + 0.72 * uEdgeFactor);
+
+          // Secondary lower lensed arch (tighter, subtler underside reflection of far disk)
+          float lowerRadial = smoothstep(1.00, 1.06, r) * exp(-pow(max(0.0001, (r - 1.10) / 0.34), 1.6));
+          float lowerArch = lowerRadial * botMask * filaments * doppler * 0.62 * (0.28 + 0.68 * uEdgeFactor);
+
+          // 3. Soft diffuse Einstein gravitational glow & Stage 3 gaze tidal corona
+          float einsteinCorona = exp(-max(0.0, r - 1.02) * 1.55) * (0.22 + 0.28 * uGaze) * (0.65 + 0.35 * swirl);
+
+          vec3 col =
+            blackbody(1.12 + approach * 0.12 + uGaze * 0.1) * photonRing +
+            blackbody(clamp(0.95 - (r - 1.04) * 0.68 + approach * 0.22, 0.08, 1.18)) * (upperArch * 0.92 + lowerArch * 0.85) +
+            blackbody(0.45 + uGaze * 0.25) * einsteinCorona;
+
+          float strength = outsideShadow * (0.82 + 0.28 * uIntensity);
+          vec3 finalRgb = col * strength;
+          float alpha = clamp(max(finalRgb.r, max(finalRgb.g, finalRgb.b)), 0.0, 1.0);
+          gl_FragColor = vec4(finalRgb, alpha);
+        }
+      `;
+
+      return new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+    }
+
+    // Build a veridical relativistic black hole (event horizon shadow, Keplerian blackbody disk, gravitational lensing arches)
     function createBlackHoleEntity(basePos, index, isStage3) {
       const group = new THREE.Group();
       group.position.copy(basePos);
 
       const baseEventRadius = isStage3 ? 8.0 : 6.0;
+      const spinSign = index % 2 === 0 ? 1.0 : -1.0;
 
-      // Pitch-black event horizon core
+      // 1. Pitch-black Event Horizon Shadow Sphere (writes opaque depth to genuinely occlude rear equatorial disk)
       const core = new THREE.Mesh(
-        new THREE.SphereGeometry(baseEventRadius, 28, 22),
+        new THREE.SphereGeometry(baseEventRadius * 0.99, 44, 32),
         new THREE.MeshBasicMaterial({ color: 0x000000 })
       );
+      core.renderOrder = 1;
       group.add(core);
 
-      // Luminous photon ring halo
-      const photonRingMat = new THREE.MeshBasicMaterial({
-        color: 0xffffff,
-        transparent: true,
-        opacity: 0.85,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const photonRing = new THREE.Mesh(
-        new THREE.TorusGeometry(baseEventRadius * 1.15, 0.26, 10, 48),
-        photonRingMat
+      // 2. Camera-aligned Relativistic Gravitational Lensing Billboard (Photon Ring + Upper/Lower Lensed Disk Arches)
+      const lensingMat = createLensingHaloMaterial(spinSign);
+      const lensingBillboard = new THREE.Mesh(
+        new THREE.PlaneGeometry(baseEventRadius * 8.4, baseEventRadius * 8.4),
+        lensingMat
       );
-      group.add(photonRing);
+      lensingBillboard.renderOrder = 2;
+      group.add(lensingBillboard);
 
-      // Tilted multi-band swirling accretion arcs (white -> orange -> magenta -> electric violet)
+      // 3. Tilted 3D Equatorial Relativistic Accretion Disk (front sweeps across shadow, back occluded behind shadow!)
       const diskGroup = new THREE.Group();
-      diskGroup.rotation.set(1.12, 0.18, index === 0 ? 0.25 : -0.28);
+      diskGroup.rotation.set(0.24, index * 0.4, index === 0 ? 0.22 : -0.24);
 
-      const diskArcs = [];
-      const arcSpecs = [
-        [1.3, 0.46, 0xffffff, 0.9],
-        [1.68, 0.4, 0xffa030, 0.8],
-        [2.1, 0.32, 0xff3b8c, 0.7],
-        [2.56, 0.24, 0x8d6bff, 0.58]
-      ];
-      arcSpecs.forEach(([mult, tube, col, op], i) => {
-        const arc = new THREE.Mesh(
-          new THREE.TorusGeometry(baseEventRadius * mult, tube, 8, 48, Math.PI * 1.72),
-          new THREE.MeshBasicMaterial({
-            color: col,
-            transparent: true,
-            opacity: op,
-            blending: THREE.AdditiveBlending,
-            depthWrite: false
-          })
-        );
-        arc.rotation.z = i * 1.6;
-        diskGroup.add(arc);
-        diskArcs.push(arc);
-      });
-      group.add(diskGroup);
+      const innerR = baseEventRadius * 1.12;
+      const outerR = baseEventRadius * 3.85;
+      const diskGeo = new THREE.RingGeometry(innerR, outerR, 96, 12);
+      diskGeo.rotateX(-Math.PI / 2); // Lie flat in diskGroup's equatorial XZ plane!
+      const diskMat = createAccretionDiskMaterial(innerR, outerR, spinSign);
+      const accretionDisk = new THREE.Mesh(diskGeo, diskMat);
+      accretionDisk.renderOrder = 3;
+      diskGroup.add(accretionDisk);
 
-      // Gaze-reactive ominous aura shell (especially visible when growing in Stage 3)
-      const gazeAuraMat = new THREE.MeshBasicMaterial({
-        color: 0xff3b8c,
-        transparent: true,
-        opacity: 0.0,
-        wireframe: true,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false
-      });
-      const gazeAura = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(baseEventRadius * 1.55, 1),
-        gazeAuraMat
-      );
-      group.add(gazeAura);
-
-      // Inward-spiraling captured stardust motes
-      const moteCount = 128;
+      // 4. Delicate fine incandescent plasma embers spiraling inward in the accretion plane
+      const moteCount = 96;
       const motePos = new Float32Array(moteCount * 3);
       const moteAngles = new Float32Array(moteCount);
       const moteRadii = new Float32Array(moteCount);
       for (let i = 0; i < moteCount; i++) {
         moteAngles[i] = Math.random() * Math.PI * 2;
-        moteRadii[i] = baseEventRadius * (1.2 + Math.random() * 2.8);
+        moteRadii[i] = baseEventRadius * (1.25 + Math.random() * 2.55);
       }
       const moteGeo = new THREE.BufferGeometry();
       moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
       const moteMat = new THREE.PointsMaterial({
-        color: 0xffd0ff,
-        size: 0.95,
+        color: 0xffe4b8,
+        size: 0.42,
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.58,
         blending: THREE.AdditiveBlending,
         depthWrite: false
       });
       const motes = new THREE.Points(moteGeo, moteMat);
+      motes.renderOrder = 4;
       diskGroup.add(motes);
 
+      group.add(diskGroup);
       stageEntitiesGroup.add(group);
 
       return {
         group,
         core,
-        photonRing,
-        photonRingMat,
+        lensingBillboard,
+        lensingMat,
         diskGroup,
-        diskArcs,
-        gazeAura,
-        gazeAuraMat,
+        accretionDisk,
+        diskMat,
+        spinSign,
         moteGeo,
         motePos,
         moteAngles,
@@ -778,7 +1420,7 @@
       }
 
       // Clean floating label above the front house door
-      const labelSprite = createCanvasLabel(THREE, 'HALL OF MIRRORS', 'Fly into the front door', '#ffd86b');
+      const labelSprite = createCanvasLabel(THREE, 'HALL OF MIRRORS', 'Fly through', '#ffd86b');
       labelSprite.position.set(0, 20.6, 0);
       labelSprite.scale.set(22, 6.4, 1);
       group.add(labelSprite);
@@ -1034,6 +1676,11 @@
 
     const tmpVec = new THREE.Vector3();
     const tmpDir = new THREE.Vector3();
+    const tmpDiskUp = new THREE.Vector3();
+    const tmpToCam = new THREE.Vector3();
+    const tmpScrUp = new THREE.Vector3();
+    const tmpScrRight = new THREE.Vector3();
+    const tmpBasisMat = new THREE.Matrix4();
 
     function update(dt, elapsed, params) {
       const birdPos = params.birdPos;
@@ -1070,9 +1717,22 @@
           m.basePos.z + Math.sin(t * 0.7 + 1.2) * m.driftRadius
         );
         m.group.position.copy(m.pos);
-        m.group.rotation.y = elapsed * 0.28 + m.phase;
-        m.group.rotation.z = Math.sin(t) * 0.08;
-        m.halo.rotation.z = elapsed * 0.55 + m.phase;
+        m.group.rotation.y = elapsed * 0.24 + m.phase;
+        m.group.rotation.z = Math.sin(t) * 0.07;
+        // Animate gentle rising bioluminescent spore mist beneath the gills
+        if (m.sporeGeo && m.sporePos) {
+          const sp = m.sporePos;
+          const ph = m.sporePhases;
+          for (let i = 0; i < ph.length; i++) {
+            ph[i] = (ph[i] + dt * 0.14) % 1.0;
+            const a = (i / ph.length) * Math.PI * 2 + elapsed * 0.35 + m.phase;
+            const rad = 1.45 + Math.sin(ph[i] * Math.PI) * 2.35;
+            sp[i * 3] = Math.cos(a) * rad;
+            sp[i * 3 + 1] = -0.7 + ph[i] * 5.2;
+            sp[i * 3 + 2] = Math.sin(a) * rad;
+          }
+          m.sporeGeo.attributes.position.needsUpdate = true;
+        }
 
         // Regrowth animation after black hole memory loss
         if (m.regrowTimer < 1.0) {
@@ -1166,30 +1826,44 @@
         }
 
         bh.group.scale.setScalar(bh.growthScale);
-        bh.photonRing.lookAt(camera.position);
-        if (bh.diskArcs) {
-          bh.diskArcs.forEach((arc, j) => {
-            arc.rotation.z += dt * (2.2 - j * 0.42) * (1.0 + bh.gazeIntensity * 0.8);
-          });
-        } else {
-          bh.diskGroup.rotation.y = elapsed * (0.85 + bh.gazeIntensity * 1.4);
-        }
-        bh.gazeAura.rotation.x = elapsed * 0.6;
-        bh.gazeAura.rotation.y = -elapsed * 0.8;
-        bh.gazeAuraMat.opacity = bh.gazeIntensity * (0.25 + effectsIntensity * 0.35);
 
-        // Update inward-spiraling captured light motes
+        // Align the relativistic gravitational lensing billboard cleanly to BOTH camera & 3D disk tilt!
+        tmpToCam.subVectors(camera.position, bh.pos).normalize();
+        tmpDiskUp.set(0, 1, 0).applyQuaternion(bh.diskGroup.quaternion).normalize();
+        const upDot = tmpDiskUp.dot(tmpToCam);
+        const edgeFactor = Math.sqrt(Math.max(0.0, 1.0 - upDot * upDot));
+        tmpScrUp.copy(tmpDiskUp).addScaledVector(tmpToCam, -upDot);
+        if (tmpScrUp.lengthSq() < 0.0001) {
+          tmpScrUp.set(0, 1, 0).addScaledVector(tmpToCam, -tmpToCam.y);
+          if (tmpScrUp.lengthSq() < 0.0001) tmpScrUp.set(1, 0, 0);
+        }
+        tmpScrUp.normalize();
+        tmpScrRight.crossVectors(tmpScrUp, tmpToCam).normalize();
+        tmpBasisMat.makeBasis(tmpScrRight, tmpScrUp, tmpToCam);
+        bh.lensingBillboard.quaternion.setFromRotationMatrix(tmpBasisMat);
+
+        bh.diskMat.uniforms.uTime.value = elapsed;
+        bh.diskMat.uniforms.uGaze.value = bh.gazeIntensity;
+        bh.diskMat.uniforms.uIntensity.value = effectsIntensity;
+
+        bh.lensingMat.uniforms.uTime.value = elapsed;
+        bh.lensingMat.uniforms.uGaze.value = bh.gazeIntensity;
+        bh.lensingMat.uniforms.uIntensity.value = effectsIntensity;
+        bh.lensingMat.uniforms.uEdgeFactor.value = edgeFactor;
+
+        // Update fine inward-spiraling incandescent plasma embers
         const pArr = bh.motePos;
         for (let i = 0; i < bh.moteAngles.length; i++) {
-          bh.moteAngles[i] += dt * (1.1 + bh.gazeIntensity * 1.3);
-          bh.moteRadii[i] -= dt * (4.5 + bh.gazeIntensity * 4.0);
-          if (bh.moteRadii[i] < bh.baseEventRadius * 1.05) {
-            bh.moteRadii[i] = bh.baseEventRadius * (2.6 + Math.random() * 1.4);
+          const rNorm = Math.max(0.2, (bh.moteRadii[i] - bh.baseEventRadius) / (bh.baseEventRadius * 2.8));
+          bh.moteAngles[i] -= dt * bh.spinSign * (0.95 / Math.pow(rNorm + 0.25, 1.1)) * (1.0 + bh.gazeIntensity * 0.9);
+          bh.moteRadii[i] -= dt * (3.2 + bh.gazeIntensity * 3.0);
+          if (bh.moteRadii[i] < bh.baseEventRadius * 1.14) {
+            bh.moteRadii[i] = bh.baseEventRadius * (2.6 + Math.random() * 1.25);
           }
           const r = bh.moteRadii[i];
           const a = bh.moteAngles[i];
           pArr[i * 3] = Math.cos(a) * r;
-          pArr[i * 3 + 1] = Math.sin(a * 2.0) * 1.4;
+          pArr[i * 3 + 1] = Math.sin(a * 2.0) * 0.42;
           pArr[i * 3 + 2] = Math.sin(a) * r;
         }
         bh.moteGeo.attributes.position.needsUpdate = true;

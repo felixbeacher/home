@@ -29,9 +29,11 @@
     const hudIdentityName = document.getElementById('hud-identity-name');
     const hudStageTitle = document.getElementById('hud-stage-title');
     const hudProgress = document.getElementById('hud-progress');
-    const hudJournalBadge = document.getElementById('hud-journal-badge');
     const hudWhisper = document.getElementById('hud-whisper');
     const btnOpenJournal = document.getElementById('btn-open-journal');
+    const btnToggleFullscreen = document.getElementById('btn-toggle-fullscreen');
+    const btnJournalFullscreen = document.getElementById('btn-journal-fullscreen');
+    const btnSettingsFullscreen = document.getElementById('btn-settings-fullscreen');
     const btnTouchGlide = document.getElementById('btn-touch-glide');
     const btnTouchBoost = document.getElementById('btn-touch-boost');
 
@@ -236,26 +238,16 @@
       resetFlightTransform();
       updateHud();
       updateCheatPanelUI();
-      journalFeedback.textContent =
-        'Sort impressions into Past, Present, Future, or Dream. Correct answers lock in gold in threes.';
+      journalFeedback.textContent = 'Correct sorts lock in gold in threes.';
       journalFeedback.classList.remove('gold');
       answerFeedback.textContent = '';
 
       if (stage.id === 1) {
-        showWhisper(
-          'Fly into glowing mushrooms to gather impressions, then pass through the Door into the Hall of Mirrors.',
-          5800
-        );
+        showWhisper('Fly into glowing mushrooms to recover your memories.', 4800);
       } else if (stage.id === 2) {
-        showWhisper(
-          'Stage II: Recover your Present — city and year — then fly through the Door to the Hall of Mirrors.',
-          5800
-        );
+        showWhisper('Stage II — discover where and when you live.', 4800);
       } else {
-        showWhisper(
-          'Stage III: Re-enter your life. Black holes grow while you look at them — look ahead to the golden ring.',
-          6500
-        );
+        showWhisper('Look ahead. The voids grow whenever you gaze at them.', 5600);
       }
     }
 
@@ -272,9 +264,8 @@
         const total = stage.impressions.length;
         const ready = count >= stage.minToAnswer;
         hudProgress.textContent = ready
-          ? `${count} / ${total} · Front door stands open!`
+          ? `${count} / ${total} · Front door open!`
           : `${count} / ${total} (${stage.minToAnswer} needed)`;
-        hudJournalBadge.textContent = `${count}/${total}`;
         btnOpenJournal.classList.remove('hidden');
         btnOpenJournal.classList.toggle('ready-glow', ready);
         if (world.updateDoorProgress) {
@@ -390,10 +381,7 @@
       const stage = game.getStage();
       if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
         notifiedSevenReady = true;
-        showWhisper(
-          `You have ${stage.minToAnswer} impressions! The front door now stands ajar — fly through it (or press J) into the Hall of Mirrors.`,
-          6000
-        );
+        showWhisper(`${stage.minToAnswer} impressions gathered — the front door stands open.`, 5200);
       }
     }
 
@@ -602,9 +590,7 @@
       refreshGallery3D();
 
       journalStageHeading.textContent = `Hall of Mirrors · ${stage.title}`;
-      journalMeta.textContent = `Collected ${collected.length} of ${total} impressions · ${game.state.lockedIds.size} locked in gold · ${
-        ready ? 'Ready to recover your truth!' : `Need ${stage.minToAnswer - collected.length} more to recover your truth`
-      }`;
+      journalMeta.textContent = `${collected.length} / ${total} collected · ${game.state.lockedIds.size} locked in gold`;
 
       tabAnswer.textContent = ready
         ? stage.id === 1
@@ -1237,13 +1223,85 @@
       showWhisper(`Dev Cheat: Switched life to ${game.getLife().fullName} (${game.getLife().eraSummary}).`, 3600);
     }
 
+    // --- FULLSCREEN SUPPORT (ENTERS FULLSCREEN BY DEFAULT ON START) ---
+    function isFullscreenActive() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function syncFullscreenUI() {
+      const fs = isFullscreenActive();
+      if (btnToggleFullscreen) {
+        btnToggleFullscreen.textContent = fs ? '⤢' : '⛶';
+        btnToggleFullscreen.title = fs ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)';
+      }
+      if (btnJournalFullscreen) {
+        btnJournalFullscreen.textContent = fs ? '⤢' : '⛶';
+        btnJournalFullscreen.title = fs ? 'Exit Fullscreen (F)' : 'Enter Fullscreen (F)';
+      }
+      if (btnSettingsFullscreen) {
+        btnSettingsFullscreen.textContent = fs ? 'Exit Fullscreen' : 'Enter Fullscreen';
+      }
+    }
+
+    function requestGameFullscreen(isAuto) {
+      if (window.__HEADLESS_RENDERER_ACTIVE__) return;
+      if (isAuto) {
+        try {
+          if (window.self !== window.top) return; // Keep embedded test iframes untouched on auto-start
+        } catch (_) {}
+      }
+      if (isFullscreenActive()) return;
+      const root = document.documentElement;
+      const fn = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (typeof fn === 'function') {
+        try {
+          const p = fn.call(root, { navigationUI: 'hide' });
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function exitGameFullscreen() {
+      if (!isFullscreenActive()) return;
+      const fn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof fn === 'function') {
+        try {
+          const p = fn.call(document);
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
+      }
+    }
+
+    function toggleGameFullscreen() {
+      if (isFullscreenActive()) {
+        exitGameFullscreen();
+      } else {
+        requestGameFullscreen(false);
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      syncFullscreenUI();
+      handleViewportResize();
+    });
+    document.addEventListener('webkitfullscreenchange', () => {
+      syncFullscreenUI();
+      handleViewportResize();
+    });
+    syncFullscreenUI();
+
     // --- EVENT BINDINGS ---
     document.getElementById('btn-start-flight').addEventListener('click', () => {
       audio.unlock();
+      requestGameFullscreen(true);
       game.state.mode = 'flying';
       loadCurrentStageWorld();
       setActiveOverlays();
     });
+
+    if (btnToggleFullscreen) btnToggleFullscreen.addEventListener('click', toggleGameFullscreen);
+    if (btnJournalFullscreen) btnJournalFullscreen.addEventListener('click', toggleGameFullscreen);
+    if (btnSettingsFullscreen) btnSettingsFullscreen.addEventListener('click', toggleGameFullscreen);
 
     btnOpenJournal.addEventListener('click', () => {
       audio.unlock();
@@ -1496,6 +1554,12 @@
         return;
       }
 
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        toggleGameFullscreen();
+        return;
+      }
+
       if (!settingsModal.classList.contains('hidden')) {
         if (e.code === 'Escape') closeSettings();
         return;
@@ -1714,14 +1778,16 @@
       { passive: false }
     );
 
-    window.addEventListener('resize', () => {
+    function handleViewportResize() {
       const w = window.innerWidth;
       const h = window.innerHeight;
       renderer.setSize(w, h);
       flightCamera.aspect = w / h;
       flightCamera.updateProjectionMatrix();
       hall.setAspect(w / h);
-    });
+    }
+
+    window.addEventListener('resize', handleViewportResize);
 
     // --- INITIAL WORLD LOAD (live behind title screen) ---
     loadCurrentStageWorld();

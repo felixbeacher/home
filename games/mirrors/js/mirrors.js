@@ -429,7 +429,7 @@
       ctx.textBaseline = 'middle';
       ctx.fillStyle = locked ? '#ffedb0' : '#dcf7ff';
       ctx.font = '700 21px system-ui, -apple-system, sans-serif';
-      ctx.fillText('Click to view full card ↗', W * 0.5, btnY + 24);
+      ctx.fillText('Open Card ↗', W * 0.5, btnY + 24);
 
       tex.needsUpdate = true;
     }
