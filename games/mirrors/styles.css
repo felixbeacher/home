@@ -130,15 +130,13 @@ body {
 #scene-fade {
   position: fixed;
   inset: 0;
-  z-index: 44;
+  z-index: 48;
   background: #000000;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.32s ease-in-out;
 }
 
 #scene-fade.visible {
-  opacity: 1;
   pointer-events: auto;
 }
 

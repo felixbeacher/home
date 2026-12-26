@@ -299,44 +299,106 @@
       }
     }
 
-    // --- SMOOTH FADE-TO-BLACK TRANSITION CURTAIN ---
+    // --- FRAME-ACCURATE CINEMATIC FADE-TO-BLACK CURTAIN ---
+    const sceneFadeState = {
+      phase: 'idle', // 'idle' | 'out' | 'hold' | 'in'
+      timer: 0,
+      outDur: 0.52,
+      holdDur: 0.22,
+      inDur: 0.58,
+      alpha: 0,
+      swapped: false,
+      onBlack: null
+    };
     let sceneFadeBusy = false;
-    let sceneFadeTimer1 = null;
-    let sceneFadeTimer2 = null;
 
-    function cancelSceneFade() {
-      if (sceneFadeTimer1) {
-        clearTimeout(sceneFadeTimer1);
-        sceneFadeTimer1 = null;
-      }
-      if (sceneFadeTimer2) {
-        clearTimeout(sceneFadeTimer2);
-        sceneFadeTimer2 = null;
-      }
-      sceneFadeBusy = false;
-      if (sceneFade) sceneFade.classList.remove('visible');
+    if (sceneFade) {
+      sceneFade.style.position = 'fixed';
+      sceneFade.style.inset = '0';
+      sceneFade.style.zIndex = '48';
+      sceneFade.style.background = '#000000';
+      sceneFade.style.opacity = '0';
+      sceneFade.style.pointerEvents = 'none';
     }
 
-    function runFadeToBlackTransition(onBlack, fadeOutMs, holdMs) {
+    function applySceneFadeVisual() {
+      if (!sceneFade) return;
+      const a = Math.max(0, Math.min(1, sceneFadeState.alpha));
+      sceneFade.style.opacity = a.toFixed(3);
+      sceneFade.style.pointerEvents =
+        sceneFadeState.phase === 'out' || sceneFadeState.phase === 'hold' ? 'auto' : 'none';
+      sceneFade.classList.toggle('visible', a > 0.02);
+    }
+
+    function cancelSceneFade() {
+      sceneFadeState.phase = 'idle';
+      sceneFadeState.timer = 0;
+      sceneFadeState.alpha = 0;
+      sceneFadeState.swapped = false;
+      sceneFadeState.onBlack = null;
+      sceneFadeBusy = false;
+      applySceneFadeVisual();
+    }
+
+    function runFadeToBlackTransition(onBlack, outSec, holdSec, inSec) {
       if (sceneFadeBusy) return;
       sceneFadeBusy = true;
-      const outMs = fadeOutMs || 320;
-      const midHold = holdMs || 70;
-      if (sceneFade) sceneFade.classList.add('visible');
+      sceneFadeState.phase = 'out';
+      sceneFadeState.outDur = outSec || 0.52;
+      sceneFadeState.holdDur = holdSec || 0.22;
+      sceneFadeState.inDur = inSec || 0.58;
+      // If called while still emerging from black, continue smoothly up from current alpha!
+      const startAlpha = Math.max(0.04, sceneFadeState.alpha || 0);
+      sceneFadeState.alpha = startAlpha;
+      sceneFadeState.timer = startAlpha > 0.05 ? startAlpha * sceneFadeState.outDur * 0.5 : 0;
+      sceneFadeState.swapped = false;
+      sceneFadeState.onBlack = onBlack;
+      applySceneFadeVisual();
+    }
 
-      sceneFadeTimer1 = setTimeout(() => {
-        sceneFadeTimer1 = null;
-        try {
-          onBlack();
-        } catch (err) {
-          console.error(err);
+    function updateSceneFade(dt) {
+      if (sceneFadeState.phase === 'idle') return;
+      sceneFadeState.timer += dt;
+
+      if (sceneFadeState.phase === 'out') {
+        const p = Math.min(1, sceneFadeState.timer / sceneFadeState.outDur);
+        sceneFadeState.alpha = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+        if (p >= 1) {
+          sceneFadeState.alpha = 1;
+          sceneFadeState.phase = 'hold';
+          sceneFadeState.timer = 0;
         }
-        sceneFadeTimer2 = setTimeout(() => {
-          sceneFadeTimer2 = null;
-          if (sceneFade) sceneFade.classList.remove('visible');
-          sceneFadeBusy = false;
-        }, midHold);
-      }, outMs);
+      } else if (sceneFadeState.phase === 'hold') {
+        sceneFadeState.alpha = 1;
+        // Wait briefly at pure black so 100% black actually paints before swapping scenes
+        if (!sceneFadeState.swapped && sceneFadeState.timer >= 0.04) {
+          sceneFadeState.swapped = true;
+          const cb = sceneFadeState.onBlack;
+          sceneFadeState.onBlack = null;
+          if (cb) {
+            try {
+              cb();
+            } catch (err) {
+              console.error(err);
+            }
+          }
+        }
+        if (sceneFadeState.timer >= sceneFadeState.holdDur && sceneFadeState.swapped) {
+          sceneFadeState.phase = 'in';
+          sceneFadeState.timer = 0;
+          sceneFadeBusy = false; // Interactive as soon as the new scene starts emerging from black!
+        }
+      } else if (sceneFadeState.phase === 'in') {
+        const p = Math.min(1, sceneFadeState.timer / sceneFadeState.inDur);
+        sceneFadeState.alpha = Math.pow(1 - p, 2);
+        if (p >= 1) {
+          sceneFadeState.alpha = 0;
+          sceneFadeState.phase = 'idle';
+          sceneFadeState.timer = 0;
+        }
+      }
+
+      applySceneFadeVisual();
     }
 
     // --- HALL OF MIRRORS ---
@@ -421,7 +483,7 @@
           notifiedSevenReady = true;
           showWhisper(`${stage.minToAnswer} impressions gathered — the front door stands open.`, 5200);
         }
-      }, 300, 70);
+      }, 0.46, 0.18, 0.54);
     }
 
     // --- GRAND HALL OF MIRRORS & JOURNAL (BEHIND THE DOOR) ---
@@ -1067,7 +1129,7 @@
         audio.playMushroomEnter();
         runFadeToBlackTransition(() => {
           enterMirror(hit.impression, 'flying', true);
-        }, 320, 70);
+        }, 0.52, 0.22, 0.58);
       }
     }
 
@@ -1317,7 +1379,7 @@
       runFadeToBlackTransition(() => {
         closeFullCard();
         enterMirror(imp, 'journal', true);
-      }, 280, 60);
+      }, 0.42, 0.16, 0.48);
     }
     btnFullCardInspect3D.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -1756,6 +1818,7 @@
       const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
       lastTime = now;
       elapsed += dt;
+      updateSceneFade(dt);
 
       const mode = game.state.mode;
       if (mode === 'title') {
