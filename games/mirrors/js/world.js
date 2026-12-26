@@ -799,7 +799,7 @@
         regrowTimer: 1.0, // 1 = full size; <1 = sprouting back
         phase: index * 1.17 + 0.4,
         driftRadius: 2.8 + (index % 3) * 1.1,
-        pickupRadius: 8.6
+        pickupRadius: 6.4
       };
     }
 
@@ -1625,7 +1625,7 @@
       }
 
       if (stage.id === 3) {
-        // Stage 3: Enlightenment — NO mushrooms, 2 gaze-growing black holes, distant golden ring
+        // Stage 3: Enlightenment — curving active-steering corridor past 2 gaze-growing black holes to an offset Golden Ring
         currentSoftRadius = 460;
         currentHardRadius = 520;
         currentCenter.set(0, 0, -200);
@@ -1633,22 +1633,39 @@
         boundaryGroup.scale.setScalar(2.2);
         if (isAda) populateAdaVoidDecor(currentCenter, 2.0);
 
-        const ringPos = new THREE.Vector3(0, 4, -395);
+        const ringPos = isAda ? new THREE.Vector3(-48, 22, -405) : new THREE.Vector3(46, 16, -395);
         enlightenmentRing = createEnlightenmentRing(ringPos);
 
-        // Two black holes flanking the corridor — calm when you look ahead at the ring,
-        // but growing dramatically whenever you turn to look at them!
-        blackHoles.push(createBlackHoleEntity(new THREE.Vector3(-62, 6, -135), 0, true));
-        blackHoles.push(createBlackHoleEntity(new THREE.Vector3(68, -7, -265), 1, true));
+        // Two black holes flanking the curving corridor — calm when looking ahead from spawn,
+        // growing dramatically whenever you turn your gaze onto them!
+        if (isAda) {
+          blackHoles.push(createBlackHoleEntity(new THREE.Vector3(62, 8, -125), 0, true));
+          blackHoles.push(createBlackHoleEntity(new THREE.Vector3(-66, 18, -250), 1, true));
+        } else {
+          blackHoles.push(createBlackHoleEntity(new THREE.Vector3(-60, 6, -120), 0, true));
+          blackHoles.push(createBlackHoleEntity(new THREE.Vector3(66, 14, -245), 1, true));
+        }
 
-        // Helpful speed hoops along the forward path
-        const hoopCoords = [
-          [0, 2, -62],
-          [16, -2, -172],
-          [-14, 5, -295]
-        ];
+        // 4 curving speed hoops guiding an active S-bend flight line around the singularities
+        const hoopCoords = isAda
+          ? [
+              [0, 4, -55],
+              [-18, 10, -155],
+              [-12, 16, -255],
+              [-34, 20, -335]
+            ]
+          : [
+              [0, 2, -52],
+              [18, 6, -150],
+              [8, 12, -248],
+              [32, 15, -330]
+            ];
         hoopCoords.forEach((c, idx) => {
-          hoops.push(createHoopEntity(new THREE.Vector3(c[0], c[1], c[2]), ringPos, idx, isAda));
+          const nextPt =
+            idx + 1 < hoopCoords.length
+              ? new THREE.Vector3(hoopCoords[idx + 1][0], hoopCoords[idx + 1][1], hoopCoords[idx + 1][2])
+              : ringPos;
+          hoops.push(createHoopEntity(new THREE.Vector3(c[0], c[1], c[2]), nextPt, idx, isAda));
         });
         return;
       }
@@ -1661,19 +1678,20 @@
       boundaryGroup.scale.setScalar(1.0);
       if (isAda) populateAdaVoidDecor(currentCenter, 1.0);
 
-      // Distinct 3D constellation coordinates across Life 1, Life 2, and Stage 2
-      const stageOffset = (stage.id === 2 ? 0.58 : 0.0) + (isAda ? 0.35 : 0.0);
+      // Distinct 3D spatial architecture:
+      // Life I (Mozart): wide soaring constellation; Life II (Ada): tall rising helical observatory tower!
+      const stageOffset = (stage.id === 2 ? 0.58 : 0.0) + (isAda ? 0.28 : 0.0);
       const mushPositions = isAda
         ? [
-            new THREE.Vector3(36, 14, -40),
-            new THREE.Vector3(-42, 20, -48),
-            new THREE.Vector3(12, -18, -82),
-            new THREE.Vector3(90, 26, -14),
-            new THREE.Vector3(-86, -16, -22),
-            new THREE.Vector3(62, -26, -120),
-            new THREE.Vector3(-58, 32, -126),
-            new THREE.Vector3(-8, 40, -148),
-            new THREE.Vector3(18, -14, 60)
+            new THREE.Vector3(34, -30, -44),
+            new THREE.Vector3(-44, -20, -64),
+            new THREE.Vector3(56, -8, -96),
+            new THREE.Vector3(-68, 4, -30),
+            new THREE.Vector3(78, 16, -24),
+            new THREE.Vector3(-54, 26, -118),
+            new THREE.Vector3(48, 36, -132),
+            new THREE.Vector3(-12, 46, -148),
+            new THREE.Vector3(24, 18, 56)
           ]
         : [
             new THREE.Vector3(-34, 10, -42),
@@ -1886,17 +1904,21 @@
       let maxPullNorm = 0;
       let swallowedBy = null;
       let maxGazeIntensity = 0;
+      let nearestBhDist = Infinity;
+      let nearestBhPan = 0;
+      const isAdaNow = skyUniforms.uRealm.value > 0.5;
 
       for (const bh of blackHoles) {
         bh.group.visible = !blackHolesDisabled;
         if (blackHolesDisabled) continue;
 
-        // Subtle orbit drift (smaller in Stage 3 so corridor stays crisp & fair)
-        const driftAmp = currentStageNum === 3 ? 5.0 : 11.0;
+        // Distinct orbital drift: wider stately orbital sweep in Ada's realm, compact calm drift in Stage 3
+        const driftAmp = currentStageNum === 3 ? 5.0 : isAdaNow ? 18.5 : 11.0;
+        const driftFreq = isAdaNow && currentStageNum < 3 ? 0.17 : 0.24;
         bh.pos.set(
-          bh.basePos.x + Math.sin(elapsed * 0.24 + bh.phase) * driftAmp,
-          bh.basePos.y + Math.cos(elapsed * 0.19 + bh.phase) * (driftAmp * 0.55),
-          bh.basePos.z + Math.cos(elapsed * 0.21 + bh.phase) * (driftAmp * 0.45)
+          bh.basePos.x + Math.sin(elapsed * driftFreq + bh.phase) * driftAmp,
+          bh.basePos.y + Math.cos(elapsed * (driftFreq * 0.85) + bh.phase) * (driftAmp * 0.62),
+          bh.basePos.z + Math.cos(elapsed * (driftFreq * 0.92) + bh.phase) * (driftAmp * 0.55)
         );
         bh.group.position.copy(bh.pos);
 
@@ -1975,6 +1997,12 @@
         if (birdPos) {
           tmpVec.subVectors(bh.pos, birdPos);
           const dist = tmpVec.length();
+          if (dist < nearestBhDist && camera) {
+            nearestBhDist = dist;
+            tmpDir.copy(tmpVec).divideScalar(Math.max(1, dist));
+            tmpScrRight.crossVectors(cameraForward, camera.up).normalize();
+            nearestBhPan = Math.max(-1, Math.min(1, tmpDir.dot(tmpScrRight)));
+          }
           const effectiveHorizon = bh.baseEventRadius * bh.growthScale * 0.96;
           const effectivePullRange = bh.basePullRadius * (0.85 + bh.growthScale * 0.52);
 
@@ -2034,6 +2062,8 @@
         maxPullNorm,
         swallowedBy,
         maxGazeIntensity,
+        nearestBhDist,
+        nearestBhPan,
         mirrorDoorEntered,
         reachedEnlightenment
       };

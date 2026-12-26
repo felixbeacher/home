@@ -87,7 +87,7 @@
               category: 'now',
               style: 'now',
               diorama: 'mozart_fortepiano',
-              text: 'Wet ink glistens on a freshly written symphony score across the fortepiano. Beside the candlesticks sits a golden wedding band and a ribboned note: "To my heart — Constanze."',
+              text: 'A symphony score lies open across the fortepiano beneath warm candlesticks, beside a gold wedding band and a ribboned note: "To my heart — Constanze."',
               impossibility: null
             },
             {
@@ -96,7 +96,7 @@
               category: 'now',
               style: 'now',
               diorama: 'mozart_candle_desk',
-              text: 'Between writing lively melodies for the orchestra, a feathered quill rests beside two warm teacups and an open miniature locket engraved "CONSTANZE" among fresh crimson roses.',
+              text: 'Beside orchestral melodies scribbled in quill ink sit two teacups, crimson roses, and an open miniature locket engraved "CONSTANZE."',
               impossibility: null
             },
             {
@@ -105,16 +105,16 @@
               category: 'now',
               style: 'now',
               diorama: 'mozart_hearth',
-              text: 'Violin and cello lean beside an open opera score by a crackling tiled stove. Two intertwined wedding rings rest on a velvet folio inscribed "For My Wife, Constanze."',
+              text: 'Violin and cello lean beside an open opera score by a tiled stove. Two intertwined rings rest atop a velvet folio marked "Constanze."',
               impossibility: null
             },
             {
               id: 'm1_4',
-              title: 'The Unanswered Aria',
+              title: 'The Ribboned Aria',
               category: 'past',
               style: 'past',
               diorama: 'mozart_aloysia',
-              text: 'Beside a dusty vanity mirror and a wilted pale rose lies a tied parchment aria marked "For Aloysia." My young heart once ached for her before she wed another.',
+              text: 'Beside a vanity mirror and a pale rose lies a tied parchment aria inscribed "For Aloysia — my heart’s song."',
               impossibility: null
             },
             {
@@ -123,7 +123,7 @@
               category: 'past',
               style: 'past',
               diorama: 'mozart_haydn',
-              text: 'Four antique violins ring a shared wooden stand bearing a calling card: "Joseph Haydn." Hours slip by trading witty melodies with my dear older friend and fellow craftsman.',
+              text: 'Four violins ring a wooden stand bearing a calling card: "Joseph Haydn" — trading spirited melodies with a dear older friend and fellow craftsman.',
               impossibility: null
             },
             {
@@ -132,7 +132,7 @@
               category: 'future',
               style: 'future',
               diorama: 'mozart_schikaneder',
-              text: 'Beneath glowing stage lanterns, painted masks and a plumed hat wait beside a playbill for my boisterous theatre friend and stage actor, Emanuel Schikaneder.',
+              text: 'Beneath stage lanterns, painted masks and a plumed hat wait beside a playbill for a boisterous theatre friend and stage actor, Emanuel Schikaneder.',
               impossibility: null
             },
             {
@@ -141,7 +141,7 @@
               category: 'future',
               style: 'future',
               diorama: 'mozart_bust',
-              text: 'A laurel-crowned marble bust and golden lyre stand in a hushed gallery plaque-marked "MASTER OF SYMPHONIES," awaiting concert halls of listeners yet unborn.',
+              text: 'A laurel-crowned marble bust and golden lyre stand in a hushed gallery plaque-marked "MASTER OF SYMPHONIES," facing concert halls yet unbuilt.',
               impossibility: null
             },
             {
@@ -150,7 +150,7 @@
               category: 'dream',
               style: 'now',
               diorama: 'mozart_dream_clockmaker',
-              text: 'In this bright, noisy workshop I assemble golden pendulums as a master clockmaker for Countess Aurelia, whose portrait gleams beside the tall timepiece.',
+              text: 'In this bright workshop I assemble golden pendulums as a master clockmaker for Countess Aurelia, whose portrait gleams beside the tall timepiece.',
               impossibility: 'Workbench and grandfather clock float upside-down, water droplets rise upward, and the clock has 15 hours spinning backwards.'
             },
             {
@@ -345,7 +345,7 @@
               category: 'now',
               style: 'now',
               diorama: 'ada_engine',
-              text: 'Tall columns of interlocking brass gears and strung punched cards gleam beside algebraic tables. Next to the inkwell sits a gold ring and a warm letter: "My Dearest — William."',
+              text: 'Tall columns of interlocking brass gears and strung punched cards stand beside algebraic tables. Next to the inkwell sits a gold ring and a letter: "My Dearest — William."',
               impossibility: null
             },
             {
@@ -354,7 +354,7 @@
               category: 'now',
               style: 'now',
               diorama: 'ada_slate',
-              text: 'Fresh chalk equations and stepped algorithmic loops cover the study slate beside brass calipers, steaming teacups, blooming gardenias, and a framed miniature engraved "WILLIAM."',
+              text: 'Chalk equations and stepped algorithmic loops cover the study slate beside brass calipers, two teacups, gardenias, and a framed miniature engraved "WILLIAM."',
               impossibility: null
             },
             {
@@ -363,16 +363,16 @@
               category: 'now',
               style: 'now',
               diorama: 'ada_folio',
-              text: 'Numbered calculation sheets marked "NOTE G — ALGORITHM" crowd the mahogany drafting desk beside a wedding band resting on an open diary: "Evening walk with my husband William."',
+              text: 'Numbered calculation sheets marked "NOTE G — ALGORITHM" crowd the mahogany desk beside a wedding band resting on a diary: "Evening walk with William."',
               impossibility: null
             },
             {
               id: 'a1_4',
-              title: 'Locked Drawer of Youth',
+              title: 'The Cedar Writing Box',
               category: 'past',
               style: 'past',
               diorama: 'ada_julian',
-              text: 'A dusty cedar writing box stands half-open beside a quiet wooden harp and dried violets, hiding a faded youthful love note signed "Julian." That reckless season ended long ago.',
+              text: 'A cedar writing box stands half-open beside a wooden harp and violets, holding a folded love note signed "Julian — my reckless heart."',
               impossibility: null
             },
             {
@@ -381,7 +381,7 @@
               category: 'past',
               style: 'past',
               diorama: 'ada_mary',
-              text: 'Two porcelain cups rest beside a tarnished celestial globe, pressed ferns, and a calling card: "Mentor & Friend: Mary Somerville," who kindled my love of geometry.',
+              text: 'Two porcelain cups rest beside a celestial globe, pressed ferns, and a calling card: "Mentor & Friend: Mary Somerville," who shares a love of geometry.',
               impossibility: null
             },
             {
@@ -390,7 +390,7 @@
               category: 'future',
               style: 'future',
               diorama: 'ada_babbage',
-              text: 'A cluttered workshop bench of brass cogwheel towers, top hat, and rolled blueprints bears a gleaming plate: "Collaborator & Friend: Charles Babbage." A lifelong alliance of minds, never a romance.',
+              text: 'A workshop bench of brass cogwheel towers, top hat, and rolled blueprints bears a gleaming plate: "Collaborator & Friend: Charles Babbage."',
               impossibility: null
             },
             {

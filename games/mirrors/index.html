@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Mirrors — The Curiosity Cabinet</title>
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=7" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
 </head>
 <body>
   <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
@@ -14,6 +14,7 @@
   <div id="gravity-vignette" aria-hidden="true"></div>
   <div id="mirror-shimmer-overlay" aria-hidden="true"></div>
   <div id="wayfinder-layer" aria-hidden="true"></div>
+  <div id="touch-reticle" aria-hidden="true"></div>
 
   <div id="steer-indicator" aria-hidden="true">
     <div id="steer-dot"></div>
@@ -50,6 +51,7 @@
       </div>
       <div class="title-actions">
         <button id="btn-start-flight" class="btn-primary">Begin Flight</button>
+        <button id="btn-start-fresh" class="btn-glass hidden">Start Fresh</button>
         <button id="btn-title-settings" class="btn-glass">⚙ Settings</button>
       </div>
     </div>
@@ -88,7 +90,7 @@
   <div id="mirror-overlay" class="hidden">
     <div class="mirror-top">
       <div class="mirror-title-box">
-        <div id="mirror-headline" class="mirror-headline">An impression: is it Past, Present, Future, or Fantasy?</div>
+        <div id="mirror-headline" class="mirror-headline">An impression: is it Past, Present, Future, or Dream?</div>
         <h2 id="mirror-title" class="mirror-title">Impression</h2>
         <div class="mirror-sub">Drag to orbit · Scroll or pinch to zoom</div>
         <div id="mirror-dev-answer" class="dev-answer-pill hidden"></div>
@@ -110,6 +112,15 @@
           <button class="sort-btn" data-cat="dream">Dream</button>
         </div>
         <span id="mirror-lock-status" class="quick-sort-label"></span>
+      </div>
+      <div id="mirror-timecode-hint" class="mirror-timecode-hint" aria-label="Time Code">
+        <span><strong class="tc-past-lbl">Past</strong> faded</span>
+        <span>·</span>
+        <span><strong class="tc-now-lbl">Present</strong> vivid &amp; loud</span>
+        <span>·</span>
+        <span><strong class="tc-future-lbl">Future</strong> flickers gently</span>
+        <span>·</span>
+        <span><strong class="tc-dream-lbl">Dream</strong> impossible</span>
       </div>
     </div>
   </div>
@@ -143,6 +154,7 @@
             <h3 id="answer-title">Who am I?</h3>
             <p id="answer-subtitle" class="answer-subtitle"></p>
             <div id="answer-dev-hint" class="dev-answer-pill hidden" style="margin-bottom: 14px;"></div>
+            <div id="answer-gold-insight" class="answer-gold-insight hidden"></div>
             <div id="answer-fields"></div>
             <button id="btn-submit-answer" class="btn-gold">Declare My Truth</button>
             <div id="answer-feedback"></div>
@@ -198,6 +210,7 @@
             <button type="button" class="sort-btn" data-cat="future">Future</button>
             <button type="button" class="sort-btn" data-cat="dream">Dream</button>
           </div>
+          <div id="full-card-feedback" class="full-card-feedback" aria-live="polite"></div>
         </div>
       </div>
 
@@ -206,7 +219,10 @@
           <button id="btn-full-card-prev" class="btn-glass" type="button">‹ Prev</button>
           <button id="btn-full-card-next" class="btn-glass" type="button">Next ›</button>
         </div>
-        <button id="btn-full-card-done" class="btn-primary" type="button">Close</button>
+        <div class="full-card-footer-right">
+          <button id="btn-full-card-test" class="btn-gold full-card-test-btn" type="button">Test Sorting</button>
+          <button id="btn-full-card-done" class="btn-primary" type="button">Close</button>
+        </div>
       </div>
     </div>
   </div>
@@ -224,7 +240,7 @@
   <!-- 6. LIFE RE-ENTERED & REBIRTH MODAL -->
   <div id="enlightenment-overlay" class="modal-backdrop hidden">
     <div class="reward-card">
-      <div class="reward-eyebrow">Life Re-Entered</div>
+      <div id="enlightenment-eyebrow" class="reward-eyebrow">Life Re-Entered</div>
       <h2 id="enlightenment-name" class="reward-value">Wolfgang Amadeus Mozart</h2>
       <div id="enlightenment-summary" class="rebirth-summary"></div>
       <p id="enlightenment-question" class="reward-text enlightenment-question">
@@ -273,6 +289,14 @@
 
       <div class="setting-row">
         <div class="setting-label">
+          <span>Mouse Hover Steering</span>
+          <button id="btn-toggle-mouse-steer" class="btn-glass">Hover: ON</button>
+        </div>
+        <div class="setting-note">Steer gently by moving the cursor (pauses automatically when using keys).</div>
+      </div>
+
+      <div id="setting-row-fullscreen" class="setting-row">
+        <div class="setting-label">
           <span>Fullscreen (F)</span>
           <button id="btn-settings-fullscreen" class="btn-glass">Enter Fullscreen</button>
         </div>
@@ -283,6 +307,14 @@
           <span>Ambient Sound &amp; Chimes</span>
           <button id="btn-toggle-sound" class="btn-glass">Sound: ON</button>
         </div>
+      </div>
+
+      <div class="setting-row setting-row-last">
+        <div class="setting-label">
+          <span>Saved Progress</span>
+          <button id="btn-reset-progress" class="btn-glass">Reset Progress</button>
+        </div>
+        <div class="setting-note">Clears saved memories and returns to Life I from the beginning.</div>
       </div>
     </div>
   </div>
@@ -318,14 +350,14 @@
   </aside>
 
   <!-- Game Modules (classic scripts work identically on file:// and http://) -->
-  <script src="./js/data.js?v=7"></script>
-  <script src="./js/state.js?v=7"></script>
-  <script src="./js/audio.js?v=7"></script>
-  <script src="./js/bird.js?v=7"></script>
-  <script src="./js/world.js?v=7"></script>
-  <script src="./js/dioramas.js?v=7"></script>
-  <script src="./js/mirrors.js?v=7"></script>
-  <script src="./js/main.js?v=7"></script>
+  <script src="./js/data.js?v=8"></script>
+  <script src="./js/state.js?v=8"></script>
+  <script src="./js/audio.js?v=8"></script>
+  <script src="./js/bird.js?v=8"></script>
+  <script src="./js/world.js?v=8"></script>
+  <script src="./js/dioramas.js?v=8"></script>
+  <script src="./js/mirrors.js?v=8"></script>
+  <script src="./js/main.js?v=8"></script>
 
   <!-- Three.js Module Loader (prefers local vendor if present, falls back cleanly to CDN) -->
   <script type="module">

@@ -33,6 +33,7 @@
 
       // Ambient chime timer
       this.chimeTimer = 0;
+      this.currentLifeId = 'mozart';
       this.stageChord = [146.83, 220.0, 293.66, 369.99]; // D3, A3, D4, F#4
     }
 
@@ -200,6 +201,7 @@
     }
 
     setStageMood(lifeId, stageNum) {
+      this.currentLifeId = lifeId || 'mozart';
       const chords = {
         mozart: {
           1: [146.83, 220.0, 293.66, 369.99], // D Lydian warm
@@ -237,14 +239,26 @@
       this.bhOsc1.frequency.setTargetAtTime(46 - pull * 10, now, 0.15);
       this.bhOsc2.frequency.setTargetAtTime(69.5 - pull * 14, now, 0.15);
 
-      // Gentle ambient psychedelic chimes while soaring
+      // Gentle ambient psychedelic chimes while soaring (distinct timbre per Life!)
       if (isFlying) {
         this.chimeTimer -= dt;
         if (this.chimeTimer <= 0) {
-          this.chimeTimer = 3.2 + Math.random() * 4.5;
-          const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
-          const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)];
-          this._playBell(freq, 0.045, 2.2, 'sine');
+          if (this.currentLifeId === 'ada') {
+            // Life II: crisp crystalline clockwork-harpsichord arpeggio pairs
+            this.chimeTimer = 2.6 + Math.random() * 3.8;
+            const adaScale = [415.3, 466.16, 554.37, 622.25, 698.46, 830.61, 932.33, 1108.73];
+            const idx = Math.floor(Math.random() * (adaScale.length - 1));
+            this._playBell(adaScale[idx], 0.042, 1.35, 'triangle', 3400);
+            setTimeout(() => {
+              this._playBell(adaScale[idx + 1], 0.032, 1.45, 'sine', 4200);
+            }, 130);
+          } else {
+            // Life I: warm Viennese bell & harp tones
+            this.chimeTimer = 3.2 + Math.random() * 4.5;
+            const pentatonic = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66];
+            const freq = pentatonic[Math.floor(Math.random() * pentatonic.length)];
+            this._playBell(freq, 0.045, 2.2, 'sine');
+          }
         }
       }
     }
@@ -395,6 +409,56 @@
     playEdgeTurn() {
       if (!this.ctx || !this.enabled) return;
       this._playBell(523.25, 0.035, 0.9, 'sine', 1200);
+    }
+
+    playCardTimeCodeCue(style) {
+      if (!this.ctx || !this.enabled) return;
+      if (style === 'past') {
+        // Distant, faded, muted music-box interval
+        this._playBell(293.66, 0.038, 1.35, 'sine', 540);
+        setTimeout(() => this._playBell(369.99, 0.028, 1.4, 'sine', 480), 90);
+      } else if (style === 'now') {
+        // Vivid, near, and noticeably fuller/louder major triad
+        this._playBell(392.0, 0.13, 1.15, 'triangle', 3400);
+        setTimeout(() => this._playBell(493.88, 0.12, 1.2, 'triangle', 3600), 55);
+        setTimeout(() => this._playBell(587.33, 0.11, 1.35, 'triangle', 3800), 110);
+      } else {
+        // Future: airy gently shimmering harmonic pulse
+        this._playBell(659.25, 0.055, 1.5, 'sine', 2400);
+        setTimeout(() => this._playBell(880.0, 0.045, 1.6, 'sine', 2600), 120);
+        setTimeout(() => this._playBell(1108.73, 0.035, 1.5, 'sine', 2400), 260);
+      }
+    }
+
+    playGravityEscape() {
+      if (!this.ctx || !this.enabled) return;
+      this._playBell(493.88, 0.06, 0.85, 'sine', 2200);
+      setTimeout(() => this._playBell(739.99, 0.07, 1.1, 'triangle', 2600), 90);
+    }
+
+    playFlankWhisper(pan) {
+      if (!this.ctx || !this.enabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(118, now);
+      osc.frequency.exponentialRampToValueAtTime(84, now + 0.9);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.065, now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+
+      let out = g;
+      if (typeof this.ctx.createStereoPanner === 'function') {
+        const panner = this.ctx.createStereoPanner();
+        panner.pan.value = Math.max(-0.9, Math.min(0.9, pan || 0));
+        g.connect(panner);
+        out = panner;
+      }
+      osc.connect(g);
+      out.connect(this.master);
+      osc.start(now);
+      osc.stop(now + 1.0);
     }
 
     _playBell(freq, peakGain, duration, waveType, cutoff) {

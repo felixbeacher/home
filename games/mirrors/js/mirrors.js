@@ -1016,13 +1016,24 @@
             orbitYaw += rem * Math.min(1, dt * 7.5);
           }
         }
-        // Gentle hover & selection lift on 3D mirror cards
+        // Gentle hover & selection lift + subtle Time Code breathing cues on 3D mirror cards (no rapid flashing)
         for (const m of galleryMirrors) {
           const isHot = (m.index === hoveredMirrorIdx && m.collected) || m.index === selectedMirrorIdx;
           const targetScale = isHot ? 1.045 : 1.0;
           m.scaleCur += (targetScale - m.scaleCur) * Math.min(1, dt * 10);
           m.group.scale.setScalar(m.scaleCur);
           m.frameMat.emissiveIntensity = isHot ? Math.max(m.baseEmissive + 0.45, 0.95) : m.baseEmissive;
+          if (m.collected && m.impression && m.archGlassMat) {
+            const baseArchOp = m.locked ? 0.52 : 0.34;
+            if (m.impression.style === 'future') {
+              // Gentle slow mirage shimmer on Future mirrors (~0.4 Hz)
+              m.archGlassMat.opacity = baseArchOp * (0.62 + 0.52 * (0.5 + 0.5 * Math.sin(localTime * 2.5 + m.index)));
+            } else if (m.impression.style === 'now') {
+              m.archGlassMat.opacity = baseArchOp + 0.08 * (0.5 + 0.5 * Math.sin(localTime * 1.6 + m.index));
+            } else {
+              m.archGlassMat.opacity = baseArchOp * 0.78;
+            }
+          }
           if (m.crown && m.crown.visible) {
             m.crown.rotation.y = localTime * 1.2 + m.index * 0.7;
           }
@@ -1102,7 +1113,7 @@
       update(0.016, 0.8);
 
       const oldAspect = camera.aspect;
-      camera.aspect = 320 / 200;
+      camera.aspect = 640 / 400;
       camera.updateProjectionMatrix();
 
       renderer.render(scene, camera);
@@ -1110,21 +1121,21 @@
       let dataUrl = '';
       try {
         const snapCanvas = document.createElement('canvas');
-        snapCanvas.width = 320;
-        snapCanvas.height = 200;
+        snapCanvas.width = 640;
+        snapCanvas.height = 400;
         const ctx = snapCanvas.getContext('2d');
         ctx.filter = getCanvasCssFilter();
-        ctx.drawImage(renderer.domElement, 0, 0, 320, 200);
+        ctx.drawImage(renderer.domElement, 0, 0, 640, 400);
         ctx.filter = 'none';
 
         if (currentStyle === 'past') {
           ctx.fillStyle = 'rgba(218, 198, 168, 0.16)';
-          ctx.fillRect(0, 0, 320, 200);
+          ctx.fillRect(0, 0, 640, 400);
         } else if (currentStyle === 'future') {
           ctx.fillStyle = 'rgba(130, 226, 255, 0.1)';
-          ctx.fillRect(0, 0, 320, 200);
+          ctx.fillRect(0, 0, 640, 400);
         }
-        dataUrl = snapCanvas.toDataURL('image/jpeg', 0.84);
+        dataUrl = snapCanvas.toDataURL('image/jpeg', 0.88);
       } catch (err) {
         console.warn('Snapshot capture skipped:', err);
       }

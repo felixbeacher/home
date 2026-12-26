@@ -12,6 +12,7 @@
     const gravityVignette = document.getElementById('gravity-vignette');
     const mirrorShimmer = document.getElementById('mirror-shimmer-overlay');
     const wayfinderLayer = document.getElementById('wayfinder-layer');
+    const touchReticle = document.getElementById('touch-reticle');
     const steerIndicator = document.getElementById('steer-indicator');
     const steerDot = document.getElementById('steer-dot');
     const voidFade = document.getElementById('void-fade');
@@ -19,6 +20,8 @@
     const sceneFade = document.getElementById('scene-fade');
 
     const titleScreen = document.getElementById('title-screen');
+    const btnStartFlight = document.getElementById('btn-start-flight');
+    const btnStartFresh = document.getElementById('btn-start-fresh');
     const flightHud = document.getElementById('flight-hud');
     const mirrorOverlay = document.getElementById('mirror-overlay');
     const journalOverlay = document.getElementById('journal-overlay');
@@ -56,6 +59,7 @@
     const answerTitle = document.getElementById('answer-title');
     const answerSubtitle = document.getElementById('answer-subtitle');
     const answerDevHint = document.getElementById('answer-dev-hint');
+    const answerGoldInsight = document.getElementById('answer-gold-insight');
     const answerFields = document.getElementById('answer-fields');
     const answerFeedback = document.getElementById('answer-feedback');
     const btnSubmitAnswer = document.getElementById('btn-submit-answer');
@@ -71,8 +75,10 @@
     const fullCardDev = document.getElementById('full-card-dev');
     const fullCardText = document.getElementById('full-card-text');
     const fullCardSortRow = document.getElementById('full-card-sort-row');
+    const fullCardFeedback = document.getElementById('full-card-feedback');
     const btnFullCardPrev = document.getElementById('btn-full-card-prev');
     const btnFullCardNext = document.getElementById('btn-full-card-next');
+    const btnFullCardTest = document.getElementById('btn-full-card-test');
     const btnFullCardDone = document.getElementById('btn-full-card-done');
     const btnCloseFullCard = document.getElementById('btn-close-full-card');
 
@@ -81,8 +87,11 @@
     const rewardText = document.getElementById('reward-text');
     const btnNextStage = document.getElementById('btn-next-stage');
 
+    const enlightenmentEyebrow = document.getElementById('enlightenment-eyebrow');
     const enlightenmentName = document.getElementById('enlightenment-name');
     const enlightenmentSummary = document.getElementById('enlightenment-summary');
+    const enlightenmentQuestion = document.getElementById('enlightenment-question');
+    const btnBeBornAgain = document.getElementById('btn-be-born-again');
 
     const sliderEffects = document.getElementById('slider-effects');
     const valEffects = document.getElementById('val-effects');
@@ -90,6 +99,9 @@
     const valSensitivity = document.getElementById('val-sensitivity');
     const btnToggleSound = document.getElementById('btn-toggle-sound');
     const btnToggleInvertPitch = document.getElementById('btn-toggle-invert-pitch');
+    const btnToggleMouseSteer = document.getElementById('btn-toggle-mouse-steer');
+    const settingRowFullscreen = document.getElementById('setting-row-fullscreen');
+    const btnResetProgress = document.getElementById('btn-reset-progress');
 
     const cheatShowAnswersBtn = document.getElementById('cheat-show-answers');
     const cheatAnswersState = document.getElementById('cheat-answers-state');
@@ -142,25 +154,43 @@
     let fallMessage = '';
     let respawnGraceTimer = 0;
 
-    // Whisper notification timer
+    // Whisper notification timer & flight audio cues
     let whisperTimer = null;
     let edgeTurnCooldown = 0;
     let gazeWhisperCooldown = 0;
+    let peakPullInZone = 0;
+    let gravityEscapeCooldown = 0;
+    let flankWhisperCooldown = 0;
+    let answerCooldownUntil = 0;
+    let answerCooldownTimer = null;
     let notifiedSevenReady = false;
     let activeJournalTab = 'hall';
     let enteredHallViaDoor = false;
     let activeFullCardId = null;
     let hallDragMoved = 0;
 
+    // Detect embedded automated test harness so boot starts cleanly on Life I Stage 1
+    let isEmbeddedTest = Boolean(window.__HEADLESS_RENDERER_ACTIVE__);
+    if (!isEmbeddedTest) {
+      try {
+        if (window.self !== window.top) isEmbeddedTest = true;
+      } catch (_) {}
+    }
+
     // --- INPUT STATE ---
     const keys = new Set();
     let touchGlideHeld = false;
     let touchBoostHeld = false;
 
-    // Desktop gentle cursor steer (paused when hovering HUD)
+    // Desktop gentle cursor steer (pauses when hovering HUD OR when keyboard steering is used)
     let mouseSteerX = 0;
     let mouseSteerY = 0;
     let mouseSteerActive = false;
+    let mouseSteerSuppressedByKey = false;
+    let suppressedMouseX = 0;
+    let suppressedMouseY = 0;
+    let lastKnownMouseX = 0;
+    let lastKnownMouseY = 0;
 
     // Unified Pointer Drag (works on phone AND desktop, for both Flight steering and Hall of Mirrors orbit!)
     let activePointerId = null;
@@ -260,12 +290,37 @@
         const count = game.state.collectedOrder.length;
         const total = stage.impressions.length;
         const ready = count >= stage.minToAnswer;
-        hudProgress.textContent = ready
-          ? `${count} / ${total} · Front door open!`
-          : `${count} / ${total} (${stage.minToAnswer} needed)`;
+        const locked = game.state.lockedIds.size;
+        if (ready && locked >= game.MIN_LOCKED_TO_ANSWER) {
+          hudProgress.textContent = `${count} / ${total} · Front door open!`;
+        } else if (ready) {
+          hudProgress.textContent = `${count} / ${total} · Enter door to sort & lock`;
+        } else {
+          hudProgress.textContent = `${count} / ${total} (${stage.minToAnswer} needed)`;
+        }
         if (world.updateDoorProgress) {
           world.updateDoorProgress(count, stage.minToAnswer);
         }
+      }
+    }
+
+    function ensureCollectedSnapshots() {
+      const collected = game.getCollectedImpressions();
+      for (const imp of collected) {
+        if (!game.state.snapshots[imp.id]) {
+          const snap = hall.captureSnapshot(renderer, imp);
+          game.setSnapshot(imp.id, snap);
+        }
+      }
+    }
+
+    function syncTitleActions() {
+      const hasSave = game.hasSavedProgress();
+      if (btnStartFlight) {
+        btnStartFlight.textContent = hasSave ? 'Resume Flight' : 'Begin Flight';
+      }
+      if (btnStartFresh) {
+        btnStartFresh.classList.toggle('hidden', !hasSave);
       }
     }
 
@@ -277,6 +332,9 @@
       journalOverlay.classList.toggle('hidden', m !== 'journal');
       stageCompleteOverlay.classList.toggle('hidden', m !== 'stageComplete');
       enlightenmentOverlay.classList.toggle('hidden', m !== 'enlightened');
+      if (touchReticle) {
+        touchReticle.classList.toggle('visible', m === 'flying');
+      }
 
       if (m !== 'journal') {
         activeFullCardId = null;
@@ -515,6 +573,11 @@
       hall.setSelectedMirror(imp.id);
       hall.setHoveredMirror(-1);
       renderer.domElement.style.cursor = 'default';
+      if (fullCardFeedback) {
+        fullCardFeedback.textContent = '';
+        fullCardFeedback.classList.remove('gold');
+      }
+      audio.playCardTimeCodeCue(imp.style);
       renderFullCard();
       fullCardModal.classList.remove('hidden');
       renderHallCardStrip();
@@ -535,7 +598,6 @@
         idx < 0
           ? 0
           : (((idx + (delta >= 0 ? 1 : -1)) % collected.length) + collected.length) % collected.length;
-      audio.playSortTap();
       openFullCard(collected[nextIdx].id);
     }
 
@@ -553,6 +615,7 @@
       const chosen = game.state.userSorts[imp.id];
 
       fullCardDialog.classList.toggle('locked', isLocked);
+      fullCardHero.dataset.style = imp.style || 'now';
       fullCardIndex.textContent = `Memory #${slotIdx >= 0 ? slotIdx + 1 : 1} of ${stage.impressions.length}`;
       fullCardGoldBadge.classList.toggle('hidden', !isLocked);
       fullCardImg.src = game.state.snapshots[imp.id] || '';
@@ -584,6 +647,7 @@
     function openJournal(tabName) {
       if (game.getStage().id === 3) return;
       audio.stopMirrorAmbience();
+      ensureCollectedSnapshots();
       game.state.mode = 'journal';
       closeFullCard();
       const normalizedTab = tabName === 'sorting' ? 'hall' : tabName;
@@ -593,20 +657,23 @@
     }
 
     function closeJournalToFlight() {
+      if (sceneFadeBusy || game.state.mode !== 'journal') return;
       closeFullCard();
-      if (enteredHallViaDoor) {
-        enteredHallViaDoor = false;
-        const door = world.getMirrorDoor ? world.getMirrorDoor() : null;
-        if (door) {
-          birdPos.set(door.pos.x, door.pos.y, door.pos.z + 24);
-          birdYaw = Math.PI; // gracefully exit back into the open realm
-          birdPitch = 0;
-          world.setDoorCooldown(3.5);
+      runFadeToBlackTransition(() => {
+        if (enteredHallViaDoor) {
+          enteredHallViaDoor = false;
+          const door = world.getMirrorDoor ? world.getMirrorDoor() : null;
+          if (door) {
+            birdPos.set(door.pos.x, door.pos.y, door.pos.z + 24);
+            birdYaw = Math.PI; // gracefully exit back into the open realm
+            birdPitch = 0;
+            world.setDoorCooldown(3.5);
+          }
         }
-      }
-      game.state.mode = 'flying';
-      setActiveOverlays();
-      updateHud();
+        game.state.mode = 'flying';
+        setActiveOverlays();
+        updateHud();
+      }, 0.42, 0.14, 0.46);
     }
 
     function switchJournalTab(tabName) {
@@ -673,29 +740,40 @@
 
         pill.addEventListener('click', () => {
           audio.unlock();
-          audio.playSortTap();
           openFullCard(imp.id);
         });
         hallCardStrip.appendChild(pill);
       });
     }
 
+    function syncSubmitAnswerButton() {
+      const ready = game.canAnswerStage();
+      const inCooldown = performance.now() < answerCooldownUntil;
+      btnSubmitAnswer.disabled = !ready || inCooldown;
+      btnSubmitAnswer.style.opacity = ready && !inCooldown ? '1' : '0.45';
+      btnSubmitAnswer.textContent = inCooldown ? 'Reflect on your memories…' : 'Declare My Truth';
+    }
+
     function renderJournal() {
       const stage = game.getStage();
       const collected = game.getCollectedImpressions();
       const total = stage.impressions.length;
+      const lockedCount = game.state.lockedIds.size;
+      const enoughCollected = game.hasEnoughCollected();
       const ready = game.canAnswerStage();
 
       refreshGallery3D();
 
       journalStageHeading.textContent = `Hall of Mirrors · ${stage.title}`;
-      journalMeta.textContent = `${collected.length} / ${total} collected · ${game.state.lockedIds.size} locked in gold`;
+      journalMeta.textContent = `${collected.length} / ${total} collected · ${lockedCount} locked in gold`;
 
-      tabAnswer.textContent = ready
-        ? stage.id === 1
-          ? 'Recover Identity ✦'
-          : 'Recover Present ✦'
-        : `Recover (${collected.length}/${stage.minToAnswer})`;
+      if (ready) {
+        tabAnswer.textContent = stage.id === 1 ? 'Recover Identity ✦' : 'Recover Present ✦';
+      } else if (enoughCollected) {
+        tabAnswer.textContent = `Recover (Lock ${lockedCount}/${game.MIN_LOCKED_TO_ANSWER} Gold)`;
+      } else {
+        tabAnswer.textContent = `Recover (${collected.length}/${stage.minToAnswer})`;
+      }
       switchJournalTab(activeJournalTab);
 
       // Render Compact Bottom Card Strip for the live 3D Hall
@@ -707,9 +785,13 @@
 
       // Render Answer Panel
       answerTitle.textContent = stage.questionTitle;
-      answerSubtitle.textContent = ready
-        ? stage.questionSubtitle
-        : `Collect at least ${stage.minToAnswer} impressions (currently ${collected.length} / ${total}) to unlock your deduction.`;
+      if (ready) {
+        answerSubtitle.textContent = stage.questionSubtitle;
+      } else if (!enoughCollected) {
+        answerSubtitle.textContent = `Collect at least ${stage.minToAnswer} impressions (currently ${collected.length} / ${total}) and lock at least ${game.MIN_LOCKED_TO_ANSWER} in gold to unlock your deduction.`;
+      } else {
+        answerSubtitle.textContent = `You have ${collected.length} impressions! Return to the Hall of Mirrors tab and sort & lock at least ${game.MIN_LOCKED_TO_ANSWER} memories in gold (${lockedCount} / ${game.MIN_LOCKED_TO_ANSWER} locked) to unlock your deduction.`;
+      }
 
       if (game.state.cheats.showAnswers && stage.fields) {
         answerDevHint.classList.remove('hidden');
@@ -717,6 +799,21 @@
           'DEV ANSWERS: ' + stage.fields.map((f) => `${f.label} → ${f.answer}`).join('  |  ');
       } else {
         answerDevHint.classList.add('hidden');
+      }
+
+      if (answerGoldInsight) {
+        if (ready && collected.length > 0 && lockedCount === collected.length) {
+          const presentTitles = collected
+            .filter((imp) => imp.category === 'now')
+            .map((imp) => `“${imp.title}”`)
+            .join(', ');
+          answerGoldInsight.textContent = presentTitles
+            ? `✦ All ${lockedCount} memories locked in gold! Your vivid Present mirrors (${presentTitles}) hold your true answer — trust them over faded Past echoes and impossible Dreams.`
+            : `✦ All ${lockedCount} memories locked in gold!`;
+          answerGoldInsight.classList.remove('hidden');
+        } else {
+          answerGoldInsight.classList.add('hidden');
+        }
       }
 
       answerFields.innerHTML = '';
@@ -754,8 +851,7 @@
         });
       }
 
-      btnSubmitAnswer.disabled = !ready;
-      btnSubmitAnswer.style.opacity = ready ? '1' : '0.45';
+      syncSubmitAnswerButton();
     }
 
     function showStageComplete(result) {
@@ -784,8 +880,24 @@
       game.completeEnlightenment();
       if (world.setBloom) world.setBloom(1.0);
       audio.playVictoryFanfare();
+      const allCompleted = game.state.completedLives.size >= Data.LIFE_ORDER.length;
+      if (enlightenmentEyebrow) {
+        enlightenmentEyebrow.textContent = allCompleted ? 'All Forgotten Lives Restored' : 'Life Re-Entered';
+      }
       enlightenmentName.textContent = `${life.fullName}`;
       enlightenmentSummary.innerHTML = `<strong>${life.eraSummary}</strong><br/>${life.epilogue}`;
+      if (enlightenmentQuestion && btnBeBornAgain) {
+        if (allCompleted) {
+          const nextLife = Data.getLife(Data.getNextLifeId(game.state.lifeId));
+          enlightenmentQuestion.textContent =
+            'You have reclaimed both Mozart in Vienna (1791) and Ada Lovelace in London (1843). Would you like to fly through another life again?';
+          btnBeBornAgain.textContent = `Fly ${nextLife.shortName}'s Life`;
+        } else {
+          enlightenmentQuestion.textContent = 'Would you like to recover another life?';
+          btnBeBornAgain.textContent = 'Yes — Recover Another Life';
+        }
+      }
+      syncTitleActions();
       setActiveOverlays();
     }
 
@@ -875,14 +987,13 @@
       }
     }
 
-    // --- WAYFINDER STARLIGHT PIPS ---
+    // --- WAYFINDER STARLIGHT PIPS & LABELED LANDMARKS ---
     const projVec = new THREE.Vector3();
     function updateWayfinder() {
       const wps = world.getWaypoints();
       ensurePipPool(wps.length);
       const w = window.innerWidth;
       const h = window.innerHeight;
-      const pad = 26;
 
       for (let i = 0; i < pipPool.length; i++) {
         const el = pipPool[i];
@@ -891,13 +1002,26 @@
           continue;
         }
         const wp = wps[i];
+        const dist = Math.round(wp.pos.distanceTo(birdPos));
         projVec.copy(wp.pos).project(flightCamera);
         const behind = projVec.z > 1.0;
         let sx = (projVec.x * 0.5 + 0.5) * w;
         let sy = (-projVec.y * 0.5 + 0.5) * h;
 
-        const onScreen = !behind && sx > pad + 20 && sx < w - pad - 20 && sy > pad + 20 && sy < h - pad - 20;
-        if (onScreen && wp.type !== 'ring') {
+        const isLabeled = wp.type === 'ring' || wp.type === 'door';
+        const padX = isLabeled ? 74 : 26;
+        const padY = isLabeled ? 40 : 26;
+
+        const onScreen = !behind && sx > padX + 12 && sx < w - padX - 12 && sy > padY + 12 && sy < h - padY - 12;
+        if (wp.type === 'mushroom' && onScreen) {
+          el.style.display = 'none';
+          continue;
+        }
+        if (wp.type === 'door' && onScreen && dist <= 95) {
+          el.style.display = 'none';
+          continue;
+        }
+        if (wp.type === 'ring' && onScreen && dist <= 48) {
           el.style.display = 'none';
           continue;
         }
@@ -905,26 +1029,35 @@
           sx = w - sx;
           sy = h - sy;
         }
-        // Clamp to viewport perimeter edge
+        // Clamp cleanly inside viewport perimeter edges
         const cx = w * 0.5;
         const cy = h * 0.5;
         let dx = sx - cx;
         let dy = sy - cy;
         if (Math.abs(dx) < 0.001 && Math.abs(dy) < 0.001) dy = -1;
-        const scaleX = (w * 0.5 - pad) / Math.max(1, Math.abs(dx));
-        const scaleY = (h * 0.5 - pad) / Math.max(1, Math.abs(dy));
+        const scaleX = Math.max(20, w * 0.5 - padX) / Math.max(1, Math.abs(dx));
+        const scaleY = Math.max(20, h * 0.5 - padY) / Math.max(1, Math.abs(dy));
         const edgeScale = Math.min(scaleX, scaleY);
         if (behind || edgeScale < 1) {
           sx = cx + dx * edgeScale;
           sy = cy + dy * edgeScale;
         }
+        sx = Math.max(padX, Math.min(w - padX, sx));
+        sy = Math.max(padY, Math.min(h - padY, sy));
 
         if (wp.type === 'ring') {
           el.className = 'wayfinder-pip ring-pip';
+          el.textContent = `RING · ${dist}m`;
+          el.style.removeProperty('--pip-scale');
         } else if (wp.type === 'door') {
           el.className = wp.ready ? 'wayfinder-pip door-pip ready' : 'wayfinder-pip door-pip';
+          el.textContent = wp.ready ? `DOOR OPEN · ${dist}m` : `DOOR · ${dist}m`;
+          el.style.removeProperty('--pip-scale');
         } else {
           el.className = 'wayfinder-pip';
+          el.textContent = '';
+          const proxScale = Math.max(0.75, Math.min(1.55, 1.65 - dist / 240));
+          el.style.setProperty('--pip-scale', proxScale.toFixed(2));
         }
         el.style.left = `${sx}px`;
         el.style.top = `${sy}px`;
@@ -1051,11 +1184,38 @@
         showWhisper('Kaleidoscope burst!', 1500);
       }
 
-      // Stage 3 gaze warning whisper
+      // Gravity escape relief chime (when pulling free from strong black hole gravity)
+      if (gravityEscapeCooldown > 0) gravityEscapeCooldown -= dt;
+      if (respawnGraceTimer <= 0) {
+        if (worldResult.maxPullNorm > peakPullInZone) {
+          peakPullInZone = worldResult.maxPullNorm;
+        }
+        if (worldResult.maxPullNorm < 0.14) {
+          if (peakPullInZone >= 0.5 && gravityEscapeCooldown <= 0) {
+            audio.playGravityEscape();
+            gravityEscapeCooldown = 4.5;
+          }
+          peakPullInZone = 0;
+        }
+      } else {
+        peakPullInZone = 0;
+      }
+
+      // Stage 3 gaze warning whisper & stereo flank presence whisper
       if (gazeWhisperCooldown > 0) gazeWhisperCooldown -= dt;
+      if (flankWhisperCooldown > 0) flankWhisperCooldown -= dt;
       if (game.state.stageNum === 3 && worldResult.maxGazeIntensity > 0.42 && gazeWhisperCooldown <= 0) {
         gazeWhisperCooldown = 4.2;
         showWhisper('A black hole grows while you look at it — look ahead to the golden ring!', 2800);
+      }
+      if (
+        game.state.stageNum === 3 &&
+        !game.state.cheats.blackHolesDisabled &&
+        worldResult.nearestBhDist < 125 &&
+        flankWhisperCooldown <= 0
+      ) {
+        flankWhisperCooldown = 3.2;
+        audio.playFlankWhisper(worldResult.nearestBhPan);
       }
 
       // Position & orient bird
@@ -1118,7 +1278,9 @@
       if (worldResult.mirrorDoorEntered) {
         audio.playMushroomEnter();
         enteredHallViaDoor = true;
-        openJournal('hall');
+        runFadeToBlackTransition(() => {
+          openJournal('hall');
+        }, 0.42, 0.14, 0.46);
         return;
       }
       if (worldResult.collectedMushroomHit) {
@@ -1237,15 +1399,28 @@
       showWhisper(`Dev Cheat: Switched life to ${game.getLife().fullName} (${game.getLife().eraSummary}).`, 3600);
     }
 
-    // --- FULLSCREEN BY DEFAULT ---
+    // --- FULLSCREEN BY DEFAULT (gracefully hidden on browsers without Fullscreen API, e.g. iOS Safari) ---
     let userManuallyExitedFullscreen = false;
     let wasFullscreen = false;
+    const hasFullscreenApi =
+      typeof document.documentElement.requestFullscreen === 'function' ||
+      typeof document.documentElement.webkitRequestFullscreen === 'function';
+    const fullscreenSupported =
+      hasFullscreenApi &&
+      (isEmbeddedTest || document.fullscreenEnabled !== false || document.webkitFullscreenEnabled === true);
+
+    if (!fullscreenSupported) {
+      if (btnToggleFullscreen) btnToggleFullscreen.classList.add('hidden');
+      if (btnJournalFullscreen) btnJournalFullscreen.classList.add('hidden');
+      if (settingRowFullscreen) settingRowFullscreen.classList.add('hidden');
+    }
 
     function isFullscreenActive() {
       return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
     }
 
     function syncFullscreenUI() {
+      if (!fullscreenSupported) return;
       const fs = isFullscreenActive();
       if (wasFullscreen && !fs) {
         userManuallyExitedFullscreen = true;
@@ -1265,7 +1440,7 @@
     }
 
     function requestGameFullscreen(isAuto) {
-      if (window.__HEADLESS_RENDERER_ACTIVE__) return;
+      if (!fullscreenSupported || window.__HEADLESS_RENDERER_ACTIVE__) return;
       if (isAuto) {
         if (userManuallyExitedFullscreen) return;
         try {
@@ -1296,6 +1471,7 @@
     }
 
     function toggleGameFullscreen() {
+      if (!fullscreenSupported) return;
       if (isFullscreenActive()) {
         exitGameFullscreen();
       } else {
@@ -1317,7 +1493,7 @@
     // Enter fullscreen immediately if permitted, and on the very first user gesture anywhere in the app
     requestGameFullscreen(true);
     function ensureDefaultFullscreenOnFirstGesture(e) {
-      if (userManuallyExitedFullscreen || isFullscreenActive()) return;
+      if (!fullscreenSupported || userManuallyExitedFullscreen || isFullscreenActive()) return;
       if (e && e.target && e.target.closest && e.target.closest('#btn-toggle-fullscreen, #btn-journal-fullscreen, #btn-settings-fullscreen')) {
         return;
       }
@@ -1328,13 +1504,25 @@
     window.addEventListener('keydown', ensureDefaultFullscreenOnFirstGesture, { passive: true });
 
     // --- EVENT BINDINGS ---
-    document.getElementById('btn-start-flight').addEventListener('click', () => {
+    btnStartFlight.addEventListener('click', () => {
       audio.unlock();
       requestGameFullscreen(true);
       game.state.mode = 'flying';
       loadCurrentStageWorld();
       setActiveOverlays();
     });
+
+    if (btnStartFresh) {
+      btnStartFresh.addEventListener('click', () => {
+        audio.unlock();
+        requestGameFullscreen(true);
+        game.clearSavedProgress();
+        syncTitleActions();
+        game.state.mode = 'flying';
+        loadCurrentStageWorld();
+        setActiveOverlays();
+      });
+    }
 
     if (btnToggleFullscreen) btnToggleFullscreen.addEventListener('click', toggleGameFullscreen);
     if (btnJournalFullscreen) btnJournalFullscreen.addEventListener('click', toggleGameFullscreen);
@@ -1419,28 +1607,54 @@
     tabSorting.addEventListener('click', () => switchJournalTab('hall'));
     tabAnswer.addEventListener('click', () => switchJournalTab('answer'));
 
-    document.getElementById('btn-test-sorting').addEventListener('click', () => {
+    function runTestSorting() {
       audio.unlock();
       const res = game.testSorting();
+      const isGold = res.status === 'locked' || res.status === 'all_locked';
       journalFeedback.textContent = res.message;
-      journalFeedback.classList.toggle('gold', res.status === 'locked' || res.status === 'all_locked');
+      journalFeedback.classList.toggle('gold', isGold);
+      if (fullCardFeedback) {
+        fullCardFeedback.textContent = res.message;
+        fullCardFeedback.classList.toggle('gold', isGold);
+      }
       if (res.status === 'locked') {
         audio.playGoldLock();
       } else if (res.status !== 'all_locked') {
         audio.playSoftError();
       }
       renderJournal();
-    });
+      updateHud();
+      if (res.status === 'locked' && res.lockedNow.length > 0 && !activeFullCardId) {
+        hall.focusMirror(res.lockedNow[0]);
+      }
+    }
+
+    document.getElementById('btn-test-sorting').addEventListener('click', runTestSorting);
+    if (btnFullCardTest) {
+      btnFullCardTest.addEventListener('click', runTestSorting);
+    }
 
     btnSubmitAnswer.addEventListener('click', () => {
       audio.unlock();
+      if (performance.now() < answerCooldownUntil) return;
       const res = game.submitStageAnswer(game.state.selectedAnswers);
       if (res.correct) {
         answerFeedback.textContent = '';
+        answerCooldownUntil = 0;
+        if (answerCooldownTimer) clearTimeout(answerCooldownTimer);
         showStageComplete(res);
       } else {
         audio.playSoftError();
         answerFeedback.textContent = res.message;
+        if (game.canAnswerStage()) {
+          answerCooldownUntil = performance.now() + 1200;
+          syncSubmitAnswerButton();
+          if (answerCooldownTimer) clearTimeout(answerCooldownTimer);
+          answerCooldownTimer = setTimeout(() => {
+            answerCooldownUntil = 0;
+            syncSubmitAnswerButton();
+          }, 1220);
+        }
       }
     });
 
@@ -1478,16 +1692,43 @@
     document.getElementById('btn-mirror-settings').addEventListener('click', openSettings);
     document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
 
+    function syncInvertPitchButton() {
+      const inv = Boolean(game.state.settings.invertKeyboardPitch);
+      btnToggleInvertPitch.textContent = inv ? 'Inverted: ON' : 'Inverted: OFF';
+      btnToggleInvertPitch.classList.toggle('ready-glow', inv);
+    }
+
+    function syncMouseSteerButton() {
+      if (!btnToggleMouseSteer) return;
+      const enabled = Boolean(game.state.settings.mouseHoverSteering);
+      btnToggleMouseSteer.textContent = enabled ? 'Hover: ON' : 'Hover: OFF';
+      btnToggleMouseSteer.classList.toggle('ready-glow', enabled);
+    }
+
+    function syncSettingsUI() {
+      const s = game.state.settings;
+      sliderEffects.value = String(Math.round(s.effectsIntensity * 100));
+      valEffects.textContent = `${Math.round(s.effectsIntensity * 100)}%`;
+      sliderSensitivity.value = String(Math.round(s.lookSensitivity * 100));
+      valSensitivity.textContent = `${s.lookSensitivity.toFixed(2)}×`;
+      audio.setEnabled(s.soundEnabled);
+      btnToggleSound.textContent = s.soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+      syncInvertPitchButton();
+      syncMouseSteerButton();
+    }
+
     sliderEffects.addEventListener('input', () => {
       const v = Number(sliderEffects.value) / 100;
       game.state.settings.effectsIntensity = v;
       valEffects.textContent = `${Math.round(v * 100)}%`;
+      game.saveProgress();
     });
 
     sliderSensitivity.addEventListener('input', () => {
       const v = Number(sliderSensitivity.value) / 100;
       game.state.settings.lookSensitivity = v;
       valSensitivity.textContent = `${v.toFixed(2)}×`;
+      game.saveProgress();
     });
 
     btnToggleSound.addEventListener('click', () => {
@@ -1495,30 +1736,50 @@
       game.state.settings.soundEnabled = !game.state.settings.soundEnabled;
       audio.setEnabled(game.state.settings.soundEnabled);
       btnToggleSound.textContent = game.state.settings.soundEnabled ? 'Sound: ON' : 'Sound: OFF';
+      game.saveProgress();
     });
-
-    function syncInvertPitchButton() {
-      const inv = Boolean(game.state.settings.invertKeyboardPitch);
-      btnToggleInvertPitch.textContent = inv ? 'Inverted: ON' : 'Inverted: OFF';
-      btnToggleInvertPitch.classList.toggle('ready-glow', inv);
-    }
-
-    try {
-      const savedInv = localStorage.getItem('mirrors_invert_kb_pitch');
-      if (savedInv === '1') {
-        game.state.settings.invertKeyboardPitch = true;
-      }
-    } catch (_) {}
-    syncInvertPitchButton();
 
     btnToggleInvertPitch.addEventListener('click', () => {
       audio.unlock();
       game.state.settings.invertKeyboardPitch = !game.state.settings.invertKeyboardPitch;
       syncInvertPitchButton();
+      game.saveProgress();
       try {
         localStorage.setItem('mirrors_invert_kb_pitch', game.state.settings.invertKeyboardPitch ? '1' : '0');
       } catch (_) {}
     });
+
+    if (btnToggleMouseSteer) {
+      btnToggleMouseSteer.addEventListener('click', () => {
+        audio.unlock();
+        game.state.settings.mouseHoverSteering = !game.state.settings.mouseHoverSteering;
+        if (!game.state.settings.mouseHoverSteering) {
+          mouseSteerActive = false;
+          mouseSteerX = 0;
+          mouseSteerY = 0;
+        }
+        syncMouseSteerButton();
+        game.saveProgress();
+      });
+    }
+
+    if (btnResetProgress) {
+      btnResetProgress.addEventListener('click', () => {
+        audio.unlock();
+        cancelSceneFade();
+        audio.stopMirrorAmbience();
+        const wasOnTitle = game.state.mode === 'title';
+        game.clearSavedProgress();
+        closeSettings();
+        syncTitleActions();
+        game.state.mode = wasOnTitle ? 'title' : 'flying';
+        loadCurrentStageWorld();
+        setActiveOverlays();
+        if (!wasOnTitle) {
+          showWhisper('Progress reset — beginning Life I anew.', 3400);
+        }
+      });
+    }
 
     // Cheat Buttons
     document.getElementById('btn-toggle-cheat').addEventListener('click', () => toggleCheatPanel());
@@ -1634,6 +1895,18 @@
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
         e.preventDefault();
       }
+      if (
+        game.state.mode === 'flying' &&
+        ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)
+      ) {
+        // Pause passive mouse hover steering until the user deliberately moves the mouse again
+        mouseSteerSuppressedByKey = true;
+        suppressedMouseX = lastKnownMouseX;
+        suppressedMouseY = lastKnownMouseY;
+        mouseSteerActive = false;
+        mouseSteerX = 0;
+        mouseSteerY = 0;
+      }
       keys.add(e.code);
     });
 
@@ -1733,8 +2006,22 @@
         return;
       }
 
-      // Desktop gentle hover mouse steering while flying (pauses cleanly over HUD buttons)
+      // Desktop gentle hover mouse steering while flying (pauses cleanly over HUD buttons & when keyboard steering)
       if (e.pointerType === 'mouse' && game.state.mode === 'flying') {
+        lastKnownMouseX = e.clientX;
+        lastKnownMouseY = e.clientY;
+        if (!game.state.settings.mouseHoverSteering) {
+          mouseSteerActive = false;
+          mouseSteerX = 0;
+          mouseSteerY = 0;
+          return;
+        }
+        if (mouseSteerSuppressedByKey) {
+          if (Math.hypot(e.clientX - suppressedMouseX, e.clientY - suppressedMouseY) < 8) {
+            return;
+          }
+          mouseSteerSuppressedByKey = false;
+        }
         if (e.target !== canvasEl) {
           mouseSteerActive = false;
           mouseSteerX = 0;
@@ -1770,7 +2057,6 @@
           const hit = hall.pickMirrorAt(e.clientX, e.clientY, canvasEl);
           if (hit && hit.impression) {
             if (hit.collected) {
-              audio.playSortTap();
               openFullCard(hit.impression.id);
             } else {
               journalFeedback.textContent = `Memory #${hit.index + 1} is still drifting in the void — fly into glowing mushrooms to uncover it.`;
@@ -1804,6 +2090,18 @@
     }
 
     window.addEventListener('resize', handleViewportResize);
+
+    // --- RESTORE SAVED PROGRESS & SETTINGS (skipped on automated test boot so tests start cleanly on Stage 1) ---
+    if (!isEmbeddedTest) {
+      game.loadSavedProgress();
+      try {
+        if (!localStorage.getItem('mirrors_save_v1') && localStorage.getItem('mirrors_invert_kb_pitch') === '1') {
+          game.state.settings.invertKeyboardPitch = true;
+        }
+      } catch (_) {}
+    }
+    syncSettingsUI();
+    syncTitleActions();
 
     // --- INITIAL WORLD LOAD (live behind title screen) ---
     loadCurrentStageWorld();
@@ -1895,6 +2193,13 @@
       openFullCard,
       closeFullCard,
       getActiveFullCardId: () => activeFullCardId,
+      getMouseSteerState: () => ({
+        active: mouseSteerActive,
+        suppressed: mouseSteerSuppressedByKey,
+        x: mouseSteerX,
+        y: mouseSteerY
+      }),
+      syncTitleActions,
       leaveMirror
     };
   }
