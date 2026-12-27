@@ -67,6 +67,27 @@
     background-image:repeating-linear-gradient(90deg, rgba(11,9,24,.35) 0 2px, transparent 2px 14px); }
   #hpFill { background-color:#3ddc68; }
   #nitroFill { background-color:#19b5ff; width:50%; }
+  #heatFill, #heatFill2 { background-color:#ffb03a; width:0%; }
+  .bar.heatBar { height:9px; }
+  .barLabel .crit { color:#ff2e63; animation:critBlink .55s steps(2,start) infinite; }
+  @keyframes critBlink { 50% { opacity:.35; } }
+  @media (prefers-reduced-motion: reduce){ .barLabel .crit{animation:none} }
+  .scoreLine { margin-top:6px; font-family:"Anton","Arial Black",Impact,sans-serif;
+    font-size:16px; letter-spacing:1.5px; color:#ffd23e; }
+  .scoreLine small { color:#cfe9ff; font-size:11px; letter-spacing:1px; }
+  .eventTag { display:inline-block; margin-top:5px; padding:2px 10px 1px; background:#fff;
+    color:#14102b; font-family:"Anton","Arial Black",Impact,sans-serif; font-size:14px;
+    letter-spacing:1.2px; transform:skewX(-12deg) rotate(1deg);
+    box-shadow:3px 3px 0 #0b0918; text-shadow:none; opacity:0; transition:opacity .15s linear; }
+  .eventTag.on { opacity:1; }
+  .eventTag.bad { background:#ff2e63; color:#fff; }
+  .eventTag.good { background:#3ddc68; color:#08131f; }
+  .lockWarn { display:none; margin-top:7px; padding:3px 10px 2px; background:#ff2e63; color:#fff;
+    font-family:"Anton","Arial Black",Impact,sans-serif; font-size:15px; letter-spacing:1.2px;
+    transform:skewX(-10deg); box-shadow:3px 3px 0 #0b0918; text-shadow:1px 1px 0 #0b0918;
+    animation:critBlink .45s steps(2,start) infinite; }
+  .lockWarn.on { display:inline-block; }
+  @media (prefers-reduced-motion: reduce){ .lockWarn{animation:none} }
   #weaponLine, #weaponLine2 { margin-top:8px; font-size:15px; font-weight:700; letter-spacing:1px; }
   #weaponLine .rockets { color:#ffd23e; }
   #weaponLine .guns { color:#7ee2ff; }
@@ -99,7 +120,7 @@
     font-size:18px; font-weight:700; letter-spacing:3px; color:#ffd23e;
     text-shadow:2px 2px 0 #0b0918, -1px -1px 0 #0b0918; opacity:0; transition:opacity .2s; }
   #msgSub.show { opacity:1; }
-  #killFeed { position:fixed; z-index:10; right:14px; top:calc(196px + env(safe-area-inset-top,0px)); text-align:right;
+  #killFeed { position:fixed; z-index:10; right:14px; top:calc(322px + env(safe-area-inset-top,0px)); text-align:right;
     font-size:14px; font-weight:700; letter-spacing:.5px; pointer-events:none; }
   #killFeed div { margin-top:4px; display:inline-block; clear:both; float:right; background:#0b0918; color:#ffd23e;
     padding:2px 10px; transform:skewX(-10deg); border-left:5px solid #ff2e63; }
@@ -151,6 +172,8 @@
     body.twoP #lapLine, body.twoP #lapLine2 { font-size:11px; letter-spacing:1px; }
     body.twoP #timeLine, body.twoP #timeLine2 { font-size:11px; }
     body.twoP #weaponLine, body.twoP #weaponLine2 { font-size:11px; }
+    body.twoP .scoreLine { font-size:11px; } body.twoP .lockWarn { font-size:10px; }
+    body.twoP .eventTag { font-size:10px; } body.twoP .specialLine { font-size:11px; }
     body.twoP #minimap { width:74px; height:74px; }
   }
   body.touch #minimapWrap { bottom:calc(150px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
@@ -168,6 +191,7 @@
   #btnRocket{ right:114px; bottom:calc(150px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:64px; height:64px; font-size:11px; }
   #btnNitro { right:118px; bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:58px; height:58px; font-size:11px; background:rgba(25,181,255,.65); }
   #btnSpecial { left:16px; bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:72px; height:72px; font-size:11px; background:rgba(255,46,158,.7); }
+  #btnFlare { left:114px; bottom:calc(200px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:60px; height:60px; font-size:11px; background:rgba(255,210,62,.72); color:#14102b; }
   #btnDrift { right:192px; bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:72px; height:72px; font-size:13px; background:rgba(255,210,62,.72); color:#14102b; }
 
   /* ---------- Garage ---------- */
@@ -247,6 +271,11 @@
     padding:6px 12px; transform:skewX(-8deg); border-left:6px solid #ff2e63; pointer-events:none; }
   body:not(.garage) #garageHint { display:none; }
   .touchNote { display:none; }
+  #rivalRoster { display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; margin-top:2px;
+    font-size:12.5px; font-weight:600; line-height:1.3; color:#b9c6f2; }
+  #rivalRoster b { color:#fff; letter-spacing:.5px; }
+  #rivalRoster .persona { color:#ffd23e; font-weight:700; letter-spacing:.5px; }
+  @media (max-width:760px){ #rivalRoster{grid-template-columns:1fr; font-size:12px;} }
   body.touch .touchNote { display:block; }
   body.touch .kbNote { display:none; }
 
@@ -268,6 +297,19 @@
   #resultsTable .nm { flex:1; font-weight:700; letter-spacing:.5px; }
   #resultsTable .tm { color:#aeb9e2; font-variant-numeric:tabular-nums; font-size:14px; }
   #resultsTable .row.me .tm { color:#3a2c10; }
+  #resultsTable .persona { display:block; font-size:11px; font-weight:700;
+    letter-spacing:1.2px; color:#8fa3d9; }
+  #resultsTable .row.me .persona { color:#7a1f3d; }
+  #scoreBreakdown { margin:14px auto 4px; max-width:440px; text-align:left;
+    background:rgba(11,9,24,.55); border:3px solid #0b0918; padding:10px 14px;
+    font-size:14.5px; font-weight:600; line-height:1.5; color:#dbe6ff; }
+  #scoreBreakdown .sbTitle { font-family:"Anton","Arial Black",Impact,sans-serif;
+    letter-spacing:2px; color:#ffd23e; font-size:16px; }
+  #scoreBreakdown .sbRow { display:flex; justify-content:space-between; gap:14px; }
+  #scoreBreakdown .sbTotal { border-top:2px solid rgba(255,255,255,.25); margin-top:5px;
+    padding-top:5px; font-family:"Anton","Arial Black",Impact,sans-serif;
+    letter-spacing:1.5px; color:#fff; font-size:18px; }
+  #scoreBreakdown .sbBest { color:#3ddc68; font-weight:700; }
   .hidden { display:none !important; }
   #errBox { position:fixed; z-index:50; left:10px; right:10px; bottom:10px; display:none;
     background:rgba(120,10,30,.95); color:#ffe3e8; border:3px solid #0b0918; border-radius:0;
@@ -277,12 +319,13 @@
       padding-bottom:calc(10px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
       background:linear-gradient(180deg, rgba(11,9,24,0) 34%, rgba(11,9,24,.5) 72%); }
     .garagePanel { width:100%; max-height:60vh; padding:16px 16px 14px; }
+    #startBtn { position:static; }
     .garageHead { margin:-16px -16px 12px; padding:12px 16px 9px; }
     .garageTitle { font-size:33px; }
     .garageSub { font-size:14px; }
     #garageHint { display:none; }
     #posBig { font-size:42px; } #speedNum { font-size:36px; }
-    .barWrap { width:132px; } #killFeed { top:calc(172px + env(safe-area-inset-top,0px)); font-size:12px; }
+    .barWrap { width:132px; } #killFeed { top:calc(282px + env(safe-area-inset-top,0px)); font-size:12px; } #weaponLine{font-size:12.5px} .specialLine{font-size:13px} .scoreLine{font-size:13px} .lockWarn{font-size:12px} .eventTag{font-size:12px}
     .card { padding:20px 16px; }
     .carName { font-size:13px; }
     .carClass { font-size:9px; letter-spacing:.8px; }
@@ -307,16 +350,23 @@
 <div class="hud" id="hudTopRight">
   <div id="speedNum">0 <small>KM/H</small></div>
   <div class="barWrap">
-    <div class="barLabel"><span>ARMOUR</span><span id="hpNum">100</span></div>
+    <div class="barLabel"><span id="hpLabel">ARMOUR</span><span id="hpNum">100</span></div>
     <div class="bar"><div id="hpFill"></div></div>
   </div>
   <div class="barWrap">
     <div class="barLabel"><span>NITRO</span><span>SHIFT</span></div>
     <div class="bar"><div id="nitroFill"></div></div>
   </div>
-  <div id="weaponLine"><span class="guns">GUNS ∞</span> &nbsp; <span class="rockets" id="rocketNum">ROCKETS ×4</span></div>
+  <div class="barWrap">
+    <div class="barLabel"><span id="heatLabel">GUN HEAT</span><span id="heatNum">READY</span></div>
+    <div class="bar heatBar"><div id="heatFill"></div></div>
+  </div>
+  <div id="weaponLine"><span class="guns" id="gunState">GUNS READY</span> &nbsp; <span class="rockets" id="rocketNum">ROCKETS ×4</span> &nbsp; <span style="color:#ffe93e" id="flareNum">FLARES ×3 [Q]</span></div>
   <div class="specialLine" id="specialLine"></div>
+  <div><span class="lockWarn" id="lockWarn">⚠ ROCKET LOCK!</span></div>
   <div><span class="driftTag" id="driftTag">DRIFT +NITRO</span></div>
+  <div class="scoreLine" id="scoreLine">0 <small>PTS</small></div>
+  <div><span class="eventTag" id="eventTag"></span></div>
 </div>
 
 <div class="hud" id="hudTopLeft2">
@@ -327,16 +377,23 @@
 <div class="hud" id="hudTopRight2">
   <div id="speedNum2">0 <small style="color:#6ee7ff">KM/H</small></div>
   <div class="barWrap">
-    <div class="barLabel"><span>ARMOUR</span><span id="hpNum2">100</span></div>
+    <div class="barLabel"><span id="hpLabel2">ARMOUR</span><span id="hpNum2">100</span></div>
     <div class="bar"><div id="hpFill2" style="background-color:#3ddc68"></div></div>
   </div>
   <div class="barWrap">
     <div class="barLabel"><span>NITRO</span><span>/</span></div>
     <div class="bar"><div id="nitroFill2" style="background-color:#19b5ff;width:50%"></div></div>
   </div>
-  <div id="weaponLine2"><span style="color:#9fd8ff">GUNS ∞</span> &nbsp; <span style="color:#ffb03a" id="rocketNum2">ROCKETS ×5</span></div>
+  <div class="barWrap">
+    <div class="barLabel"><span id="heatLabel2">GUN HEAT</span><span id="heatNum2">READY</span></div>
+    <div class="bar heatBar"><div id="heatFill2"></div></div>
+  </div>
+  <div id="weaponLine2"><span style="color:#9fd8ff" id="gunState2">GUNS READY</span> &nbsp; <span style="color:#ffb03a" id="rocketNum2">ROCKETS ×5</span> &nbsp; <span style="color:#ffe93e" id="flareNum2">FLARES ×3 [L]</span></div>
   <div class="specialLine" id="specialLine2"></div>
+  <div><span class="lockWarn" id="lockWarn2">⚠ ROCKET LOCK!</span></div>
   <div><span class="driftTag" id="driftTag2">DRIFT +NITRO</span></div>
+  <div class="scoreLine" id="scoreLine2">0 <small>PTS</small></div>
+  <div><span class="eventTag" id="eventTag2"></span></div>
 </div>
 <div id="divider"></div>
 <div id="dmgVignette2"></div>
@@ -359,6 +416,7 @@
   <div class="tbtn" id="btnNitro">NITRO</div>
   <div class="tbtn" id="btnDrift">DRIFT</div>
   <div class="tbtn" id="btnSpecial">SPECIAL</div>
+  <div class="tbtn" id="btnFlare">FLARE</div>
 </div>
 
 <div class="overlay" id="startOverlay">
@@ -384,14 +442,16 @@
     <div id="skinGrid"></div>
     <div class="secLabel"><span>MACHINE SPECS</span></div>
     <div class="statRows" id="statRows"></div>
+    <div class="secLabel"><span>KNOW YOUR RIVALS</span></div>
+    <div id="rivalRoster"></div>
     <button class="bigBtn" id="startBtn">START RACE →</button>
-    <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>C</b> handbrake/drift · <b>F</b> guns · <b>G</b> rocket · <b>E</b> special · <b>L-SHIFT</b> nitro<br>
-      <b>P2</b> Arrows drive · <b>R-SHIFT</b> handbrake/drift · <b>,</b> guns · <b>.</b> rocket · <b>;</b> special · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound<br>
-      Every car has its own special weapon (above). Drift cleanly to earn nitro.
-      <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special.</span></div>
+    <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>C</b> handbrake/drift · <b>F</b> guns (watch the heat!) · <b>G</b> rocket · <b>E</b> special · <b>Q</b> flare · <b>L-SHIFT</b> nitro<br>
+      <b>P2</b> Arrows drive · <b>R-SHIFT</b> handbrake/drift · <b>,</b> guns · <b>.</b> rocket · <b>;</b> special · <b>L</b> flare · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound<br>
+      Guns overheat if you hold the trigger. When the lock warning flashes, pop a <b>flare</b> or throw a hard drift to break the rocket's tracking. Clean overtakes, near misses and long drifts earn nitro and points.
+      <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare.</span></div>
     <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive and <b>DRIFT</b> with steering
-      to slide and earn nitro. <b>FIRE</b> guns, <b>ROCKET</b> homing rocket, <b>NITRO</b> boost,
-      <b>SPECIAL</b> your car's signature weapon. Two-player needs a PC keyboard or two gamepads.</div>
+      to slide and earn nitro. <b>FIRE</b> guns (they overheat!), <b>ROCKET</b> homing rocket, <b>NITRO</b> boost,
+      <b>SPECIAL</b> your car's signature weapon, <b>FLARE</b> decoys an incoming rocket when the lock warning flashes. Two-player needs a PC keyboard or two gamepads.</div>
   </div>
 </div>
 <div id="garageHint">DRAG TO SPIN · ←→ CAR · ↑↓ SKIN</div>
@@ -401,6 +461,7 @@
     <div class="gameTitle" id="endTitle">FINISH</div>
     <div class="tagline" id="endTag">RACE COMPLETE</div>
     <div id="resultsTable"></div>
+    <div id="scoreBreakdown"></div>
     <div class="btnRow">
       <button class="bigBtn" id="againBtn">RACE AGAIN</button>
       <button class="bigBtn secondary" id="menuBtn">GARAGE</button>
@@ -2583,10 +2644,12 @@ function makeParticles(count, blending){
   var baseAlpha = new Float32Array(count), baseSize = new Float32Array(count);
   for (var i=0;i<count;i++){ pos[i*3+1] = -100; }
   var geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
-  geo.setAttribute('aColor', new THREE.BufferAttribute(col,3));
-  geo.setAttribute('aSize', new THREE.BufferAttribute(size,1));
-  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpha,1));
+  ['position','aColor','aSize','aAlpha'].forEach(function(name, ai){
+    var arr = [pos,col,size,alpha][ai];
+    var attr = new THREE.BufferAttribute(arr, name === 'aSize' || name === 'aAlpha' ? 1 : 3);
+    attr.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute(name, attr);
+  });
   var mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: blending,
     vertexShader: [
@@ -2609,10 +2672,12 @@ function makeParticles(count, blending){
   points.frustumCulled = false;
   points.renderOrder = 20;
   scene.add(points);
-  var cursor = 0;
+  var cursor = 0, alive = 0, dirty = false;
   return {
     spawn: function(x,y,z, vx,vy,vz, lifeTime, sz, r,g,b, a, gravity, dragK, growth){
       var i = cursor; cursor = (cursor+1) % count;
+      if (life[i] <= 0) alive++;
+      dirty = true;
       pos[i*3]=x; pos[i*3+1]=y; pos[i*3+2]=z;
       vel[i*3]=vx; vel[i*3+1]=vy; vel[i*3+2]=vz;
       col[i*3]=r; col[i*3+1]=g; col[i*3+2]=b;
@@ -2622,10 +2687,11 @@ function makeParticles(count, blending){
       size[i]=sz; alpha[i]=a;
     },
     update: function(dt){
+      if (alive <= 0 && !dirty) return;   /* idle pool: no loop, no GPU upload */
       for (var i=0;i<count;i++){
         if (life[i] <= 0) continue;
         life[i] -= dt;
-        if (life[i] <= 0){ alpha[i]=0; pos[i*3+1]=-100; continue; }
+        if (life[i] <= 0){ alpha[i]=0; pos[i*3+1]=-100; alive--; continue; }
         var dr = Math.max(0, 1 - drag[i]*dt);
         vel[i*3]*=dr; vel[i*3+2]*=dr;
         vel[i*3+1] = vel[i*3+1]*dr - grav[i]*dt;
@@ -2641,11 +2707,17 @@ function makeParticles(count, blending){
       geo.attributes.aColor.needsUpdate = true;
       geo.attributes.aSize.needsUpdate = true;
       geo.attributes.aAlpha.needsUpdate = true;
+      dirty = false;
     }
   };
 }
-var sparks = makeParticles(1600, THREE.AdditiveBlending);
-var smoke  = makeParticles(900, THREE.NormalBlending);
+/* Pool sizes are hard caps: spawn overwrites the oldest slot, so a long
+   race can never grow particle memory. Software/mobile renderers get
+   smaller pools and thinner bursts (FX_SCALE) instead of a slower game. */
+var sparks = makeParticles(LOW_POWER ? 900 : 1900, THREE.AdditiveBlending);
+var smoke  = makeParticles(LOW_POWER ? 520 : 1000, THREE.NormalBlending);
+function fxScale(){ return (LOW_POWER ? 0.55 : 1) * (twoPlayer ? 0.8 : 1); }
+function fxCount(n){ return Math.max(2, Math.round(n * fxScale())); }
 
 function burstSparks(p, n, speed, r,g,b, up){
   for (var i=0;i<n;i++){
@@ -2656,26 +2728,63 @@ function burstSparks(p, n, speed, r,g,b, up){
       rand(0.25,0.7), rand(0.10,0.22), r,g,b, 1, 9, 1.2, 0);
   }
 }
-function explosionFX(p, big){
-  var n = big ? 90 : 45;
-  for (var i=0;i<n;i++){
-    var th = Math.random()*Math.PI*2, ph = Math.acos(rand(-0.4,1));
-    var sp = rand(3, big?17:11);
-    var hot = Math.random();
+/* Layered manga explosion. kind: 'direct' (rocket/mine contact),
+   'splash' (near miss / ground burst), 'wreck' (destruction), or the
+   legacy boolean. Layers, back to front: lingering scorch + fire on the
+   ground, dark smoke, orange fireball particles, white-hot core, fast
+   debris sparks, shockwave ring(s), starburst flash and a light pop.
+   Counts scale down on weak GPUs and in split-screen so the track and
+   cars stay readable through the fireworks. */
+function explosionFX(p, kind){
+  if (kind === true) kind = 'wreck';
+  else if (!kind) kind = 'splash';
+  var big = kind === 'wreck';
+  var direct = kind === 'direct';
+  var power = big ? 1.55 : direct ? 1.18 : 0.82;
+  var i, th, ph, sp, hot;
+  /* white-hot core: short-lived, fast-growing */
+  var coreN = fxCount(big ? 34 : direct ? 26 : 16);
+  for (i=0;i<coreN;i++){
+    th = Math.random()*Math.PI*2; ph = Math.acos(rand(-0.25,1));
+    sp = rand(1.5, 6.5*power);
+    sparks.spawn(p.x, p.y+0.5, p.z,
+      Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp + 2.4, Math.sin(ph)*Math.sin(th)*sp,
+      rand(0.22,0.5), rand(1.5,2.6)*power, 1, 0.92, 0.72, 1, -0.6, 2.4, 2.6);
+  }
+  /* fireball body */
+  var fireN = fxCount(big ? 110 : direct ? 82 : 52);
+  for (i=0;i<fireN;i++){
+    th = Math.random()*Math.PI*2; ph = Math.acos(rand(-0.4,1));
+    sp = rand(3, (big ? 19 : direct ? 15 : 11));
+    hot = Math.random();
     sparks.spawn(p.x, p.y+0.4, p.z,
-      Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp + 4, Math.sin(ph)*Math.sin(th)*sp,
-      rand(0.4,1.1), rand(0.7,1.9),
-      1, 0.35+hot*0.5, hot*0.35, 0.95, 3.5, 1.6, 1.6);
+      Math.sin(ph)*Math.cos(th)*sp, Math.cos(ph)*sp + 4.2, Math.sin(ph)*Math.sin(th)*sp,
+      rand(0.4,1.15), rand(0.8,2.1)*power,
+      1, 0.32+hot*0.52, hot*0.34, 0.95, 3.2, 1.55, 1.8);
   }
-  burstSparks(p, big?70:35, 22, 1, 0.75, 0.3, 1);
-  for (var j=0;j<(big?26:14);j++){
-    smoke.spawn(p.x+rand(-1,1), p.y+rand(0.2,1.6), p.z+rand(-1,1),
-      rand(-2,2), rand(2.5,6), rand(-2,2),
-      rand(1.2,2.6), rand(1.6,3.2), 0.13,0.12,0.13, 0.5, -1.2, 0.7, 2.2);
+  /* debris: fast, thin, gravity-bound */
+  burstSparks(p, fxCount(big ? 90 : direct ? 64 : 38), big ? 27 : 22, 1, 0.74, 0.3, 1);
+  spawnDebris(p, fxCount(big ? 26 : direct ? 18 : 10), power);
+  /* smoke column */
+  var smokeN = fxCount(big ? 34 : direct ? 24 : 15);
+  for (i=0;i<smokeN;i++){
+    smoke.spawn(p.x+rand(-1.2,1.2)*power, p.y+rand(0.2,1.9), p.z+rand(-1.2,1.2)*power,
+      rand(-2.2,2.2), rand(2.6,6.4), rand(-2.2,2.2),
+      rand(1.3,2.9), rand(1.7,3.4)*power, 0.12,0.11,0.12, 0.52, -1.25, 0.7, 2.3);
   }
-  flashLight(p, big ? 70 : 40, 0xff8a3a);
-  shockwave(p, big ? 11 : 7);
-  impactBurst(p, big);
+  fireball(p, power);
+  flashLight(p, big ? 95 : direct ? 66 : 42, 0xff8a3a);
+  shockwave(p, big ? 15 : direct ? 11.5 : 8, 0xffc37a);
+  if (big || direct) shockwave(p, big ? 9 : 6.5, 0xffffff, 0.13);
+  impactBurst(p, big ? 2 : direct ? 1 : 0);
+  if (kind !== 'splash' || Math.random() < 0.5) scorchMark(p, power);
+  if (big || direct) lingeringFire(p, big ? 3.6 : 2.0);
+}
+function nearMissFX(p){
+  /* a rocket screaming past: thin white whoosh ring + a few sparks,
+     deliberately unlike a hit so the eye learns the difference */
+  shockwave(p, 4.6, 0xbfe9ff);
+  burstSparks(p, fxCount(14), 9, 0.75, 0.92, 1, 0.7);
 }
 
 /* Starburst texture: the manga "impact" shape used for muzzle flashes
@@ -2710,20 +2819,20 @@ function flashLight(p, peak, color){
   f.peak = peak; f.t = 1;
 }
 var shockwaves = [];
-for (var sw=0; sw<6; sw++){
+for (var sw=0; sw<10; sw++){
   var ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 40),
     new THREE.MeshBasicMaterial({ color:0xffc37a, transparent:true, opacity:0,
       side:THREE.DoubleSide, depthWrite:false, blending:THREE.AdditiveBlending }));
   ring.rotation.x = -Math.PI/2; ring.visible = false; ring.renderOrder = 21;
   scene.add(ring);
-  shockwaves.push({ mesh: ring, t: 0, maxR: 8 });
+  shockwaves.push({ mesh: ring, t: 0, maxR: 8, delay: 0 });
 }
 var swCursor = 0;
-function shockwave(p, maxR, color){
+function shockwave(p, maxR, color, delay){
   var s = shockwaves[swCursor]; swCursor = (swCursor+1) % shockwaves.length;
   if (color) s.mesh.material.color.setHex(color);
   s.mesh.position.set(p.x, p.y + 0.35, p.z);
-  s.mesh.visible = true; s.t = 1; s.maxR = maxR;
+  s.mesh.visible = !delay; s.t = 1; s.maxR = maxR; s.delay = delay || 0;
 }
 var muzzleFlashes = [];
 for (var mf=0; mf<10; mf++){
@@ -2742,7 +2851,7 @@ function muzzleFlash(p, scale){
   m.t = 1;
 }
 var impactBursts = [];
-for (var ib=0; ib<6; ib++){
+for (var ib=0; ib<8; ib++){
   var bspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: impactTexture, color: 0xffd23e,
     transparent: true, opacity: 0, depthWrite: false }));
   bspr.renderOrder = 23;
@@ -2750,13 +2859,181 @@ for (var ib=0; ib<6; ib++){
   impactBursts.push({ spr: bspr, t: 0, maxScale: 8 });
 }
 var ibCursor = 0;
-function impactBurst(p, big){
+function impactBurst(p, level){
+  /* level: 0 splash, 1 direct hit, 2 destruction (legacy true = 2) */
+  if (level === true) level = 2;
   var b = impactBursts[ibCursor]; ibCursor = (ibCursor+1) % impactBursts.length;
   b.spr.position.set(p.x, p.y + 1.1, p.z);
-  b.maxScale = big ? 13 : 8.5;
+  b.maxScale = level >= 2 ? 16.5 : level === 1 ? 12 : 8.5;
   b.spr.material.rotation = Math.random()*Math.PI;
-  b.spr.material.color.setHex(big ? 0xff8a3a : 0xffd23e);
+  b.spr.material.color.setHex(level >= 2 ? 0xff5a1a : level === 1 ? 0xff8a3a : 0xffd23e);
   b.t = 1;
+}
+
+/* ---- fireball sprites, instanced debris, scorch marks, lingering fire --
+   All fixed-size pools: no allocation and no draw-call growth in a race. */
+var fireballs = [];
+for (var fb=0; fb<10; fb++){
+  var fspr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
+    color: 0xff7a1a, transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending }));
+  fspr.renderOrder = 22; fspr.visible = false;
+  scene.add(fspr);
+  fireballs.push({ spr: fspr, t: 0, maxScale: 8 });
+}
+var fbCursor = 0;
+function fireball(p, power){
+  var f = fireballs[fbCursor]; fbCursor = (fbCursor+1) % fireballs.length;
+  f.spr.position.set(p.x, p.y + 1.15, p.z);
+  f.maxScale = 7.5 * power;
+  f.spr.material.color.setHex(power > 1.3 ? 0xff5a1a : 0xff8a3a);
+  f.spr.visible = true;
+  f.t = 1;
+}
+var DEBRIS_N = LOW_POWER ? 80 : 170;
+var debrisMesh = new THREE.InstancedMesh(
+  new THREE.TetrahedronGeometry(0.17),
+  new THREE.MeshBasicMaterial({ color: 0xffb03a }), DEBRIS_N);
+debrisMesh.frustumCulled = false;
+debrisMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(debrisMesh);
+var debrisPool = [], debrisCursor = 0;
+var _debrisDummy = new THREE.Object3D();
+for (var db=0; db<DEBRIS_N; db++){
+  debrisPool.push({ life:0, x:0, y:-60, z:0, vx:0, vy:0, vz:0,
+                    rx:0, rz:0, spin:0, scale:1 });
+  _debrisDummy.position.set(0,-60,0); _debrisDummy.scale.setScalar(0.001);
+  _debrisDummy.rotation.set(0,0,0); _debrisDummy.updateMatrix();
+  debrisMesh.setMatrixAt(db, _debrisDummy.matrix);
+}
+debrisMesh.instanceMatrix.needsUpdate = true;
+function spawnDebris(p, n, power){
+  for (var i=0;i<n;i++){
+    var d = debrisPool[debrisCursor];
+    debrisCursor = (debrisCursor+1) % DEBRIS_N;
+    var th = Math.random()*Math.PI*2, sp = rand(5, 17)*power;
+    d.x = p.x; d.y = p.y + 0.7; d.z = p.z;
+    d.vx = Math.cos(th)*sp; d.vz = Math.sin(th)*sp;
+    d.vy = rand(5, 14)*power;
+    d.rx = rand(0,6); d.rz = rand(0,6); d.spin = rand(-11,11);
+    d.scale = rand(0.6, 1.9)*power;
+    d.life = rand(0.7, 1.5);
+  }
+}
+var scorchTex = canvasTex(256,256,function(ctx,w,h){
+  ctx.clearRect(0,0,w,h);
+  for (var i=0;i<26;i++){
+    var a = rand(0,Math.PI*2), rr = rand(0,86);
+    var gx = 128 + Math.cos(a)*rr, gy = 128 + Math.sin(a)*rr*0.82;
+    var rad = rand(24, 74) * (1 - rr/150);
+    var g = ctx.createRadialGradient(gx,gy,2,gx,gy,rad);
+    g.addColorStop(0,'rgba(5,4,10,0.88)');
+    g.addColorStop(0.65,'rgba(12,8,14,0.55)');
+    g.addColorStop(1,'rgba(12,8,14,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(gx,gy,rad,0,Math.PI*2); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,110,30,0.5)'; ctx.lineWidth = 5;
+  for (var c=0;c<7;c++){
+    ctx.beginPath();
+    var cx = 128 + rand(-55,55), cy = 128 + rand(-45,45);
+    ctx.moveTo(cx,cy);
+    ctx.lineTo(cx + rand(-46,46), cy + rand(-30,30));
+    ctx.stroke();
+  }
+});
+var SCORCH_N = 42;
+var scorchMesh = new THREE.InstancedMesh(
+  new THREE.CircleGeometry(3.1, 22),
+  new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+  SCORCH_N);
+scorchMesh.frustumCulled = false;
+scorchMesh.renderOrder = 4;
+scorchMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(scorchMesh);
+var scorchPool = [], scorchCursor = 0;
+for (var sc=0; sc<SCORCH_N; sc++){
+  scorchPool.push({ age: 99, life: 14, x:0, y:-60, z:0, rot:0, scale:1 });
+  _debrisDummy.position.set(0,-60,0); _debrisDummy.scale.setScalar(0.001);
+  _debrisDummy.rotation.set(-Math.PI/2,0,0); _debrisDummy.updateMatrix();
+  scorchMesh.setMatrixAt(sc, _debrisDummy.matrix);
+}
+scorchMesh.instanceMatrix.needsUpdate = true;
+function scorchMark(p, power){
+  var e = scorchPool[scorchCursor];
+  scorchCursor = (scorchCursor+1) % SCORCH_N;
+  e.age = 0; e.life = 15;
+  e.x = p.x; e.y = Math.max(0.04, p.y - 0.38); e.z = p.z;
+  e.rot = rand(0, Math.PI*2);
+  e.scale = power * rand(0.85, 1.25);
+}
+var lingeringFires = [];
+function lingeringFire(p, dur){
+  if (lingeringFires.length >= 14) lingeringFires.shift();
+  lingeringFires.push({ x:p.x, y:Math.max(0.1, p.y - 0.4), z:p.z,
+                        life: dur, timer: 0 });
+}
+function updateExplosionPools(dt){
+  fireballs.forEach(function(f){
+    if (f.t <= 0) return;
+    f.t = Math.max(0, f.t - dt*2.1);
+    var grow = 1.25 - f.t*0.75;
+    var sc2 = f.maxScale * grow;
+    f.spr.scale.set(sc2, sc2*0.86, 1);
+    f.spr.material.opacity = Math.min(0.92, f.t*1.9);
+    f.spr.position.y += dt*2.2;
+    if (f.t <= 0) f.spr.visible = false;
+  });
+  var debrisDirty = false;
+  for (var i=0;i<DEBRIS_N;i++){
+    var d = debrisPool[i];
+    if (d.life <= 0) continue;
+    debrisDirty = true;
+    d.life -= dt;
+    d.vy -= 24*dt;
+    d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
+    if (d.y < 0.12 && d.vy < 0){ d.y = 0.12; d.vy *= -0.38; d.vx *= 0.7; d.vz *= 0.7; }
+    d.rx += d.spin*dt; d.rz += d.spin*0.7*dt;
+    var shrink = clamp(d.life/0.3, 0, 1);
+    _debrisDummy.position.set(d.x, d.life <= 0 ? -60 : d.y, d.z);
+    _debrisDummy.rotation.set(d.rx, 0, d.rz);
+    _debrisDummy.scale.setScalar(Math.max(0.001, d.scale * shrink));
+    _debrisDummy.updateMatrix();
+    debrisMesh.setMatrixAt(i, _debrisDummy.matrix);
+  }
+  if (debrisDirty) debrisMesh.instanceMatrix.needsUpdate = true;
+  var scorchDirty = false;
+  for (var j=0;j<SCORCH_N;j++){
+    var e = scorchPool[j];
+    if (e.age > e.life) continue;
+    scorchDirty = true;
+    e.age += dt;
+    var fade = e.age > e.life - 3 ? clamp((e.life - e.age)/3, 0.001, 1) : 1;
+    _debrisDummy.position.set(e.x, e.age > e.life ? -60 : e.y + 0.035, e.z);
+    _debrisDummy.rotation.set(-Math.PI/2, 0, e.rot);
+    _debrisDummy.scale.setScalar(Math.max(0.001, e.scale * fade));
+    _debrisDummy.updateMatrix();
+    scorchMesh.setMatrixAt(j, _debrisDummy.matrix);
+  }
+  if (scorchDirty) scorchMesh.instanceMatrix.needsUpdate = true;
+  for (var k=lingeringFires.length-1;k>=0;k--){
+    var lf = lingeringFires[k];
+    lf.life -= dt; lf.timer -= dt;
+    if (lf.life <= 0){ lingeringFires.splice(k,1); continue; }
+    if (lf.timer <= 0){
+      lf.timer = 0.07;
+      var fade2 = clamp(lf.life/1.2, 0.25, 1);
+      sparks.spawn(lf.x+rand(-1.1,1.1), lf.y+0.25, lf.z+rand(-1.1,1.1),
+        rand(-0.5,0.5), rand(1.8,3.6)*fade2, rand(-0.5,0.5),
+        rand(0.35,0.75), rand(0.8,1.5), 1, rand(0.34,0.6), 0.1,
+        0.85*fade2, -1.2, 0.7, 1.5);
+      if (Math.random() < 0.55)
+        smoke.spawn(lf.x+rand(-0.8,0.8), lf.y+0.8, lf.z+rand(-0.8,0.8),
+          rand(-0.4,0.4), rand(1.6,2.8), rand(-0.4,0.4),
+          rand(0.8,1.6), rand(0.9,1.6), 0.11,0.1,0.11, 0.42, -1.1, 0.7, 2.2);
+    }
+  }
 }
 
 /* ============================== skid marks ==============================
@@ -2866,7 +3143,7 @@ function tyreFX(car, dt){
 /* ============================== cars, types & skins ============================== */
 var CAR_TYPES = {
   ronin: {
-    name:'RONIN GT', cls:'BALANCED COUPE', topSpeed:47.5, maxHp:100,
+    name:'RONIN GT', cls:'BALANCED COUPE', topSpeed:47.5, maxHp:100, mass:1.0,
     handling:1.0, accel:1.0, gun:1.0, rockets:1,
     special:{ kind:'emp', icon:'⚡', name:'EMP PULSE', cooldown:9,
       blurb:'A shockwave that fries nearby rivals: their guns and rockets die, nitro drains and steering goes wobbly for ~2 seconds.' },
@@ -2897,7 +3174,7 @@ var CAR_TYPES = {
     exhaustX:[0.40,0.58], exhaustY:0.29
   },
   kaiju: {
-    name:'KAIJU MUSCLE', cls:'HEAVY BRUISER', topSpeed:45, maxHp:138,
+    name:'KAIJU MUSCLE', cls:'HEAVY BRUISER', topSpeed:45, maxHp:138, mass:1.45,
     handling:0.86, accel:0.92, gun:1.18, rockets:2,
     special:{ kind:'mine', icon:'💣', name:'PROXIMITY MINES', ammo:6,
       blurb:'Drops a blinking mine behind you. It arms after a second, then blows up on the next rival who gets close. Orange crates refill mines.' },
@@ -2927,7 +3204,7 @@ var CAR_TYPES = {
     exhaustX:[0.44,0.62], exhaustY:0.30
   },
   shogun: {
-    name:'SHOGUN MARAUDER', cls:'ARMOURED WAR WEDGE', topSpeed:44.5, maxHp:120,
+    name:'SHOGUN MARAUDER', cls:'ARMOURED WAR WEDGE', topSpeed:44.5, maxHp:120, mass:1.3,
     handling:1.14, accel:1.06, gun:0.95, rockets:1,
     special:{ kind:'oil', icon:'🛢', name:'OIL SLICKS', ammo:6,
       blurb:'Dumps a glossy oil slick behind you. Anyone who hits it at speed loses all grip and spins. Orange crates refill oil.' },
@@ -2957,7 +3234,7 @@ var CAR_TYPES = {
     exhaustX:[0.38,0.56], exhaustY:0.28
   },
   viper: {
-    name:'NEON VIPER', cls:'HYPER WEDGE', topSpeed:51, maxHp:82,
+    name:'NEON VIPER', cls:'HYPER WEDGE', topSpeed:51, maxHp:82, mass:0.76,
     handling:0.96, accel:1.13, gun:0.9, rockets:0,
     special:{ kind:'shield', icon:'🛡', name:'AEGIS SURGE', cooldown:11,
       blurb:'A crackling energy shield that blocks all damage for 3.5 seconds, plus a surge of nitro to escape in. Perfect for the fragile Viper.' },
@@ -4096,6 +4373,31 @@ function buildCar(skin, typeId){
     if (w.front) steerGroups.push(steer);
   });
 
+  /* battle damage: scorch blotches on both flanks and the deck, revealed
+     in stages as armour falls (see updateDamageVisual). One shared
+     texture, three cheap planes per car. */
+  var scorchDecals = [];
+  [-1,1].forEach(function(side){
+    var blotch = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 1.05),
+      new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true,
+        opacity: 0, depthWrite: false, polygonOffset: true,
+        polygonOffsetFactor: -5 }));
+    blotch.position.set(side*(T.width/2 + 0.035), 0.58, -0.25);
+    blotch.rotation.y = side*Math.PI/2;
+    blotch.renderOrder = 5;
+    grp.add(blotch);
+    scorchDecals.push(blotch);
+  });
+  var deckBlotch = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.6),
+    new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true,
+      opacity: 0, depthWrite: false, polygonOffset: true,
+      polygonOffsetFactor: -5 }));
+  deckBlotch.position.set(0, 1.0, 0.55);
+  deckBlotch.rotation.x = -Math.PI/2;
+  deckBlotch.renderOrder = 5;
+  grp.add(deckBlotch);
+  scorchDecals.push(deckBlotch);
+
   /* soft contact shadow (the real shadow map does the rest) */
   var contact = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 5.6),
     new THREE.MeshBasicMaterial({ map: glowTexture, color: 0x000000, transparent: true,
@@ -4126,6 +4428,8 @@ function buildCar(skin, typeId){
 
   return { group: grp, wheels: wheels, steerGroups: steerGroups,
            gunTips: gunTips, tailMat: tailMat, flames: flames, paint: paint,
+           paintMats: [paint, paintPart], scorchDecals: scorchDecals,
+           basePaint: new THREE.Color(skin.primary),
            wheelRadius: T.wheelR };
 }
 
@@ -4149,6 +4453,7 @@ function disposeGroup(grp){
 function applyTypeStats(car){
   var T = CAR_TYPES[car.carType];
   car.maxHp = T.maxHp;
+  car.mass = T.mass || 1;
   car.handling = T.handling;
   car.accelMul = T.accel;
   car.gunMul = T.gun;
@@ -4167,53 +4472,118 @@ function rebuildRacer(car, typeId, skinIdx){
   car.gunTips = built.gunTips;
   car.tailMat = built.tailMat;
   car.flames = built.flames;
+  car.paintMats = built.paintMats;
+  car.scorchDecals = built.scorchDecals;
+  car.basePaint = built.basePaint;
   car.wheelRadius = built.wheelRadius;
   scene.add(car.group);
   if (old){ scene.remove(old); disposeGroup(old); }
   applyTypeStats(car);
   syncCarMesh(car, 0);
 }
+/* ================= AI personalities =================
+   Seven named rivals, each with a readable style. The same fields drive
+   target choice, weapon timing, blocking, drift risk, pickup hunting,
+   evasion and recovery, so you can learn who does what:
+   VIPER hunts the leader · HAVOC causes chaos · JACKAL picks off the
+   wounded · RONIN races clean · SPECTRE blocks and defends ·
+   BANDIT remembers who hit him · FURY drifts everything. */
+var PERSONALITIES = {
+  hunter:  { label:'THE HUNTER', blurb:'hunts the race leader, rockets early',
+    skill:0.985, aggression:0.95, targetMode:'leader', block:0.25, revenge:0.4,
+    rocketMin:18, rocketMax:135, gunHeat:88, specialEager:0.8, driftCurve:0.5,
+    cornerRisk:1.03, nitroAt:34, pickupSeek:0.3, recovery:0.9, evade:0.75,
+    laneRange:4.6, laneEvery:[2.2,4.5], contactAvoid:0.5 },
+  chaos:   { label:'CHAOS AGENT', blurb:'wild lines, eager specials, loves a scrap',
+    skill:0.945, aggression:0.9, targetMode:'weakest', block:0.15, revenge:0.55,
+    rocketMin:16, rocketMax:120, gunHeat:82, specialEager:1.0, driftCurve:0.44,
+    cornerRisk:1.06, nitroAt:28, pickupSeek:0.55, recovery:0.72, evade:0.85,
+    laneRange:5.4, laneEvery:[1.4,3.2], contactAvoid:0.25 },
+  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded',
+    skill:0.965, aggression:0.62, targetMode:'weakest', block:0.35, revenge:0.3,
+    rocketMin:24, rocketMax:128, gunHeat:64, specialEager:0.6, driftCurve:0.56,
+    cornerRisk:1.0, nitroAt:44, pickupSeek:0.95, recovery:0.92, evade:0.8,
+    laneRange:4.2, laneEvery:[3,6], contactAvoid:0.7 },
+  clean:   { label:'CLEAN RACER', blurb:'precise lines, fair fights, fast recovery',
+    skill:0.99, aggression:0.38, targetMode:'nearest', block:0.1, revenge:0.05,
+    rocketMin:30, rocketMax:112, gunHeat:52, specialEager:0.45, driftCurve:0.6,
+    cornerRisk:1.02, nitroAt:40, pickupSeek:0.65, recovery:1.15, evade:0.9,
+    laneRange:2.6, laneEvery:[4,7], contactAvoid:1.0 },
+  blocker: { label:'THE BLOCKER', blurb:'mirrors your line, mines the road behind',
+    skill:0.96, aggression:0.55, targetMode:'nearest', block:1.0, revenge:0.35,
+    rocketMin:26, rocketMax:118, gunHeat:66, specialEager:0.95, driftCurve:0.58,
+    cornerRisk:0.99, nitroAt:48, pickupSeek:0.5, recovery:1.0, evade:0.7,
+    laneRange:3.6, laneEvery:[3.5,6.5], contactAvoid:0.6 },
+  revenge: { label:'REVENGE RIDER', blurb:'remembers exactly who hit him',
+    skill:0.955, aggression:0.78, targetMode:'revenge', block:0.3, revenge:1.0,
+    rocketMin:18, rocketMax:132, gunHeat:80, specialEager:0.75, driftCurve:0.5,
+    cornerRisk:1.04, nitroAt:32, pickupSeek:0.45, recovery:0.85, evade:0.65,
+    laneRange:4.8, laneEvery:[2.4,5], contactAvoid:0.4 },
+  drifter: { label:'DRIFT DEVIL', blurb:'sideways everywhere, nitro always burning',
+    skill:0.95, aggression:0.66, targetMode:'nearest', block:0.2, revenge:0.45,
+    rocketMin:20, rocketMax:122, gunHeat:70, specialEager:0.65, driftCurve:0.36,
+    cornerRisk:1.08, nitroAt:24, pickupSeek:0.4, recovery:0.68, evade:0.95,
+    laneRange:5.2, laneEvery:[1.8,4], contactAvoid:0.35 }
+};
 var RACER_DEFS = [
-  { name:'VIPER',   carType:'viper',  skin:6 },
-  { name:'HAVOC',   carType:'ronin',  skin:4 },
-  { name:'JACKAL',  carType:'viper',  skin:1 },
-  { name:'RONIN',   carType:'ronin',  skin:5 },
-  { name:'SPECTRE', carType:'shogun', skin:3 },
-  { name:'BANDIT',  carType:'kaiju',  skin:7 },
-  { name:'FURY',    carType:'kaiju',  skin:2 },
-  { name:'YOU',     carType:'ronin',  skin:0 }
+  { name:'VIPER',   carType:'viper',  skin:6, persona:'hunter' },
+  { name:'HAVOC',   carType:'ronin',  skin:4, persona:'chaos' },
+  { name:'JACKAL',  carType:'viper',  skin:1, persona:'opportunist' },
+  { name:'RONIN',   carType:'ronin',  skin:5, persona:'clean' },
+  { name:'SPECTRE', carType:'shogun', skin:3, persona:'blocker' },
+  { name:'BANDIT',  carType:'kaiju',  skin:7, persona:'revenge' },
+  { name:'FURY',    carType:'kaiju',  skin:2, persona:'drifter' },
+  { name:'YOU',     carType:'ronin',  skin:0, persona:null }
 ];
 var racers = RACER_DEFS.map(function(def, i){
   var built = buildCar(SKINS[def.skin], def.carType);
   scene.add(built.group);
+  var persona = def.persona ? PERSONALITIES[def.persona] : null;
   var car = {
     name: def.name, carType: def.carType, skinIdx: def.skin,
+    personaKey: def.persona, persona: persona,
     color: parseInt(SKINS[def.skin].primary.slice(1), 16),
     isPlayer: i === RACER_DEFS.length-1,
     human: i === RACER_DEFS.length-1 ? 1 : 0,
     group: built.group, wheels: built.wheels, steerGroups: built.steerGroups,
     gunTips: built.gunTips, tailMat: built.tailMat, flames: built.flames,
+    paintMats: built.paintMats, scorchDecals: built.scorchDecals,
+    basePaint: built.basePaint,
     wheelRadius: built.wheelRadius,
     pos: new THREE.Vector3(), heading: 0, speed: 0, steerVis: 0,
     velX: 0, velZ: 0, velMag: 0, slipAngle: 0, latSpeed: 0,
     drifting: false, driftAmt: 0, driftTime: 0, driftChain: 1,
     driftEarned: 0, driftGainRate: 0, driftCooldown: 0,
     recoverTimer: 0, wallHitCd: 0, impactCd: 0, aiDriftCd: 0,
-    hp: 100, maxHp: 100, rockets: 4, nitro: 55,
-    idx: 0, progress: 0, lap: 1, racePos: i+1,
+    airY: 0, airVel: 0, visualRoll: 0, visualPitch: 0,
+    rollVel: 0, pitchVel: 0, controlLoss: 0, contactTimer: 0,
+    hp: 100, maxHp: 100, rockets: 4, nitro: 55, flares: 3, flareCd: 0,
+    gunHeat: 0, overheated: 0, heatDelay: 0, aiGunRest: 0,
+    idx: 0, progress: 0, lap: 1, racePos: i+1, prevPos: i+1,
     finished: false, finishTime: 0, wrecked: 0, invuln: 0,
     gunCd: 0, gunSide: 0, rocketCd: 0, rocketSide: 1,
     specialCd: 0, specialAmmo: 6, empTimer: 0, shieldTimer: 0, oilTimer: 0,
     specialAiTimer: rand(4, 9), shieldMesh: null,
-    skill: rand(0.9, 1.0), aggression: rand(0.4, 1),
+    skill: persona ? persona.skill : 1,
+    aggression: persona ? persona.aggression : 0.6,
     lane: rand(-4, 4), laneTimer: rand(2, 6), fireTimer: rand(1, 3),
+    aiLaneSmooth: 0, evadeTimer: 0, evadeDir: 1, evadeCd: 0,
+    revengeTimer: 0, lockWarnCd: 0, critWarned: false,
     smokeTimer: 0, offTrack: false, lastAttacker: null, kills: 0,
-    topSpeed: 47, handling: 1, accelMul: 1, gunMul: 1, rocketBonus: 0
+    stats: null,
+    topSpeed: 47, handling: 1, accelMul: 1, gunMul: 1, rocketBonus: 0, mass: 1
   };
+  car.stats = freshStats();
   applyTypeStats(car);
   car.hp = car.maxHp;
   return car;
 });
+function freshStats(){
+  return { score:0, positionPts:0, killPts:0, driftPts:0, driftFloat:0,
+    chainPts:0, nearMisses:0, nearMissPts:0, overtakes:0, overtakePts:0,
+    directHits:0, shots:0, hits:0, rocketsFired:0, rocketsHit:0,
+    flaresUsed:0, bestChain:1 };
+}
 var player = racers[racers.length-1];
 var player2 = racers[racers.length-2];   /* FURY becomes Player 2 in split-screen */
 var twoPlayer = false;
@@ -4231,6 +4601,8 @@ function resetCarMotion(car, speed){
   car.driftChain = 1; car.driftEarned = 0; car.driftGainRate = 0;
   car.driftCooldown = 0; car.recoverTimer = 0; car.spinVel = 0;
   car.steerInput = 0; car.stuckTimer = 0;
+  car.airY = 0; car.airVel = 0; car.visualRoll = 0; car.visualPitch = 0;
+  car.rollVel = 0; car.pitchVel = 0; car.controlLoss = 0;
 }
 
 /* player headlight beam */
@@ -4448,7 +4820,7 @@ function updatePreview(){
 
 /* ============================== pickups ============================== */
 var PICKUP_TYPES = {
-  rocket: { label:'ROCKETS +3', color:0xff7a1a, glyph:'▲', css:'#ff7a1a' },
+  rocket: { label:'ROCKETS +3 · FLARE +1', color:0xff7a1a, glyph:'▲', css:'#ff7a1a' },
   repair: { label:'REPAIRED',   color:0x3ddc68, glyph:'✚', css:'#3ddc68' },
   nitro:  { label:'NITRO FULL', color:0x19b5ff, glyph:'N',  css:'#19b5ff' }
 };
@@ -4935,6 +5307,44 @@ var sfx = {
     tone(196, 0.14, 'square', 0.09, 147);
     tone(147, 0.16, 'square', 0.09, 110, { delay: 0.13 });
   },
+  overheat: function(pos){
+    var sp = spatial(pos), v = 0.5 * sp.vol; if (v < 0.006) return;
+    noiseBurst(0.65, 'highpass', 5200, 2400, v*0.7,
+      { pan: sp.pan, cutoff: sp.cutoff, verb: 0.25 });       /* steam hiss */
+    tone(880, 0.16, 'square', v*0.35, 660, { pan: sp.pan });
+    tone(660, 0.2, 'square', v*0.3, 440, { pan: sp.pan, delay: 0.15 });
+  },
+  heatReady: function(){
+    tone(1180, 0.09, 'square', 0.06, 1560);
+  },
+  flare: function(pos){
+    var sp = spatial(pos), v = 0.55 * sp.vol; if (v < 0.006) return;
+    noiseBurst(0.4, 'bandpass', 900, 3600, v*0.8,
+      { pan: sp.pan, cutoff: sp.cutoff, verb: 0.35, q: 1.4 });
+    tone(1500, 0.5, 'sine', v*0.4, 900, { pan: sp.pan, verb: 0.4 });
+    for (var i=0;i<5;i++)
+      noiseBurst(0.04, 'highpass', 4200, 2600, v*0.22,
+        { pan: sp.pan, delay: 0.06 + i*0.09 });              /* magnesium crackle */
+  },
+  lockWarn: function(){
+    tone(1568, 0.09, 'square', 0.075, null, { verb: 0.15 });
+    tone(1568, 0.09, 'square', 0.075, null, { delay: 0.14, verb: 0.15 });
+  },
+  nearMiss: function(pos){
+    var sp = spatial(pos), v = 0.6 * sp.vol; if (v < 0.006) return;
+    noiseBurst(0.38, 'bandpass', 420, 3400, v,
+      { pan: sp.pan, cutoff: sp.cutoff, q: 2.4, verb: 0.3 }); /* doppler whoosh */
+    noiseBurst(0.3, 'bandpass', 3400, 500, v*0.8,
+      { pan: sp.pan, delay: 0.16, q: 2.4, verb: 0.3 });
+  },
+  directHit: function(){
+    tone(2093, 0.1, 'square', 0.09, 1568);
+    tone(2637, 0.14, 'sine', 0.07, null, { delay: 0.06, verb: 0.3 });
+  },
+  critAlarm: function(){
+    tone(988, 0.14, 'square', 0.08, 988, { verb: 0.2 });
+    tone(988, 0.14, 'square', 0.08, 988, { delay: 0.22, verb: 0.2 });
+  },
   horn: function(){
     var pan = rand(-0.7, 0.7);
     [98, 147].forEach(function(f){
@@ -5082,6 +5492,7 @@ var keys = {};
 var touch = { left:false, right:false, gas:false, brake:false, fire:false, nitro:false, drift:false };
 var rocketQueued = false, rocketQueued2 = false;
 var specialQueued = false, specialQueued2 = false;
+var flareQueued = false, flareQueued2 = false;
 /* Gamepads: first pad drives P1, second pad (when present) drives P2.
    Standard mapping: left stick/D-pad steer, RT gas, LT brake, LB or B
    handbrake, RB or A nitro, X guns, Y rocket, View reset, Start start. */
@@ -5089,6 +5500,7 @@ var padStates = [null, null];
 var padPrevButtons = [[], []];
 var padRocketQueued = [false, false];
 var padSpecialQueued = [false, false];
+var padFlareQueued = [false, false];
 function padButton(pad, i){
   var b = pad && pad.buttons && pad.buttons[i];
   return b ? (typeof b === 'object' ? (b.value || 0) : 0) : 0;
@@ -5123,6 +5535,7 @@ function readGamepads(){
     function pressed(i){ return padButton(pad,i) > 0.5 && !prev[i]; }
     if (pressed(3)) padRocketQueued[slot] = true;
     if (pressed(11)) padSpecialQueued[slot] = true;   /* R3: special */
+    if (pressed(10)) padFlareQueued[slot] = true;     /* L3: countermeasure flare */
     if (pressed(8) && (state === 'racing' || state === 'countdown')){
       if (slot === 0) resetToTrack(player);
       else if (twoPlayer) resetToTrack(player2);
@@ -5149,8 +5562,8 @@ function updatePadIndicator(){
   if (hud){ hud.textContent = txt; hud.style.display = txt ? 'block' : 'none'; }
   var status = document.getElementById('padStatus');
   if (status) status.textContent = txt
-    ? txt + ' connected — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · View reset.'
-    : 'Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special.';
+    ? txt + ' connected — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare · View reset.'
+    : 'Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare.';
 }
 window.addEventListener('gamepadconnected', function(){ readGamepads(); });
 window.addEventListener('gamepaddisconnected', function(){ readGamepads(); });
@@ -5169,7 +5582,7 @@ function focusGame(){
 window.addEventListener('pointerdown', function(){ focusGame(); });
 /* Position-based keys: WASD & friends land under the fingers on any layout. */
 var CODE_KEYS = { KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', KeyF:'f', KeyG:'g',
-  KeyR:'r', KeyM:'m', KeyE:'e', KeyX:'x', KeyK:'k', KeyJ:'j', KeyL:'l',
+  KeyR:'r', KeyM:'m', KeyE:'e', KeyX:'x', KeyK:'k', KeyJ:'j', KeyL:'l', KeyQ:'q', KeyP:'p',
   KeyC:'c', KeyV:'v', Comma:',', Period:'.', Slash:'/',
   Semicolon:';', Quote:"'" };
 function eventKey(e){ return CODE_KEYS[e.code] || (e.key || '').toLowerCase(); }
@@ -5184,6 +5597,8 @@ window.addEventListener('keydown', function(e){
   if (k === '.' || k === '2') rocketQueued2 = true;
   if (k === 'e') specialQueued = true;
   if (k === ';' || k === "'") specialQueued2 = true;
+  if (k === 'q') flareQueued = true;
+  if (k === 'l' || k === 'p') flareQueued2 = true;
   if (k === 'm') toggleMute();
   if (k === 'r' && (state === 'racing' || state === 'countdown')) resetToTrack(player);
   if (k === '0' && (state === 'racing' || state === 'countdown') && twoPlayer) resetToTrack(player2);
@@ -5233,6 +5648,7 @@ bindTouch('btnFire','fire'); bindTouch('btnNitro','nitro');
 bindTouch('btnDrift','drift');
 bindTouch('btnRocket', null, function(){ rocketQueued = true; });
 bindTouch('btnSpecial', null, function(){ specialQueued = true; });
+bindTouch('btnFlare', null, function(){ flareQueued = true; });
 
 function readInput(){
   return {
@@ -5323,11 +5739,15 @@ var countdownT = 0, countdownStage = -1;
 var raceTime = 0, menuOrbit = 0;
 var msgTimer = 0;
 var playerPrevPos = 8;
+var sessionBest = { score: 0, position: 9, time: 0, races: 0, wins: 0 };
+var POSITION_PTS = [1000, 800, 650, 500, 400, 300, 200, 100];
 
 var el = {};
-['posBig','lapLine','timeLine','speedNum','hpFill','hpNum','nitroFill','rocketNum','driftTag',
- 'posBig2','lapLine2','timeLine2','speedNum2','hpFill2','hpNum2','nitroFill2','rocketNum2','driftTag2',
- 'specialLine','specialLine2',
+['posBig','lapLine','timeLine','speedNum','hpFill','hpNum','hpLabel','nitroFill','rocketNum','driftTag',
+ 'heatFill','heatNum','gunState','flareNum','lockWarn','scoreLine','eventTag',
+ 'posBig2','lapLine2','timeLine2','speedNum2','hpFill2','hpNum2','hpLabel2','nitroFill2','rocketNum2','driftTag2',
+ 'heatFill2','heatNum2','gunState2','flareNum2','lockWarn2','scoreLine2','eventTag2',
+ 'specialLine','specialLine2','scoreBreakdown',
  'msgCenter','msgSub','killFeed','dmgVignette','lowHp','dmgVignette2','lowHp2',
  'startOverlay','endOverlay','endTitle','endTag','resultsTable'].forEach(function(id){
   el[id] = document.getElementById(id);
@@ -5377,22 +5797,35 @@ function placeOnGrid(){
     car.heading = Math.atan2(tangents[idx].x, tangents[idx].z);
     car.hp = car.maxHp;
     car.rockets = isHuman(car) ? 4 + car.rocketBonus : 3;
+    car.flares = 3; car.flareCd = 0;
+    car.gunHeat = 0; car.overheated = 0; car.heatDelay = 0; car.aiGunRest = 0;
     car.nitro = 55; car.lap = 1; car.finished = false; car.finishTime = 0;
     car.wrecked = 0; car.invuln = 0; car.gunCd = 0; car.rocketCd = 0;
     car.specialCd = 0; car.empTimer = 0; car.shieldTimer = 0; car.oilTimer = 0;
     car.specialAmmo = CAR_TYPES[car.carType].special.ammo || 0;
     car.specialAiTimer = rand(4, 9);
-    car.kills = 0; car.racePos = i+1;
+    car.kills = 0; car.racePos = i+1; car.prevPos = i+1;
+    car.stats = freshStats();
+    car.lastAttacker = null; car.revengeTimer = 0; car.critWarned = false;
+    car.evadeTimer = 0; car.evadeCd = 0; car.contactTimer = 0;
+    car.rocketTarget = null; car.aimTarget = null;
+    car.eventText = ''; car.eventTimer = 0; car.eventKind = '';
+    updateDamageVisual(car);
     resetCarMotion(car, 0);
     car.group.visible = true;
     syncCarMesh(car, 0);
   });
   bullets.forEach(function(b){ b.active = false; });
-  rocketsPool.forEach(function(r){ r.active = false; r.group.visible = false; });
+  rocketsPool.forEach(function(r){ r.active = false; r.group.visible = false; r.decoy = null; });
   clearSpecialDrops();
+  clearFlares();
+  lingeringFires.length = 0;
+  fireballs.forEach(function(f){ f.t = 0; f.spr.visible = false; });
+  scorchPool.forEach(function(e){ e.age = 99; });
+  debrisPool.forEach(function(d){ d.life = 0; });
   pickups.forEach(function(p){ p.active = true; p.timer = 0; p.group.visible = true; });
   el.killFeed.innerHTML = '';
-  playerPrevPos = 8; player.prevPos = 8; player2.prevPos = 7;
+  playerPrevPos = 8;
 }
 function resetToTrack(car){
   /* Find the genuinely nearest point on the circuit (not just near the
@@ -5467,6 +5900,11 @@ function buildGarageUI(){
   });
   var rows = [['SPEED','speed','#19d3ff'],['ARMOUR','armour','#3ddc68'],
               ['HANDLING','handling','#ffd23e'],['FIREPOWER','gun','#ff2e63']];
+  document.getElementById('rivalRoster').innerHTML = RACER_DEFS.slice(0,7).map(function(def){
+    var per = PERSONALITIES[def.persona];
+    return '<div><b>' + def.name + '</b> <span class="persona">' + per.label +
+      '</span> — ' + per.blurb + '</div>';
+  }).join('');
   document.getElementById('statRows').innerHTML = rows.map(function(r){
     return '<span>' + r[0] + '</span>' +
       '<span class="statBar"><i id="statBar-' + r[1] + '" style="background-color:' + r[2] + '"></i></span>' +
@@ -5612,8 +6050,10 @@ function startRace(mode, rerollAI){
   keys = {};
   rocketQueued = false; rocketQueued2 = false;
   specialQueued = false; specialQueued2 = false;
+  flareQueued = false; flareQueued2 = false;
   padRocketQueued = [false, false];
   padSpecialQueued = [false, false];
+  padFlareQueued = [false, false];
   placeOnGrid();
   raceTime = 0;
   state = 'countdown';
@@ -5622,6 +6062,8 @@ function startRace(mode, rerollAI){
   el.endOverlay.classList.add('hidden');
   snapCamera();
   updateHUD(true);
+  showMessage('APEX ARSENAL',
+    'VIPER HUNTS THE LEADER · SPECTRE BLOCKS · BANDIT REMEMBERS', 1.05);
   focusGame();
 }
 document.getElementById('startBtn').addEventListener('click', function(){
@@ -5638,6 +6080,13 @@ function finishRace(){
   state = 'finished';
   clearSpecialDrops();
   var sorted = racers.slice().sort(compareRacers);
+  sorted.forEach(function(car, i){
+    car.racePos = i+1;
+    if (!car.stats.positionPts){
+      car.stats.positionPts = POSITION_PTS[i] || 50;
+      car.stats.score += car.stats.positionPts;
+    }
+  });
   var pPos = sorted.indexOf(player) + 1;
   var p2Pos = sorted.indexOf(player2) + 1;
   if (twoPlayer){
@@ -5657,12 +6106,46 @@ function finishRace(){
     row.className = 'row' + (isHuman(car) ? ' me' : '');
     var timeTxt = car.finished ? fmtTime(car.finishTime)
       : 'LAP ' + Math.min(car.lap, TOTAL_LAPS) + '/' + TOTAL_LAPS;
+    var personaTxt = (!isHuman(car) && car.persona)
+      ? '<span class="persona">' + car.persona.label + '</span>' : '';
     row.innerHTML = '<span class="p">' + (i+1) + '</span>' +
       '<span class="dot" style="background:#' + car.color.toString(16).padStart(6,'0') + '"></span>' +
-      '<span class="nm">' + car.name + '</span>' +
-      '<span class="tm">' + timeTxt + (car.kills ? ' · ' + car.kills + '💥' : '') + '</span>';
+      '<span class="nm">' + car.name + personaTxt + '</span>' +
+      '<span class="tm">' + timeTxt + (car.kills ? ' · ' + car.kills + '💥' : '') +
+      ' · ' + car.stats.score + ' PTS</span>';
     el.resultsTable.appendChild(row);
   });
+  var sb = '';
+  humans().forEach(function(car){
+    var st = car.stats;
+    var acc = st.shots ? Math.round(st.hits / st.shots * 100) : 0;
+    var rAcc = st.rocketsFired ? Math.round(st.rocketsHit / st.rocketsFired * 100) : 0;
+    sb += '<div class="sbTitle">' + (twoPlayer ? car.name : 'YOUR SCORE') + '</div>' +
+      '<div class="sbRow"><span>Finishing position</span><b>' + st.positionPts + '</b></div>' +
+      '<div class="sbRow"><span>Wrecks inflicted ×' + car.kills + '</span><b>' + st.killPts + '</b></div>' +
+      '<div class="sbRow"><span>Drifting (best chain ×' + st.bestChain.toFixed(1) + ')</span><b>' + st.driftPts + '</b></div>' +
+      '<div class="sbRow"><span>Near misses ×' + st.nearMisses + '</span><b>' + st.nearMissPts + '</b></div>' +
+      '<div class="sbRow"><span>Clean overtakes ×' + st.overtakes + '</span><b>' + st.overtakePts + '</b></div>' +
+      '<div class="sbRow"><span>Direct rocket hits ×' + st.directHits + '</span><b>' + (st.directHits * 60) + '</b></div>' +
+      '<div class="sbRow"><span>Gun accuracy ' + acc + '% · rockets ' + rAcc + '%</span><b></b></div>' +
+      '<div class="sbRow sbTotal"><span>TOTAL</span><span>' + st.score + ' PTS</span></div>';
+  });
+  sessionBest.races++;
+  var newBest = false;
+  if (player.stats.score > sessionBest.score){
+    sessionBest.score = player.stats.score; newBest = sessionBest.races > 1;
+  }
+  if (pPos < sessionBest.position) sessionBest.position = pPos;
+  if (player.finished && (!sessionBest.time || player.finishTime < sessionBest.time))
+    sessionBest.time = player.finishTime;
+  if (pPos === 1) sessionBest.wins++;
+  sb += '<div class="sbRow"><span>Session best score' +
+    (newBest ? ' <span class="sbBest">NEW BEST!</span>' : '') + '</span><b>' +
+    sessionBest.score + ' PTS</b></div>' +
+    '<div class="sbRow"><span>Session best finish / time</span><b>' +
+    ordinal(sessionBest.position).toUpperCase() +
+    (sessionBest.time ? ' · ' + fmtTime(sessionBest.time) : '') + '</b></div>';
+  el.scoreBreakdown.innerHTML = sb;
   el.endOverlay.classList.remove('hidden');
   if (pPos === 1 || (twoPlayer && p2Pos === 1)) sfx.fanfare(); else sfx.lap();
 }
@@ -5673,51 +6156,162 @@ function compareRacers(a, b){
   return b.progress - a.progress;
 }
 
-/* ============================== combat ============================== */
+/* ============================== combat ==============================
+   Phase 1: spectacular but readable. Direct hits, splash near misses
+   and destructions each have their own effect, sound, HUD tag and score;
+   impacts spin/lift/flip cars by force, direction and mass; guns build
+   heat; homing rockets can be beaten with a flare or a hard drift. */
 function forwardOf(car){ return new THREE.Vector3(Math.sin(car.heading), 0, Math.cos(car.heading)); }
 
-function damage(car, amount, attacker, hitPos){
-  if (car.wrecked > 0 || car.invuln > 0 || state !== 'racing') return;
-  if (car.shieldTimer > 0){
-    /* Aegis Surge eats the hit in a shower of cyan sparks */
-    if (hitPos) burstSparks(hitPos, 9, 8, 0.4, 0.9, 1, 0.9);
-    if ((car.shieldHitCd || 0) <= 0){ car.shieldHitCd = 0.22; sfx.clang(car.pos); }
-    return;
+/* bounded, smooth camera shake: one value per split-screen view, capped
+   hard, decaying exponentially, rendered as a smooth oscillation in
+   applyView (never random per-frame jitter). Reduced-motion = none. */
+function addShake(car, amount){
+  if (reducedMotion || !isHuman(car)) return;
+  var v = views[car.human - 1];
+  if (v) v.shake = Math.min(0.85, v.shake + amount);
+}
+function addScore(car, pts, bucket){
+  if (!car || !car.stats) return;
+  car.stats.score += pts;
+  if (bucket) car.stats[bucket] = (car.stats[bucket] || 0) + pts;
+}
+function eventTag(car, text, kind){
+  if (!isHuman(car)) return;
+  car.eventText = text; car.eventKind = kind || ''; car.eventTimer = 1.6;
+}
+function awardNitro(car, amount, text){
+  var before = car.nitro;
+  car.nitro = Math.min(100, car.nitro + amount);
+  if (isHuman(car) && car.nitro > before + 0.5)
+    eventTag(car, text + ' +' + Math.round(car.nitro - before) + ' NITRO', 'good');
+}
+
+/* Visual damage stages: paint scorches darker, blotch decals fade in.
+   Called whenever hp changes materially (damage, repair, respawn). */
+var _scorchCol = new THREE.Color(0x17121c);
+function updateDamageVisual(car){
+  if (!car.paintMats) return;
+  var frac = clamp(car.hp / Math.max(car.maxHp, 1), 0, 1);
+  var scorch = clamp((0.72 - frac) / 0.72, 0, 1) * 0.62;
+  car.paintMats.forEach(function(mat){
+    mat.color.copy(car.basePaint).lerp(_scorchCol, scorch);
+    mat.roughness = 0.32 + scorch * 0.55;
+  });
+  if (car.scorchDecals){
+    var stage = frac > 0.68 ? 0 : frac > 0.45 ? 0.38 : frac > 0.25 ? 0.66 : 0.92;
+    car.scorchDecals.forEach(function(d, i){
+      d.material.opacity = stage * (i === 2 ? 0.8 : 1);
+    });
   }
+}
+
+/* Impact physics: impulse in world space, scaled by vehicle mass.
+   Side hits spin the car, big hits lift it, destruction flips it.
+   controlLoss briefly dulls steering/throttle while recovery grip
+   (recoverTimer) keeps the car saveable — spectacular, not stuck. */
+function applyImpact(car, ix, iz, force, opts){
+  opts = opts || {};
+  var mass = car.mass || 1;
+  var push = force / mass;
+  car.velX = (car.velX || 0) + ix * push;
+  car.velZ = (car.velZ || 0) + iz * push;
+  car.velMag = Math.hypot(car.velX, car.velZ);
+  car.speed = car.velX*Math.sin(car.heading) + car.velZ*Math.cos(car.heading);
+  var sideX = Math.cos(car.heading), sideZ = -Math.sin(car.heading);
+  var lateral = ix*sideX + iz*sideZ;
+  var spinKick = clamp(lateral * push * 0.16, -1.9, 1.9);
+  if (Math.abs(spinKick) < 0.18 && force > 5)
+    spinKick = (Math.random() < 0.5 ? -1 : 1) * 0.35 * clamp(force/9, 0, 1) / mass;
+  car.spinVel = clamp((car.spinVel || 0) + spinKick, -2.2, 2.2);
+  var lift = clamp((force - 4.2) / mass, 0, 7.5);
+  if (opts.lift != null) lift = opts.lift / mass;
+  if (lift > 0.7 && car.airY <= 0.02){
+    car.airVel = Math.max(car.airVel || 0, lift * 0.82);
+    car.rollVel = clamp((car.rollVel || 0) + lateral * lift * 0.55, -6.5, 6.5);
+    car.pitchVel = clamp((car.pitchVel || 0) -
+      (ix*Math.sin(car.heading) + iz*Math.cos(car.heading)) * lift * 0.3, -4.5, 4.5);
+  }
+  car.controlLoss = Math.max(car.controlLoss || 0,
+    clamp(force / (9 * mass), 0.12, 1.15));
+  car.recoverTimer = Math.max(car.recoverTimer || 0,
+    clamp(0.45 + force * 0.07, 0.5, 1.25));
+  car.contactTimer = Math.max(car.contactTimer || 0, 0.9);
+}
+
+function damage(car, amount, attacker, hitPos, opts){
+  opts = opts || {};
+  if (car.wrecked > 0 || car.invuln > 0 || state !== 'racing') return false;
+  if (car.shieldTimer > 0){
+    if (hitPos) burstSparks(hitPos, fxCount(9), 8, 0.4, 0.9, 1, 0.9);
+    if ((car.shieldHitCd || 0) <= 0){ car.shieldHitCd = 0.22; sfx.clang(car.pos); }
+    if (isHuman(car)) eventTag(car, 'SHIELD BLOCKED IT', 'good');
+    return false;
+  }
+  var wasCritical = car.hp < car.maxHp * 0.32;
   car.hp -= amount;
-  car.lastAttacker = attacker;
-  if (hitPos) burstSparks(hitPos, 7, 9, 1, 0.72, 0.3, 0.8);
-  if (attacker && isHuman(attacker) && !isHuman(car)) sfx.hitTick();
+  if (attacker && attacker !== car){
+    car.lastAttacker = attacker;
+    car.revengeTimer = 14;
+  }
+  if (hitPos) burstSparks(hitPos, fxCount(opts.direct ? 16 : 7),
+    opts.direct ? 13 : 9, 1, 0.72, 0.3, 0.85);
+  if (attacker && isHuman(attacker) && !isHuman(car) && !opts.direct) sfx.hitTick();
   if (isHuman(car)){
     var v = views[car.human-1];
-    v.dmg = Math.min(1, v.dmg + amount/38);
-    if (!reducedMotion) v.shake = Math.min(1, v.shake + amount/60);
+    v.dmg = Math.min(1, v.dmg + amount/34);
+    addShake(car, clamp(amount/72, 0.04, 0.62));
   }
-  if (car.hp <= 0) wreck(car, attacker);
+  updateDamageVisual(car);
+  if (!wasCritical && car.hp > 0 && car.hp < car.maxHp * 0.32){
+    if (isHuman(car)){
+      showMessage(pname(car) + 'ARMOUR CRITICAL!', 'FIND A GREEN REPAIR CRATE', 1.7);
+      eventTag(car, '⚠ ARMOUR CRITICAL', 'bad');
+      sfx.critAlarm();
+    } else if (attacker && isHuman(attacker)) {
+      eventTag(attacker, car.name + ' IS CRITICAL — FINISH HIM', 'good');
+    }
+  }
+  if (car.hp <= 0){ wreck(car, attacker, opts); return true; }
+  return false;
 }
-function wreck(car, attacker){
+function wreck(car, attacker, opts){
+  opts = opts || {};
   car.hp = 0;
   car.wrecked = 3.4;
   car.speed *= 0.22;
   car.velX = (car.velX || 0) * 0.22; car.velZ = (car.velZ || 0) * 0.22;
   car.velMag = Math.hypot(car.velX, car.velZ);
   car.drifting = false; car.driftGainRate = 0;
-  car.spinVel = rand(-1.7, 1.7);
-  explosionFX(car.pos.clone().add(new THREE.Vector3(0,0.6,0)), true);
+  car.gunHeat = 0; car.overheated = 0;
+  var mass = car.mass || 1;
+  car.spinVel = rand(-2.1, 2.1) / Math.sqrt(mass);
+  car.airVel = Math.max(car.airVel || 0, rand(4.6, 6.4) / mass);
+  car.rollVel = (Math.random() < 0.5 ? -1 : 1) * rand(4.2, 6.8) / mass;
+  car.pitchVel = rand(-2.6, 2.6) / mass;
+  car.controlLoss = 1.4;
+  explosionFX(car.pos.clone().add(new THREE.Vector3(0,0.6,0)), 'wreck');
   sfx.boom(car.pos, true);
   if (isHuman(car) || (attacker && isHuman(attacker))) showImpactWord('KRAKOOM!');
-  if (!reducedMotion) views.forEach(function(v){
-    if (v.car.human) v.shake = Math.min(1.2, v.shake +
-      clamp(1 - car.pos.distanceTo(v.car.pos)/90, 0, 1)*0.8);
+  humans().forEach(function(h){
+    addShake(h, clamp(1 - car.pos.distanceTo(h.pos)/85, 0, 1) * 0.72);
   });
+  updateDamageVisual(car);
   if (attacker && attacker !== car){
     attacker.kills++;
-    killFeed('💥 ' + attacker.name + ' wrecked ' + car.name);
-    if (isHuman(attacker)) showMessage(pname(attacker) + 'WRECKED ' + car.name + '!', '', 1.4);
+    addScore(attacker, 350, 'killPts');
+    killFeed('💥 ' + attacker.name + ' wrecked ' + car.name + ' (+350)');
+    if (isHuman(attacker)){
+      showMessage(pname(attacker) + 'WRECKED ' + car.name + '!', '+350 PTS', 1.5);
+      eventTag(attacker, 'DESTRUCTION +350', 'good');
+    }
   } else {
     killFeed('💥 ' + car.name + ' wrecked');
   }
-  if (isHuman(car)) showMessage(pname(car) + 'WRECKED!', 'REPAIR CREW INBOUND…', 2.2);
+  if (isHuman(car)){
+    showMessage(pname(car) + 'WRECKED!', 'REPAIR CREW INBOUND…', 2.2);
+    eventTag(car, 'TOTALLED!', 'bad');
+  }
 }
 function respawn(car){
   var s = samples[car.idx];
@@ -5725,10 +6319,12 @@ function respawn(car){
   car.pos.set(s.x + normals[car.idx].x*lane, s.y, s.z + normals[car.idx].z*lane);
   car.heading = Math.atan2(tangents[car.idx].x, tangents[car.idx].z);
   car.hp = car.maxHp; car.wrecked = 0; car.invuln = 2.6;
+  car.flares = Math.max(car.flares, 2);
   resetCarMotion(car, 13);
   car.recoverTimer = 0.8;
+  updateDamageVisual(car);
   syncCarMesh(car, 0);
-  burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.8,0)), 26, 7, 0.5, 0.85, 1, 1);
+  burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.8,0)), fxCount(26), 7, 0.5, 0.85, 1, 1);
   if (isHuman(car)){
     snapView(views[car.human - 1]);
     showMessage('', pname(car) + 'BACK IN THE FIGHT', 1.1);
@@ -5749,10 +6345,132 @@ function findTarget(car, maxAngle, maxRange){
   });
   return best;
 }
+function findAiTarget(car, maxAngle, maxRange){
+  var per = car.persona;
+  if (!per) return findTarget(car, maxAngle, maxRange);
+  var fwd = forwardOf(car), best = null, bestScore = Infinity;
+  racers.forEach(function(other){
+    if (other === car || other.wrecked > 0 || other.finished) return;
+    var to = other.pos.clone().sub(car.pos); to.y = 0;
+    var d = to.length();
+    if (d > maxRange || d < 2) return;
+    var ang = Math.acos(clamp(fwd.dot(to.normalize()), -1, 1));
+    if (ang > maxAngle) return;
+    var score = d + ang*55;
+    if (per.targetMode === 'leader') score += other.racePos * 16;
+    else if (per.targetMode === 'weakest')
+      score += (other.hp / Math.max(other.maxHp,1)) * 68;
+    else if (per.targetMode === 'revenge' && other === car.lastAttacker &&
+             car.revengeTimer > 0) score -= 85 * per.revenge;
+    if (other.shieldTimer > 0) score += per.targetMode === 'weakest' ? 55 : 22;
+    if (score < bestScore){ bestScore = score; best = other; }
+  });
+  return best;
+}
 
+/* ---- countermeasure flares: a burning decoy rockets would rather hit -- */
+var flaresPool = [];
+for (var fli=0; fli<18; fli++){
+  var flSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
+    color: 0xffe93e, transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending }));
+  flSpr.scale.set(3.2, 3.2, 1); flSpr.renderOrder = 23; flSpr.visible = false;
+  scene.add(flSpr);
+  flaresPool.push({ active:false, spr:flSpr, pos:new THREE.Vector3(),
+    vel:new THREE.Vector3(), life:0, owner:null });
+}
+var flareCursor = 0;
+function clearFlares(){
+  flaresPool.forEach(function(f){ f.active = false; f.spr.visible = false; });
+}
+function useFlare(car){
+  if (state !== 'racing' || car.wrecked > 0 || car.finished) return false;
+  if ((car.flareCd || 0) > 0) return false;
+  if (car.flares <= 0){
+    if (isHuman(car)){
+      showMessage('', pname(car) + 'NO FLARES — ORANGE CRATES RESTOCK', 1.1);
+      sfx.denied();
+    }
+    return false;
+  }
+  car.flares--;
+  car.flareCd = 0.9;
+  car.stats.flaresUsed++;
+  var f = flaresPool[flareCursor];
+  flareCursor = (flareCursor+1) % flaresPool.length;
+  var side = new THREE.Vector3(Math.cos(car.heading), 0, -Math.sin(car.heading));
+  var sideSign = Math.random() < 0.5 ? -1 : 1;
+  f.pos.copy(car.pos).addScaledVector(side, sideSign * 1.6);
+  f.pos.y += 1.0;
+  f.vel.set((car.velX || 0) * 0.42 + side.x * sideSign * 7, 2.6,
+            (car.velZ || 0) * 0.42 + side.z * sideSign * 7);
+  f.life = 2.6; f.owner = car; f.active = true;
+  f.spr.visible = true;
+  f.spr.position.copy(f.pos);
+  burstSparks(f.pos, fxCount(20), 6, 1, 0.9, 0.35, 1);
+  sfx.flare(car.pos);
+  var diverted = 0;
+  rocketsPool.forEach(function(r){
+    if (r.active && r.target === car && r.pos.distanceTo(car.pos) < 105){
+      r.decoy = f; diverted++;
+    }
+  });
+  if (isHuman(car)){
+    eventTag(car, diverted ? 'FLARE AWAY — ROCKET DIVERTED!' : 'FLARE AWAY', 'good');
+    updateHUD(true);
+  }
+  return true;
+}
+function incomingRocket(car){
+  var best = null, bestD = Infinity;
+  rocketsPool.forEach(function(r){
+    if (!r.active || r.target !== car || r.decoy) return;
+    var d = r.pos.distanceTo(car.pos);
+    if (d < bestD){ bestD = d; best = r; }
+  });
+  return best ? { rocket: best, dist: bestD } : null;
+}
+function updateFlares(dt){
+  flaresPool.forEach(function(f){
+    if (!f.active) return;
+    f.life -= dt;
+    if (f.life <= 0){ f.active = false; f.spr.visible = false; return; }
+    f.vel.y -= 3.4*dt;
+    f.pos.addScaledVector(f.vel, dt);
+    if (f.pos.y < 0.35){ f.pos.y = 0.35; f.vel.y = Math.abs(f.vel.y) * 0.3; }
+    f.spr.position.copy(f.pos);
+    var pulse = 2.7 + Math.sin(elapsed*26 + f.pos.x) * 0.7;
+    f.spr.scale.set(pulse, pulse, 1);
+    f.spr.material.opacity = clamp(f.life/0.7, 0, 1) * 0.95;
+    if (Math.random() < 0.85)
+      sparks.spawn(f.pos.x+rand(-0.3,0.3), f.pos.y+rand(-0.3,0.3),
+        f.pos.z+rand(-0.3,0.3), rand(-1.6,1.6), rand(-2.6,-0.4), rand(-1.6,1.6),
+        rand(0.3,0.7), rand(0.35,0.7), 1, 0.88, 0.3, 1, 2.5, 1.2, 0.4);
+  });
+}
+
+/* ---- machine guns: heat, overheat lockout, spread grows with heat ---- */
 function fireGuns(car){
   if (car.gunCd > 0 || car.wrecked > 0 || car.empTimer > 0) return;
+  if (car.overheated > 0){
+    if (isHuman(car) && (car.heatMsgCd || 0) <= 0){
+      car.heatMsgCd = 0.7;
+      eventTag(car, 'GUNS OVERHEATED!', 'bad');
+      sfx.denied();
+    }
+    return;
+  }
   car.gunCd = 0.085;
+  car.gunHeat = Math.min(100, (car.gunHeat || 0) + 4.3);
+  car.heatDelay = 0.38;
+  if (car.gunHeat >= 100){
+    car.overheated = 1.7;
+    sfx.overheat(car.pos);
+    burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.9,0)),
+      fxCount(16), 5, 0.9, 0.95, 1, 1.2);
+    if (isHuman(car)) eventTag(car, 'GUNS OVERHEATED — VENTING!', 'bad');
+  }
+  car.stats.shots++;
   car.gunSide = 1 - car.gunSide;
   var tipLocal = car.gunTips[car.gunSide];
   var tip = car.group.localToWorld(tipLocal.clone());
@@ -5764,16 +6482,17 @@ function fireGuns(car){
     aim.addScaledVector(forwardOf(target), target.speed * (aim.distanceTo(tip)/175));
     dir = aim.sub(tip).normalize();
   }
-  var spread = isHuman(car) ? 0.011 : 0.03;
+  var heatFrac = (car.gunHeat || 0) / 100;
+  var spread = (isHuman(car) ? 0.011 : 0.03) * (1 + heatFrac * 1.7);
   dir.x += rand(-spread, spread); dir.y += rand(-spread, spread)*0.6; dir.z += rand(-spread, spread);
   dir.normalize();
   var b = bullets[bulletCursor]; bulletCursor = (bulletCursor+1) % bullets.length;
   b.active = true; b.owner = car; b.life = 1.1;
   b.pos.copy(tip);
   b.vel.copy(dir).multiplyScalar(178).addScaledVector(forwardOf(car), car.speed);
-  muzzleFlash(tip, rand(1.1, 1.7));
+  muzzleFlash(tip, rand(1.1, 1.7) * (1 + heatFrac*0.35));
   sfx.shot(car.pos);
-  if (isHuman(car) && !reducedMotion) views[car.human-1].shake = Math.min(1, views[car.human-1].shake + 0.012);
+  addShake(car, 0.012);
 }
 
 function fireRocket(car){
@@ -5788,6 +6507,7 @@ function fireRocket(car){
     return;
   }
   car.rockets--;
+  car.stats.rocketsFired++;
   car.rocketCd = 0.85;
   car.rocketSide = -car.rocketSide;
   var r = rocketsPool[rocketCursor]; rocketCursor = (rocketCursor+1) % rocketsPool.length;
@@ -5797,50 +6517,105 @@ function fireRocket(car){
   r.pos.addScaledVector(forwardOf(car), 0.4);
   r.vel.copy(forwardOf(car)).multiplyScalar(Math.max(car.speed, 8) + 34);
   r.vel.y = 1.2;
-  r.target = findTarget(car, 0.65, 175);
+  r.target = (car.rocketTarget && car.rocketTarget.wrecked <= 0 &&
+              !car.rocketTarget.finished)
+    ? car.rocketTarget : findTarget(car, 0.65, 175);
+  car.rocketTarget = null;
+  r.decoy = null;
+  r.minTargetDist = Infinity;
+  r.nearMissDone = false;
   r.owner = car; r.life = 6; r.active = true; r.smokeTimer = 0;
+  r.idxHint = car.idx;
   r.group.visible = true;
   r.group.position.copy(r.pos);
   muzzleFlash(r.pos, 2.6);
-  for (var i=0;i<10;i++)
+  for (var i=0;i<fxCount(10);i++)
     smoke.spawn(r.pos.x, r.pos.y, r.pos.z, rand(-2,2), rand(0.5,2.5), rand(-2,2),
       rand(0.5,1), rand(0.8,1.6), 0.75,0.74,0.78, 0.4, -0.5, 1, 2);
   sfx.rocket(car.pos);
+  if (r.target && isHuman(r.target)){
+    eventTag(r.target, '⚠ ' + car.name + ' HAS A LOCK ON YOU!', 'bad');
+    sfx.lockWarn();
+  }
   if (isHuman(car)) updateHUD(true);
 }
 
-function explodeRocket(r){
+function explodeRocket(r, hitCar){
   r.active = false; r.group.visible = false;
   var p = r.pos.clone();
-  explosionFX(p, false);
-  sfx.boom(p, false);
-  if (humans().some(function(h){ return h.pos.distanceTo(p) < 55; }))
+  var direct = !!hitCar;
+  explosionFX(p, direct ? 'direct' : 'splash');
+  sfx.boom(p, direct);
+  if (direct && humans().some(function(h){ return h.pos.distanceTo(p) < 60; }))
+    showImpactWord('DIRECT HIT!');
+  else if (!direct && humans().some(function(h){ return h.pos.distanceTo(p) < 45; }))
     showImpactWord('BOOM!');
-  if (!reducedMotion) views.forEach(function(v){
-    if (v.car.human) v.shake = Math.min(1.2, v.shake +
-      clamp(1 - p.distanceTo(v.car.pos)/80, 0, 1)*0.65);
+  humans().forEach(function(h){
+    addShake(h, clamp(1 - p.distanceTo(h.pos)/80, 0, 1) * (direct ? 0.66 : 0.5));
   });
+  var ownerScored = false;
   racers.forEach(function(car){
     if (car.wrecked > 0) return;
     var d = car.pos.distanceTo(p);
     if (d > 10.5) return;
-    var dmg = lerp(58, 10, clamp(d/10.5, 0, 1));
+    var isDirect = car === hitCar;
+    var dmg = isDirect ? 58 : lerp(40, 9, clamp(d/10.5, 0, 1));
     if (car === r.owner) dmg *= 0.35;
-    var blastKeep = lerp(0.45, 0.92, clamp(d/10.5,0,1));
-    car.speed *= blastKeep;
+    var blastKeep = lerp(isDirect ? 0.38 : 0.5, 0.92, clamp(d/10.5,0,1));
     car.velX = (car.velX || 0) * blastKeep;
     car.velZ = (car.velZ || 0) * blastKeep;
-    if (d > 0.2){
-      var blastPush = (1 - d/10.5) * 7;
-      car.velX += (car.pos.x - p.x) / d * blastPush;
-      car.velZ += (car.pos.z - p.z) / d * blastPush;
+    car.speed *= blastKeep;
+    var ix = 0, iz = 0;
+    if (d > 0.2){ ix = (car.pos.x - p.x)/d; iz = (car.pos.z - p.z)/d; }
+    else { ix = Math.sin(car.heading); iz = Math.cos(car.heading); }
+    if (isDirect){
+      var rv = r.vel.clone(); rv.y = 0;
+      if (rv.lengthSq() > 0.01){
+        rv.normalize();
+        ix = ix*0.45 + rv.x*0.85; iz = iz*0.45 + rv.z*0.85;
+        var il = Math.hypot(ix, iz) || 1; ix /= il; iz /= il;
+      }
     }
-    car.velMag = Math.hypot(car.velX, car.velZ);
-    car.recoverTimer = Math.max(car.recoverTimer || 0, 0.7);
-    if (d < 6) car.spinVel = clamp((car.spinVel||0) +
-      rand(-0.85, 0.85) * (1 - d/7), -1.25, 1.25);
-    damage(car, dmg, r.owner, car.pos.clone().add(new THREE.Vector3(0,0.7,0)));
+    var force = isDirect ? 10.5 : (1 - d/10.5) * 7.5;
+    if (car === r.owner) force *= 0.4;
+    applyImpact(car, ix, iz, force, {});
+    var killed = damage(car, dmg, r.owner,
+      car.pos.clone().add(new THREE.Vector3(0,0.7,0)), { direct: isDirect });
+    if (r.owner && car !== r.owner && !ownerScored){
+      ownerScored = true;
+      r.owner.stats.rocketsHit++;
+      if (isDirect){
+        r.owner.stats.directHits++;
+        addScore(r.owner, 60, null);
+        if (isHuman(r.owner) && !killed){
+          eventTag(r.owner, 'DIRECT HIT ON ' + car.name + ' +60', 'good');
+          sfx.directHit();
+        }
+      } else if (isHuman(r.owner) && !killed){
+        eventTag(r.owner, 'SPLASH DAMAGE ON ' + car.name, '');
+      }
+    }
+    if (isDirect && isHuman(car) && !killed)
+      eventTag(car, 'DIRECT HIT — COUNTER-STEER!', 'bad');
   });
+  r.decoy = null;
+}
+function rocketNearMiss(r, car){
+  r.nearMissDone = true;
+  var p = r.pos.clone();
+  nearMissFX(p);
+  sfx.nearMiss(car.pos);
+  addScore(car, 90, 'nearMissPts');
+  car.stats.nearMisses++;
+  awardNitro(car, 9, 'NEAR MISS');
+  if (isHuman(car)){
+    showImpactWord('WHOOSH!');
+    eventTag(car, 'NEAR MISS! +90 PTS', 'good');
+  }
+  if (r.owner && r.owner !== car){
+    addScore(r.owner, 25, 'nearMissPts');
+    if (isHuman(r.owner)) eventTag(r.owner, 'NEAR MISS ON ' + car.name + ' +25', '');
+  }
 }
 
 /* ============================== special weapons ==============================
@@ -5944,34 +6719,37 @@ function useSpecial(car){
   }
   if (isHuman(car)) updateHUD(true);
 }
-function explodeMine(m){
+function explodeMine(m, hitCar){
   m.active = false; m.group.visible = false;
   var p = m.pos.clone(); p.y += 0.4;
-  explosionFX(p, false);
-  sfx.boom(p, false);
+  var direct = !!hitCar;
+  explosionFX(p, direct ? 'direct' : 'splash');
+  sfx.boom(p, direct);
   if (humans().some(function(h){ return h.pos.distanceTo(p) < 55; }))
-    showImpactWord('KABOOM!');
-  if (!reducedMotion) views.forEach(function(v){
-    if (v.car.human) v.shake = Math.min(1.2, v.shake +
-      clamp(1 - p.distanceTo(v.car.pos)/80, 0, 1)*0.6);
+    showImpactWord(direct ? 'KABOOM!' : 'BOOM!');
+  humans().forEach(function(h){
+    addShake(h, clamp(1 - p.distanceTo(h.pos)/80, 0, 1) * 0.6);
   });
   racers.forEach(function(car){
     if (car.wrecked > 0) return;
     var d = car.pos.distanceTo(p);
     if (d > 8.5) return;
     var f = clamp(d/8.5, 0, 1);
-    var keep = lerp(0.4, 0.9, f);
+    var isDirect = car === hitCar;
+    var keep = lerp(isDirect ? 0.34 : 0.45, 0.9, f);
     car.velX = (car.velX || 0) * keep; car.velZ = (car.velZ || 0) * keep;
     car.speed *= keep;
-    if (d > 0.2){
-      var push = (1 - f) * 6.5;
-      car.velX += (car.pos.x - p.x)/d * push;
-      car.velZ += (car.pos.z - p.z)/d * push;
-    }
-    car.velMag = Math.hypot(car.velX, car.velZ);
-    car.spinVel = clamp((car.spinVel || 0) + rand(-1, 1) * (1 - f) * 1.1, -1.4, 1.4);
-    car.recoverTimer = Math.max(car.recoverTimer || 0, 0.8);
-    damage(car, lerp(44, 12, f), m.owner, car.pos.clone().add(new THREE.Vector3(0,0.7,0)));
+    var ix = 0, iz = 0;
+    if (d > 0.2){ ix = (car.pos.x - p.x)/d; iz = (car.pos.z - p.z)/d; }
+    else { ix = Math.sin(car.heading); iz = Math.cos(car.heading); }
+    applyImpact(car, ix, iz, isDirect ? 9.5 : (1-f)*7,
+      { lift: isDirect ? 7.5 : (1-f)*5 });
+    var killed = damage(car, isDirect ? 48 : lerp(38, 11, f), m.owner,
+      car.pos.clone().add(new THREE.Vector3(0,0.7,0)), { direct: isDirect });
+    if (isDirect && m.owner && isHuman(m.owner) && !killed)
+      eventTag(m.owner, car.name + ' FOUND YOUR MINE!', 'good');
+    if (isDirect && isHuman(car) && !killed)
+      eventTag(car, 'MINE! COUNTER-STEER!', 'bad');
   });
 }
 function updateSpecials(dt){
@@ -5991,7 +6769,7 @@ function updateSpecials(dt){
       if (car === m.owner && m.age < 1.7) continue;   /* owner grace */
       var dx = car.pos.x - m.pos.x, dz = car.pos.z - m.pos.z;
       if (dx*dx + dz*dz < 9.6 && Math.abs(car.pos.y - m.pos.y) < 2.2){
-        explodeMine(m);
+        explodeMine(m, car);
         break;
       }
     }
@@ -6012,7 +6790,9 @@ function updateSpecials(dt){
       if ((car.oilCd || 0) <= 0 && (car.velMag || 0) > 7){
         car.oilCd = 2.2;
         car.spinVel = clamp((car.spinVel || 0) +
-          (Math.random() < 0.5 ? -1 : 1) * (0.85 + (car.velMag || 0)/70), -1.5, 1.5);
+          (Math.random() < 0.5 ? -1 : 1) * (0.85 + (car.velMag || 0)/70) /
+          Math.sqrt(car.mass || 1), -1.7, 1.7);
+        car.controlLoss = Math.max(car.controlLoss || 0, 0.75);
         car.recoverTimer = Math.max(car.recoverTimer || 0, 0.9);
         sfx.oilSplat(car.pos);
         for (var si=0; si<10; si++)
@@ -6053,12 +6833,14 @@ function updateSpecials(dt){
 var SEG_LEN = trackLength / N;
 function syncCarMesh(car, dt){
   car.group.position.copy(car.pos);
+  car.group.position.y += car.airY || 0;
   var speedFrac = clamp(Math.abs(car.speed)/46, 0, 1);
-  /* nose tucks into the turn a touch, body rolls outward, squats/dive */
+  car.group.rotation.order = 'YXZ';
   car.group.rotation.y = car.heading + car.steerVis * speedFrac * 0.04;
-  car.group.rotation.x = -(car.pitch || 0) - (car.accelVis || 0) * 0.038;
+  car.group.rotation.x = -(car.pitch || 0) - (car.accelVis || 0) * 0.038 +
+    (car.visualPitch || 0);
   car.group.rotation.z = car.steerVis * speedFrac * 0.11 -
-    clamp(car.slipAngle || 0, -0.7, 0.7) * 0.13;
+    clamp(car.slipAngle || 0, -0.7, 0.7) * 0.13 + (car.visualRoll || 0);
   if (dt > 0){
     var spin = car.speed * dt / (car.wheelRadius || 0.38);
     car.wheels.forEach(function(w){ w.rotation.x += spin; });
@@ -6069,17 +6851,23 @@ function syncCarMesh(car, dt){
 }
 
 function aiControls(car, dt){
+  var per = car.persona || PERSONALITIES.clean;
   var lookAhead = Math.round((11 + Math.abs(car.speed)*0.85) / SEG_LEN);
   car.laneTimer -= dt;
-  if (car.laneTimer <= 0){ car.laneTimer = rand(2.5, 6); car.lane = rand(-4.6, 4.6); }
+  if (car.laneTimer <= 0){
+    car.laneTimer = rand(per.laneEvery[0], per.laneEvery[1]);
+    car.lane = rand(-per.laneRange, per.laneRange);
+  }
   var lane = car.lane;
-  /* seek a pickup when hurt or out of rockets */
-  if (car.hp < car.maxHp * 0.45 || car.rockets === 0){
+  var wantPickup = car.hp < car.maxHp * (0.3 + per.pickupSeek*0.3) ||
+                   (car.rockets === 0 && per.pickupSeek > 0.4) ||
+                   (car.flares === 0 && per.pickupSeek > 0.7);
+  if (wantPickup){
     for (var pi=0; pi<pickups.length; pi++){
       var p = pickups[pi];
       if (!p.active) continue;
       var d = p.pos.distanceTo(car.pos);
-      if (d < 70){
+      if (d < 55 + per.pickupSeek*45){
         var toP = p.pos.clone().sub(car.pos);
         if (toP.dot(forwardOf(car)) > 0){
           lane = clamp(lateralOf(p.pos, car.idx), -5.5, 5.5);
@@ -6088,69 +6876,110 @@ function aiControls(car, dt){
       }
     }
   }
-  /* don't tailgate: shift lane away from a car right ahead */
+  var fwdV = forwardOf(car);
+  var sideV = new THREE.Vector3(Math.cos(car.heading), 0, -Math.sin(car.heading));
+  var pursuer = null, pursuerDist = 1e9;
   racers.forEach(function(other){
-    if (other === car || other.wrecked > 0) return;
+    if (other === car || other.wrecked > 0 || other.finished) return;
     var to = other.pos.clone().sub(car.pos);
-    var ahead = to.dot(forwardOf(car));
-    if (ahead > 0 && ahead < 11 && Math.abs(to.dot(new THREE.Vector3(Math.cos(car.heading),0,-Math.sin(car.heading)))) < 2.6){
-      lane = clamp(lane + (lateralOf(car.pos, car.idx) >= lateralOf(other.pos, other.idx) ? 3.4 : -3.4), -5.6, 5.6);
+    var ahead = to.dot(fwdV);
+    var sideDist = Math.abs(to.dot(sideV));
+    if (ahead < -3 && ahead > -34 && sideDist < 7 &&
+        -ahead < pursuerDist && other.racePos > car.racePos){
+      pursuer = other; pursuerDist = -ahead;
+    }
+    var avoidDist = 7 + per.contactAvoid*8;
+    if (ahead > 0 && ahead < avoidDist && sideDist < 2.6){
+      var shift = 2.2 + per.contactAvoid*1.8;
+      lane = clamp(lane + (lateralOf(car.pos, car.idx) >= lateralOf(other.pos, other.idx)
+        ? shift : -shift), -5.6, 5.6);
     }
   });
+  if (per.block > 0.6 && pursuer && pursuerDist < 30 && car.speed > 16){
+    var mirror = clamp(lateralOf(pursuer.pos, car.idx), -5.4, 5.4);
+    lane = lerp(lane, mirror, per.block);
+  }
+  car.aiLaneSmooth = lerp(car.aiLaneSmooth || 0, lane, 1 - Math.exp(-dt*1.6));
+  lane = car.aiLaneSmooth;
   var ti = (car.idx + lookAhead) % N;
   var target = samples[ti].clone().addScaledVector(normals[ti], lane);
   var desired = Math.atan2(target.x - car.pos.x, target.z - car.pos.z);
   var headingErr = angleWrap(desired - car.heading);
-  var steer = clamp(headingErr * 1.7, -1, 1);
-  /* After a hit or a big slide, steer the velocity back onto the racing
-     line first; chasing the nose alone is how AI used to spin forever. */
-  var recovering = (car.recoverTimer || 0) > 0 || Math.abs(car.slipAngle || 0) > 0.34;
+  var steer = clamp(headingErr * (1.45 + per.recovery*0.35), -1, 1);
+  var recovering = (car.recoverTimer || 0) > 0 || Math.abs(car.slipAngle || 0) > 0.34 ||
+                   (car.controlLoss || 0) > 0.35 || (car.airY || 0) > 0.15;
   if (recovering && (car.velMag || 0) > 6){
     var velAng = Math.atan2(car.velX || 0, car.velZ || 0);
-    steer = clamp(angleWrap(desired - velAng) * 1.45 +
+    steer = clamp(angleWrap(desired - velAng) * (1.15 + per.recovery*0.45) +
                   headingErr * 0.55, -1, 1);
   }
-
-  /* corner speed from curvature ahead */
+  car.evadeCd = Math.max(0, (car.evadeCd || 0) - dt);
+  var incoming = state === 'racing' ? incomingRocket(car) : null;
+  var evadeHandbrake = false, evadeNitro = false;
+  if (incoming && incoming.dist < 62 && car.wrecked <= 0){
+    if (car.evadeCd <= 0){
+      car.evadeCd = rand(0.9, 1.6) / per.evade;
+      car.evadeTimer = rand(0.55, 1.0);
+      car.evadeDir = Math.random() < 0.5 ? -1 : 1;
+      if (incoming.dist < 40 && car.flares > 0 &&
+          Math.random() < per.evade * 0.75) useFlare(car);
+    }
+  }
+  if ((car.evadeTimer || 0) > 0){
+    car.evadeTimer -= dt;
+    steer = clamp(steer + car.evadeDir * (0.55 + per.evade*0.5), -1, 1);
+    if (incoming && incoming.dist < 30 && per.evade > 0.8) evadeHandbrake = true;
+    if (car.nitro > 30 && per.evade > 0.7) evadeNitro = true;
+  }
   var a1 = Math.atan2(tangents[(car.idx+8)%N].x, tangents[(car.idx+8)%N].z);
   var a2 = Math.atan2(tangents[(car.idx+52)%N].x, tangents[(car.idx+52)%N].z);
   var curveAmt = Math.abs(angleWrap(a2 - a1));
-  var rubber = clamp((player.progress - car.progress) / (N*0.55), -0.05, 0.075);
-  if (isHuman(car)) rubber = 0;
-  var targetSpeed = car.topSpeed * car.skill * (1 + rubber) *
+  var refProgress = player.progress;
+  if (twoPlayer) refProgress = Math.max(player.progress, player2.progress);
+  var rubber = clamp((refProgress - car.progress) / (N*0.9), -0.035, 0.05);
+  var targetSpeed = car.topSpeed * (1 + rubber) * per.cornerRisk *
     clamp(1 - curveAmt*0.58, 0.38, 1);
-  /* Rivals now handbrake the tight stuff: brief, deliberate slides that
-     keep momentum (and earn them nitro) instead of braking to a crawl. */
   car.aiDriftCd = Math.max(0, (car.aiDriftCd || 0) - dt);
-  var handbrake = false;
-  if (!recovering && curveAmt > 0.52 && car.speed > targetSpeed + 3 &&
+  var handbrake = evadeHandbrake;
+  if (!recovering && curveAmt > per.driftCurve && car.speed > targetSpeed + 3 &&
       Math.abs(steer) > 0.42 && car.aiDriftCd <= 0){
     handbrake = true;
-    if (Math.abs(car.slipAngle || 0) > 0.3) car.aiDriftCd = rand(1.4, 2.6);
+    if (Math.abs(car.slipAngle || 0) > 0.3)
+      car.aiDriftCd = rand(1.2, 2.6) / (1.4 - per.driftCurve);
   }
   if (handbrake) targetSpeed *= 1.1;
   var wrongWay = Math.abs(headingErr) > 1.85 && (car.velMag || 0) < 9;
   var gas = wrongWay ? false : car.speed < targetSpeed;
   var brake = wrongWay ? car.speed > 1 : car.speed > targetSpeed + 7;
-  var nitro = !handbrake && car.nitro > 42 && curveAmt < 0.16 && car.speed > 24 && Math.random() < 0.006;
-
-  /* weapons */
+  var nitro = evadeNitro ||
+    (!handbrake && car.nitro > per.nitroAt && curveAmt < 0.16 &&
+     car.speed > 24 && Math.random() < 0.008);
   car.fireTimer -= dt;
+  car.aiGunRest = Math.max(0, (car.aiGunRest || 0) - dt);
   car.aimTarget = null;
   if (state === 'racing' && !car.finished && car.wrecked <= 0){
-    var tgt = findTarget(car, 0.34, 88);
+    var tgt = findAiTarget(car, 0.34, 88);
     if (tgt){
       car.aimTarget = tgt;
       var dist = tgt.pos.distanceTo(car.pos);
-      if (dist < 78 && Math.random() < car.aggression) fireGuns(car);
-      if (car.fireTimer <= 0 && car.rockets > 0 && dist > 22 && dist < 125 &&
-          Math.random() < car.aggression * 0.75){
-        fireRocket(car);
-        car.fireTimer = rand(3.5, 8) / car.aggression;
+      if (car.gunHeat > per.gunHeat) car.aiGunRest = Math.max(car.aiGunRest, 0.85);
+      if (dist < 78 && car.aiGunRest <= 0 && Math.random() < car.aggression)
+        fireGuns(car);
+      var rocketTgt = findAiTarget(car, 0.62, per.rocketMax);
+      if (rocketTgt && car.fireTimer <= 0 && car.rockets > 0){
+        var rDist = rocketTgt.pos.distanceTo(car.pos);
+        var revengeShot = rocketTgt === car.lastAttacker && car.revengeTimer > 0;
+        var patient = per.targetMode === 'weakest' &&
+          rocketTgt.hp > rocketTgt.maxHp * 0.62 && !revengeShot;
+        if (rDist > per.rocketMin && rDist < per.rocketMax && !patient &&
+            rocketTgt.shieldTimer <= 0 &&
+            Math.random() < car.aggression * (revengeShot ? 1.15 : 0.75)){
+          car.rocketTarget = rocketTgt;
+          fireRocket(car);
+          car.fireTimer = rand(3.5, 8) / (car.aggression * (revengeShot ? 1.6 : 1));
+        } else if (car.fireTimer <= 0) car.fireTimer = rand(0.5, 1.2);
       }
     }
-    /* signature special: mines/oil for a pursuer, EMP in a crowd,
-       shield when hurt or being hunted */
     car.specialAiTimer = Math.max(0, (car.specialAiTimer || 0) - dt);
     if (car.specialAiTimer <= 0 && car.empTimer <= 0){
       var spKind = CAR_TYPES[car.carType].special.kind;
@@ -6160,17 +6989,21 @@ function aiControls(car, dt){
         var to = other.pos.clone().sub(car.pos); to.y = 0;
         var d = to.length();
         if (d < 27) near++;
-        if (d < 42 && to.dot(forwardOf(car)) < -4){ behind++; behindDist = Math.min(behindDist, d); }
+        if (d < 48 && to.dot(fwdV) < -4){ behind++; behindDist = Math.min(behindDist, d); }
       });
+      var dropRange = 26 + per.specialEager * 18;
       var want = false;
       if ((spKind === 'mine' || spKind === 'oil') &&
-          car.specialAmmo > 0 && behind > 0 && behindDist < 36 && car.speed > 14) want = true;
-      else if (spKind === 'emp' && car.specialCd <= 0 && near >= 1) want = true;
+          car.specialAmmo > 0 && behind > 0 && behindDist < dropRange &&
+          car.speed > 14) want = true;
+      else if (spKind === 'emp' && car.specialCd <= 0 &&
+               near >= (per.specialEager > 0.75 ? 1 : 2)) want = true;
       else if (spKind === 'shield' && car.specialCd <= 0 &&
-               (car.hp < car.maxHp * 0.5 || behindDist < 18)) want = true;
-      if (want && Math.random() < 0.35 + car.aggression * 0.6){
+               (car.hp < car.maxHp * (0.35 + per.specialEager*0.3) ||
+                behindDist < 18 || incoming)) want = true;
+      if (want && Math.random() < 0.3 + per.specialEager * 0.65){
         useSpecial(car);
-        car.specialAiTimer = rand(5, 10) / car.aggression;
+        car.specialAiTimer = rand(5, 10) / (car.aggression + 0.25);
       } else car.specialAiTimer = rand(0.7, 1.6);
     }
   }
@@ -6193,6 +7026,8 @@ function humanControls(car, dt){
     rocketQueued2 = false;
     if (state === 'racing' && specialQueued2) useSpecial(car);
     specialQueued2 = false;
+    if (state === 'racing' && flareQueued2) useFlare(car);
+    flareQueued2 = false;
   } else if (twoPlayer){
     inp = {
       left: !!keys['a'], right: !!keys['d'],
@@ -6206,6 +7041,8 @@ function humanControls(car, dt){
     rocketQueued = false;
     if (state === 'racing' && specialQueued) useSpecial(car);
     specialQueued = false;
+    if (state === 'racing' && flareQueued) useFlare(car);
+    flareQueued = false;
   } else {
     inp = readInput();
     if (state === 'racing' && (inp.fire || keys['f'])) fireGuns(car);
@@ -6213,6 +7050,8 @@ function humanControls(car, dt){
     rocketQueued = false;
     if (state === 'racing' && specialQueued) useSpecial(car);
     specialQueued = false;
+    if (state === 'racing' && flareQueued) useFlare(car);
+    flareQueued = false;
   }
   inp.gasAmt = inp.gas ? 1 : 0;
   inp.brakeAmt = inp.brake ? 1 : 0;
@@ -6229,9 +7068,11 @@ function humanControls(car, dt){
     if (state === 'racing' && pad.fire) fireGuns(car);
     if (state === 'racing' && padRocketQueued[slot]) fireRocket(car);
     if (state === 'racing' && padSpecialQueued[slot]) useSpecial(car);
+    if (state === 'racing' && padFlareQueued[slot]) useFlare(car);
   }
   padRocketQueued[slot] = false;
   padSpecialQueued[slot] = false;
+  padFlareQueued[slot] = false;
   /* Heading grows toward the car's left (+X local), so the left key is
      positive steer and the right key negative — the reverse of screen
      intuition, and the reason steering used to feel inverted. */
@@ -6256,6 +7097,21 @@ function updateCar(car, dt){
   car.specialMsgCd = Math.max(0, (car.specialMsgCd || 0) - dt);
   car.invuln = Math.max(0, car.invuln - dt);
   car.scrapeCd = Math.max(0, (car.scrapeCd || 0) - dt);
+  car.flareCd = Math.max(0, (car.flareCd || 0) - dt);
+  car.revengeTimer = Math.max(0, (car.revengeTimer || 0) - dt);
+  car.contactTimer = Math.max(0, (car.contactTimer || 0) - dt);
+  car.eventTimer = Math.max(0, (car.eventTimer || 0) - dt);
+  car.heatMsgCd = Math.max(0, (car.heatMsgCd || 0) - dt);
+  car.controlLoss = Math.max(0, (car.controlLoss || 0) - dt);
+  if (car.overheated > 0){
+    car.overheated -= dt;
+    car.gunHeat = clamp(car.overheated / 1.7, 0, 1) * 100;
+    if (car.overheated <= 0){
+      car.gunHeat = 0;
+      if (isHuman(car)){ eventTag(car, 'GUNS READY', 'good'); sfx.heatReady(); }
+    }
+  } else if ((car.heatDelay || 0) > 0) car.heatDelay -= dt;
+  else car.gunHeat = Math.max(0, (car.gunHeat || 0) - 42*dt);
 
   var ctrl = { steer:0, gas:false, brake:false, nitro:false, fire:false,
                handbrake:false, gasAmt:0, brakeAmt:0 };
@@ -6281,6 +7137,13 @@ function updateCar(car, dt){
     if (Math.random() < 0.3)
       burstSparks(car.pos.clone().add(new THREE.Vector3(rand(-0.7,0.7), 0.9, rand(-0.9,0.9))),
         2, 4, 0.4, 0.85, 1, 1);
+  }
+  if ((car.controlLoss || 0) > 0 && state === 'racing'){
+    var counterSteering = ctrl.steer * (car.slipAngle || 0) > 0.02;
+    var dull = clamp(car.controlLoss, 0, 1);
+    ctrl.steer *= counterSteering ? (1 - dull*0.25) : (1 - dull*0.62);
+    ctrl.gasAmt = (ctrl.gasAmt || 0) * (1 - dull*0.45);
+    if (dull > 0.55) ctrl.nitro = false;
   }
   car.ctrl = ctrl;
   car.steerVis = lerp(car.steerVis, ctrl.steer, 1 - Math.exp(-dt*20));
@@ -6362,6 +7225,7 @@ function updateCar(car, dt){
     if (car.oilTimer > 0) grip = Math.min(grip, 1.05);   /* oil: no grip at all */
     if (car.recoverTimer > 0 && !ctrl.handbrake) grip = Math.max(grip, 10);
     if (car.wrecked > 0) grip = 2.2;
+    if ((car.airY || 0) > 0.22) grip = Math.min(grip, 1.1);
     latSpeed *= Math.exp(-grip * dt);
     if (car.offTrack) latSpeed *= Math.exp(-0.8 * dt);
 
@@ -6436,11 +7300,22 @@ function updateCar(car, dt){
         car.driftEarned = (car.driftEarned || 0) + gain;
         car.driftGainRate = rate;
       }
+      var ptsRate = (16 + 34*angleQuality + 18*speedQuality) * car.driftChain;
+      car.stats.driftFloat += ptsRate * dt;
+      car.stats.chainPts = (car.stats.chainPts || 0) + ptsRate * dt;
+      car.stats.bestChain = Math.max(car.stats.bestChain, car.driftChain);
+      var newDriftPts = Math.floor(car.stats.driftFloat);
+      if (newDriftPts > car.stats.driftPts){
+        car.stats.score += newDriftPts - car.stats.driftPts;
+        car.stats.driftPts = newDriftPts;
+      }
       if (room <= 0.01) car.driftCooldown = 0.9;
     } else if (Math.abs(slipAngle) < 0.09 || velMag < 9){
-      /* straightened out: chain resets (after any cap cooldown) */
       car.driftCooldown = Math.max(0, (car.driftCooldown || 0) - dt);
       if ((car.driftCooldown || 0) <= 0){
+        if ((car.stats.chainPts || 0) >= 90 && isHuman(car))
+          eventTag(car, 'DRIFT CHAIN +' + Math.round(car.stats.chainPts) + ' PTS', 'good');
+        car.stats.chainPts = 0;
         car.driftTime = 0; car.driftChain = 1; car.driftEarned = 0;
       }
     } else {
@@ -6513,7 +7388,9 @@ function updateCar(car, dt){
         hitPos.y += 0.55;
         burstSparks(hitPos, 14, 11, 1, 0.8, 0.4, 0.9);
         sfx.thud(hitPos, clamp(impact/22, 0.2, 1));
-        if (isHuman(car)){ sfx.scrape(); if (!reducedMotion) views[car.human-1].shake = Math.min(1, views[car.human-1].shake + impact*0.018); }
+        car.contactTimer = Math.max(car.contactTimer || 0, 0.9);
+        if (isHuman(car)){ sfx.scrape(); addShake(car, clamp(impact*0.02, 0.08, 0.5)); }
+        if (impact > 13 && isHuman(car)) showImpactWord('CRUNCH!');
         if (impact > 11 && car.scrapeCd <= 0){
           car.scrapeCd = 0.8;
           damage(car, (impact - 9) * 0.6, null, hitPos);
@@ -6564,6 +7441,37 @@ function updateCar(car, dt){
     dt > 0 ? clamp((car.speed - prevSpeed) / dt / 32, -1, 1) : 0,
     1 - Math.exp(-dt*9));
 
+  if ((car.airY || 0) > 0 || (car.airVel || 0) > 0){
+    car.airVel = (car.airVel || 0) - 24*dt;
+    car.airY = (car.airY || 0) + car.airVel*dt;
+    car.visualRoll = (car.visualRoll || 0) + (car.rollVel || 0)*dt;
+    car.visualPitch = (car.visualPitch || 0) + (car.pitchVel || 0)*dt;
+    if (car.airY <= 0){
+      var landSpeed = Math.abs(car.airVel);
+      car.airY = 0; car.airVel = 0;
+      car.rollVel = 0; car.pitchVel = 0;
+      car.visualRoll = Math.round(car.visualRoll / (Math.PI*2)) * Math.PI*2;
+      car.visualPitch = Math.round(car.visualPitch / (Math.PI*2)) * Math.PI*2;
+      if (landSpeed > 3.2 && state !== 'garage'){
+        burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.3,0)),
+          fxCount(12), 7, 1, 0.8, 0.45, 0.7);
+        for (var li=0; li<fxCount(5); li++)
+          smoke.spawn(car.pos.x+rand(-1,1), car.pos.y+0.3, car.pos.z+rand(-1,1),
+            rand(-2.4,2.4), rand(0.6,1.6), rand(-2.4,2.4),
+            rand(0.5,1), rand(0.8,1.4), 0.6,0.55,0.6, 0.4, -0.7, 1, 2.2);
+        sfx.thud(car.pos, clamp(landSpeed/11, 0.25, 1));
+        addShake(car, clamp(landSpeed/26, 0.1, 0.42));
+        car.recoverTimer = Math.max(car.recoverTimer || 0, 0.55);
+        car.spinVel = clamp((car.spinVel || 0) * 0.45, -0.8, 0.8);
+      }
+    }
+  } else {
+    var settle = 1 - Math.exp(-dt*7);
+    car.visualRoll = lerp(car.visualRoll || 0,
+      Math.round((car.visualRoll || 0)/(Math.PI*2))*Math.PI*2, settle);
+    car.visualPitch = lerp(car.visualPitch || 0,
+      Math.round((car.visualPitch || 0)/(Math.PI*2))*Math.PI*2, settle);
+  }
   /* height + pitch from the road */
   car.pos.y = groundY(car.pos, car.idx);
   var ahead = samples[(car.idx+5)%N], behind = samples[((car.idx-5)%N+N)%N];
@@ -6574,23 +7482,45 @@ function updateCar(car, dt){
 
   tyreFX(car, dt);
 
-  /* damage smoke / wreck fire */
+  /* damage states: light smoke, heavy smoke + sparks, engine fire */
   car.smokeTimer -= dt;
   if (car.smokeTimer <= 0 && state !== 'garage'){
+    var hpFrac = car.hp / Math.max(car.maxHp, 1);
+    var fwdD = forwardOf(car);
+    var hoodX = car.pos.x + fwdD.x*1.45, hoodZ = car.pos.z + fwdD.z*1.45;
+    var hoodY = car.pos.y + (car.airY || 0) + 0.85;
     if (car.wrecked > 0){
-      car.smokeTimer = 0.05;
-      sparks.spawn(car.pos.x+rand(-0.6,0.6), car.pos.y+0.8, car.pos.z+rand(-0.9,0.9),
-        rand(-0.6,0.6), rand(2,4.2), rand(-0.6,0.6),
-        rand(0.35,0.8), rand(0.9,1.7), 1, rand(0.35,0.65), 0.1, 0.9, -1, 0.5, 1.4);
-      smoke.spawn(car.pos.x, car.pos.y+1.1, car.pos.z,
-        rand(-0.5,0.5), rand(2.4,4), rand(-0.5,0.5),
-        rand(1,2), rand(1.2,2.2), 0.1,0.1,0.11, 0.55, -1.4, 0.6, 2.4);
-    } else if (car.hp < car.maxHp * 0.48){
-      car.smokeTimer = car.hp < car.maxHp * 0.25 ? 0.05 : 0.12;
-      var fwd = forwardOf(car);
-      smoke.spawn(car.pos.x + fwd.x*1.5, car.pos.y+0.85, car.pos.z + fwd.z*1.5,
+      car.smokeTimer = 0.045;
+      sparks.spawn(car.pos.x+rand(-0.7,0.7), car.pos.y+(car.airY||0)+0.8,
+        car.pos.z+rand(-1,1), rand(-0.7,0.7), rand(2.2,4.6), rand(-0.7,0.7),
+        rand(0.35,0.85), rand(1.0,1.9), 1, rand(0.32,0.62), 0.1, 0.92, -1, 0.5, 1.5);
+      smoke.spawn(car.pos.x, car.pos.y+(car.airY||0)+1.15, car.pos.z,
+        rand(-0.5,0.5), rand(2.6,4.4), rand(-0.5,0.5),
+        rand(1,2.1), rand(1.3,2.4), 0.09,0.09,0.1, 0.58, -1.4, 0.6, 2.5);
+      if (Math.random() < 0.5)
+        burstSparks(car.pos.clone().add(new THREE.Vector3(rand(-0.8,0.8),0.7,rand(-1,1))),
+          fxCount(4), 6, 1, 0.75, 0.3, 1);
+    } else if (hpFrac < 0.32){
+      car.smokeTimer = hpFrac < 0.18 ? 0.035 : 0.055;
+      sparks.spawn(hoodX+rand(-0.45,0.45), hoodY, hoodZ+rand(-0.45,0.45),
+        rand(-0.5,0.5) - (car.velX||0)*0.06, rand(2.0,3.8),
+        rand(-0.5,0.5) - (car.velZ||0)*0.06,
+        rand(0.3,0.7), rand(0.85,1.6), 1, rand(0.3,0.58), 0.08, 0.92, -1.1, 0.6, 1.6);
+      smoke.spawn(hoodX, hoodY+0.35, hoodZ,
+        rand(-0.4,0.4), rand(2.0,3.4), rand(-0.4,0.4),
+        rand(0.8,1.6), rand(0.95,1.7), 0.1,0.1,0.11, 0.55, -1.2, 0.7, 2.3);
+      if (Math.random() < 0.4)
+        burstSparks(new THREE.Vector3(hoodX, hoodY, hoodZ),
+          fxCount(3), 5.5, 1, 0.85, 0.4, 1);
+    } else if (hpFrac < 0.55){
+      car.smokeTimer = hpFrac < 0.42 ? 0.08 : 0.14;
+      smoke.spawn(hoodX, hoodY, hoodZ,
         rand(-0.4,0.4), rand(1.6,3), rand(-0.4,0.4),
-        rand(0.7,1.4), rand(0.7,1.3), 0.16,0.16,0.17, 0.45, -1, 0.8, 2);
+        rand(0.7,1.4), rand(0.7,1.35), 0.15,0.15,0.16, 0.46, -1, 0.8, 2);
+      if (hpFrac < 0.42 && Math.random() < 0.3)
+        sparks.spawn(hoodX, hoodY, hoodZ, rand(-0.4,0.4), rand(1.4,2.4),
+          rand(-0.4,0.4), rand(0.25,0.5), rand(0.55,0.95),
+          1, 0.45, 0.12, 0.85, -0.8, 0.7, 1.4);
     }
   }
 
@@ -6621,7 +7551,7 @@ function carCollisions(){
         nx = Math.cos(a.heading); nz = -Math.sin(a.heading); d = 0.01;
       } else { nx = dx/d; nz = dz/d; }
       /* positional separation, split by mass so heavies shove lights */
-      var massA = a.maxHp/100, massB = b.maxHp/100;
+      var massA = a.mass || 1, massB = b.mass || 1;
       var overlap = Math.max(0, 3.2 - d);
       if (overlap > 0){
         var totalMass = massA + massB;
@@ -6647,10 +7577,26 @@ function carCollisions(){
         a.velX -= friction/massA * tx; a.velZ -= friction/massA * tz;
         b.velX += friction/massB * tx; b.velZ += friction/massB * tz;
         var spinKick = clamp(relTang * 0.028, -0.55, 0.55);
-        a.spinVel = clamp((a.spinVel||0) - spinKick, -1.15, 1.15);
-        b.spinVel = clamp((b.spinVel||0) + spinKick, -1.15, 1.15);
+        a.spinVel = clamp((a.spinVel||0) - spinKick / massA, -1.5, 1.5);
+        b.spinVel = clamp((b.spinVel||0) + spinKick / massB, -1.5, 1.5);
         a.recoverTimer = Math.max(a.recoverTimer||0, 0.5);
         b.recoverTimer = Math.max(b.recoverTimer||0, 0.5);
+        if (closing > 4){
+          a.contactTimer = Math.max(a.contactTimer || 0, 1.1);
+          b.contactTimer = Math.max(b.contactTimer || 0, 1.1);
+          a.controlLoss = Math.max(a.controlLoss || 0, clamp(closing/26/massA, 0, 0.7));
+          b.controlLoss = Math.max(b.controlLoss || 0, clamp(closing/26/massB, 0, 0.7));
+        }
+        if (closing > 13){
+          var light = massA < massB ? a : b;
+          var heavy = light === a ? b : a;
+          if ((light.airY || 0) <= 0.02){
+            light.airVel = Math.max(light.airVel || 0, clamp((closing-11)*0.32, 1.2, 4.4) / (light.mass||1));
+            light.rollVel = clamp((light.rollVel || 0) +
+              (light === a ? -1 : 1) * spinKick * 3.2, -5, 5);
+          }
+          heavy.spinVel = clamp((heavy.spinVel || 0) * 0.6, -0.8, 0.8);
+        }
       }
       [a,b].forEach(function(c){
         c.speed = (c.velX||0)*Math.sin(c.heading) + (c.velZ||0)*Math.cos(c.heading);
@@ -6659,13 +7605,12 @@ function carCollisions(){
       if (closing > 6.5 && a.impactCd <= 0 && b.impactCd <= 0){
         a.impactCd = 0.35; b.impactCd = 0.35;
         var mid = a.pos.clone().add(b.pos).multiplyScalar(0.5); mid.y += 0.6;
-        burstSparks(mid, 16, 12, 1, 0.78, 0.35, 0.9);
+        burstSparks(mid, fxCount(closing > 12 ? 30 : 16), 13, 1, 0.78, 0.35, 0.9);
+        if (closing > 12) spawnDebris(mid, fxCount(8), 0.8);
         sfx.clang(mid);
         sfx.thud(mid, clamp(closing/20, 0.25, 1));
-        [a,b].forEach(function(c){
-          if (isHuman(c) && !reducedMotion)
-            views[c.human-1].shake = Math.min(1, views[c.human-1].shake + 0.28);
-        });
+        [a,b].forEach(function(c){ addShake(c, clamp(closing/38, 0.14, 0.55)); });
+        if (closing > 14 && (isHuman(a) || isHuman(b))) showImpactWord('SMASH!');
         if (closing > 9){
           var dmgAmt = (closing - 8) * 0.55;
           damage(a, dmgAmt, b, mid);
@@ -6697,6 +7642,7 @@ function updateWeapons(dt){
       var dx = b.pos.x - car.pos.x, dz = b.pos.z - car.pos.z;
       if (dx*dx + dz*dz < 3.6 && b.pos.y > car.pos.y - 0.2 && b.pos.y < car.pos.y + 1.7){
         b.active = false;
+        if (b.owner && b.owner.stats) b.owner.stats.hits++;
         damage(car, (isHuman(car) ? 2.1 : 2.7) * (b.owner.gunMul || 1), b.owner,
                b.pos.clone());
         if (Math.random() < 0.3) sfx.clang(car.pos);
@@ -6716,12 +7662,30 @@ function updateWeapons(dt){
   rocketsPool.forEach(function(r){
     if (!r.active) return;
     r.life -= dt;
-    if (r.target && r.target.wrecked <= 0 && !r.target.finished){
-      var aim = r.target.pos.clone(); aim.y += 0.7;
-      aim.addScaledVector(forwardOf(r.target), r.target.speed * 0.22);
-      _dir.copy(aim).sub(r.pos).normalize();
+    var aimPoint = null, turnRate = 2.35;
+    if (r.decoy && r.decoy.active){
+      aimPoint = r.decoy.pos;
+      turnRate = 3.4;
+    } else if (r.target && r.target.wrecked <= 0 && !r.target.finished){
+      var tgt = r.target;
+      aimPoint = tgt.pos.clone(); aimPoint.y += 0.7;
+      aimPoint.addScaledVector(forwardOf(tgt), tgt.speed * 0.22);
+      var evasive = Math.abs(tgt.slipAngle || 0) > 0.24 ||
+        (tgt.ctrl && tgt.ctrl.handbrake && (tgt.velMag || 0) > 16) ||
+        Math.abs(tgt.latSpeed || 0) > 8.5;
+      if (evasive) turnRate = 1.3;
+      else if (tgt.usingNitro && Math.abs(tgt.steerVis) > 0.55) turnRate = 1.75;
+      if ((tgt.airY || 0) > 0.4) turnRate = Math.min(turnRate, 1.6);
+    }
+    if (aimPoint){
+      _dir.copy(aimPoint).sub(r.pos).normalize();
       var curDir = r.vel.clone().normalize();
-      curDir.lerp(_dir, 1 - Math.exp(-dt*2.7)).normalize();
+      var ang = Math.acos(clamp(curDir.dot(_dir), -1, 1));
+      var maxTurn = turnRate * dt;
+      if (ang > 0.0001){
+        var t = Math.min(1, maxTurn / ang);
+        curDir.lerp(_dir, t).normalize();
+      }
       var spd = Math.min(r.vel.length() + 55*dt, 64);
       r.vel.copy(curDir).multiplyScalar(spd);
     } else {
@@ -6739,14 +7703,26 @@ function updateWeapons(dt){
       sparks.spawn(r.pos.x, r.pos.y, r.pos.z, rand(-1,1), rand(-1,1), rand(-1,1),
         0.22, 0.65, 1, 0.6, 0.2, 0.9, 0, 2, 0.5);
     }
-    var hit = r.life <= 0;
+    if (r.target && !r.nearMissDone && !r.decoy && r.target.wrecked <= 0){
+      var td = r.pos.distanceTo(r.target.pos);
+      if (td < (r.minTargetDist || Infinity)) r.minTargetDist = td;
+      var toTgt = r.target.pos.clone().sub(r.pos);
+      var passed = toTgt.dot(r.vel) < 0;
+      if (passed && r.minTargetDist > 2.9 && r.minTargetDist < 6.4 &&
+          r.life < 5.55){
+        rocketNearMiss(r, r.target);
+      }
+    }
+    var hit = r.life <= 0, hitCar = null;
+    if (!hit && r.decoy && r.decoy.active &&
+        r.pos.distanceTo(r.decoy.pos) < 2.6) hit = true;
     if (!hit){
       for (var i=0;i<racers.length;i++){
         var car = racers[i];
         if (car.wrecked > 0) continue;
         if (car === r.owner && r.life > 5.7) continue;
-        if (r.pos.distanceTo(car.pos.clone().add(new THREE.Vector3(0,0.7,0))) < 2.7){
-          hit = true; break;
+        if (r.pos.distanceTo(car.pos.clone().add(new THREE.Vector3(0,0.7 + (car.airY||0),0))) < 2.7){
+          hit = true; hitCar = car; break;
         }
       }
     }
@@ -6756,7 +7732,7 @@ function updateWeapons(dt){
           Math.abs(lateralOf(r.pos, r.idxHint)) < HALF_W + 3) hit = true;
       if (r.pos.y < 0.25) hit = true;
     }
-    if (hit) explodeRocket(r);
+    if (hit) explodeRocket(r, hitCar);
   });
 }
 
@@ -6780,10 +7756,14 @@ function updatePickups(dt, t){
         p.active = false; p.timer = 9; p.group.visible = false;
         if (p.kind === 'rocket'){
           car.rockets = Math.min(car.rockets + 3, 9);
+          car.flares = Math.min((car.flares || 0) + 1, 5);
           if (CAR_TYPES[car.carType].special.ammo)
             car.specialAmmo = Math.min(car.specialAmmo + 3, 9);
         }
-        else if (p.kind === 'repair') car.hp = Math.min(car.maxHp, car.hp + 55);
+        else if (p.kind === 'repair'){
+          car.hp = Math.min(car.maxHp, car.hp + 55);
+          updateDamageVisual(car);
+        }
         else car.nitro = 100;
         burstSparks(car.pos.clone().add(new THREE.Vector3(0,1,0)), 20, 7,
           1, 0.9, 0.55, 1.2);
@@ -6831,7 +7811,8 @@ function updateView(v, dt){
   v.look.y = car.pos.y + 1.35;
   var targetFov = 66 + speedRatio*7 + (car.usingNitro ? 6 : 0);
   v.fov = lerp(v.fov, targetFov, 1 - Math.exp(-dt*5.5));
-  v.shake = Math.max(0, v.shake - dt*2.4);
+  v.shake = Math.min(0.85, v.shake) * Math.exp(-dt*3.4);
+  v.shakePhase = (v.shakePhase || 0) + dt * 34;
 }
 function updateCamera(dt, t){
   if (state === 'garage'){
@@ -6870,18 +7851,32 @@ function updateCamera(dt, t){
 }
 function applyView(v){
   camera.position.copy(v.pos);
+  var shakeAmt = 0;
   if (v.shake > 0.003 && !reducedMotion){
-    camera.position.x += rand(-1,1) * v.shake * 0.35;
-    camera.position.y += rand(-1,1) * v.shake * 0.28;
-    camera.position.z += rand(-1,1) * v.shake * 0.35;
+    /* smooth decaying oscillation, hard-capped: a thump, not nausea.
+       Each split-screen view shakes only for its own driver. */
+    shakeAmt = Math.pow(Math.min(v.shake, 0.85), 1.4) * 0.34;
+    var ph = v.shakePhase || 0;
+    camera.position.x += Math.sin(ph*1.13) * shakeAmt;
+    camera.position.y += Math.sin(ph*1.71 + 1.3) * shakeAmt * 0.72;
+    camera.position.z += Math.cos(ph*0.97) * shakeAmt;
   }
   camera.lookAt(v.look);
+  if (shakeAmt > 0) camera.rotateZ(Math.sin((v.shakePhase||0)*1.31) * shakeAmt * 0.035);
   if (Math.abs(camera.fov - v.fov) > 0.05){
     camera.fov = v.fov; camera.updateProjectionMatrix();
   }
 }
+var shadowFrame = 0;
 function renderScene(){
-  renderer.shadowMap.needsUpdate = true;
+  /* Shadow cadence: the map is rendered once and reused by both split
+     views. Solo it updates every frame; split-screen and low-power
+     renderers update on alternate frames (30Hz shadows are invisible
+     at speed, and it halves the shadow pass cost where it hurts). */
+  shadowFrame++;
+  var shadowEvery = state === 'garage' ? 1
+    : (twoPlayer || LOW_POWER) ? 2 : 1;
+  if (shadowFrame % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   var w = window.innerWidth, h = window.innerHeight;
   if (twoPlayer && state !== 'garage'){
     /* split-screen: direct render per half (bloom composer is full-screen) */
@@ -6926,12 +7921,47 @@ function writeHUD(car, suffix){
   var hpFrac = clamp(car.hp / car.maxHp, 0, 1);
   el['hpFill'+p].style.width = (hpFrac*100) + '%';
   el['hpFill'+p].style.backgroundColor =
-    hpFrac > 0.5 ? '#3ddc68' : hpFrac > 0.25 ? '#ffd23e' : '#ff2e63';
+    hpFrac > 0.5 ? '#3ddc68' : hpFrac > 0.32 ? '#ffd23e' : '#ff2e63';
   setText('hp'+p, el['hpNum'+p], String(Math.max(0, Math.round(car.hp))));
+  var critical = hpFrac < 0.32 && car.wrecked <= 0 && state === 'racing';
+  setText('hpLabel'+p, el['hpLabel'+p],
+    critical ? '<span class="crit">⚠ ARMOUR CRITICAL</span>' : 'ARMOUR');
   el['nitroFill'+p].style.width = clamp(car.nitro, 0, 100) + '%';
   el['nitroFill'+p].style.backgroundColor =
     car.driftGainRate > 0 ? '#ffd23e' : '#19b5ff';
   setText('rockets'+p, el['rocketNum'+p], 'ROCKETS ×' + car.rockets);
+  setText('flares'+p, el['flareNum'+p],
+    'FLARES ×' + (car.flares || 0) + ' [' + (car.human === 2 ? 'L' : 'Q') + ']');
+  var heat = clamp(car.gunHeat || 0, 0, 100);
+  el['heatFill'+p].style.width = heat + '%';
+  el['heatFill'+p].style.backgroundColor =
+    car.overheated > 0 ? '#ff2e63' : heat > 72 ? '#ff7a1a' : '#ffb03a';
+  setText('heat'+p, el['heatNum'+p],
+    car.overheated > 0 ? 'VENTING ' + car.overheated.toFixed(1) + 's'
+      : heat > 72 ? 'HOT!' : heat > 8 ? Math.round(heat) + '%' : 'READY');
+  setText('gunState'+p, el['gunState'+p],
+    car.empTimer > 0 ? 'GUNS OFFLINE'
+      : car.overheated > 0 ? 'GUNS OVERHEATED' : 'GUNS READY');
+  setText('score'+p, el['scoreLine'+p],
+    car.stats.score + ' <small>PTS</small>');
+  var ev = el['eventTag'+p];
+  if (ev){
+    var showEv = (car.eventTimer || 0) > 0 && !!car.eventText;
+    ev.classList.toggle('on', showEv);
+    ev.classList.toggle('bad', car.eventKind === 'bad');
+    ev.classList.toggle('good', car.eventKind === 'good');
+    if (showEv) setText('event'+p, ev, car.eventText);
+  }
+  var lock = el['lockWarn'+p];
+  if (lock){
+    var inc = state === 'racing' && car.wrecked <= 0 ? incomingRocket(car) : null;
+    var showLock = !!inc && inc.dist < 95;
+    lock.classList.toggle('on', showLock);
+    if (showLock) setText('lock'+p, lock,
+      '⚠ ROCKET LOCK — ' + (car.flares > 0
+        ? '[' + (car.human === 2 ? 'L' : 'Q') + '] FLARE OR DRIFT!'
+        : 'DRIFT TO BREAK IT!'));
+  }
   var sp = CAR_TYPES[car.carType].special;
   var spState;
   if (car.empTimer > 0) spState = '<span class="spCd">⚡ EMP HIT!</span>';
@@ -6952,7 +7982,8 @@ function writeHUD(car, suffix){
     tag.classList.toggle('chain', earning && car.driftChain > 1.45);
     if (showTag) setText('drift'+p, tag, earning
       ? 'DRIFT +NITRO' + (car.driftChain > 1.08 ?
-          ' ×' + car.driftChain.toFixed(1) : '')
+          ' ×' + car.driftChain.toFixed(1) : '') +
+        ' · +' + Math.round(car.stats.chainPts || 0) + ' PTS'
       : (car.nitro >= 99.5 ? 'DRIFT · NITRO FULL' : 'DRIFT!'));
   }
 }
@@ -6961,8 +7992,22 @@ function updateHUD(force){
   sorted.forEach(function(car, i){ car.racePos = i+1; });
   humans().forEach(function(car){
     if (state === 'racing' && car.racePos !== car.prevPos){
-      if (car.racePos < car.prevPos && raceTime > 4)
+      if (car.racePos < car.prevPos && raceTime > 4){
         showMessage('', pname(car) + ordinal(car.racePos).toUpperCase() + ' PLACE', 1.1);
+        /* clean overtake: gained a place at speed without contact and
+           not merely because the car ahead wrecked */
+        var passed = sorted[car.racePos];   /* car now directly behind */
+        var clean = (car.contactTimer || 0) <= 0 && (car.velMag || 0) > 20 &&
+          car.prevPos - car.racePos === 1 && passed && passed.wrecked <= 0 &&
+          !passed.finished && raceTime > 6;
+        if (clean){
+          car.stats.overtakes++;
+          addScore(car, 75, 'overtakePts');
+          awardNitro(car, 10, 'CLEAN OVERTAKE');
+          eventTag(car, 'CLEAN OVERTAKE ON ' + passed.name + ' +75', 'good');
+          sfx.pickup();
+        }
+      }
       car.prevPos = car.racePos;
     }
   });
@@ -7014,6 +8059,52 @@ function drawMinimap(){
   });
 }
 
+/* Traffic near misses: threading past a rival at speed without touching
+   earns nitro and points. Longitudinal sign flip = a genuine pass;
+   contact or a wreck cancels it. Checked at 12Hz, pairs cool down. */
+var nearMissPairCd = {};
+var nearMissTimer = 0;
+function checkTrafficNearMisses(dt){
+  nearMissTimer -= dt;
+  if (nearMissTimer > 0 || raceTime < 6) return;
+  nearMissTimer = 0.08;
+  for (var i=0;i<racers.length;i++){
+    for (var j=i+1;j<racers.length;j++){
+      var a = racers[i], b = racers[j];
+      if (a.wrecked > 0 || b.wrecked > 0 || a.finished || b.finished) continue;
+      var dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+      var d2 = dx*dx + dz*dz;
+      var key = i + '-' + j;
+      var rec = nearMissPairCd[key] || (nearMissPairCd[key] = { cd:0, sign:0 });
+      rec.cd = Math.max(0, rec.cd - 0.08);
+      if (d2 > 144){ rec.sign = 0; continue; }
+      var fwdA = forwardOf(a);
+      var longitudinal = dx*fwdA.x + dz*fwdA.z;
+      var sign = longitudinal > 1.2 ? 1 : longitudinal < -1.2 ? -1 : 0;
+      if (sign !== 0 && rec.sign !== 0 && sign !== rec.sign && rec.cd <= 0){
+        var dist = Math.sqrt(d2);
+        var relSpeed = Math.abs((a.velMag || 0) - (b.velMag || 0));
+        var fast = Math.max(a.velMag || 0, b.velMag || 0);
+        if (dist > 3.3 && dist < 6.2 && fast > 25 && relSpeed > 4 &&
+            (a.contactTimer || 0) <= 0 && (b.contactTimer || 0) <= 0){
+          rec.cd = 5;
+          [a,b].forEach(function(car){
+            var other = car === a ? b : a;
+            car.stats.nearMisses++;
+            addScore(car, 60, 'nearMissPts');
+            awardNitro(car, 7, 'NEAR MISS');
+            if (isHuman(car)){
+              eventTag(car, 'NEAR MISS PAST ' + other.name + ' +60', 'good');
+              sfx.nearMiss(car.pos);
+            }
+          });
+        }
+      }
+      if (sign !== 0) rec.sign = sign;
+    }
+  }
+}
+
 /* ============================== main loop ============================== */
 function setStartLights(stage){
   var lamps = window.__startLights || [];
@@ -7062,9 +8153,12 @@ function step(dt){
   if (state === 'racing' || state === 'finished') carCollisions();
   updateWeapons(dt);
   updateSpecials(dt);
+  updateFlares(dt);
   updatePickups(dt, elapsed);
+  if (state === 'racing') checkTrafficNearMisses(dt);
   sparks.update(dt);
   smoke.update(dt);
+  updateExplosionPools(dt);
   updateScenery(elapsed, dt);
   updateSkids(dt);
 
@@ -7073,7 +8167,10 @@ function step(dt){
     else f.light.intensity = 0;
   });
   shockwaves.forEach(function(s){
-    if (s.t > 0){
+    if (s.delay > 0){
+      s.delay -= dt;
+      if (s.delay <= 0) s.mesh.visible = true;
+    } else if (s.t > 0){
       s.t = Math.max(0, s.t - dt*1.9);
       var r = (1 - s.t) * s.maxR + 0.5;
       s.mesh.scale.set(r, r, 1);
@@ -7120,11 +8217,21 @@ function step(dt){
     var dmgEl = i === 0 ? el.dmgVignette : el.dmgVignette2;
     var lowEl = i === 0 ? el.lowHp : el.lowHp2;
     dmgEl.style.opacity = v.dmg.toFixed(3);
-    lowEl.style.opacity = (state === 'racing' && v.car.hp < v.car.maxHp * 0.3 && v.car.wrecked <= 0 &&
+    lowEl.style.opacity = (state === 'racing' && v.car.hp < v.car.maxHp * 0.32 && v.car.wrecked <= 0 &&
       (i === 0 || twoPlayer))
       ? (0.45 + Math.sin(elapsed*6)*0.3).toFixed(3) : 0;
   });
 
+  if (state === 'racing'){
+    humans().forEach(function(h){
+      h.lockWarnCd = Math.max(0, (h.lockWarnCd || 0) - dt);
+      var inc = h.wrecked <= 0 ? incomingRocket(h) : null;
+      if (inc && inc.dist < 85 && h.lockWarnCd <= 0){
+        h.lockWarnCd = inc.dist < 34 ? 0.32 : 0.62;
+        sfx.lockWarn();
+      }
+    });
+  }
   updateCamera(dt, elapsed);
   if (hudTick) updateHUD();
   mmTimer -= dt;
