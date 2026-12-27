@@ -211,6 +211,38 @@ body {
   box-shadow: 0 0 18px rgba(247, 206, 104, 0.82);
 }
 
+.wayfinder-pip.bubble-pip {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle at 32% 30%,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(194, 240, 255, 0.34) 46%,
+    rgba(242, 168, 255, 0.45) 100%
+  );
+  border: 1.5px solid rgba(226, 246, 255, 0.92);
+  box-shadow: 0 0 12px rgba(178, 232, 255, 0.82);
+  opacity: 0.9;
+}
+
+.wayfinder-pip.mushroom-pip {
+  width: auto;
+  height: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(42, 16, 56, 0.86);
+  border: 1.5px solid #ffd875;
+  color: #fff4d8;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  box-shadow: 0 0 18px rgba(242, 140, 224, 0.72), 0 0 10px rgba(255, 216, 117, 0.55);
+  transform: translate(-50%, -50%);
+  opacity: 0.96;
+}
+
 #touch-reticle {
   position: fixed;
   left: 50%;

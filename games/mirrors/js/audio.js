@@ -290,6 +290,49 @@
       });
     }
 
+    playBubblePop(poppedCount, totalBubbles) {
+      if (!this.ctx || !this.enabled) return;
+      const now = this.ctx.currentTime;
+      const idx = Math.max(0, Math.min(4, (poppedCount || 1) - 1));
+
+      // Crisp liquid soap-bubble pop chirp (quick upward resonant bloop)
+      const popOsc = this.ctx.createOscillator();
+      const popGain = this.ctx.createGain();
+      popOsc.type = 'sine';
+      const baseHz = 250 + idx * 42;
+      popOsc.frequency.setValueAtTime(baseHz, now);
+      popOsc.frequency.exponentialRampToValueAtTime(baseHz * 2.9, now + 0.068);
+      popGain.gain.setValueAtTime(0.0001, now);
+      popGain.gain.linearRampToValueAtTime(0.16, now + 0.012);
+      popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      popOsc.connect(popGain);
+      popGain.connect(this.master);
+      popOsc.start(now);
+      popOsc.stop(now + 0.095);
+
+      // Ascending harmonic chime tracking progress 1 -> 5
+      const mozartNotes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+      const adaNotes = [493.88, 587.33, 739.99, 880.0, 1174.66];
+      const scale = this.currentLifeId === 'ada' ? adaNotes : mozartNotes;
+      this._playBell(scale[idx], 0.11, 0.95, this.currentLifeId === 'ada' ? 'triangle' : 'sine', 3400);
+      if (poppedCount >= (totalBubbles || 5)) {
+        setTimeout(() => this._playBell(scale[idx] * 1.5, 0.09, 1.2, 'sine', 3800), 65);
+      }
+    }
+
+    playMushroomAppear() {
+      if (!this.ctx || !this.enabled) return;
+      const chord =
+        this.currentLifeId === 'ada'
+          ? [369.99, 493.88, 739.99, 987.77, 1174.66]
+          : [392.0, 493.88, 587.33, 783.99, 1046.5];
+      chord.forEach((freq, i) => {
+        setTimeout(() => {
+          this._playBell(freq, 0.11, 1.85, i % 2 === 0 ? 'sine' : 'triangle', 3400);
+        }, i * 75);
+      });
+    }
+
     playMushroomEnter() {
       if (!this.ctx || !this.enabled) return;
       this._playBell(440, 0.14, 1.8, 'sine');

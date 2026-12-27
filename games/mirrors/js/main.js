@@ -271,9 +271,9 @@
       answerFeedback.textContent = '';
 
       if (stage.id === 1) {
-        showWhisper('Touch the mushrooms to recover memories, then enter the front door.', 5000);
+        showWhisper('Pop all 5 floating bubbles to make a glowing mushroom appear.', 5200);
       } else if (stage.id === 2) {
-        showWhisper('Stage II — discover where and when you live.', 4800);
+        showWhisper('Stage II — pop 5 bubbles to summon each clue of where and when you live.', 5200);
       } else {
         showWhisper('Look ahead. The voids grow whenever you gaze at them.', 5600);
       }
@@ -291,10 +291,26 @@
         const total = stage.impressions.length;
         const ready = count >= stage.minToAnswer;
         const locked = game.state.lockedIds.size;
-        if (ready && locked >= game.MIN_LOCKED_TO_ANSWER) {
-          hudProgress.textContent = `${count} / ${total} · Front door open!`;
-        } else if (ready) {
-          hudProgress.textContent = `${count} / ${total} · Enter door to sort & lock`;
+        const bp = world.getBubbleProgress ? world.getBubbleProgress() : null;
+
+        if (bp && bp.hasActiveMushroom) {
+          hudProgress.textContent = ready
+            ? `Mushroom appeared! · ${count}/${total} (Door open)`
+            : `Mushroom appeared! · ${count} / ${total}`;
+        } else if (count >= total) {
+          hudProgress.textContent =
+            locked >= game.MIN_LOCKED_TO_ANSWER
+              ? `${count} / ${total} · Front door open!`
+              : `${count} / ${total} · Enter door to sort & lock`;
+        } else if (bp) {
+          const bStr = `Bubbles ${bp.popped}/${bp.total}`;
+          if (ready && locked >= game.MIN_LOCKED_TO_ANSWER) {
+            hudProgress.textContent = `${bStr} · ${count}/${total} · Door open!`;
+          } else if (ready) {
+            hudProgress.textContent = `${bStr} · ${count}/${total} · Door ready`;
+          } else {
+            hudProgress.textContent = `${bStr} · ${count} / ${total} (${stage.minToAnswer} needed)`;
+          }
         } else {
           hudProgress.textContent = `${count} / ${total} (${stage.minToAnswer} needed)`;
         }
@@ -533,6 +549,7 @@
         }
 
         game.state.mode = 'flying';
+        const spawnedWave = world.ensureNextWave ? world.ensureNextWave(birdPos) : false;
         setActiveOverlays();
         updateHud();
 
@@ -540,6 +557,8 @@
         if (!notifiedSevenReady && game.state.collectedOrder.length >= stage.minToAnswer) {
           notifiedSevenReady = true;
           showWhisper(`${stage.minToAnswer} impressions gathered — the front door stands open.`, 5200);
+        } else if (spawnedWave) {
+          showWhisper('5 new bubbles drift in the realm — pop them all for the next mushroom.', 3600);
         }
       }, 0.46, 0.18, 0.54);
     }
@@ -704,7 +723,7 @@
         const empty = document.createElement('div');
         empty.className = 'hall-strip-empty';
         empty.textContent =
-          'The mirrors await your memories. Return to the void and fly into glowing mushrooms to fill this Hall.';
+          'The mirrors await your memories. Return to the void, pop 5 bubbles to summon each glowing mushroom, and touch it to fill this Hall.';
         hallCardStrip.appendChild(empty);
         return;
       }
@@ -1008,12 +1027,16 @@
         let sx = (projVec.x * 0.5 + 0.5) * w;
         let sy = (-projVec.y * 0.5 + 0.5) * h;
 
-        const isLabeled = wp.type === 'ring' || wp.type === 'door';
-        const padX = isLabeled ? 74 : 26;
+        const isLabeled = wp.type === 'ring' || wp.type === 'door' || wp.type === 'mushroom';
+        const padX = isLabeled ? 78 : 26;
         const padY = isLabeled ? 40 : 26;
 
         const onScreen = !behind && sx > padX + 12 && sx < w - padX - 12 && sy > padY + 12 && sy < h - padY - 12;
-        if (wp.type === 'mushroom' && onScreen) {
+        if (wp.type === 'bubble' && onScreen) {
+          el.style.display = 'none';
+          continue;
+        }
+        if (wp.type === 'mushroom' && onScreen && dist <= 45) {
           el.style.display = 'none';
           continue;
         }
@@ -1053,8 +1076,12 @@
           el.className = wp.ready ? 'wayfinder-pip door-pip ready' : 'wayfinder-pip door-pip';
           el.textContent = wp.ready ? `DOOR OPEN · ${dist}m` : `DOOR · ${dist}m`;
           el.style.removeProperty('--pip-scale');
+        } else if (wp.type === 'mushroom') {
+          el.className = 'wayfinder-pip mushroom-pip';
+          el.textContent = `MUSHROOM · ${dist}m`;
+          el.style.removeProperty('--pip-scale');
         } else {
-          el.className = 'wayfinder-pip';
+          el.className = 'wayfinder-pip bubble-pip';
           el.textContent = '';
           const proxScale = Math.max(0.75, Math.min(1.55, 1.65 - dist / 240));
           el.style.setProperty('--pip-scale', proxScale.toFixed(2));
@@ -1265,7 +1292,7 @@
       audio.updateFlight(dt, speedNorm, Math.max(worldResult.maxPullNorm, worldResult.maxGazeIntensity * 0.65), true);
       updateWayfinder();
 
-      // Check collisions (Enlightenment Ring, Black Hole Swallow, Door to Hall of Mirrors, Mushroom Pickup)
+      // Check collisions (Enlightenment Ring, Black Hole Swallow, Bubble Pop, Door to Hall of Mirrors, Mushroom Pickup)
       if (sceneFadeBusy) return;
       if (worldResult.reachedEnlightenment) {
         triggerEnlightenment();
@@ -1274,6 +1301,23 @@
       if (respawnGraceTimer <= 0 && worldResult.swallowedBy) {
         startBlackHoleFall(worldResult.swallowedBy);
         return;
+      }
+      if (worldResult.bubblePopped) {
+        const bp = worldResult.bubblePopped;
+        audio.playBubblePop(bp.poppedCount, bp.totalBubbles);
+        if (bp.allPopped && bp.mushroomAppeared) {
+          audio.playMushroomAppear();
+          showWhisper('All 5 bubbles popped — a glowing mushroom appears with a clue!', 4200);
+        } else {
+          const left = bp.totalBubbles - bp.poppedCount;
+          showWhisper(
+            left === 1
+              ? `Bubble ${bp.poppedCount} / ${bp.totalBubbles} popped — 1 bubble left!`
+              : `Bubble ${bp.poppedCount} / ${bp.totalBubbles} popped`,
+            1700
+          );
+        }
+        updateHud();
       }
       if (worldResult.mirrorDoorEntered) {
         audio.playMushroomEnter();
@@ -1348,6 +1392,7 @@
         return;
       }
       const addedIds = game.gatherAllInStage();
+      if (world.clearBubbles) world.clearBubbles();
       for (const imp of stage.impressions) {
         world.setMushroomCollected(imp.id, true);
         if (!game.state.snapshots[imp.id]) {
@@ -2059,7 +2104,7 @@
             if (hit.collected) {
               openFullCard(hit.impression.id);
             } else {
-              journalFeedback.textContent = `Memory #${hit.index + 1} is still drifting in the void — fly into glowing mushrooms to uncover it.`;
+              journalFeedback.textContent = `Memory #${hit.index + 1} is still hidden in the void — pop 5 bubbles to summon its mushroom and uncover it.`;
               journalFeedback.classList.remove('gold');
             }
           }
@@ -2159,9 +2204,16 @@
       teleportTo: (x, y, z) => {
         birdPos.set(x, y, z);
       },
+      flyIntoFirstBubble: () => {
+        const b = world.getFirstUnpoppedBubble();
+        if (!b) return false;
+        birdPos.copy(b.pos);
+        return true;
+      },
       flyIntoFirstMushroom: () => {
         const m = world.getFirstUncollectedMushroom();
         if (!m) return false;
+        m.spawnGrace = 0;
         birdPos.copy(m.pos);
         return true;
       },

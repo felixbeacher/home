@@ -248,7 +248,13 @@
     const stageEntitiesGroup = new THREE.Group();
     worldGroup.add(stageEntitiesGroup);
 
+    const BUBBLES_PER_MUSHROOM = 5;
     let mushrooms = [];
+    let bubbles = [];
+    let popBursts = [];
+    let activeMushroom = null;
+    let bubbleWaveIndex = 0;
+    let currentIsAda = false;
     let hoops = [];
     let blackHoles = [];
     let enlightenmentRing = null;
@@ -263,10 +269,350 @@
         stageEntitiesGroup.remove(stageEntitiesGroup.children[0]);
       }
       mushrooms = [];
+      bubbles = [];
+      popBursts = [];
+      activeMushroom = null;
+      bubbleWaveIndex = 0;
       hoops = [];
       blackHoles = [];
       enlightenmentRing = null;
       mirrorDoor = null;
+    }
+
+    function clearBubbles() {
+      for (const b of bubbles) {
+        stageEntitiesGroup.remove(b.group);
+      }
+      bubbles = [];
+    }
+
+    // --- IRIDESCENT FLOATING BUBBLES (POP 5 TO SUMMON A CLUE MUSHROOM) ---
+    const sharedBubbleGeo = new THREE.SphereGeometry(3.85, 28, 22);
+    const sharedBubbleMoteGeo = new THREE.SphereGeometry(0.42, 10, 10);
+    const sharedBurstRingGeo = new THREE.RingGeometry(2.8, 3.6, 32);
+    const sharedDropletGeo = new THREE.SphereGeometry(0.28, 8, 8);
+
+    function createBubbleShaderMaterial(phase, isAda) {
+      const uniforms = {
+        uTime: { value: 0 },
+        uPhase: { value: phase },
+        uRealm: { value: isAda ? 1.0 : 0.0 },
+        uIntensity: { value: 0.75 }
+      };
+
+      const vertexShader = `
+        uniform float uTime;
+        uniform float uPhase;
+        varying vec3 vNormalDir;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+        void main() {
+          float wob = sin(position.x * 1.15 + uTime * 1.45 + uPhase) *
+                      cos(position.y * 1.25 - uTime * 1.15 + uPhase * 0.6) * 0.14 +
+                      sin(position.z * 1.35 + uTime * 1.05) * 0.08;
+          vec3 displaced = position + normal * wob;
+          vLocalPos = displaced;
+          vNormalDir = normalize(mat3(modelMatrix) * normal);
+          vec4 wp = modelMatrix * vec4(displaced, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `;
+
+      const fragmentShader = `
+        precision highp float;
+        uniform float uTime;
+        uniform float uPhase;
+        uniform float uRealm;
+        uniform float uIntensity;
+        varying vec3 vNormalDir;
+        varying vec3 vWorldPos;
+        varying vec3 vLocalPos;
+
+        vec3 thinFilm(float t, float realm) {
+          vec3 a = mix(vec3(0.62, 0.56, 0.72), vec3(0.45, 0.68, 0.66), realm);
+          vec3 b = vec3(0.38, 0.36, 0.34);
+          vec3 c = vec3(1.0, 1.0, 1.0);
+          vec3 d = mix(vec3(0.05, 0.34, 0.66), vec3(0.42, 0.18, 0.72), realm);
+          return a + b * cos(6.28318 * (c * t + d));
+        }
+
+        void main() {
+          vec3 N = normalize(vNormalDir);
+          if (!gl_FrontFacing) N = -N;
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndotv = clamp(dot(N, V), 0.0, 1.0);
+          float fresnel = pow(max(0.0001, 1.0 - ndotv), 2.05);
+
+          float swirl = sin(vLocalPos.y * 1.6 + uTime * 0.85 + uPhase) * 0.28 +
+                        cos(vLocalPos.x * 1.35 - uTime * 0.65 + vLocalPos.z * 0.9) * 0.24;
+          vec3 irid = thinFilm(fresnel * 1.35 + swirl + uTime * 0.06, uRealm);
+
+          vec3 L1 = normalize(vec3(0.55, 0.75, 0.45));
+          vec3 L2 = normalize(vec3(-0.65, -0.35, 0.65));
+          vec3 H1 = normalize(L1 + V);
+          vec3 H2 = normalize(L2 + V);
+          float spec1 = pow(max(0.0001, dot(N, H1)), 36.0);
+          float spec2 = pow(max(0.0001, dot(N, H2)), 14.0) * 0.45;
+
+          vec3 rimCol = mix(irid, vec3(1.0, 0.98, 0.94), 0.35 * fresnel);
+          vec3 finalCol = rimCol * (0.72 + 0.38 * uIntensity) + vec3(1.0, 0.99, 0.96) * (spec1 * 1.15 + spec2 * 0.5);
+          float alpha = clamp(0.16 + fresnel * 0.74 + spec1 * 0.68 + spec2 * 0.22, 0.0, 0.95);
+          gl_FragColor = vec4(finalCol, alpha);
+        }
+      `;
+
+      return new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function createBubbleEntity(basePos, index, isAda) {
+      const group = new THREE.Group();
+      group.position.copy(basePos);
+      group.scale.setScalar(0.05);
+
+      const phase = index * 1.31 + bubbleWaveIndex * 0.85;
+      const mat = createBubbleShaderMaterial(phase, isAda);
+      const sphere = new THREE.Mesh(sharedBubbleGeo, mat);
+      group.add(sphere);
+
+      // Soft glowing inner starlight mote gently orbiting inside the bubble
+      const moteMat = new THREE.MeshBasicMaterial({
+        color: isAda ? 0x9efce6 : 0xffecfa,
+        transparent: true,
+        opacity: 0.75,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const mote = new THREE.Mesh(sharedBubbleMoteGeo, moteMat);
+      group.add(mote);
+
+      stageEntitiesGroup.add(group);
+      return {
+        index,
+        group,
+        sphere,
+        mat,
+        mote,
+        basePos: basePos.clone(),
+        pos: basePos.clone(),
+        phase,
+        driftRadius: 3.1 + (index % 3) * 0.8,
+        pickupRadius: 7.8,
+        appearTimer: 0.01,
+        popped: false
+      };
+    }
+
+    function spawnPopBurst(pos, isMushroomBloom, isAda) {
+      const group = new THREE.Group();
+      group.position.copy(pos);
+
+      const ringColor = isMushroomBloom ? 0xffe47a : isAda ? 0x7efce8 : 0xd8b8ff;
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: ringColor,
+        transparent: true,
+        opacity: isMushroomBloom ? 0.85 : 0.72,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const ring = new THREE.Mesh(sharedBurstRingGeo, ringMat);
+      group.add(ring);
+
+      const droplets = [];
+      const dropCount = isMushroomBloom ? 22 : 16;
+      const dropPalette = isMushroomBloom
+        ? [0xffe47a, 0xfff8dc, 0x8ef5ff]
+        : isAda
+        ? [0x7efce8, 0x9edbff, 0xffdf82]
+        : [0xffb8ec, 0x9ef0ff, 0xffe699];
+
+      for (let i = 0; i < dropCount; i++) {
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        const dir = new THREE.Vector3(
+          Math.sin(phi) * Math.cos(theta),
+          Math.cos(phi),
+          Math.sin(phi) * Math.sin(theta)
+        );
+        const speed = (isMushroomBloom ? 14 : 11) + Math.random() * 10;
+        const dMat = new THREE.MeshBasicMaterial({
+          color: dropPalette[i % dropPalette.length],
+          transparent: true,
+          opacity: 0.9,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        const mesh = new THREE.Mesh(sharedDropletGeo, dMat);
+        mesh.position.copy(dir).multiplyScalar(isMushroomBloom ? 1.8 : 2.6);
+        group.add(mesh);
+        droplets.push({ mesh, mat: dMat, vel: dir.multiplyScalar(speed) });
+      }
+
+      stageEntitiesGroup.add(group);
+      popBursts.push({
+        group,
+        ring,
+        ringMat,
+        droplets,
+        age: 0,
+        duration: isMushroomBloom ? 1.05 : 0.72,
+        isMushroomBloom
+      });
+    }
+
+    function isSafeWorldSpot(pos, minBhDist, minDoorDist, avoidPos, minAvoidDist, existingList, minPeerDist) {
+      if (pos.distanceTo(currentCenter) > currentSoftRadius * 0.78) return false;
+      for (const bh of blackHoles) {
+        if (pos.distanceTo(bh.basePos) < minBhDist) return false;
+        if (pos.distanceTo(bh.pos) < minBhDist) return false;
+      }
+      if (mirrorDoor && pos.distanceTo(mirrorDoor.pos) < minDoorDist) return false;
+      if (avoidPos && pos.distanceTo(avoidPos) < minAvoidDist) return false;
+      if (existingList) {
+        for (const other of existingList) {
+          if (pos.distanceTo(other) < minPeerDist) return false;
+        }
+      }
+      return true;
+    }
+
+    function pickSafeBubblePositions(count, waveIdx, avoidPos) {
+      const placed = [];
+      const baseAngle = waveIdx * 1.18;
+      // Put bubble #0 on a gentle forward arc so the player sees glowing bubbles immediately!
+      const templates = currentIsAda
+        ? [
+            { r: 58, a: -0.18, y: 4 },
+            { r: 84, a: 0.92, y: 24 },
+            { r: 96, a: 2.15, y: -14 },
+            { r: 88, a: 3.55, y: 34 },
+            { r: 74, a: 4.82, y: -22 }
+          ]
+        : [
+            { r: 54, a: 0.16, y: 6 },
+            { r: 86, a: 1.25, y: 20 },
+            { r: 98, a: 2.55, y: -16 },
+            { r: 90, a: 3.85, y: 24 },
+            { r: 78, a: 5.05, y: -18 }
+          ];
+
+      for (let i = 0; i < count; i++) {
+        const tpl = templates[i % templates.length];
+        let chosen = null;
+        for (let attempt = 0; attempt < 24; attempt++) {
+          const ang = baseAngle + tpl.a + attempt * 0.34;
+          const rad = Math.min(currentSoftRadius * 0.72, tpl.r + (attempt % 4) * 10 - (attempt >= 8 ? 14 : 0));
+          const yOff = tpl.y + Math.sin(waveIdx * 1.7 + i * 1.3 + attempt) * 10;
+          const cand = new THREE.Vector3(
+            currentCenter.x + Math.sin(ang) * rad,
+            currentCenter.y + Math.max(-34, Math.min(44, yOff)),
+            currentCenter.z - Math.cos(ang) * rad
+          );
+          if (isSafeWorldSpot(cand, 42, 28, avoidPos, 26, placed, 28)) {
+            chosen = cand;
+            break;
+          }
+        }
+        if (!chosen) {
+          // Guaranteed safe fallback ring position
+          const fbAng = baseAngle + (i / count) * Math.PI * 2;
+          chosen = new THREE.Vector3(
+            currentCenter.x + Math.sin(fbAng) * 62,
+            currentCenter.y + (i - 2) * 8,
+            currentCenter.z - Math.cos(fbAng) * 62
+          );
+        }
+        placed.push(chosen);
+      }
+      return placed;
+    }
+
+    function spawnBubbleWave(avoidPos) {
+      clearBubbles();
+      if (currentStageNum === 3) return [];
+      const hasRemaining = mushrooms.some((m) => !m.collected);
+      if (!hasRemaining) return [];
+
+      const positions = pickSafeBubblePositions(BUBBLES_PER_MUSHROOM, bubbleWaveIndex, avoidPos);
+      bubbleWaveIndex++;
+      positions.forEach((p, idx) => {
+        bubbles.push(createBubbleEntity(p, idx, currentIsAda));
+      });
+      return bubbles;
+    }
+
+    function pickMushroomSpawnPos(birdPos, cameraForward, fallbackPos) {
+      if (birdPos && cameraForward) {
+        const forward = cameraForward.clone().normalize();
+        const right = new THREE.Vector3(-forward.z, 0, forward.x);
+        if (right.lengthSq() < 0.001) right.set(1, 0, 0);
+        right.normalize();
+
+        const offsets = [
+          { fwd: 54, side: 0, up: 4 },
+          { fwd: 62, side: 18, up: 8 },
+          { fwd: 62, side: -18, up: 6 },
+          { fwd: 48, side: 26, up: -6 },
+          { fwd: 48, side: -26, up: 12 },
+          { fwd: 70, side: 0, up: 14 }
+        ];
+        for (const o of offsets) {
+          const cand = birdPos
+            .clone()
+            .addScaledVector(forward, o.fwd)
+            .addScaledVector(right, o.side);
+          cand.y = Math.max(-30, Math.min(44, cand.y + o.up));
+          // Pull gently inward if past soft boundary
+          const fromCenter = cand.clone().sub(currentCenter);
+          if (fromCenter.length() > currentSoftRadius * 0.72) {
+            fromCenter.setLength(currentSoftRadius * 0.72);
+            cand.copy(currentCenter).add(fromCenter);
+          }
+          if (isSafeWorldSpot(cand, 44, 28, birdPos, 24, null, 0)) {
+            return cand;
+          }
+        }
+      }
+      if (fallbackPos && isSafeWorldSpot(fallbackPos, 44, 28, birdPos, 24, null, 0)) {
+        return fallbackPos.clone();
+      }
+      return new THREE.Vector3(currentCenter.x, currentCenter.y + 8, currentCenter.z - 22);
+    }
+
+    function revealNextMushroom(birdPos, cameraForward) {
+      const next = mushrooms.find((m) => !m.collected && !m.revealed);
+      if (!next) return null;
+      const spawnPos = pickMushroomSpawnPos(birdPos, cameraForward, next.basePos);
+      next.basePos.copy(spawnPos);
+      next.pos.copy(spawnPos);
+      next.group.position.copy(spawnPos);
+      next.revealed = true;
+      next.group.visible = true;
+      next.regrowTimer = 0.01;
+      next.spawnGrace = 0.25;
+      next.group.scale.setScalar(0.05);
+      activeMushroom = next;
+      spawnPopBurst(spawnPos, true, currentIsAda);
+      return next;
+    }
+
+    function ensureNextWave(avoidPos) {
+      if (currentStageNum === 3) return false;
+      if (mushrooms.some((m) => !m.collected && m.revealed)) return false;
+      if (bubbles.some((b) => !b.popped)) return false;
+      if (mushrooms.some((m) => !m.collected)) {
+        spawnBubbleWave(avoidPos);
+        return true;
+      }
+      return false;
     }
 
     // --- PROCEDURAL HIGH-FIDELITY MUSHROOM TEXTURES & GEOMETRY HELPERS ---
@@ -796,6 +1142,8 @@
         basePos: basePos.clone(),
         pos: basePos.clone(),
         collected: false,
+        revealed: false,
+        spawnGrace: 0,
         regrowTimer: 1.0, // 1 = full size; <1 = sprouting back
         phase: index * 1.17 + 0.4,
         driftRadius: 2.8 + (index % 3) * 1.1,
@@ -1600,6 +1948,7 @@
       realmDecorGroup = null;
       currentStageNum = stage.id;
       const isAda = life.id === 'ada';
+      currentIsAda = isAda;
 
       // Transform the entire divine void between Life 1 (Mozart Violet Kaleidoscope) & Life 2 (Ada Emerald-Brass Astrolabe)!
       skyUniforms.uRealm.value = isAda ? 1.0 : 0.0;
@@ -1719,8 +2068,10 @@
         const m = createMushroomEntity(imp, p, idx, isAda);
         if (collectedIdsSet && collectedIdsSet.has(imp.id)) {
           m.collected = true;
-          m.group.visible = false;
         }
+        // Mushrooms stay hidden until 5 floating bubbles are popped to summon them!
+        m.revealed = false;
+        m.group.visible = false;
         mushrooms.push(m);
       });
 
@@ -1754,6 +2105,11 @@
       const doorPos = stage.id === 1 ? new THREE.Vector3(0, 4, -108) : new THREE.Vector3(0, 10, -114);
       mirrorDoor = createMirrorDoor(doorPos, isAda);
       updateDoorProgress(collectedIdsSet ? collectedIdsSet.size : 0, stage.minToAnswer || 7);
+
+      // Spawn the first wave of 5 iridescent bubbles whenever uncollected clues remain
+      if (mushrooms.some((m) => !m.collected)) {
+        spawnBubbleWave(new THREE.Vector3(0, 0, 26));
+      }
     }
 
     function updateDoorProgress(collectedCount, minToAnswer) {
@@ -1783,11 +2139,27 @@
       const m = mushrooms.find((x) => x.id === id);
       if (!m) return;
       m.collected = collected;
-      m.group.visible = !collected;
-      if (!collected) {
-        // Trigger sprouting regrowth animation!
+      if (collected) {
+        m.revealed = false;
+        m.group.visible = false;
+        if (activeMushroom === m) {
+          activeMushroom = mushrooms.find((x) => !x.collected && x.revealed) || null;
+        }
+      } else {
+        // Black hole memory loss: this mushroom grows back directly in the void!
+        clearBubbles();
+        if (!isSafeWorldSpot(m.basePos, 44, 28, new THREE.Vector3(0, 0, 26), 28, null, 0)) {
+          const safe = pickMushroomSpawnPos(new THREE.Vector3(0, 0, 26), new THREE.Vector3(0, 0, -1), m.basePos);
+          m.basePos.copy(safe);
+          m.pos.copy(safe);
+          m.group.position.copy(safe);
+        }
+        m.revealed = true;
+        m.group.visible = true;
+        m.spawnGrace = 0;
         m.regrowTimer = 0.01;
         m.group.scale.setScalar(0.05);
+        activeMushroom = m;
       }
     }
 
@@ -1801,7 +2173,7 @@
 
     function setShowCheatLabels(show) {
       for (const m of mushrooms) {
-        m.cheatSprite.visible = Boolean(show) && !m.collected;
+        m.cheatSprite.visible = Boolean(show) && !m.collected && m.revealed;
       }
     }
 
@@ -1837,12 +2209,83 @@
         realmDecorGroup.rotation.z = Math.sin(elapsed * 0.02) * 0.08;
       }
 
-      // Update Mushrooms
+      // Update Pop & Bloom Particle Bursts
+      for (let i = popBursts.length - 1; i >= 0; i--) {
+        const burst = popBursts[i];
+        burst.age += dt;
+        const p = Math.min(1, burst.age / burst.duration);
+        if (camera) {
+          burst.ring.quaternion.copy(camera.quaternion);
+        }
+        const ringScale = 1.0 + p * (burst.isMushroomBloom ? 3.8 : 2.5);
+        burst.ring.scale.setScalar(ringScale);
+        burst.ringMat.opacity = (1.0 - p) * (1.0 - p) * (burst.isMushroomBloom ? 0.85 : 0.7);
+        for (const d of burst.droplets) {
+          d.mesh.position.addScaledVector(d.vel, dt * (1.0 - p * 0.55));
+          d.mat.opacity = Math.max(0, (1.0 - p) * 0.92);
+          d.mesh.scale.setScalar(Math.max(0.05, 1.0 - p * 0.75));
+        }
+        if (burst.age >= burst.duration) {
+          stageEntitiesGroup.remove(burst.group);
+          popBursts.splice(i, 1);
+        }
+      }
+
+      // Update Floating Iridescent Bubbles (pop all 5 -> a glowing clue mushroom appears!)
+      let bubblePopped = null;
+      for (let i = 0; i < bubbles.length; i++) {
+        const b = bubbles[i];
+        if (b.popped) continue;
+
+        const t = elapsed * 0.44 + b.phase;
+        b.pos.set(
+          b.basePos.x + Math.sin(t * 0.85) * b.driftRadius,
+          b.basePos.y + Math.cos(t * 1.08) * (b.driftRadius * 0.78),
+          b.basePos.z + Math.sin(t * 0.68 + 1.4) * b.driftRadius
+        );
+        b.group.position.copy(b.pos);
+
+        if (b.appearTimer < 1.0) {
+          b.appearTimer = Math.min(1.0, b.appearTimer + dt * 1.4);
+          const ease = 1 - Math.pow(1 - b.appearTimer, 3);
+          b.group.scale.setScalar(0.05 + ease * 0.95);
+        } else {
+          const pulse = 1.0 + Math.sin(elapsed * 1.6 + b.phase) * 0.045;
+          b.group.scale.setScalar(pulse);
+        }
+
+        b.mat.uniforms.uTime.value = elapsed;
+        b.mat.uniforms.uIntensity.value = effectsIntensity;
+        b.mote.position.set(
+          Math.cos(elapsed * 1.4 + b.phase) * 1.15,
+          Math.sin(elapsed * 1.9 + b.phase) * 0.85,
+          Math.sin(elapsed * 1.2 - b.phase) * 1.15
+        );
+
+        if (birdPos && !bubblePopped && b.pos.distanceTo(birdPos) < b.pickupRadius) {
+          b.popped = true;
+          b.group.visible = false;
+          spawnPopBurst(b.pos, false, currentIsAda);
+          const poppedCount = bubbles.filter((x) => x.popped).length;
+          const totalBubbles = bubbles.length;
+          if (poppedCount >= totalBubbles) {
+            clearBubbles();
+            const mushroomAppeared = revealNextMushroom(birdPos, cameraForward);
+            bubblePopped = { poppedCount, totalBubbles, allPopped: true, mushroomAppeared };
+          } else {
+            bubblePopped = { poppedCount, totalBubbles, allPopped: false, mushroomAppeared: null };
+          }
+          break;
+        }
+      }
+
+      // Update Revealed Mushrooms
       let collectedMushroomHit = null;
       for (const m of mushrooms) {
-        if (m.collected) continue;
+        if (m.collected || !m.revealed) continue;
 
         m.cheatSprite.visible = showCheatLabels;
+        if (m.spawnGrace > 0) m.spawnGrace = Math.max(0, m.spawnGrace - dt);
 
         // Gentle drifting float
         const t = elapsed * 0.38 + m.phase;
@@ -1855,9 +2298,9 @@
         m.group.rotation.y = elapsed * 0.24 + m.phase;
         m.group.rotation.z = Math.sin(t) * 0.07;
 
-        // Regrowth animation after black hole memory loss
+        // Smooth bloom / regrowth animation
         if (m.regrowTimer < 1.0) {
-          m.regrowTimer = Math.min(1.0, m.regrowTimer + dt * 0.65);
+          m.regrowTimer = Math.min(1.0, m.regrowTimer + dt * 0.85);
           const ease = 1 - Math.pow(1 - m.regrowTimer, 3);
           m.group.scale.setScalar(0.05 + ease * 0.95);
         } else {
@@ -1865,7 +2308,7 @@
           m.group.scale.setScalar(breathe);
         }
 
-        if (birdPos && !collectedMushroomHit && m.pos.distanceTo(birdPos) < m.pickupRadius) {
+        if (birdPos && !collectedMushroomHit && m.spawnGrace <= 0 && m.pos.distanceTo(birdPos) < m.pickupRadius) {
           collectedMushroomHit = m;
         }
       }
@@ -2056,6 +2499,7 @@
       }
 
       return {
+        bubblePopped,
         collectedMushroomHit,
         hoopTriggered,
         pullVector,
@@ -2088,22 +2532,47 @@
       if (mirrorDoor) {
         list.push({ type: 'door', pos: mirrorDoor.pos.clone(), ready: mirrorDoor.ready, label: 'Door' });
       }
+      for (const b of bubbles) {
+        if (!b.popped) {
+          list.push({ type: 'bubble', pos: b.pos.clone(), index: b.index });
+        }
+      }
       for (const m of mushrooms) {
-        if (!m.collected) {
+        if (!m.collected && m.revealed) {
           list.push({ type: 'mushroom', pos: m.pos.clone(), id: m.id });
         }
       }
       return list;
     }
 
+    function getFirstUnpoppedBubble() {
+      return bubbles.find((b) => !b.popped) || null;
+    }
+
     function getFirstUncollectedMushroom() {
-      return mushrooms.find((m) => !m.collected) || null;
+      return mushrooms.find((m) => !m.collected && m.revealed) || null;
+    }
+
+    function getBubbleProgress() {
+      const remainingMushrooms = mushrooms.filter((m) => !m.collected).length;
+      const total = bubbles.length > 0 ? bubbles.length : BUBBLES_PER_MUSHROOM;
+      const popped = bubbles.length > 0 ? bubbles.filter((b) => b.popped).length : 0;
+      const hasActiveMushroom = Boolean(activeMushroom && !activeMushroom.collected && activeMushroom.revealed);
+      return {
+        popped,
+        total,
+        unpopped: bubbles.filter((b) => !b.popped).length,
+        hasActiveMushroom,
+        remainingMushrooms
+      };
     }
 
     return {
       loadStage,
       update,
       setMushroomCollected,
+      ensureNextWave,
+      clearBubbles,
       updateDoorProgress,
       setDoorCooldown,
       resetBlackHoleGrowth,
@@ -2113,7 +2582,11 @@
       },
       getBoundaryInfo,
       getWaypoints,
+      getFirstUnpoppedBubble,
       getFirstUncollectedMushroom,
+      getBubbleProgress,
+      getBubbles: () => bubbles,
+      getActiveMushroom: () => activeMushroom,
       getMushrooms: () => mushrooms,
       getBlackHoles: () => blackHoles,
       getMirrorDoor: () => mirrorDoor,
