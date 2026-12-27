@@ -182,6 +182,7 @@
     outline:3px solid #19d3ff; outline-offset:2px; }
   #playerTabs { display:none; margin-top:12px; }
   #playerTabs.show { display:flex; }
+  #playerTabs .segBtn { font-size:13px; letter-spacing:.5px; white-space:nowrap; }
   #playerTabs .segBtn.sel { background:#19b5ff; color:#08131f; }
   .secLabel { margin:10px 0 6px; font-family:"Anton","Arial Black",Impact,sans-serif; font-size:17px; letter-spacing:2px;
     color:#fff; display:flex; align-items:center; gap:10px; }
@@ -194,8 +195,8 @@
   .carCard.sel { background:#fff; color:#14102b; }
   .carCard.sel::after { content:"SELECTED"; position:absolute; top:-11px; right:8px; background:#ff2e63; color:#fff;
     font-size:10px; font-weight:700; letter-spacing:1.5px; padding:2px 7px; transform:rotate(2deg); border:2px solid #0b0918; }
-  .carName { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:19px; letter-spacing:.5px; line-height:1; }
-  .carClass { font-size:11.5px; font-weight:700; letter-spacing:2px; color:#19d3ff; margin:3px 0 7px; }
+  .carName { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:16px; letter-spacing:0; line-height:1; white-space:nowrap; }
+  .carClass { font-size:10px; font-weight:700; letter-spacing:1.2px; color:#19d3ff; margin:3px 0 7px; white-space:nowrap; }
   .carCard.sel .carClass { color:#e01f5a; }
   .miniStats { display:grid; grid-template-columns:auto 1fr; gap:2px 7px; align-items:center; font-size:10px; font-weight:700; letter-spacing:1px; }
   .miniBar { height:6px; background:rgba(11,9,24,.55); border:1.5px solid #0b0918; transform:skewX(-14deg); overflow:hidden; }
@@ -266,7 +267,8 @@
     #posBig { font-size:42px; } #speedNum { font-size:36px; }
     .barWrap { width:132px; } #killFeed { top:calc(172px + env(safe-area-inset-top,0px)); font-size:12px; }
     .card { padding:20px 16px; }
-    .carName { font-size:16px; }
+    .carName { font-size:13px; }
+    .carClass { font-size:9px; letter-spacing:.8px; }
     .skinName { font-size:10px; }
   }
 </style>
@@ -2441,27 +2443,32 @@ var CAR_TYPES = {
     exhaustX:[0.44,0.62], exhaustY:0.30
   },
   shogun: {
-    name:'SHOGUN BUGGY', cls:'ARMOURED SCRAMBLER', topSpeed:44.5, maxHp:120,
+    name:'SHOGUN MARAUDER', cls:'ARMOURED WAR WEDGE', topSpeed:44.5, maxHp:120,
     handling:1.14, accel:1.06, gun:0.95, rockets:1,
-    desc:'Roll cage, bull bar, huge tyres. Not the fastest, but it turns on a coin and shrugs off rockets.',
-    width:2.04,
-    body:[[-2.36,.80,.98,.42],[-2.30,.95,1.06,.30],[-1.90,1.00,1.08,.24],
-          [-1.50,1.02,1.08,.22],[-0.80,.97,1.05,.22],[0.00,.95,1.04,.22],
-          [0.80,.97,1.05,.22],[1.45,1.00,1.06,.22],[1.90,.97,1.00,.24],
-          [2.25,.90,.88,.32],[2.42,.74,.74,.44]],
-    bodyOpts:{ drop:0.07, k:4.0, inset:0.08, bulge:0.010 },
-    cabin:null, cabinOpts:null, roofZ:null, roofHalf:0, trimY:0, trimX:0,
-    wheelF:0.46, wheelR:0.46, wheelW:0.42, wheelXF:0.82, wheelXR:0.82,
-    frontZ:1.45, rearZ:-1.50,
-    wingW:1.62, wingY:1.28, wingZ:-2.18, gunX:0.72, gunY:1.15, gunZ:0.88,
-    podX:0.89, podY:1.20, podZ:-1.56, headX:0.60, headY:0.84, headZ:2.30,
-    tailY:0.93, tailZ:-2.37, grille:{ gw:0.52, y0:0.42, y1:0.68, z:2.40, curve:0.10 },
-    mirrorX:0.78, mirrorY:1.42, mirrorZ:0.42,
-    decal:{ z0:-1.02, z1:0.92, y0:0.40, y1:0.88 },
-    intake:null,
-    stripeHood:[0.95,2.05], stripeDeck:null,
-    vent:null,
-    exhaustX:[0.42], exhaustY:0.34
+    desc:'Ram splitter, blade fins, dark canopy, huge armoured arches. Turns on a coin, shrugs off rockets.',
+    width:2.16,
+    body:[[-2.50,.78,.86,.34],[-2.44,.98,.96,.24],[-2.15,1.06,1.00,.18],
+          [-1.60,1.08,1.02,.16],[-1.00,1.02,.98,.15],[-0.30,.99,.94,.15],
+          [0.40,1.00,.92,.15],[1.00,1.03,.90,.15],[1.50,1.06,.86,.16],
+          [1.95,1.02,.76,.18],[2.30,.94,.64,.24],[2.52,.78,.52,.34],
+          [2.60,.52,.44,.40]],
+    bodyOpts:{ drop:0.16, k:5.5, inset:0.05, bulge:0.008 },
+    cabin:[[-1.65,.48,.98,.78],[-1.35,.62,1.18,.80],[-0.95,.70,1.32,.82],
+           [-0.40,.72,1.38,.82],[0.10,.71,1.36,.82],[0.55,.67,1.24,.82],
+           [0.95,.60,1.06,.82],[1.25,.50,.92,.82]],
+    cabinOpts:{ shoulderAbove:0.22, k:3.2, inset:0.04, bulge:0 },
+    roofZ:[-0.85,0.25], roofHalf:0.60, trimY:0.90, trimX:0.69,
+    wheelF:0.385, wheelR:0.43, wheelW:0.40, wheelXF:0.86, wheelXR:0.84,
+    frontZ:1.52, rearZ:-1.58,
+    wingW:2.00, wingY:1.34, wingZ:-2.34, gunX:0.68, gunY:1.02, gunZ:1.05,
+    podX:0.92, podY:1.14, podZ:-1.62, headX:0.58, headY:0.58, headZ:2.42,
+    tailY:0.88, tailZ:-2.51, grille:{ gw:0.62, y0:0.26, y1:0.46, z:2.56, curve:0.12 },
+    mirrorX:0.74, mirrorY:1.02, mirrorZ:0.72,
+    decal:{ z0:-1.05, z1:0.95, y0:0.28, y1:0.78 },
+    intake:{ z0:-1.10, z1:-0.82, y0:0.52, y1:0.80 },
+    stripeHood:[1.30,2.35], stripeDeck:[-2.38,-1.72],
+    vent:{ z0:1.55, z1:2.00, x:0.52, w:0.32 },
+    exhaustX:[0.38,0.56], exhaustY:0.28
   },
   viper: {
     name:'NEON VIPER', cls:'HYPER WEDGE', topSpeed:51, maxHp:82,
@@ -3104,7 +3111,7 @@ function buildCar(skin, typeId){
     { x:-T.wheelXR, z:T.rearZ,  front:false, r:T.wheelR },
     { x: T.wheelXR, z:T.rearZ,  front:false, r:T.wheelR }
   ];
-  var rearWmul = typeId === 'kaiju' ? 1.38 : typeId === 'shogun' ? 1.0 : 1.25;
+  var rearWmul = typeId === 'kaiju' ? 1.38 : typeId === 'shogun' ? 1.15 : 1.25;
 
   /* body shell and glasshouse */
   var body = new THREE.Mesh(G.body, paint);
@@ -3114,7 +3121,7 @@ function buildCar(skin, typeId){
     var glass = new THREE.Mesh(G.cabin, glassMat);
     glass.castShadow = true;
     grp.add(glass);
-    var roof = new THREE.Mesh(G.roof, typeId === 'viper' ? carbonMat : paintPart);
+    var roof = new THREE.Mesh(G.roof, (typeId === 'viper' || typeId === 'shogun') ? carbonMat : paintPart);
     roof.castShadow = true;
     grp.add(roof);
     /* roof edge pinstripes, window trim, A/B/C pillars on the glass */
@@ -3168,40 +3175,6 @@ function buildCar(skin, typeId){
     finGeo.translate(0,0,-0.0175); finGeo.rotateY(-Math.PI/2);
     part(paintPart, finGeo, 0,
       topYAt(T.cabin, T.cabinOpts, T.roofZ[0]+0.14, 0) - 0.015, T.roofZ[0]+0.14);
-  } else {
-    /* Shogun: open cockpit tub, seat, driver, roll cage */
-    part(accent, rbox(1.36, 0.10, 1.88, 0.05), 0, 1.03, -0.25);
-    part(trimDarkMat, rbox(1.20, 0.18, 1.70, 0.06), 0, 1.05, -0.25);
-    part(carbonMat, rbox(0.64, 0.74, 0.16, 0.06), 0, 1.30, -0.80, -0.16);
-    part(carbonMat, rbox(0.40, 0.24, 0.14, 0.05), 0, 1.66, -0.87, -0.16);
-    part(accent, rbox(0.54, 0.58, 0.36, 0.12), 0, 1.32, -0.52, -0.08);
-    [-0.16,0.16].forEach(function(off){
-      part(trimDarkMat, new THREE.BoxGeometry(0.11, 0.52, 0.03), off, 1.34, -0.32, 0.12);
-    });
-    var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.27, 28, 20), accent);
-    helmet.position.set(0, 1.74, -0.48); helmet.castShadow = true; grp.add(helmet);
-    part(trimDarkMat, rbox(0.42, 0.16, 0.20, 0.06), 0, 1.76, -0.25);
-    part(stripeMat, rbox(0.10, 0.03, 0.44, 0.01), 0, 1.995, -0.48);
-    part(carbonMat, new THREE.TorusGeometry(0.19, 0.028, 10, 28), 0, 1.34, 0.02, -0.45);
-    grp.add(tubeBetween(new THREE.Vector3(0,1.14,0.34),
-                        new THREE.Vector3(0,1.32,0.06), 0.035, darkMetal));
-    part(carbonMat, rbox(1.12, 0.22, 0.30, 0.05), 0, 1.13, 0.44);
-    part(headMat, rbox(0.34, 0.12, 0.03, 0.01), 0, 1.18, 0.28, -0.3);
-    var cage = {
-      fl:new THREE.Vector3(-0.72,1.0,0.50), fr:new THREE.Vector3(0.72,1.0,0.50),
-      rl:new THREE.Vector3(-0.72,1.0,-1.05), rr:new THREE.Vector3(0.72,1.0,-1.05),
-      tfl:new THREE.Vector3(-0.72,1.92,0.20), tfr:new THREE.Vector3(0.72,1.92,0.20),
-      trl:new THREE.Vector3(-0.72,1.92,-0.78), trr:new THREE.Vector3(0.72,1.92,-0.78)
-    };
-    [['fl','tfl'],['fr','tfr'],['rl','trl'],['rr','trr'],
-     ['tfl','tfr'],['trl','trr'],['tfl','trl'],['tfr','trr'],
-     ['trl','rr'],['trr','rl']].forEach(function(pair){
-      grp.add(tubeBetween(cage[pair[0]], cage[pair[1]], 0.042, darkMetal));
-    });
-    part(carbonMat, rbox(1.24, 0.11, 0.13, 0.04), 0, 1.99, 0.24);
-    [-0.42,-0.14,0.14,0.42].forEach(function(off){
-      part(headMat, rbox(0.19, 0.15, 0.07, 0.03), off, 1.99, 0.33);
-    });
   }
 
   /* mirrors: stalk, teardrop housing, glass */
@@ -3244,7 +3217,7 @@ function buildCar(skin, typeId){
   [-1,1].forEach(function(side){
     part(carbonMat, rbox(0.07, 0.17, T.frontZ - T.rearZ - 0.95, 0.03),
       side*(sideXAt(T, 0, 0.30) - 0.015), 0.24, (T.frontZ + T.rearZ)/2);
-    if (typeId === 'ronin' || typeId === 'viper')
+    if (typeId === 'ronin' || typeId === 'viper' || typeId === 'shogun')
       part(carbonMat, rbox(0.34, 0.025, 0.22, 0.01),
         side*(T.width/2 - 0.04), 0.33, frontTipZ - 0.42, 0, -side*0.3, side*0.16);
   });
@@ -3256,7 +3229,7 @@ function buildCar(skin, typeId){
   });
 
   /* wheel-arch liners and body-colour flare lips */
-  var flareMat = typeId === 'shogun' ? accent : paintPart;
+  var flareMat = typeId === 'shogun' ? carbonMat : paintPart;
   wheelSpecs.forEach(function(w){
     var side = Math.sign(w.x), R = w.r + 0.075;
     var ww = T.wheelW * (w.front ? 1 : rearWmul);
@@ -3264,7 +3237,7 @@ function buildCar(skin, typeId){
     liner.rotation.y = side * Math.PI/2;
     liner.position.set(side*(Math.abs(w.x) - ww/2 - 0.12), w.r, w.z);
     grp.add(liner);
-    var lip = new THREE.TorusGeometry(R - 0.004, typeId === 'shogun' ? 0.05 : 0.032,
+    var lip = new THREE.TorusGeometry(R - 0.004, typeId === 'shogun' ? 0.065 : 0.032,
       10, 40, Math.PI + 0.24);
     lip.rotateZ(-0.12);
     part(flareMat, lip,
@@ -3298,12 +3271,13 @@ function buildCar(skin, typeId){
     0, T.headY + 0.14, T.grille.z - 0.10, Math.PI/2 - 0.35);
   [-1,1].forEach(function(side){
     if (typeId === 'shogun'){
-      part(trimDarkMat, new THREE.CylinderGeometry(0.145, 0.155, 0.14, 24),
-        side*T.headX, T.headY, T.headZ, Math.PI/2);
-      part(chromeMat, new THREE.TorusGeometry(0.125, 0.02, 10, 28),
-        side*T.headX, T.headY, T.headZ + 0.07);
-      part(headMat, new THREE.CircleGeometry(0.115, 24),
-        side*T.headX, T.headY, T.headZ + 0.072);
+      /* angry slanted slit eyes under an armoured brow blade */
+      part(carbonMat, rbox(0.54, 0.15, 0.30, 0.04),
+        side*T.headX, T.headY, T.headZ, -0.35, -side*0.14, -side*0.24);
+      part(headMat, rbox(0.46, 0.05, 0.06, 0.02),
+        side*T.headX, T.headY - 0.01, T.headZ + 0.14, -0.35, -side*0.14, -side*0.24);
+      part(accent, rbox(0.56, 0.035, 0.16, 0.01),
+        side*T.headX, T.headY + 0.10, T.headZ + 0.08, -0.35, -side*0.14, -side*0.24);
     } else {
       part(trimDarkMat, rbox(0.48, 0.14, 0.32, 0.05),
         side*T.headX, T.headY, T.headZ, -0.42, -side*0.16);
@@ -3447,22 +3421,102 @@ function buildCar(skin, typeId){
         side*1.01, 0.30, -1.36, Math.PI/2);
     });
   } else if (typeId === 'shogun'){
-    grp.add(tubeBetween(new THREE.Vector3(-0.78,0.38,2.46), new THREE.Vector3(-0.78,0.92,2.38), 0.045, darkMetal));
-    grp.add(tubeBetween(new THREE.Vector3(0.78,0.38,2.46), new THREE.Vector3(0.78,0.92,2.38), 0.045, darkMetal));
-    grp.add(tubeBetween(new THREE.Vector3(-0.78,0.92,2.38), new THREE.Vector3(0.78,0.92,2.38), 0.045, darkMetal));
-    grp.add(tubeBetween(new THREE.Vector3(-0.78,0.58,2.44), new THREE.Vector3(0.78,0.58,2.44), 0.038, darkMetal));
-    part(carbonMat, rbox(1.30, 0.30, 0.06, 0.03), 0, 0.34, 2.42, 0.25);
-    var spareGeos = wheelGeometries(0.42, 0.34, 1);
-    var spare = new THREE.Mesh(spareGeos.tire, tireMat);
-    spare.rotation.y = Math.PI/2;
-    spare.position.set(0, 1.02, -2.52);
-    spare.castShadow = true;
-    grp.add(spare);
-    part(accent, new THREE.CylinderGeometry(0.19, 0.19, 0.36, 20),
-      0, 1.02, -2.52, Math.PI/2);
-    part(carbonMat, new THREE.BoxGeometry(0.13, 0.92, 0.04), 0, 1.02, -2.72);
+    /* --- Shogun Marauder: riveted armour, ram, blades --- */
+    /* angled ram plate across the nose, accent cutting edge, low spikes */
+    part(carbonMat, rbox(1.72, 0.34, 0.07, 0.03), 0, 0.34, 2.56, 0.42);
+    part(accent, new THREE.BoxGeometry(1.72, 0.045, 0.05), 0, 0.20, 2.63, 0.42);
+    [-0.62,-0.21,0.21,0.62].forEach(function(off){
+      part(chromeMat, new THREE.ConeGeometry(0.055, 0.30, 10),
+        off, 0.30, 2.72, Math.PI/2 + 0.18);
+    });
+    /* V ram-bar tubes above the plate */
+    grp.add(tubeBetween(new THREE.Vector3(-0.92,0.52,2.30),
+                        new THREE.Vector3(0,0.62,2.58), 0.04, darkMetal));
+    grp.add(tubeBetween(new THREE.Vector3(0.92,0.52,2.30),
+                        new THREE.Vector3(0,0.62,2.58), 0.04, darkMetal));
+    grp.add(tubeBetween(new THREE.Vector3(-0.92,0.52,2.30),
+                        new THREE.Vector3(-0.92,0.24,2.44), 0.04, darkMetal));
+    grp.add(tubeBetween(new THREE.Vector3(0.92,0.52,2.30),
+                        new THREE.Vector3(0.92,0.24,2.44), 0.04, darkMetal));
+    /* splitter fangs at the front corners */
     [-1,1].forEach(function(side){
-      part(carbonMat, rbox(0.10, 0.09, 1.65, 0.03), side*0.99, 0.34, -0.05);
+      part(carbonMat, rbox(0.045, 0.30, 0.52, 0.015),
+        side*0.98, 0.22, 2.38, 0, side*0.10);
+      part(accent, new THREE.BoxGeometry(0.05, 0.04, 0.52),
+        side*0.98, 0.36, 2.38, 0, side*0.10);
+    });
+    /* riveted hood armour plates either side of the stripes */
+    [-1,1].forEach(function(side){
+      part(paintPart, rbox(0.44, 0.035, 1.05, 0.015),
+        side*0.60, 0.845, 1.72, 0.10, 0, -side*0.10);
+      [-0.42,-0.14,0.14,0.42].forEach(function(dz){
+        part(chromeMat, new THREE.SphereGeometry(0.028, 10, 8),
+          side*0.79, 0.825 - dz*0.10, 1.72 + dz);
+      });
+    });
+    /* kabuto crest: central blade fin from canopy to rear deck */
+    var crestShape = new THREE.Shape();
+    crestShape.moveTo(0.62,0); crestShape.lineTo(-1.05,0.02);
+    crestShape.lineTo(-1.28,0.34); crestShape.lineTo(-0.72,0.40);
+    crestShape.quadraticCurveTo(0.05,0.20,0.62,0);
+    var crestGeo = new THREE.ExtrudeGeometry(crestShape,
+      { depth:0.04, bevelEnabled:true, bevelThickness:0.008, bevelSize:0.008, bevelSegments:2 });
+    crestGeo.translate(0,0,-0.02); crestGeo.rotateY(-Math.PI/2);
+    part(carbonMat, crestGeo, 0, 1.16, -1.02);
+    /* roof weapon blister behind the canopy, twin short barrels */
+    part(gunMetal, rbox(0.42, 0.18, 0.62, 0.05), 0, 1.34, -1.18);
+    part(accent, rbox(0.20, 0.04, 0.64, 0.015), 0, 1.45, -1.18);
+    [-0.11,0.11].forEach(function(off){
+      part(gunMetal, new THREE.CylinderGeometry(0.035, 0.035, 0.62, 12),
+        off, 1.38, -0.72, Math.PI/2);
+      part(carbonMat, new THREE.CylinderGeometry(0.055, 0.055, 0.16, 12),
+        off, 1.38, -0.46, Math.PI/2);
+    });
+    /* armoured arch studs + shoulder plates, riveted */
+    wheelSpecs.forEach(function(w){
+      var side = Math.sign(w.x), R = w.r + 0.10;
+      for (var ai=0;ai<7;ai++){
+        var ang = Math.PI * (0.08 + 0.84*ai/6);
+        part(chromeMat, new THREE.ConeGeometry(0.032, 0.09, 8),
+          side*(sampleStations(T.body, w.z).hw + 0.045),
+          w.r + Math.sin(ang)*R, w.z + Math.cos(ang)*R, 0, 0, -side*Math.PI/2);
+      }
+    });
+    [-1,1].forEach(function(side){
+      /* door armour plate, low on the flank so the livery still reads */
+      part(carbonMat, rbox(0.05, 0.30, 1.70, 0.02),
+        side*(sideXAt(T, 0, 0.34) + 0.015), 0.34, -0.02, 0, 0, side*0.06);
+      part(accent, new THREE.BoxGeometry(0.055, 0.045, 1.70),
+        side*(sideXAt(T, 0, 0.50) + 0.02), 0.50, -0.02, 0, 0, side*0.06);
+      [-0.72,-0.36,0,0.36,0.72].forEach(function(dz){
+        part(chromeMat, new THREE.SphereGeometry(0.026, 10, 8),
+          side*(sideXAt(T, dz, 0.34) + 0.045), 0.34, dz - 0.02);
+      });
+      /* katana sill blade */
+      part(chromeMat, rbox(0.03, 0.07, 1.95, 0.01),
+        side*1.02, 0.17, -0.02, 0, 0, side*0.05);
+      /* side exhaust pipe with angled tip ahead of the rear wheel */
+      part(darkMetal, new THREE.CylinderGeometry(0.055, 0.055, 1.55, 14),
+        side*1.00, 0.30, 0.28, Math.PI/2);
+      part(chromeMat, new THREE.CylinderGeometry(0.062, 0.068, 0.24, 14),
+        side*1.02, 0.30, -0.58, Math.PI/2, 0, side*0.25);
+      /* rear blade fin beside the wing */
+      var finShape3 = new THREE.Shape();
+      finShape3.moveTo(0.42,0); finShape3.lineTo(-0.48,0.02);
+      finShape3.lineTo(-0.62,0.42); finShape3.lineTo(-0.30,0.46);
+      finShape3.quadraticCurveTo(0.12,0.18,0.42,0);
+      var finGeo3 = new THREE.ExtrudeGeometry(finShape3,
+        { depth:0.035, bevelEnabled:true, bevelThickness:0.008, bevelSize:0.008, bevelSegments:2 });
+      finGeo3.translate(0,0,-0.0175); finGeo3.rotateY(-Math.PI/2);
+      part(carbonMat, finGeo3, side*0.86, 0.92, -2.02, 0, 0, -side*0.10);
+      part(accent, new THREE.BoxGeometry(0.04, 0.035, 0.34),
+        side*0.905, 1.36, -2.38, 0.10, 0, -side*0.10);
+    });
+    /* rear armour plate + diffuser spikes */
+    part(carbonMat, rbox(1.55, 0.22, 0.06, 0.02), 0, 0.52, -2.52, -0.18);
+    [-0.60,-0.20,0.20,0.60].forEach(function(off){
+      part(chromeMat, new THREE.ConeGeometry(0.045, 0.26, 10),
+        off, 0.30, -2.62, -Math.PI/2 - 0.15);
     });
   } else if (typeId === 'viper'){
     var finShape2 = new THREE.Shape();
@@ -3531,6 +3585,12 @@ function buildCar(skin, typeId){
     cap.rotation.z = Math.PI/2;
     cap.position.x = side*(ww/2 - 0.012);
     spin.add(cap);
+    if (typeId === 'shogun'){
+      var hubSpike = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.20, 12), chromeMat);
+      hubSpike.rotation.z = -side*Math.PI/2;
+      hubSpike.position.x = side*(ww/2 + 0.07);
+      spin.add(hubSpike);
+    }
     steer.add(spin);
     var discBack = new THREE.Mesh(new THREE.CylinderGeometry(r*0.44, r*0.44, 0.035, 32), gunMetal);
     discBack.rotation.z = Math.PI/2;
