@@ -70,6 +70,16 @@
   #weaponLine, #weaponLine2 { margin-top:8px; font-size:15px; font-weight:700; letter-spacing:1px; }
   #weaponLine .rockets { color:#ffd23e; }
   #weaponLine .guns { color:#7ee2ff; }
+  .driftTag { display:inline-block; margin-top:7px; padding:2px 10px 1px; background:#19b5ff; color:#08131f;
+    font-family:"Anton","Arial Black",Impact,sans-serif; font-size:15px; letter-spacing:1.5px;
+    transform:skewX(-12deg) rotate(-1deg); box-shadow:3px 3px 0 #0b0918; text-shadow:none;
+    opacity:0; transition:opacity .12s linear; }
+  .driftTag.on { opacity:1; }
+  .driftTag.chain { background:#ffd23e; }
+  #padHud { position:fixed; z-index:13; top:calc(56px + env(safe-area-inset-top,0px)); left:50%;
+    transform:translateX(-50%) skewX(-8deg); background:#0b0918; color:#7ee2ff; border:2px solid rgba(255,255,255,.65);
+    padding:2px 10px; font-size:12px; font-weight:700; letter-spacing:1.5px; pointer-events:none; display:none; }
+  body.garage #padHud { display:none !important; }
 
   #minimapWrap { position:fixed; z-index:10; left:14px; bottom:calc(14px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); pointer-events:none; }
   #minimap { width:132px; height:132px; background:rgba(16,12,38,.78); border:3px solid #0b0918;
@@ -146,6 +156,7 @@
   #btnFire  { right:24px; bottom:calc(196px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:76px; height:76px; font-size:14px; background:rgba(255,122,26,.7); }
   #btnRocket{ right:114px; bottom:calc(150px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:64px; height:64px; font-size:11px; }
   #btnNitro { right:118px; bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:58px; height:58px; font-size:11px; background:rgba(25,181,255,.65); }
+  #btnDrift { right:192px; bottom:calc(118px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); width:72px; height:72px; font-size:13px; background:rgba(255,210,62,.72); color:#14102b; }
 
   /* ---------- Garage ---------- */
   .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; padding:16px; }
@@ -285,6 +296,7 @@
     <div class="bar"><div id="nitroFill"></div></div>
   </div>
   <div id="weaponLine"><span class="guns">GUNS ∞</span> &nbsp; <span class="rockets" id="rocketNum">ROCKETS ×4</span></div>
+  <div><span class="driftTag" id="driftTag">DRIFT +NITRO</span></div>
 </div>
 
 <div class="hud" id="hudTopLeft2">
@@ -303,6 +315,7 @@
     <div class="bar"><div id="nitroFill2" style="background-color:#19b5ff;width:50%"></div></div>
   </div>
   <div id="weaponLine2"><span style="color:#9fd8ff">GUNS ∞</span> &nbsp; <span style="color:#ffb03a" id="rocketNum2">ROCKETS ×5</span></div>
+  <div><span class="driftTag" id="driftTag2">DRIFT +NITRO</span></div>
 </div>
 <div id="divider"></div>
 <div id="dmgVignette2"></div>
@@ -312,6 +325,7 @@
 <div id="msgCenter"></div>
 <div id="msgSub"></div>
 <button id="muteBtn" aria-label="Toggle sound">🔊</button>
+<div id="padHud" aria-live="polite"></div>
 
 <div id="touchUI">
   <div class="tbtn" id="btnLeft">◀</div>
@@ -321,6 +335,7 @@
   <div class="tbtn" id="btnFire">FIRE</div>
   <div class="tbtn" id="btnRocket">ROCKET</div>
   <div class="tbtn" id="btnNitro">NITRO</div>
+  <div class="tbtn" id="btnDrift">DRIFT</div>
 </div>
 
 <div class="overlay" id="startOverlay">
@@ -346,10 +361,12 @@
     <div class="secLabel"><span>MACHINE SPECS</span></div>
     <div class="statRows" id="statRows"></div>
     <button class="bigBtn" id="startBtn">START RACE →</button>
-    <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>F</b> guns · <b>G</b> rocket · <b>L-SHIFT</b> nitro<br>
-      <b>P2</b> Arrows drive · <b>,</b> guns · <b>.</b> rocket · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound</div>
-    <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive, <b>FIRE</b> for guns,
-      <b>ROCKET</b> for a homing rocket, <b>NITRO</b> to boost. Two-player needs a PC keyboard.</div>
+    <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>C</b> handbrake/drift · <b>F</b> guns · <b>G</b> rocket · <b>L-SHIFT</b> nitro<br>
+      <b>P2</b> Arrows drive · <b>R-SHIFT</b> handbrake/drift · <b>,</b> guns · <b>.</b> rocket · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound<br>
+      Drift cleanly to earn nitro. <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket.</span></div>
+    <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive and <b>DRIFT</b> with steering
+      to slide and earn nitro. <b>FIRE</b> guns, <b>ROCKET</b> homing rocket, <b>NITRO</b> boost.
+      Two-player needs a PC keyboard or two gamepads.</div>
   </div>
 </div>
 <div id="garageHint">DRAG TO SPIN · ←→ CAR · ↑↓ SKIN</div>
@@ -426,7 +443,13 @@ if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.clas
 function clamp(v,a,b){ return v<a?a:(v>b?b:v); }
 function lerp(a,b,t){ return a+(b-a)*t; }
 function rand(a,b){ return a + Math.random()*(b-a); }
-function angleWrap(a){ while(a>Math.PI)a-=Math.PI*2; while(a<-Math.PI)a+=Math.PI*2; return a; }
+function angleWrap(a){
+  if (!isFinite(a)) return 0;
+  a = a % (Math.PI*2);
+  if (a > Math.PI) a -= Math.PI*2;
+  if (a < -Math.PI) a += Math.PI*2;
+  return a;
+}
 function fmtTime(s){
   if (!isFinite(s) || s<0) return '--:--.-';
   var m = Math.floor(s/60), sec = s - m*60;
@@ -2305,24 +2328,28 @@ function updateSkids(dt){
 function tyreFX(car, dt){
   if (state !== 'racing' && state !== 'finished') return;
   if (car.wrecked > 0) return;
-  var speed = Math.abs(car.speed);
+  var speed = car.velMag != null ? car.velMag : Math.abs(car.speed);
   var ctrl = car.ctrl || {};
-  var slip = Math.abs(car.steerVis) * clamp(speed/26, 0, 1.25);
-  if (ctrl.brake && car.speed > 17) slip += 0.75;
+  var slipAngle = Math.abs(car.slipAngle || 0);
+  var slip = Math.abs(car.steerVis) * clamp(speed/30, 0, 1) * 0.45 +
+             clamp(slipAngle / 0.42, 0, 1.35);
+  if (ctrl.handbrake && speed > 10) slip += 0.55;
+  if (ctrl.brake && car.speed > 17) slip += 0.45;
   if (Math.abs(car.spinVel || 0) > 0.65) slip += 0.8;
   car.slipAmt = slip;
   car.skidTimer = (car.skidTimer || 0) - dt;
   var fwdX = Math.sin(car.heading), fwdZ = Math.cos(car.heading);
   var sideX = Math.cos(car.heading), sideZ = -Math.sin(car.heading);
+  var travelHeading = speed > 1 ? Math.atan2(car.velX || 0, car.velZ || 0) : car.heading;
   if (slip > 0.58 && speed > 9 && car.skidTimer <= 0){
-    car.skidTimer = 0.032;
+    car.skidTimer = car.drifting ? 0.024 : 0.032;
     [-0.82, 0.82].forEach(function(off){
       spawnSkid(car.pos.x - fwdX*1.5 + sideX*off,
                 car.pos.y,
                 car.pos.z - fwdZ*1.5 + sideZ*off,
-                car.heading, slip);
+                travelHeading, slip);
     });
-    if (Math.random() < 0.75){
+    if (Math.random() < (car.drifting ? 0.95 : 0.75)){
       smoke.spawn(car.pos.x - fwdX*1.7 + rand(-0.7,0.7), car.pos.y + 0.3,
         car.pos.z - fwdZ*1.7 + rand(-0.7,0.7),
         -fwdX*2 + rand(-0.8,0.8), rand(0.7,1.8), -fwdZ*2 + rand(-0.8,0.8),
@@ -3612,6 +3639,10 @@ var racers = RACER_DEFS.map(function(def, i){
     gunTips: built.gunTips, tailMat: built.tailMat, flames: built.flames,
     wheelRadius: built.wheelRadius,
     pos: new THREE.Vector3(), heading: 0, speed: 0, steerVis: 0,
+    velX: 0, velZ: 0, velMag: 0, slipAngle: 0, latSpeed: 0,
+    drifting: false, driftAmt: 0, driftTime: 0, driftChain: 1,
+    driftEarned: 0, driftGainRate: 0, driftCooldown: 0,
+    recoverTimer: 0, wallHitCd: 0, impactCd: 0, aiDriftCd: 0,
     hp: 100, maxHp: 100, rockets: 4, nitro: 55,
     idx: 0, progress: 0, lap: 1, racePos: i+1,
     finished: false, finishTime: 0, wrecked: 0, invuln: 0,
@@ -3631,6 +3662,18 @@ var twoPlayer = false;
 function isHuman(car){ return car.human > 0; }
 function pname(car){ return twoPlayer ? ('P' + car.human + ' ') : ''; }
 function humans(){ return twoPlayer ? [player, player2] : [player]; }
+/* Reset the velocity-vector motion state to a clean rolling start. */
+function resetCarMotion(car, speed){
+  car.speed = speed || 0;
+  car.velX = Math.sin(car.heading) * car.speed;
+  car.velZ = Math.cos(car.heading) * car.speed;
+  car.velMag = Math.abs(car.speed);
+  car.slipAngle = 0; car.latSpeed = 0;
+  car.drifting = false; car.driftAmt = 0; car.driftTime = 0;
+  car.driftChain = 1; car.driftEarned = 0; car.driftGainRate = 0;
+  car.driftCooldown = 0; car.recoverTimer = 0; car.spinVel = 0;
+  car.steerInput = 0; car.stuckTimer = 0;
+}
 
 /* player headlight beam */
 var headlight = new THREE.SpotLight(0xd8ecff, 0, 85, 0.62, 0.55, 1.2);
@@ -4382,8 +4425,78 @@ function updateAudio(dt){
 
 /* ============================== input ============================== */
 var keys = {};
-var touch = { left:false, right:false, gas:false, brake:false, fire:false, nitro:false };
+var touch = { left:false, right:false, gas:false, brake:false, fire:false, nitro:false, drift:false };
 var rocketQueued = false, rocketQueued2 = false;
+/* Gamepads: first pad drives P1, second pad (when present) drives P2.
+   Standard mapping: left stick/D-pad steer, RT gas, LT brake, LB or B
+   handbrake, RB or A nitro, X guns, Y rocket, View reset, Start start. */
+var padStates = [null, null];
+var padPrevButtons = [[], []];
+var padRocketQueued = [false, false];
+function padButton(pad, i){
+  var b = pad && pad.buttons && pad.buttons[i];
+  return b ? (typeof b === 'object' ? (b.value || 0) : 0) : 0;
+}
+function readGamepads(){
+  var pads = [];
+  try {
+    var list = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (var i=0;i<list.length;i++) if (list[i] && list[i].connected) pads.push(list[i]);
+  } catch(e) { pads = []; }
+  for (var slot=0; slot<2; slot++){
+    var pad = pads[slot] || null;
+    if (!pad){ padStates[slot] = null; padPrevButtons[slot] = []; continue; }
+    var axis = pad.axes && pad.axes.length ? pad.axes[0] : 0;
+    var dead = 0.16;
+    var steer = Math.abs(axis) < dead ? 0 :
+      -clamp((Math.abs(axis)-dead)/(1-dead), 0, 1) * Math.sign(axis);
+    if (padButton(pad,14) > 0.5) steer = 1;       /* D-pad left  */
+    if (padButton(pad,15) > 0.5) steer = -1;      /* D-pad right */
+    var gasAmt = Math.max(padButton(pad,7), padButton(pad,12) > 0.5 ? 1 : 0);
+    var brakeAmt = Math.max(padButton(pad,6), padButton(pad,13) > 0.5 ? 1 : 0);
+    padStates[slot] = {
+      id: pad.id || 'Gamepad', steer: steer,
+      gas: gasAmt > 0.12, gasAmt: clamp(gasAmt,0,1),
+      brake: brakeAmt > 0.12, brakeAmt: clamp(brakeAmt,0,1),
+      handbrake: padButton(pad,4) > 0.5 || padButton(pad,1) > 0.5,
+      nitro: padButton(pad,5) > 0.5 || padButton(pad,0) > 0.5,
+      fire: padButton(pad,2) > 0.5
+    };
+    /* edge-triggered buttons: Y rocket, View reset, Start start/again */
+    var prev = padPrevButtons[slot];
+    function pressed(i){ return padButton(pad,i) > 0.5 && !prev[i]; }
+    if (pressed(3)) padRocketQueued[slot] = true;
+    if (pressed(8) && (state === 'racing' || state === 'countdown')){
+      if (slot === 0) resetToTrack(player);
+      else if (twoPlayer) resetToTrack(player2);
+    }
+    if (pressed(9)){
+      if (state === 'garage') startRace(garageMode, true);
+      else if (state === 'finished') startRace(null, false);
+    }
+    padPrevButtons[slot] = (pad.buttons || []).map(function(b){
+      return !!(b && b.value > 0.5);
+    });
+  }
+  updatePadIndicator();
+}
+var padIndicatorCache = '';
+function updatePadIndicator(){
+  var names = [];
+  if (padStates[0]) names.push('🎮 P1 PAD');
+  if (padStates[1]) names.push('🎮 P2 PAD');
+  var txt = names.join(' · ');
+  if (txt === padIndicatorCache) return;
+  padIndicatorCache = txt;
+  var hud = document.getElementById('padHud');
+  if (hud){ hud.textContent = txt; hud.style.display = txt ? 'block' : 'none'; }
+  var status = document.getElementById('padStatus');
+  if (status) status.textContent = txt
+    ? txt + ' connected — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · View reset.'
+    : 'Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket.';
+}
+window.addEventListener('gamepadconnected', function(){ readGamepads(); });
+window.addEventListener('gamepaddisconnected', function(){ readGamepads(); });
 /* Keyboard focus: the canvas takes focus on any click and whenever a race
    starts, so driving keys reach the game (and Space/Enter can't re-trigger
    a hidden, still-focused menu button mid-race). */
@@ -4400,7 +4513,7 @@ window.addEventListener('pointerdown', function(){ focusGame(); });
 /* Position-based keys: WASD & friends land under the fingers on any layout. */
 var CODE_KEYS = { KeyW:'w', KeyA:'a', KeyS:'s', KeyD:'d', KeyF:'f', KeyG:'g',
   KeyR:'r', KeyM:'m', KeyE:'e', KeyX:'x', KeyK:'k', KeyJ:'j', KeyL:'l',
-  Comma:',', Period:'.', Slash:'/' };
+  KeyC:'c', KeyV:'v', Comma:',', Period:'.', Slash:'/' };
 function eventKey(e){ return CODE_KEYS[e.code] || (e.key || '').toLowerCase(); }
 window.addEventListener('keydown', function(e){
   var k = eventKey(e);
@@ -4457,6 +4570,7 @@ function bindTouch(id, prop, onDown){
 bindTouch('btnLeft','left'); bindTouch('btnRight','right');
 bindTouch('btnGas','gas'); bindTouch('btnBrake','brake');
 bindTouch('btnFire','fire'); bindTouch('btnNitro','nitro');
+bindTouch('btnDrift','drift');
 bindTouch('btnRocket', null, function(){ rocketQueued = true; });
 
 function readInput(){
@@ -4466,7 +4580,8 @@ function readInput(){
     gas:   !!(keys['w'] || keys['arrowup'] || touch.gas),
     brake: !!(keys['s'] || keys['arrowdown'] || touch.brake),
     fire:  !!(keys[' '] || keys['j'] || touch.fire),
-    nitro: !!(keys['shift'] || keys['l'] || touch.nitro)
+    nitro: !!(keys['shiftl'] || keys['l'] || touch.nitro),
+    handbrake: !!(keys['c'] || keys['v'] || keys['shiftr'] || touch.drift)
   };
 }
 function toggleMute(){
@@ -4487,8 +4602,8 @@ var msgTimer = 0;
 var playerPrevPos = 8;
 
 var el = {};
-['posBig','lapLine','timeLine','speedNum','hpFill','hpNum','nitroFill','rocketNum',
- 'posBig2','lapLine2','timeLine2','speedNum2','hpFill2','hpNum2','nitroFill2','rocketNum2',
+['posBig','lapLine','timeLine','speedNum','hpFill','hpNum','nitroFill','rocketNum','driftTag',
+ 'posBig2','lapLine2','timeLine2','speedNum2','hpFill2','hpNum2','nitroFill2','rocketNum2','driftTag2',
  'msgCenter','msgSub','killFeed','dmgVignette','lowHp','dmgVignette2','lowHp2',
  'startOverlay','endOverlay','endTitle','endTag','resultsTable'].forEach(function(id){
   el[id] = document.getElementById(id);
@@ -4536,11 +4651,12 @@ function placeOnGrid(){
     car.pos.set(samples[idx].x + normals[idx].x*lane, samples[idx].y,
                 samples[idx].z + normals[idx].z*lane);
     car.heading = Math.atan2(tangents[idx].x, tangents[idx].z);
-    car.speed = 0; car.hp = car.maxHp;
+    car.hp = car.maxHp;
     car.rockets = isHuman(car) ? 4 + car.rocketBonus : 3;
     car.nitro = 55; car.lap = 1; car.finished = false; car.finishTime = 0;
     car.wrecked = 0; car.invuln = 0; car.gunCd = 0; car.rocketCd = 0;
-    car.kills = 0; car.spinVel = 0; car.racePos = i+1;
+    car.kills = 0; car.racePos = i+1;
+    resetCarMotion(car, 0);
     car.group.visible = true;
     syncCarMesh(car, 0);
   });
@@ -4569,10 +4685,9 @@ function resetToTrack(car){
   var lane = car.human === 2 ? 2.4 : -2.4;   /* own lane: resets never stack cars */
   car.pos.set(s.x + normals[best].x*lane, s.y, s.z + normals[best].z*lane);
   car.heading = Math.atan2(tangents[best].x, tangents[best].z);
-  car.speed = state === 'countdown' ? 0 : Math.max(Math.min(car.speed, 14), 10);
-  car.spinVel = 0;
-  car.stuckTimer = 0;
-  car.steerInput = 0;
+  resetCarMotion(car, state === 'countdown' ? 0 :
+    Math.max(Math.min(car.velMag || car.speed, 14), 10));
+  car.recoverTimer = 0.6;
   if (car.wrecked > 0){ car.wrecked = 0; car.hp = Math.max(car.hp, 35); car.invuln = Math.max(car.invuln, 1.5); }
   car.group.visible = true;
   syncCarMesh(car, 0);
@@ -4762,6 +4877,7 @@ function startRace(mode, rerollAI){
   if (previewCar) previewCar.visible = false;
   keys = {};
   rocketQueued = false; rocketQueued2 = false;
+  padRocketQueued = [false, false];
   placeOnGrid();
   raceTime = 0;
   state = 'countdown';
@@ -4840,7 +4956,10 @@ function wreck(car, attacker){
   car.hp = 0;
   car.wrecked = 3.4;
   car.speed *= 0.22;
-  car.spinVel = rand(-2.4, 2.4);
+  car.velX = (car.velX || 0) * 0.22; car.velZ = (car.velZ || 0) * 0.22;
+  car.velMag = Math.hypot(car.velX, car.velZ);
+  car.drifting = false; car.driftGainRate = 0;
+  car.spinVel = rand(-1.7, 1.7);
   explosionFX(car.pos.clone().add(new THREE.Vector3(0,0.6,0)), true);
   sfx.boom(car.pos, true);
   if (isHuman(car) || (attacker && isHuman(attacker))) showImpactWord('KRAKOOM!');
@@ -4862,8 +4981,9 @@ function respawn(car){
   var lane = car.human === 2 ? 2.4 : -2.4;
   car.pos.set(s.x + normals[car.idx].x*lane, s.y, s.z + normals[car.idx].z*lane);
   car.heading = Math.atan2(tangents[car.idx].x, tangents[car.idx].z);
-  car.speed = 13; car.hp = car.maxHp; car.wrecked = 0; car.invuln = 2.6; car.spinVel = 0;
-  car.stuckTimer = 0;
+  car.hp = car.maxHp; car.wrecked = 0; car.invuln = 2.6;
+  resetCarMotion(car, 13);
+  car.recoverTimer = 0.8;
   syncCarMesh(car, 0);
   burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.8,0)), 26, 7, 0.5, 0.85, 1, 1);
   if (isHuman(car)){
@@ -4958,8 +5078,19 @@ function explodeRocket(r){
     if (d > 10.5) return;
     var dmg = lerp(58, 10, clamp(d/10.5, 0, 1));
     if (car === r.owner) dmg *= 0.35;
-    car.speed *= lerp(0.45, 0.92, clamp(d/10.5,0,1));
-    if (d < 6) car.spinVel = (car.spinVel||0) + rand(-1.1, 1.1) * (1 - d/7);
+    var blastKeep = lerp(0.45, 0.92, clamp(d/10.5,0,1));
+    car.speed *= blastKeep;
+    car.velX = (car.velX || 0) * blastKeep;
+    car.velZ = (car.velZ || 0) * blastKeep;
+    if (d > 0.2){
+      var blastPush = (1 - d/10.5) * 7;
+      car.velX += (car.pos.x - p.x) / d * blastPush;
+      car.velZ += (car.pos.z - p.z) / d * blastPush;
+    }
+    car.velMag = Math.hypot(car.velX, car.velZ);
+    car.recoverTimer = Math.max(car.recoverTimer || 0, 0.7);
+    if (d < 6) car.spinVel = clamp((car.spinVel||0) +
+      rand(-0.85, 0.85) * (1 - d/7), -1.25, 1.25);
     damage(car, dmg, r.owner, car.pos.clone().add(new THREE.Vector3(0,0.7,0)));
   });
 }
@@ -4970,13 +5101,16 @@ function syncCarMesh(car, dt){
   car.group.position.copy(car.pos);
   var speedFrac = clamp(Math.abs(car.speed)/46, 0, 1);
   /* nose tucks into the turn a touch, body rolls outward, squats/dive */
-  car.group.rotation.y = car.heading + car.steerVis * speedFrac * 0.055;
+  car.group.rotation.y = car.heading + car.steerVis * speedFrac * 0.04;
   car.group.rotation.x = -(car.pitch || 0) - (car.accelVis || 0) * 0.038;
-  car.group.rotation.z = car.steerVis * speedFrac * 0.11;
+  car.group.rotation.z = car.steerVis * speedFrac * 0.11 -
+    clamp(car.slipAngle || 0, -0.7, 0.7) * 0.13;
   if (dt > 0){
     var spin = car.speed * dt / (car.wheelRadius || 0.38);
     car.wheels.forEach(function(w){ w.rotation.x += spin; });
-    car.steerGroups.forEach(function(s){ s.rotation.y = car.steerVis * 0.46; });
+    car.steerGroups.forEach(function(s){
+      s.rotation.y = car.steerVis * ((car.ctrl && car.ctrl.handbrake) ? 0.58 : 0.46);
+    });
   }
 }
 
@@ -5012,7 +5146,16 @@ function aiControls(car, dt){
   var ti = (car.idx + lookAhead) % N;
   var target = samples[ti].clone().addScaledVector(normals[ti], lane);
   var desired = Math.atan2(target.x - car.pos.x, target.z - car.pos.z);
-  var steer = clamp(angleWrap(desired - car.heading) * 1.7, -1, 1);
+  var headingErr = angleWrap(desired - car.heading);
+  var steer = clamp(headingErr * 1.7, -1, 1);
+  /* After a hit or a big slide, steer the velocity back onto the racing
+     line first; chasing the nose alone is how AI used to spin forever. */
+  var recovering = (car.recoverTimer || 0) > 0 || Math.abs(car.slipAngle || 0) > 0.34;
+  if (recovering && (car.velMag || 0) > 6){
+    var velAng = Math.atan2(car.velX || 0, car.velZ || 0);
+    steer = clamp(angleWrap(desired - velAng) * 1.45 +
+                  headingErr * 0.55, -1, 1);
+  }
 
   /* corner speed from curvature ahead */
   var a1 = Math.atan2(tangents[(car.idx+8)%N].x, tangents[(car.idx+8)%N].z);
@@ -5021,10 +5164,21 @@ function aiControls(car, dt){
   var rubber = clamp((player.progress - car.progress) / (N*0.55), -0.05, 0.075);
   if (isHuman(car)) rubber = 0;
   var targetSpeed = car.topSpeed * car.skill * (1 + rubber) *
-    clamp(1 - curveAmt*0.62, 0.36, 1);
-  var gas = car.speed < targetSpeed;
-  var brake = car.speed > targetSpeed + 7;
-  var nitro = car.nitro > 42 && curveAmt < 0.16 && car.speed > 24 && Math.random() < 0.006;
+    clamp(1 - curveAmt*0.58, 0.38, 1);
+  /* Rivals now handbrake the tight stuff: brief, deliberate slides that
+     keep momentum (and earn them nitro) instead of braking to a crawl. */
+  car.aiDriftCd = Math.max(0, (car.aiDriftCd || 0) - dt);
+  var handbrake = false;
+  if (!recovering && curveAmt > 0.52 && car.speed > targetSpeed + 3 &&
+      Math.abs(steer) > 0.42 && car.aiDriftCd <= 0){
+    handbrake = true;
+    if (Math.abs(car.slipAngle || 0) > 0.3) car.aiDriftCd = rand(1.4, 2.6);
+  }
+  if (handbrake) targetSpeed *= 1.1;
+  var wrongWay = Math.abs(headingErr) > 1.85 && (car.velMag || 0) < 9;
+  var gas = wrongWay ? false : car.speed < targetSpeed;
+  var brake = wrongWay ? car.speed > 1 : car.speed > targetSpeed + 7;
+  var nitro = !handbrake && car.nitro > 42 && curveAmt < 0.16 && car.speed > 24 && Math.random() < 0.006;
 
   /* weapons */
   car.fireTimer -= dt;
@@ -5042,7 +5196,8 @@ function aiControls(car, dt){
       }
     }
   }
-  return { steer: steer, gas: gas, brake: brake, nitro: nitro, fire: false };
+  return { steer: steer, gas: gas, brake: brake, nitro: nitro, fire: false,
+           handbrake: handbrake, gasAmt: gas ? 1 : 0, brakeAmt: brake ? 1 : 0 };
 }
 
 function humanControls(car, dt){
@@ -5052,7 +5207,8 @@ function humanControls(car, dt){
       left: !!keys['arrowleft'], right: !!keys['arrowright'],
       gas: !!keys['arrowup'], brake: !!keys['arrowdown'],
       fire: !!(keys[','] || keys['1']),
-      nitro: !!(keys['/'] || keys['3'] || keys['shiftr'])
+      nitro: !!(keys['/'] || keys['3']),
+      handbrake: !!(keys['shiftr'] || keys['enter'])
     };
     if (state === 'racing' && inp.fire) fireGuns(car);
     if (state === 'racing' && rocketQueued2) fireRocket(car);
@@ -5062,7 +5218,8 @@ function humanControls(car, dt){
       left: !!keys['a'], right: !!keys['d'],
       gas: !!keys['w'], brake: !!keys['s'],
       fire: !!(keys['f'] || keys[' ']),
-      nitro: !!(keys['shiftl'] || keys['e'])
+      nitro: !!(keys['shiftl'] || keys['e']),
+      handbrake: !!(keys['c'] || keys['v'])
     };
     if (state === 'racing' && inp.fire) fireGuns(car);
     if (state === 'racing' && rocketQueued) fireRocket(car);
@@ -5074,14 +5231,32 @@ function humanControls(car, dt){
     rocketQueued = false;
     inp.nitro = inp.nitro || !!keys['e'];
   }
+  inp.gasAmt = inp.gas ? 1 : 0;
+  inp.brakeAmt = inp.brake ? 1 : 0;
+  inp.analogSteer = null;
+  /* Merge this player's gamepad (P1 = first pad, P2 = second pad). */
+  var slot = car.human === 2 ? 1 : 0;
+  var pad = padStates[slot];
+  if (pad){
+    if (Math.abs(pad.steer) > 0.02) inp.analogSteer = pad.steer;
+    if (pad.gas){ inp.gas = true; inp.gasAmt = Math.max(inp.gasAmt, pad.gasAmt); }
+    if (pad.brake){ inp.brake = true; inp.brakeAmt = Math.max(inp.brakeAmt, pad.brakeAmt); }
+    inp.handbrake = inp.handbrake || pad.handbrake;
+    inp.nitro = inp.nitro || pad.nitro;
+    if (state === 'racing' && pad.fire) fireGuns(car);
+    if (state === 'racing' && padRocketQueued[slot]) fireRocket(car);
+  }
+  padRocketQueued[slot] = false;
   /* Heading grows toward the car's left (+X local), so the left key is
      positive steer and the right key negative — the reverse of screen
      intuition, and the reason steering used to feel inverted. */
-  var steerTarget = (inp.left ? 1 : 0) + (inp.right ? -1 : 0);
+  var steerTarget = inp.analogSteer != null ? inp.analogSteer :
+    (inp.left ? 1 : 0) + (inp.right ? -1 : 0);
   car.steerInput = lerp(car.steerInput || 0, steerTarget,
-    1 - Math.exp(-dt * (steerTarget === 0 ? 15 : 18)));
+    1 - Math.exp(-dt * (steerTarget === 0 ? 16 : 20)));
   return { steer: car.steerInput, gas: inp.gas, brake: inp.brake,
-           nitro: inp.nitro, fire: inp.fire };
+           nitro: inp.nitro, fire: inp.fire, handbrake: !!inp.handbrake,
+           gasAmt: inp.gasAmt, brakeAmt: inp.brakeAmt };
 }
 
 function updateCar(car, dt){
@@ -5090,7 +5265,8 @@ function updateCar(car, dt){
   car.invuln = Math.max(0, car.invuln - dt);
   car.scrapeCd = Math.max(0, (car.scrapeCd || 0) - dt);
 
-  var ctrl = { steer:0, gas:false, brake:false, nitro:false, fire:false };
+  var ctrl = { steer:0, gas:false, brake:false, nitro:false, fire:false,
+               handbrake:false, gasAmt:0, brakeAmt:0 };
   if (state === 'racing' || state === 'finished'){
     if (car.wrecked > 0){
       car.wrecked -= dt;
@@ -5102,46 +5278,174 @@ function updateCar(car, dt){
     }
   } else if (state === 'countdown' && isHuman(car)){
     var hc = humanControls(car, dt);
-    ctrl.gas = hc.gas; ctrl.steer = hc.steer;
+    ctrl.gas = hc.gas; ctrl.steer = hc.steer; ctrl.handbrake = hc.handbrake;
   }
   car.ctrl = ctrl;
   car.steerVis = lerp(car.steerVis, ctrl.steer, 1 - Math.exp(-dt*20));
   var prevSpeed = car.speed;
+  car.recoverTimer = Math.max(0, (car.recoverTimer || 0) - dt);
+  car.wallHitCd = Math.max(0, (car.wallHitCd || 0) - dt);
+  car.impactCd = Math.max(0, (car.impactCd || 0) - dt);
 
-  var usingNitro = ctrl.nitro && car.nitro > 1 && ctrl.gas && car.wrecked <= 0 &&
+  /* Nitro cannot be spent and earned in the same slide. */
+  var usingNitro = ctrl.nitro && !ctrl.handbrake && car.nitro > 1 && ctrl.gas &&
+                   car.wrecked <= 0 &&
                    (state === 'racing' || state === 'finished');
   car.usingNitro = usingNitro;
   if (usingNitro) car.nitro = Math.max(0, car.nitro - 33*dt);
-  else car.nitro = Math.min(100, car.nitro + 2.4*dt);
+  else car.nitro = Math.min(100, car.nitro + 1.15*dt);   /* slow trickle; drift is the earner */
 
   if (state === 'racing' || state === 'finished'){
-    var top = car.topSpeed + (usingNitro ? 14 : 0);
-    if (ctrl.gas && car.wrecked <= 0){
-      var accel = 34 * car.accelMul * clamp(1 - car.speed/(top*1.22), 0.06, 1) +
-        (usingNitro ? 22 * clamp((top + 14 - car.speed)/16, 0, 1) : 0);
-      car.speed += accel * dt;
+    /* --- velocity-vector handling -------------------------------------
+       car.speed stays the forward component (HUD, weapons and AI read
+       it), but the car actually travels along (velX, velZ). Tyre grip
+       kills the sideways component and rotates the velocity with the
+       nose; the handbrake slashes both, so the nose rotates while the
+       car keeps travelling the old way — a real, controllable drift. */
+    if (car.velX == null){ car.velX = Math.sin(car.heading)*car.speed;
+                           car.velZ = Math.cos(car.heading)*car.speed; }
+    var fwdX = Math.sin(car.heading), fwdZ = Math.cos(car.heading);
+    var sideX = Math.cos(car.heading), sideZ = -Math.sin(car.heading);
+    var fSpeed = car.velX*fwdX + car.velZ*fwdZ;
+    var latSpeed = car.velX*sideX + car.velZ*sideZ;
+    /* honour external speed changes (wrecks, blasts) as forward impulses */
+    var speedDelta = car.speed - fSpeed;
+    if (Math.abs(speedDelta) > 0.001){
+      car.velX += fwdX * speedDelta; car.velZ += fwdZ * speedDelta;
+      fSpeed = car.speed;
     }
-    if (ctrl.brake){
-      if (car.speed > 0.6) car.speed -= 50*dt;
-      else car.speed = Math.max(car.speed - 21*dt, -14);
-    }
-    /* drag + rolling resistance */
-    car.speed -= car.speed * 0.105 * dt;
-    if (!usingNitro && car.speed > car.topSpeed + 2)
-      car.speed -= (car.speed - car.topSpeed - 2) * 0.9 * dt;
-    if (!ctrl.gas && !ctrl.brake)
-      car.speed -= Math.sign(car.speed) * Math.min(Math.abs(car.speed), 3.2*dt);
+    var velMag = Math.hypot(car.velX, car.velZ);
+    var slipAngle = velMag > 2 ? Math.atan2(latSpeed, Math.max(fSpeed, 0.5)) : 0;
     var latNow = lateralOf(car.pos, car.idx);
     car.offTrack = Math.abs(latNow) > HALF_W - 0.4;
-    if (car.offTrack && car.speed > 24) car.speed -= (car.speed - 24) * 1.15 * dt;
-    if (car.wrecked > 0) car.speed -= car.speed * 1.6 * dt;
+    var gasAmt = ctrl.gas ? clamp(ctrl.gasAmt != null ? ctrl.gasAmt : 1, 0, 1) : 0;
+    var brakeAmt = ctrl.brake ? clamp(ctrl.brakeAmt != null ? ctrl.brakeAmt : 1, 0, 1) : 0;
 
-    var yawRate = isHuman(car) ? 2.0 : 1.68;
-    var yaw = ctrl.steer * car.handling * yawRate * clamp(Math.abs(car.speed)/8.5, 0, 1) *
-              (1 - clamp(Math.abs(car.speed)/95, 0, 0.38)) * Math.sign(car.speed || 1);
-    car.heading += yaw * dt + (car.spinVel || 0) * dt;
-    car.spinVel = (car.spinVel || 0) * Math.max(0, 1 - 2.6*dt);
-    car.pos.addScaledVector(forwardOf(car), car.speed * dt);
+    var top = car.topSpeed + (usingNitro ? 14 : 0);
+    if (ctrl.gas && car.wrecked <= 0){
+      var accel = 34 * car.accelMul * clamp(1 - fSpeed/(top*1.22), 0.06, 1) +
+        (usingNitro ? 22 * clamp((top + 14 - fSpeed)/16, 0, 1) : 0);
+      /* rear wheels are locked on the handbrake: drive is mostly wasted,
+         but a bootful of throttle still helps hold / pull out of a slide */
+      if (ctrl.handbrake) accel *= 0.55;
+      fSpeed += accel * gasAmt * dt;
+    }
+    if (ctrl.brake){
+      if (fSpeed > 0.6) fSpeed -= 50 * brakeAmt * dt;
+      else fSpeed = Math.max(fSpeed - 21 * brakeAmt * dt, -14);
+    }
+    if (ctrl.handbrake && car.wrecked <= 0){
+      /* scrub speed without killing the slide outright */
+      var scrub = (4.2 + Math.abs(latSpeed)*0.14) * dt;
+      fSpeed -= Math.sign(fSpeed) * Math.min(Math.abs(fSpeed), scrub);
+      if (velMag < 3) fSpeed -= fSpeed * Math.min(1, 5*dt);
+    }
+    /* drag + rolling resistance */
+    fSpeed -= fSpeed * 0.105 * dt;
+    if (!usingNitro && fSpeed > car.topSpeed + 2)
+      fSpeed -= (fSpeed - car.topSpeed - 2) * 0.9 * dt;
+    if (!ctrl.gas && !ctrl.brake && !ctrl.handbrake)
+      fSpeed -= Math.sign(fSpeed) * Math.min(Math.abs(fSpeed), 3.2*dt);
+    if (car.offTrack && fSpeed > 24) fSpeed -= (fSpeed - 24) * 1.15 * dt;
+    if (car.wrecked > 0) fSpeed -= fSpeed * 1.6 * dt;
+
+    /* grip: sideways velocity decay. Counter-steering into a slide
+       restores grip fast (the recovery), steering further into it holds
+       the drift; the handbrake keeps the rear loose. */
+    var counterSteer = ctrl.steer * slipAngle > 0.02;
+    var grip = 13.5;
+    if (car.offTrack) grip = 7.5;
+    if (Math.abs(slipAngle) > 0.16) grip = counterSteer ? 8.5 : 3.1;
+    if (ctrl.handbrake) grip = Math.min(grip, counterSteer ? 4.2 : 1.9);
+    if (car.recoverTimer > 0 && !ctrl.handbrake) grip = Math.max(grip, 10);
+    if (car.wrecked > 0) grip = 2.2;
+    latSpeed *= Math.exp(-grip * dt);
+    if (car.offTrack) latSpeed *= Math.exp(-0.8 * dt);
+
+    car.velX = fwdX*fSpeed + sideX*latSpeed;
+    car.velZ = fwdZ*fSpeed + sideZ*latSpeed;
+
+    /* steering yaw: handbrake quickens rotation at speed; recovery
+       assistance caps how fast a knocked car can keep spinning */
+    var yawRate = isHuman(car) ? 2.02 : 1.72;
+    var speedForYaw = Math.max(Math.abs(fSpeed), velMag * 0.72);
+    var yawMul = 1;
+    if (ctrl.handbrake && velMag > 11) yawMul = 1.3;
+    else if (Math.abs(slipAngle) > 0.16) yawMul = counterSteer ? 0.72 : 1.18;
+    if (Math.abs(slipAngle) > 0.5 && !counterSteer)
+      yawMul *= clamp(1 - (Math.abs(slipAngle)-0.5)*1.15, 0.32, 1);
+    if (car.recoverTimer > 0) yawMul = Math.min(yawMul, 1.05);
+    var yaw = ctrl.steer * car.handling * yawRate * yawMul *
+              clamp(speedForYaw/8.5, 0, 1) *
+              (1 - clamp(velMag/105, 0, 0.34)) * Math.sign(fSpeed || 1);
+    var spin = clamp(car.spinVel || 0, -1.6, 1.6);
+    var headingDelta = (yaw + spin) * dt;
+    car.heading += headingDelta;
+    car.spinVel = spin * Math.exp(-(car.recoverTimer > 0 ? 4.2 : 2.7) * dt);
+    /* tyres drag the velocity round with the nose — barely at all on the
+       handbrake, which is exactly what opens the drift angle up */
+    var align = 0.84;
+    if (ctrl.handbrake) align = counterSteer ? 0.55 : 0.4;
+    else if (Math.abs(slipAngle) > 0.16) align = counterSteer ? 0.62 : 0.36;
+    if (car.recoverTimer > 0 && !ctrl.handbrake) align = Math.max(align, 0.72);
+    var rotA = yaw * dt * align + spin * dt * 0.18;
+    var cosA = Math.cos(rotA), sinA = Math.sin(rotA);
+    var newVelX = car.velX*cosA + car.velZ*sinA;
+    var newVelZ = car.velZ*cosA - car.velX*sinA;
+    car.velX = newVelX; car.velZ = newVelZ;
+
+    /* re-derive the published motion state in the new heading frame */
+    fwdX = Math.sin(car.heading); fwdZ = Math.cos(car.heading);
+    sideX = Math.cos(car.heading); sideZ = -Math.sin(car.heading);
+    fSpeed = car.velX*fwdX + car.velZ*fwdZ;
+    latSpeed = car.velX*sideX + car.velZ*sideZ;
+    velMag = Math.hypot(car.velX, car.velZ);
+    slipAngle = velMag > 2 ? Math.atan2(latSpeed, Math.max(fSpeed, 0.5)) : 0;
+    car.speed = fSpeed;
+    car.latSpeed = latSpeed;
+    car.velMag = velMag;
+    car.slipAngle = slipAngle;
+
+    /* --- drift state + nitro earning ----------------------------------
+       Clean slides at speed earn nitro, faster the longer the chain is
+       held. Caps stop farming: one continuous slide can earn at most
+       ~32, the car must straighten briefly to reset the chain, and
+       off-track / nitro-burning / crawling slides earn nothing. */
+    var cleanDrift = state === 'racing' && car.wrecked <= 0 && !car.offTrack &&
+      !usingNitro && fSpeed > 11 && velMag > 15 &&
+      Math.abs(slipAngle) > 0.17 && Math.abs(slipAngle) < 0.82;
+    car.drifting = cleanDrift || (state === 'racing' && car.wrecked <= 0 &&
+      velMag > 13 && Math.abs(slipAngle) > 0.2);
+    car.driftAmt = lerp(car.driftAmt || 0, car.drifting ? 1 : 0,
+                        1 - Math.exp(-dt*7));
+    car.driftGainRate = 0;
+    if (cleanDrift && (car.driftCooldown || 0) <= 0){
+      car.driftTime = (car.driftTime || 0) + dt;
+      car.driftChain = 1 + Math.min(car.driftTime / 3.2, 1);      /* x1 → x2 */
+      var angleQuality = clamp((Math.abs(slipAngle)-0.17)/0.34, 0, 1);
+      var speedQuality = clamp((velMag-15)/24, 0, 1);
+      var rate = (3.2 + 6.5*angleQuality + 3*speedQuality) * car.driftChain;
+      var room = Math.max(0, 32 - (car.driftEarned || 0));
+      var gain = Math.min(rate * dt, room, 100 - car.nitro);
+      if (gain > 0){
+        car.nitro += gain;
+        car.driftEarned = (car.driftEarned || 0) + gain;
+        car.driftGainRate = rate;
+      }
+      if (room <= 0.01) car.driftCooldown = 0.9;
+    } else if (Math.abs(slipAngle) < 0.09 || velMag < 9){
+      /* straightened out: chain resets (after any cap cooldown) */
+      car.driftCooldown = Math.max(0, (car.driftCooldown || 0) - dt);
+      if ((car.driftCooldown || 0) <= 0){
+        car.driftTime = 0; car.driftChain = 1; car.driftEarned = 0;
+      }
+    } else {
+      car.driftTime = Math.max(0, (car.driftTime || 0) - dt*1.6);
+      car.driftChain = 1 + Math.min(car.driftTime / 3.2, 1);
+    }
+
+    car.pos.x += car.velX * dt;
+    car.pos.z += car.velZ * dt;
 
     /* progress / lap tracking */
     var newIdx = nearestSample(car.pos, car.idx);
@@ -5169,35 +5473,81 @@ function updateCar(car, dt){
       }
     }
 
-    /* barrier collision */
+    /* --- barrier collision + recovery ---------------------------------
+       Kill the into-wall velocity (with a whisper of bounce), keep the
+       along-wall momentum, and ease the nose back parallel to the wall
+       instead of snapping it. Nose-in and crawling gets a stronger
+       turn-back assist so nobody stays pinned. */
     var lat = lateralOf(car.pos, car.idx);
     var maxLat = HALF_W + 0.8;
     if (Math.abs(lat) > maxLat){
+      var sideSign = Math.sign(lat);
       var push = Math.abs(lat) - maxLat;
-      car.pos.addScaledVector(normals[car.idx], -Math.sign(lat) * push);
+      car.pos.addScaledVector(normals[car.idx], -sideSign * push);
+      var outX = normals[car.idx].x * sideSign;
+      var outZ = normals[car.idx].z * sideSign;
+      var velOut = car.velX*outX + car.velZ*outZ;
       var tangentAng = Math.atan2(tangents[car.idx].x, tangents[car.idx].z);
       var hitAngle = Math.abs(angleWrap(car.heading - tangentAng));
-      var impact = Math.abs(car.speed) * Math.sin(Math.min(hitAngle, Math.PI/2));
-      if (impact > 4){
-        car.speed *= clamp(1 - impact*0.028, 0.45, 0.95);
-        var hitPos = car.pos.clone().addScaledVector(normals[car.idx], Math.sign(lat)*1.1);
+      var impact = Math.max(0, velOut);
+      if (velOut > 0){
+        var restitution = impact > 9 ? 0.1 : 0.04;
+        car.velX -= outX * velOut * (1 + restitution);
+        car.velZ -= outZ * velOut * (1 + restitution);
+        var keepTangential = clamp(1 - impact*0.012, 0.72, 0.97);
+        var tangVel = car.velX*tangents[car.idx].x + car.velZ*tangents[car.idx].z;
+        var normVel = car.velX*outX + car.velZ*outZ;
+        tangVel *= keepTangential;
+        car.velX = tangents[car.idx].x*tangVel + outX*normVel;
+        car.velZ = tangents[car.idx].z*tangVel + outZ*normVel;
+      }
+      if (impact > 3.5 && car.wallHitCd <= 0){
+        car.wallHitCd = 0.22;
+        car.recoverTimer = Math.max(car.recoverTimer, 0.55);
+        car.spinVel = clamp((car.spinVel || 0) * 0.35, -0.7, 0.7);
+        var hitPos = car.pos.clone().addScaledVector(normals[car.idx], sideSign*1.1);
         hitPos.y += 0.55;
         burstSparks(hitPos, 14, 11, 1, 0.8, 0.4, 0.9);
-        sfx.thud(hitPos, clamp(impact/26, 0.2, 1));
-        if (isHuman(car)){ sfx.scrape(); if (!reducedMotion) views[car.human-1].shake = Math.min(1, views[car.human-1].shake + impact*0.02); }
-        if (impact > 13 && car.scrapeCd <= 0){
+        sfx.thud(hitPos, clamp(impact/22, 0.2, 1));
+        if (isHuman(car)){ sfx.scrape(); if (!reducedMotion) views[car.human-1].shake = Math.min(1, views[car.human-1].shake + impact*0.018); }
+        if (impact > 11 && car.scrapeCd <= 0){
           car.scrapeCd = 0.8;
-          damage(car, (impact - 11) * 0.55, null, hitPos);
+          damage(car, (impact - 9) * 0.6, null, hitPos);
         }
-      } else if (Math.abs(car.speed) > 8 && isHuman(car)) sfx.scrape();
-      /* deflect heading back along the wall a touch */
-      car.heading += angleWrap(tangentAng - car.heading) * 0.12;
+      } else if (velMag > 8 && isHuman(car) && car.wallHitCd <= 0){
+        car.wallHitCd = 0.3; sfx.scrape();
+      }
+      /* ease the nose parallel to the wall, choosing the tangent
+         direction the car is already travelling / facing */
+      var along = car.velX*tangents[car.idx].x + car.velZ*tangents[car.idx].z;
+      var faceAlong = Math.cos(angleWrap(car.heading - tangentAng));
+      var targetAng = (along + faceAlong*4) >= 0 ? tangentAng : tangentAng + Math.PI;
+      var noseIn = hitAngle > 1.05 && velMag < 8;
+      var turnRate = noseIn ? 2.4 : 0.85;
+      var angDiff = angleWrap(targetAng - car.heading);
+      car.heading += clamp(angDiff, -turnRate*dt, turnRate*dt) *
+                     (noseIn ? 1 : 0.55);
+      if (noseIn && ctrl.gas && car.wrecked <= 0){
+        /* rolling escape: feed a little speed back along the track */
+        car.velX += tangents[car.idx].x * Math.sign(along || faceAlong || 1) * 9 * dt;
+        car.velZ += tangents[car.idx].z * Math.sign(along || faceAlong || 1) * 9 * dt;
+        car.recoverTimer = Math.max(car.recoverTimer, 0.4);
+      }
+      /* republish speed after the wall has had its say */
+      car.speed = car.velX*Math.sin(car.heading) + car.velZ*Math.cos(car.heading);
+      car.velMag = Math.hypot(car.velX, car.velZ);
+      car.latSpeed = car.velX*Math.cos(car.heading) - car.velZ*Math.sin(car.heading);
+      car.slipAngle = car.velMag > 2 ?
+        Math.atan2(car.latSpeed, Math.max(car.speed, 0.5)) : 0;
     }
 
-    /* stuck AI resets itself; player gets a hint */
-    if (Math.abs(car.speed) < 1.6 && car.wrecked <= 0 && state === 'racing'){
+    /* stuck detection on real travel speed; AI recovers sooner, humans
+       get the reset hint before frustration sets in */
+    if (car.velMag < 1.7 && car.wrecked <= 0 && state === 'racing' &&
+        (ctrl.gas || !isHuman(car))){
       car.stuckTimer = (car.stuckTimer || 0) + dt;
-      if (car.stuckTimer > 3.2){
+      var stuckLimit = isHuman(car) ? 2.4 : 1.5;
+      if (car.stuckTimer > stuckLimit){
         car.stuckTimer = 0;
         if (isHuman(car)) showMessage('', pname(car) + 'STUCK? PRESS ' +
           (car.human === 2 ? '0' : 'R') + ' TO RESET', 1.6);
@@ -5248,7 +5598,7 @@ function updateCar(car, dt){
       f.scale.set(1, s, 1);
     }
   });
-  car.tailMat.emissiveIntensity = ctrl.brake ? 4.2 : 1.6;
+  car.tailMat.emissiveIntensity = (ctrl.brake || ctrl.handbrake) ? 4.2 : 1.6;
   car.group.visible = state === 'garage' ? false :
     (car.invuln > 0 ? (Math.floor(performance.now()/110) % 2 === 0) : true);
   syncCarMesh(car, dt);
@@ -5260,26 +5610,63 @@ function carCollisions(){
       var a = racers[i], b = racers[j];
       var dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
       var d2 = dx*dx + dz*dz;
-      if (d2 > 10.2 || d2 < 0.0001) continue;
-      var d = Math.sqrt(d2), nx = dx/d, nz = dz/d;
-      var overlap = (3.2 - d) / 2;
-      a.pos.x -= nx*overlap; a.pos.z -= nz*overlap;
-      b.pos.x += nx*overlap; b.pos.z += nz*overlap;
-      var closing = Math.abs(a.speed - b.speed);
-      var avg = (a.speed + b.speed) / 2;
-      a.speed = lerp(a.speed, avg, 0.35);
-      b.speed = lerp(b.speed, avg, 0.35);
-      if (closing > 9){
+      if (d2 > 10.2) continue;
+      var d = Math.sqrt(d2), nx, nz;
+      if (d < 0.01){
+        /* perfectly stacked (double reset): separate sideways */
+        nx = Math.cos(a.heading); nz = -Math.sin(a.heading); d = 0.01;
+      } else { nx = dx/d; nz = dz/d; }
+      /* positional separation, split by mass so heavies shove lights */
+      var massA = a.maxHp/100, massB = b.maxHp/100;
+      var overlap = Math.max(0, 3.2 - d);
+      if (overlap > 0){
+        var totalMass = massA + massB;
+        a.pos.x -= nx*overlap*(massB/totalMass);
+        a.pos.z -= nz*overlap*(massB/totalMass);
+        b.pos.x += nx*overlap*(massA/totalMass);
+        b.pos.z += nz*overlap*(massA/totalMass);
+      }
+      /* impulse along the contact normal using real velocities */
+      var relVx = (b.velX||0) - (a.velX||0);
+      var relVz = (b.velZ||0) - (a.velZ||0);
+      var relNormal = relVx*nx + relVz*nz;
+      var closing = Math.max(0, -relNormal);
+      if (relNormal < 0){
+        var restitution = closing > 10 ? 0.22 : 0.08;
+        var impulse = -(1 + restitution) * relNormal / (1/massA + 1/massB);
+        a.velX -= impulse/massA * nx; a.velZ -= impulse/massA * nz;
+        b.velX += impulse/massB * nx; b.velZ += impulse/massB * nz;
+        /* tangential friction: sideswipes scrub speed, not spin wildly */
+        var tx = -nz, tz = nx;
+        var relTang = relVx*tx + relVz*tz;
+        var friction = clamp(-relTang * 0.16, -2.2, 2.2);
+        a.velX -= friction/massA * tx; a.velZ -= friction/massA * tz;
+        b.velX += friction/massB * tx; b.velZ += friction/massB * tz;
+        var spinKick = clamp(relTang * 0.028, -0.55, 0.55);
+        a.spinVel = clamp((a.spinVel||0) - spinKick, -1.15, 1.15);
+        b.spinVel = clamp((b.spinVel||0) + spinKick, -1.15, 1.15);
+        a.recoverTimer = Math.max(a.recoverTimer||0, 0.5);
+        b.recoverTimer = Math.max(b.recoverTimer||0, 0.5);
+      }
+      [a,b].forEach(function(c){
+        c.speed = (c.velX||0)*Math.sin(c.heading) + (c.velZ||0)*Math.cos(c.heading);
+        c.velMag = Math.hypot(c.velX||0, c.velZ||0);
+      });
+      if (closing > 6.5 && a.impactCd <= 0 && b.impactCd <= 0){
+        a.impactCd = 0.35; b.impactCd = 0.35;
         var mid = a.pos.clone().add(b.pos).multiplyScalar(0.5); mid.y += 0.6;
         burstSparks(mid, 16, 12, 1, 0.78, 0.35, 0.9);
         sfx.clang(mid);
-        sfx.thud(mid, clamp(closing/24, 0.25, 1));
+        sfx.thud(mid, clamp(closing/20, 0.25, 1));
         [a,b].forEach(function(c){
-          if (isHuman(c)) views[c.human-1].shake = Math.min(1, views[c.human-1].shake + 0.3);
+          if (isHuman(c) && !reducedMotion)
+            views[c.human-1].shake = Math.min(1, views[c.human-1].shake + 0.28);
         });
-        var dmgAmt = (closing - 8) * 0.5;
-        damage(a, dmgAmt, b, mid);
-        damage(b, dmgAmt, a, mid);
+        if (closing > 9){
+          var dmgAmt = (closing - 8) * 0.55;
+          damage(a, dmgAmt, b, mid);
+          damage(b, dmgAmt, a, mid);
+        }
       }
     }
   }
@@ -5418,8 +5805,12 @@ function snapView(v){
 function snapCamera(){ views.forEach(snapView); }
 function updateView(v, dt){
   var car = v.car;
-  var fwd = forwardOf(car);
-  var speedRatio = clamp(Math.abs(car.speed)/52, 0, 1.25);
+  /* In a drift the camera sits part-way between the nose and the actual
+     direction of travel, so the slide reads clearly without the car
+     swinging out of frame. */
+  var camAng = car.heading + clamp(car.slipAngle || 0, -0.75, 0.75) * 0.48;
+  var fwd = new THREE.Vector3(Math.sin(camAng), 0, Math.cos(camAng));
+  var speedRatio = clamp((car.velMag || Math.abs(car.speed))/52, 0, 1.25);
   var desired = car.pos.clone().addScaledVector(fwd, -(9.7 + speedRatio*2.4));
   desired.y = car.pos.y + 3.95 + speedRatio*0.65;
   var behindIdx = nearestSample(desired, car.idx);
@@ -5522,14 +5913,28 @@ function writeHUD(car, suffix){
   setText('time'+p, el['timeLine'+p], fmtTime(raceTime) +
     (car.kills ? ' &nbsp;·&nbsp; ' + car.kills + '💥' : ''));
   setText('speed'+p, el['speedNum'+p],
-    Math.round(Math.abs(car.speed)*3.6) + ' <small>KM/H</small>');
+    Math.round((car.velMag != null ? car.velMag : Math.abs(car.speed))*3.6) +
+    ' <small>KM/H</small>');
   var hpFrac = clamp(car.hp / car.maxHp, 0, 1);
   el['hpFill'+p].style.width = (hpFrac*100) + '%';
   el['hpFill'+p].style.backgroundColor =
     hpFrac > 0.5 ? '#3ddc68' : hpFrac > 0.25 ? '#ffd23e' : '#ff2e63';
   setText('hp'+p, el['hpNum'+p], String(Math.max(0, Math.round(car.hp))));
   el['nitroFill'+p].style.width = clamp(car.nitro, 0, 100) + '%';
+  el['nitroFill'+p].style.backgroundColor =
+    car.driftGainRate > 0 ? '#ffd23e' : '#19b5ff';
   setText('rockets'+p, el['rocketNum'+p], 'ROCKETS ×' + car.rockets);
+  var tag = el['driftTag'+p];
+  if (tag){
+    var earning = car.driftGainRate > 0;
+    var showTag = state === 'racing' && car.drifting;
+    tag.classList.toggle('on', !!showTag);
+    tag.classList.toggle('chain', earning && car.driftChain > 1.45);
+    if (showTag) setText('drift'+p, tag, earning
+      ? 'DRIFT +NITRO' + (car.driftChain > 1.08 ?
+          ' ×' + car.driftChain.toFixed(1) : '')
+      : (car.nitro >= 99.5 ? 'DRIFT · NITRO FULL' : 'DRIFT!'));
+  }
 }
 function updateHUD(force){
   var sorted = racers.slice().sort(compareRacers);
@@ -5676,8 +6081,8 @@ function step(dt){
   var pace = 0;
   if (state === 'racing' && !reducedMotion){
     humans().forEach(function(h){
-      pace = Math.max(pace, clamp((Math.abs(h.speed) - 34) / 26, 0, 1) +
-        (h.usingNitro ? 0.35 : 0));
+      pace = Math.max(pace, clamp(((h.velMag || Math.abs(h.speed)) - 34) / 26, 0, 1) +
+        (h.usingNitro ? 0.35 : 0) + (h.drifting ? 0.22 : 0));
     });
   }
   if (hudTick) speedLinesEl.style.opacity = clamp(pace, 0, 0.85).toFixed(3);
@@ -5709,6 +6114,7 @@ function step(dt){
 
 function frame(now){
   try {
+    readGamepads();
     var dt = Math.min((now - lastT) / 1000, 0.06);
     lastT = now;
     accumulator += dt;
