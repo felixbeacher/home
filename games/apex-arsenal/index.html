@@ -2080,7 +2080,15 @@ function buildingTextures(seed, base){
   });
   var sIdx = 40, ss = samples[sIdx], nn = normals[sIdx], tt = tangents[sIdx];
   stand.position.set(ss.x + nn.x*(HALF_W+17), ss.y, ss.z + nn.z*(HALF_W+17));
-  stand.rotation.y = Math.atan2(tt.x, tt.z) + Math.PI;
+  /* The stand's 64 m width runs along its local X and its tiers step back
+     along local -Z, so local X must lie along the track tangent and local
+     +Z (the open front) must face the circuit, i.e. along -normal. The old
+     heading+PI rotation put the width across the track instead, sprawling
+     the tiers over the racing line just past the start. With this rotation
+     the front edge sits ~23.5 m from the centreline, well behind the
+     barriers at HALF_W+1.75, and the whole footprint clears the grid,
+     the start straight and the first acceleration path. */
+  stand.rotation.y = Math.atan2(tt.z, -tt.x);
   scene.add(stand);
 })();
 
