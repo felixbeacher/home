@@ -291,6 +291,7 @@
   #startOverlay { justify-content:flex-end; align-items:stretch; padding:18px; touch-action:none;
     background:linear-gradient(90deg, rgba(11,9,24,0) 42%, rgba(11,9,24,.42) 78%); }
   .garagePanel { pointer-events:auto; width:min(472px,96vw); max-height:100%; overflow-y:auto; overscroll-behavior:contain;
+    touch-action:pan-y; scroll-padding-bottom:104px;
     background:
       radial-gradient(rgba(255,255,255,.055) 1.5px, transparent 1.6px),
       linear-gradient(165deg,#241a52 0%,#171233 46%,#120c2c 100%);
@@ -914,8 +915,14 @@ function applyGraphicsQuality(){
     renderer.shadowMap.needsUpdate = true;
   }
   scene.traverse(function(obj){
-    if (obj.userData && obj.userData.detailLevel != null)
-      obj.visible = obj.userData.detailLevel <= QS.detail;
+    if (obj.userData && obj.userData.detailLevel != null){
+      /* never re-enable the preview car's glow/underglow in the garage */
+      var inPreview = false;
+      if (obj.userData.garageGlow && typeof previewCar !== 'undefined' && previewCar){
+        for (var n = obj; n; n = n.parent) if (n === previewCar) inPreview = true;
+      }
+      obj.visible = !inPreview && obj.userData.detailLevel <= QS.detail;
+    }
   });
   document.body.classList.toggle('quality-performance',
     graphicsQuality === 'performance' || (graphicsQuality === 'auto' && LOW_POWER));
@@ -5819,6 +5826,7 @@ function buildCar(skin, typeId){
   underglow.rotation.x = -Math.PI/2;
   underglow.position.y = 0.045;
   underglow.renderOrder = 2;
+  underglow.userData.garageGlow = true;
   underglow.userData.detailLevel = 1;
   underglow.visible = QS.detail >= 1;
   grp.add(underglow);
@@ -5832,6 +5840,7 @@ function buildCar(skin, typeId){
       hg.position.set(side*T.headX, T.headY + 0.03, T.headZ + 0.24);
       hg.scale.set(0.9, 0.55, 1);
       hg.renderOrder = 6;
+      hg.userData.garageGlow = true;
       grp.add(hg);
     });
     tailGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
@@ -5840,6 +5849,7 @@ function buildCar(skin, typeId){
     tailGlow.position.set(0, T.tailY, T.tailZ - 0.20);
     tailGlow.scale.set(2.3, 0.6, 1);
     tailGlow.renderOrder = 6;
+    tailGlow.userData.garageGlow = true;
     grp.add(tailGlow);
   }
 
@@ -6085,8 +6095,8 @@ var previewCar = null;
   });
   floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(4,3);
   var floor = new THREE.Mesh(new THREE.PlaneGeometry(42, 28),
-    new THREE.MeshStandardMaterial({ map: floorTex, roughness:0.62, metalness:0.08,
-      envMapIntensity:0.32 }));
+    new THREE.MeshStandardMaterial({ map: floorTex, roughness:0.9, metalness:0.0,
+      envMapIntensity:0.1 }));
   floor.rotation.x = -Math.PI/2;
   floor.position.set(0, 0.01, 1);
   floor.receiveShadow = true;
@@ -6094,8 +6104,8 @@ var previewCar = null;
 
   /* turntable */
   var disc = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64),
-    new THREE.MeshPhysicalMaterial({ color:0x2a1e5e, roughness:0.42, metalness:0.18,
-      clearcoat:0.45, clearcoatRoughness:0.3, envMapIntensity:0.35 }));
+    new THREE.MeshPhysicalMaterial({ color:0x241a4e, roughness:0.82, metalness:0.02,
+      clearcoat:0.06, clearcoatRoughness:0.6, envMapIntensity:0.1 }));
   disc.rotation.x = -Math.PI/2; disc.position.y = 0.04; disc.receiveShadow = true;
   grp.add(disc);
   [[4.6,4.85,0xffd23e],[3.9,4.02,0xff2e63]].forEach(function(r){
@@ -6194,7 +6204,7 @@ var previewCar = null;
   [[-6.5,0xff2e63],[6.5,0x19d3ff]].forEach(function(streak){
     var sp2 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 13),
       new THREE.MeshBasicMaterial({ map:glowTexture, color:streak[1],
-        transparent:true, opacity:0.10, depthWrite:false,
+        transparent:true, opacity:0.045, depthWrite:false,
         blending:THREE.AdditiveBlending }));
     sp2.rotation.x = -Math.PI/2;
     sp2.position.set(streak[0], 0.06, 1.5);
@@ -6202,16 +6212,16 @@ var previewCar = null;
     sp2.userData.detailLevel = 1;
     grp.add(sp2);
   });
-  var garageLight = new THREE.PointLight(0xcfe6ff, 34, 48, 1.65);
+  var garageLight = new THREE.PointLight(0xcfe6ff, 15, 48, 1.65);
   garageLight.position.set(0, 7.6, -3);
   grp.add(garageLight);
-  var garageRim = new THREE.PointLight(0xff5da2, 24, 42, 1.65);
+  var garageRim = new THREE.PointLight(0xff5da2, 11, 42, 1.65);
   garageRim.position.set(-9, 4.5, 6);
   grp.add(garageRim);
-  var garageFill = new THREE.PointLight(0x7ee2ff, 18, 40, 1.65);
+  var garageFill = new THREE.PointLight(0x7ee2ff, 9, 40, 1.65);
   garageFill.position.set(7, 3.2, -8);
   grp.add(garageFill);
-  var showSpot = new THREE.SpotLight(0xfff2d8, 72, 42, 0.46, 0.8, 1.5);
+  var showSpot = new THREE.SpotLight(0xfff2d8, 29, 42, 0.58, 1.0, 1.5);
   showSpot.position.set(-4.5, 11.5, -6.5);
   showSpot.target.position.set(0, 0.4, 0);
   grp.add(showSpot); grp.add(showSpot.target);
@@ -6295,6 +6305,22 @@ function updatePreview(){
         stripe:'#1d1830', pattern:'bolt' }, viewedLockedCar)
     : buildCar(SKINS[sel.skin], sel.car);
   previewCar = built.group;
+  var seenMats = {};
+  previewCar.traverse(function(obj){
+    if (obj.userData && obj.userData.garageGlow) obj.visible = false;
+    var mats = Array.isArray(obj.material) ? obj.material :
+      (obj.material ? [obj.material] : []);
+    mats.forEach(function(m){
+      if (!m || seenMats[m.uuid] || sharedMats.indexOf(m) >= 0) return;
+      seenMats[m.uuid] = true;
+      if (m.envMapIntensity != null) m.envMapIntensity *= 0.42;
+      if (m.clearcoat != null) m.clearcoat = Math.min(m.clearcoat, 0.45);
+      if (m.clearcoatRoughness != null)
+        m.clearcoatRoughness = Math.max(m.clearcoatRoughness, 0.28);
+      if (m.emissiveIntensity != null)
+        m.emissiveIntensity = Math.min(m.emissiveIntensity, 0.5);
+    });
+  });
   previewCar.position.set(GARAGE_POS.x, 0.07, GARAGE_POS.z);
   previewCar.rotation.y = previewAngle;
   scene.add(previewCar);
@@ -10435,7 +10461,15 @@ function updateCamera(dt, t){
     }
     if (Math.abs(camera.fov - 55) > 0.1){ camera.fov = 55; camera.updateProjectionMatrix(); }
     headlight.intensity = 0; headlight2.intensity = 0;
-    sun.intensity = 0.5;   /* showroom key light, not full race sun indoors */
+    /* Showroom exposure: well below race levels so dark liveries keep
+       their colour and the turntable centre does not blow out. Every
+       value here is restored in the race branch below. */
+    sun.intensity = 0.3;
+    hemi.intensity = 0.45; amb.intensity = 0.1; rimLight.intensity = 0.16;
+    if ('environmentIntensity' in scene) scene.environmentIntensity = 0.2;
+    renderer.toneMappingExposure = 0.93;
+    if (bloomPass){ bloomPass.strength = QS.bloom * 0.3;
+      bloomPass.threshold = 1.3; bloomPass.radius = 0.2; }
     sun.position.set(GARAGE_POS.x - 26, 34, GARAGE_POS.z - 30);
     sun.target.position.copy(GARAGE_POS);
     return;
@@ -10454,6 +10488,11 @@ function updateCamera(dt, t){
     light.intensity = 60;
   });
   sun.intensity = 1.65;
+  hemi.intensity = 0.62; amb.intensity = 0.22; rimLight.intensity = 0.38;
+  if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
+  renderer.toneMappingExposure = QS.exposure;
+  if (bloomPass){ bloomPass.strength = QS.bloom;
+    bloomPass.threshold = 1.0; bloomPass.radius = 0.32; }
   var sx = Math.round(player.pos.x/4)*4, sz = Math.round(player.pos.z/4)*4;
   sun.position.set(sx - 190, player.pos.y + 150, sz - 270);
   sun.target.position.set(sx, player.pos.y, sz);
