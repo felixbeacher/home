@@ -196,13 +196,19 @@
   body.panelOn #touchUI { display:none !important; }
   .cpGroup { display:flex; gap:6px; }
   .cpGroup + .cpGroup { border-left:2px solid rgba(255,255,255,.22); padding-left:6px; }
-  .cpBtn { width:54px; height:52px; padding:3px 1px 2px; cursor:pointer;
+  .cpBtn { width:59px; height:56px; padding:3px 1px 2px; cursor:pointer;
     pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
     border:2px solid #0b0918; border-radius:0; outline:1px solid rgba(255,255,255,.4);
     background:rgba(36,27,82,.78); color:#fff; font-family:inherit;
-    font-size:10px; font-weight:700; letter-spacing:.6px; line-height:1.05;
-    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
-  .cpBtn .ic { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:18px; line-height:1; }
+    font-size:10px; font-weight:700; letter-spacing:.4px; line-height:1.05;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+  .cpBtn .key { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:15px;
+    line-height:1.15; letter-spacing:.5px; padding:1px 6px 0; min-width:24px;
+    color:#fff; background:rgba(11,9,24,.72);
+    border:1.5px solid rgba(255,255,255,.75); border-bottom-width:3px; }
+  .cpBtn .act { font-size:9.5px; font-weight:800; letter-spacing:.5px; }
+  .cpBtn.active .key { color:#14102b; background:rgba(255,255,255,.85);
+    border-color:#14102b; }
   .cpBtn.gas { background:rgba(20,140,70,.8); }
   .cpBtn.brake { background:rgba(200,30,60,.8); }
   .cpBtn.fire { background:rgba(255,122,26,.85); }
@@ -218,25 +224,29 @@
     letter-spacing:1.5px; transform:skewX(-8deg); }
   body.panelAvail #panelToggle { display:block; }
   body.panelOn #panelToggle {
-    bottom:calc(84px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    bottom:calc(88px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
   body.twoP #ctrlPanel, body.twoP #panelToggle,
   body.garage #ctrlPanel, body.garage #panelToggle { display:none !important; }
   @media (max-width:980px) {
-    .cpBtn { width:46px; height:50px; font-size:9px; }
-    .cpBtn .ic { font-size:16px; }
+    .cpBtn { width:50px; height:52px; font-size:9px; }
+    .cpBtn .key { font-size:13px; padding:1px 4px 0; min-width:20px; }
+    .cpBtn .act { font-size:8.5px; }
   }
   @media (max-width:760px) {
     #ctrlPanel { left:8px; right:8px; gap:4px; padding:6px;
+      display:none; grid-template-columns:repeat(6, 1fr);
       bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
-    .cpGroup { gap:4px; flex:1; min-width:0; }
-    .cpGroup + .cpGroup { padding-left:4px; }
-    .cpBtn { flex:1; width:auto; min-width:0; height:50px; font-size:8.5px; overflow:hidden; }
-    .cpBtn .ic { font-size:15px; }
+    body.panelOn #ctrlPanel { display:grid; }
+    .cpGroup { display:contents; }
+    .cpGroup + .cpGroup { border-left:none; padding-left:0; }
+    .cpBtn { width:auto; min-width:0; height:50px; font-size:8.5px; overflow:hidden; }
+    .cpBtn .key { font-size:12.5px; padding:1px 4px 0; min-width:19px; }
+    .cpBtn .act { font-size:8px; letter-spacing:.2px; }
     body.panelOn #minimapWrap {
-      bottom:calc(82px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+      bottom:calc(136px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
     body.panelOn #minimap { width:82px; height:82px; }
     body.panelOn #panelToggle { right:10px;
-      bottom:calc(74px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+      bottom:calc(128px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
     #exitBtn { top:calc(54px + env(safe-area-inset-top,0px)); font-size:12.5px;
       padding:6px 12px 5px; }
   }
@@ -539,7 +549,7 @@
     <div class="barLabel"><span id="heatLabel">GUN HEAT</span><span id="heatNum">READY</span></div>
     <div class="bar heatBar"><div id="heatFill"></div></div>
   </div>
-  <div id="weaponLine"><span class="guns" id="gunState">GUNS READY</span> &nbsp; <span class="rockets" id="rocketNum">ROCKETS ×4</span> &nbsp; <span style="color:#ffe93e" id="flareNum">FLARES ×3 [Q]</span></div>
+  <div id="weaponLine"><span class="guns" id="gunState">GUNS READY [F]</span> &nbsp; <span class="rockets" id="rocketNum">ROCKETS ×4 [G]</span> &nbsp; <span style="color:#ffe93e" id="flareNum">FLARES ×3 [Q]</span></div>
   <div class="specialLine" id="specialLine"></div>
   <div><span class="lockWarn" id="lockWarn">⚠ ROCKET LOCK!</span></div>
   <div><span class="driftTag" id="driftTag">DRIFT +NITRO</span></div>
@@ -566,7 +576,7 @@
     <div class="barLabel"><span id="heatLabel2">GUN HEAT</span><span id="heatNum2">READY</span></div>
     <div class="bar heatBar"><div id="heatFill2"></div></div>
   </div>
-  <div id="weaponLine2"><span style="color:#9fd8ff" id="gunState2">GUNS READY</span> &nbsp; <span style="color:#ffb03a" id="rocketNum2">ROCKETS ×5</span> &nbsp; <span style="color:#ffe93e" id="flareNum2">FLARES ×3 [L]</span></div>
+  <div id="weaponLine2"><span style="color:#9fd8ff" id="gunState2">GUNS READY [,]</span> &nbsp; <span style="color:#ffb03a" id="rocketNum2">ROCKETS ×5 [.]</span> &nbsp; <span style="color:#ffe93e" id="flareNum2">FLARES ×3 [L]</span></div>
   <div class="specialLine" id="specialLine2"></div>
   <div><span class="lockWarn" id="lockWarn2">⚠ ROCKET LOCK!</span></div>
   <div><span class="driftTag" id="driftTag2">DRIFT +NITRO</span></div>
@@ -580,7 +590,7 @@
 <div id="killFeed"></div>
 <div id="msgCenter"></div>
 <div id="msgSub"></div>
-<button id="muteBtn" aria-label="Toggle sound">🔊</button>
+<button id="muteBtn" aria-label="Toggle sound (M key)" title="Sound on/off — M">🔊</button>
 <button id="fsBtn" aria-label="Toggle fullscreen">⛶ FULLSCREEN</button>
 <div id="padHud" aria-live="polite"></div>
 
@@ -599,23 +609,23 @@
 
 <button id="exitBtn" type="button" aria-label="Exit game to garage">EXIT GAME</button>
 <button id="panelToggle" type="button" aria-label="Show or hide control panel">CONTROLS ▾</button>
-<div id="ctrlPanel" aria-label="Single-player control panel">
+<div id="ctrlPanel" aria-label="Single-player control panel: each button shows its keyboard key and action">
   <div class="cpGroup">
-    <button class="cpBtn" type="button" data-hold="left" aria-label="Steer left"><span class="ic">◀</span>LEFT</button>
-    <button class="cpBtn" type="button" data-hold="right" aria-label="Steer right"><span class="ic">▶</span>RIGHT</button>
+    <button class="cpBtn" type="button" data-hold="left" aria-label="Steer left (A key)"><span class="key">A</span><span class="act">◀ LEFT</span></button>
+    <button class="cpBtn" type="button" data-hold="right" aria-label="Steer right (D key)"><span class="key">D</span><span class="act">RIGHT ▶</span></button>
   </div>
   <div class="cpGroup">
-    <button class="cpBtn gas" type="button" data-hold="gas" aria-label="Accelerate"><span class="ic">▲</span>GAS</button>
-    <button class="cpBtn brake" type="button" data-hold="brake" aria-label="Brake or reverse"><span class="ic">▼</span>BRAKE</button>
-    <button class="cpBtn" type="button" data-hold="drift" aria-label="Drift handbrake"><span class="ic">↻</span>DRIFT</button>
-    <button class="cpBtn" type="button" data-hold="nitro" aria-label="Nitro"><span class="ic">N</span>NITRO</button>
+    <button class="cpBtn gas" type="button" data-hold="gas" aria-label="Accelerate (W key)"><span class="key">W</span><span class="act">GAS</span></button>
+    <button class="cpBtn brake" type="button" data-hold="brake" aria-label="Brake or reverse (S key)"><span class="key">S</span><span class="act">BRAKE</span></button>
+    <button class="cpBtn" type="button" data-hold="drift" aria-label="Drift handbrake (C or V key)"><span class="key">C/V</span><span class="act">DRIFT</span></button>
+    <button class="cpBtn" type="button" data-hold="nitro" aria-label="Nitro (left Shift key)"><span class="key">SHIFT</span><span class="act">NITRO</span></button>
   </div>
   <div class="cpGroup">
-    <button class="cpBtn fire" type="button" data-hold="fire" aria-label="Fire guns"><span class="ic">✦</span>GUNS</button>
-    <button class="cpBtn" type="button" data-action="rocket" aria-label="Fire rocket"><span class="ic">▲</span>ROCKET</button>
-    <button class="cpBtn" type="button" data-action="special" aria-label="Special weapon"><span class="ic">★</span>SPECIAL</button>
-    <button class="cpBtn" type="button" data-action="flare" aria-label="Countermeasure flare"><span class="ic">✧</span>FLARE</button>
-    <button class="cpBtn" type="button" data-action="reset" aria-label="Reset to track"><span class="ic">⟲</span>RESET</button>
+    <button class="cpBtn fire" type="button" data-hold="fire" aria-label="Fire machine guns (F key)"><span class="key">F</span><span class="act">GUNS</span></button>
+    <button class="cpBtn" type="button" data-action="rocket" aria-label="Fire rocket launcher (G key)"><span class="key">G</span><span class="act">ROCKET</span></button>
+    <button class="cpBtn" type="button" data-action="special" aria-label="Special weapon (E key)"><span class="key">E</span><span class="act">SPECIAL</span></button>
+    <button class="cpBtn" type="button" data-action="flare" aria-label="Countermeasure flare (Q key)"><span class="key">Q</span><span class="act">FLARE</span></button>
+    <button class="cpBtn" type="button" data-action="reset" aria-label="Reset to track (R key)"><span class="key">R</span><span class="act">RESET</span></button>
   </div>
 </div>
 
@@ -679,15 +689,15 @@
     <div class="secLabel"><span>KNOW YOUR RIVALS</span></div>
     <div id="rivalRoster"></div>
     <button class="bigBtn" id="startBtn">START RACE →</button>
-    <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>C</b> handbrake/drift · <b>F</b> guns (watch the heat!) · <b>G</b> rocket · <b>E</b> special · <b>Q</b> flare · <b>L-SHIFT</b> nitro<br>
-      <b>P2</b> Arrows drive · <b>R-SHIFT</b> handbrake/drift · <b>,</b> guns · <b>.</b> rocket · <b>;</b> special · <b>L</b> flare · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound<br>
+    <div class="controlsLine kbNote"><b>P1 KEYS</b> — <b>W</b> gas · <b>A</b>/<b>D</b> steer · <b>S</b> brake/reverse · <b>C</b> or <b>V</b> drift/handbrake · <b>F</b> machine guns (watch the heat!) · <b>G</b> rocket launcher · <b>E</b> special · <b>Q</b> flare · <b>L-SHIFT</b> nitro · <b>R</b> reset · <b>M</b> sound on/off<br>
+      <b>P2 KEYS</b> — Arrows drive · <b>R-SHIFT</b> drift/handbrake · <b>,</b> machine guns · <b>.</b> rocket launcher · <b>;</b> special · <b>L</b> flare · <b>/</b> nitro · <b>0</b> reset<br>
       Guns overheat if you hold the trigger. When the lock warning flashes, pop a <b>flare</b> or throw a hard drift to break the rocket's tracking. Clean overtakes, near misses and long drifts earn nitro and points.<br>
-      <b>SHORTCUTS:</b> east <b>SKYBRIDGE CUT</b> — narrow, elevated, no cover, crest jump and crosswinds. West <b>ROOFTOP ALLEY</b> — tight S-bends, slippery plates and a container leap (carry speed, land flat: gas/brake trim pitch in the air). Both are faster clean, slower botched, and wide open to rockets, mines, oil and EMP. Smash crate barriers at speed or thread the gap.
+      <b>GROUND CUT-THROUGHS:</b> east <b>EAST VALLEY CUT</b> and west <b>WEST VALLEY CUT</b> — both wide, ground-level valley roads with gentle bends, guardrails and room to recover. No flyovers, no leaps: just a shorter line if you drive it cleanly. Smash crate barriers at speed or thread the wide gap. The start-straight jump lane is optional.
       <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare.</span></div>
     <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive and <b>DRIFT</b> with steering
       to slide and earn nitro. <b>FIRE</b> guns (they overheat!), <b>ROCKET</b> homing rocket, <b>NITRO</b> boost,
       <b>SPECIAL</b> your car's signature weapon, <b>FLARE</b> decoys an incoming rocket when the lock warning flashes. Two-player needs a PC keyboard or two gamepads.<br>
-      <b>SHORTCUTS:</b> east Skybridge Cut (exposed, crest jump, crosswind) and west Rooftop Alley (tight, slippery, container leap). Faster clean, slower botched, no cover from weapons.</div>
+      <b>GROUND CUT-THROUGHS:</b> East Valley Cut and West Valley Cut — wide, ground-level valley roads with gentle bends and room to recover. No flyovers or leaps, just a shorter line driven cleanly.</div>
   </div>
 </div>
 <div id="garageHint">DRAG TO SPIN · ←→ CAR · ↑↓ SKIN</div>
@@ -1088,38 +1098,38 @@ function groundY(pos, idx){
   return lerp(ty, 0, t*t);
 }
 
-/* ================= Phase 3: jumps, ramps & shortcuts =================
-   Two alternative routes branch off the main circuit and rejoin it:
-   - SKYBRIDGE CUT (east): a narrow elevated bridge, flowing but fully
-     exposed, with a crest jump, a broken-rail section and crosswinds.
-   - ROOFTOP ALLEY (west): a tight S-bend alley over rooftops with
-     slippery plates and a container leap over a street gap.
-   Progress is measured in main-circuit sample units; a shortcut maps
-   its own length onto the main span it replaces, so position/laps stay
-   comparable whichever route a driver takes. Progress only advances
-   while a car is on a valid surface (main deck, shortcut deck, or
-   airborne over one) and only in small continuous steps, so cutting
-   across the infield or reversing over the line cannot gain a lap. */
+/* ================= ground cut-throughs & jump lane =================
+   Two alternative routes branch off the main circuit and rejoin it.
+   Both are wide, ground-level valley roads on low embankments:
+   gentle bends, full guardrails, no gaps and no hazards:
+   - EAST VALLEY CUT: dips down from the east hills and climbs back.
+   - WEST VALLEY CUT: runs low past the harbour side, then climbs
+     the west hill to rejoin. A repair crate waits halfway round.
+   Progress is measured in main-circuit sample units; a cut-through
+   maps its own length onto the main span it replaces, so position
+   and laps stay comparable whichever route a driver takes. Progress
+   only advances while a car is on a valid surface (main circuit,
+   cut-through road, or airborne over one) and only in small
+   continuous steps, so cutting across the infield or reversing over
+   the line cannot gain a lap. */
 var CHECKPOINT_SECTOR = 75;              /* 12 sectors per lap */
 var MAIN_RAMP = { startIdx: 47, endIdx: 62, lane: -4.3, halfLane: 2.7, height: 2.1 };
 var ROUTES = [
-  { id:'bridge', name:'SKYBRIDGE CUT', short:'SKYBRIDGE',
-    entryIdx:160, exitIdx:290, entrySide:1, exitSide:-1,
-    halfWidth:3.15, speedFactor:0.80, color:0xffd23e, css:'#ffd23e',
-    blurb:'Narrow, elevated, no cover. Crest jump + crosswind.',
-    points:[[134,-26,9],[144,0,14],[122,28,15],[136,56,13],[116,80,9],[114,88,7]],
-    ramp:{ t0:0.44, t1:0.52, height:1.7, name:'CREST JUMP' },
-    gap:null, brokenRail:{ t0:0.58, t1:0.66, side:1 },
-    hazard:{ kind:'wind', t0:0.34, t1:0.78, label:'CROSSWIND' } },
-  { id:'alley', name:'ROOFTOP ALLEY', short:'ALLEY',
+  { id:'east', name:'EAST VALLEY CUT', short:'EAST VALLEY',
+    entryIdx:160, exitIdx:290, entrySide:-1, exitSide:-1,
+    halfWidth:5.6, speedFactor:0.94, color:0xffd23e, css:'#ffd23e',
+    ground:true,
+    blurb:'Wide ground-level valley road outside the east hills. Gentle bends, full guardrails.',
+    points:[[156,-20,3.5],[158,10,1.6],[150,38,1.0],[148,64,1.8],[132,86,4.0]],
+    ramp:null, gap:null, brokenRail:null, hazard:null },
+  { id:'west', name:'WEST VALLEY CUT', short:'WEST VALLEY',
     entryIdx:475, exitIdx:625, entrySide:1, exitSide:1,
-    halfWidth:2.85, speedFactor:0.74, color:0x19d3ff, css:'#19d3ff',
-    blurb:'Tight rooftop S-bends, slippery plates, container leap.',
-    points:[[-42,192,3],[-58,176,5.5],[-52,158,8],[-70,144,10],[-88,130,11],[-90,110,10.5],[-102,94,11]],
-    ramp:{ t0:0.60, t1:0.69, height:1.9, name:'CONTAINER LEAP' },
-    gap:{ t0:0.69, t1:0.79 },
-    brokenRail:{ t0:0.79, t1:0.86, side:-1 },
-    hazard:{ kind:'slippery', t0:0.27, t1:0.42, label:'SLIPPERY PLATES' } }
+    halfWidth:5.4, speedFactor:0.92, color:0x19d3ff, css:'#19d3ff',
+    ground:true,
+    blurb:'Wide ground-level valley road with a repair crate, then a hill climb.',
+    points:[[-44,190,0.9],[-62,174,1.6],[-58,154,2.8],[-76,140,4.6],
+            [-92,124,6.8],[-97,106,9.2],[-104,92,10.6]],
+    ramp:null, gap:null, brokenRail:null, hazard:null }
 ];
 ROUTES.forEach(function(route){
   var entry = samples[route.entryIdx], exit = samples[route.exitIdx];
@@ -1151,7 +1161,7 @@ function routeById(id){
 function smooth01(t){ t = clamp(t, 0, 1); return t*t*(3 - 2*t); }
 function routeWidth(route, t){
   var endF = clamp(Math.min(t, 1-t) / 0.13, 0, 1);
-  return lerp(6.9, route.halfWidth, smooth01(endF));
+  return lerp(7.2, route.halfWidth, smooth01(endF));
 }
 function routeInGap(route, t){
   return !!(route.gap && t >= route.gap.t0 && t <= route.gap.t1);
@@ -1229,8 +1239,8 @@ function distToRoutes(x, z){
   });
   return Math.sqrt(best);
 }
-/* Is this main-circuit sample/side inside a shortcut entry or exit gap
-   (where the barrier must open so cars can branch or merge)? */
+/* Is this main-circuit sample/side inside a cut-through entry or exit
+   gap (where the barrier must open so cars can branch or merge)? */
 function mainGapAt(idx, side){
   for (var i=0;i<ROUTES.length;i++){
     var r = ROUTES[i];
@@ -1458,7 +1468,7 @@ ribbon(-HALF_W-1.15, -HALF_W, 0.015, kerbMat, 3.2);
   var k = 0;
   for (var side=-1; side<=1; side+=2){
     for (var i=0;i<N;i+=step){
-      if (mainGapAt(i, side)) continue;   /* shortcut entry / merge gap */
+      if (mainGapAt(i, side)) continue;   /* cut-through entry / merge gap */
       var s = samples[i], n = normals[i], t = tangents[i];
       dummy.position.set(s.x + n.x*side*(HALF_W+1.75), s.y + 0.5, s.z + n.z*side*(HALF_W+1.75));
       dummy.rotation.set(0, Math.atan2(t.x, t.z), 0);
@@ -1629,8 +1639,8 @@ function distToTrack(x, z){
     var d = dx*dx + dz*dz;
     if (d < best) best = d;
   }
-  /* shortcut decks are circuit too: buildings, trees and furniture
-     must clear the bridge and the alley, not just the main loop */
+  /* cut-through roads are circuit too: buildings, trees and furniture
+     must clear them, not just the main loop */
   var rd = distToRoutes(x, z);
   return Math.min(Math.sqrt(best), rd);
 }
@@ -2529,13 +2539,14 @@ function buildingTextures(seed, base, style){
 })();
 
 
-/* ================= Phase 3 route decks, signs & hazards =================
-   Bridge and alley decks are ribbons over the route centrelines with
-   inked edges, instanced rails/pillars, rooftop blocks under the alley,
-   signposted entries and telegraphed hazards. Destructible crate
-   barriers partially block each route: smash through at speed (and
-   lose momentum) or thread the gap. They rebuild after ~22s when the
-   way is clear, and reset every race. */
+/* ============ ground cut-through roads, signs & barriers ============
+   The valley roads are ribbons over the route centrelines with inked
+   edges, solid embankments down to the ground (no pillars, no
+   rooftops, nothing to fall off), full guardrails and signposted
+   entries. Destructible crate barriers partially block each road:
+   smash through at speed (and lose momentum) or thread the wide gap.
+   They rebuild after ~22s when the way is clear, and reset every
+   race. */
 (function buildRoutes(){
   var dummy = new THREE.Object3D();
   function signTexture(lines, bg, fg, accent){
@@ -2564,28 +2575,24 @@ function buildingTextures(seed, base, style){
   }
   function deckTexture(route){
     var tex = canvasTex(256, 256, function(ctx,w,h){
-      ctx.fillStyle = route.id === 'bridge' ? '#2e3a5c' : '#3a3358';
+      ctx.fillStyle = route.id === 'east' ? '#2e3a5c' : '#33455c';
       ctx.fillRect(0,0,w,h);
       for (var i=0;i<2600;i++){
         var v = 40 + Math.random()*55;
         ctx.fillStyle = 'rgb(' + (v*0.8|0) + ',' + (v*0.9|0) + ',' + (v*1.3|0) + ')';
         ctx.fillRect(Math.random()*w, Math.random()*h, 2.4, 2.4);
       }
-      /* steel plate seams on the bridge, roof felt seams in the alley */
+      /* expansion-joint seams across the valley tarmac */
       ctx.fillStyle = 'rgba(11,9,24,0.55)';
       ctx.fillRect(0, 0, w, 5); ctx.fillRect(0, h/2, w, 5);
-      if (route.id === 'alley'){
-        ctx.fillStyle = 'rgba(25,211,255,0.20)';
-        ctx.fillRect(w*0.18, 0, w*0.64, h);
-      }
       ctx.fillStyle = '#0b0918';
       ctx.fillRect(0, 0, 17, h); ctx.fillRect(w-17, 0, 17, h);
       ctx.fillStyle = route.css;
       ctx.fillRect(3, 0, 11, h); ctx.fillRect(w-14, 0, 11, h);
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(w/2-5, 18, 10, 92);
-      /* hazard chevrons baked into the deck edges */
-      ctx.fillStyle = route.id === 'bridge' ? '#ff2e63' : '#ffd23e';
+      /* direction chevrons baked into the road edges */
+      ctx.fillStyle = route.id === 'east' ? '#ff2e63' : '#ffd23e';
       for (var cy=0; cy<h; cy+=64){
         ctx.beginPath(); ctx.moveTo(20,cy); ctx.lineTo(38,cy+16); ctx.lineTo(20,cy+32);
         ctx.lineTo(20,cy+20); ctx.lineTo(29,cy+16); ctx.lineTo(20,cy+12); ctx.closePath(); ctx.fill();
@@ -2704,7 +2711,7 @@ function buildingTextures(seed, base, style){
 
   ROUTES.forEach(function(route){
     var m = route.count;
-    /* deck ribbon (gap segment omitted: that is the leap) */
+    /* road ribbon, continuous from entry to exit */
     var pos = [], uv = [], idxArr = [];
     for (var i=0;i<m;i++){
       var t = i/(m-1), s = route.samples[i], n = route.normals[i];
@@ -2728,7 +2735,9 @@ function buildingTextures(seed, base, style){
       side:THREE.DoubleSide }));
     deck.receiveShadow = true; deck.castShadow = true;
     scene.add(deck);
-    /* deck skirts / parapets */
+    /* embankment skirts: solid earthworks from the road edge all the
+       way down to the ground, so the valley roads sit on the land
+       rather than floating over it */
     [-1,1].forEach(function(side){
       var sp = [], si = [];
       for (var i2=0;i2<m;i2++){
@@ -2736,7 +2745,7 @@ function buildingTextures(seed, base, style){
         var w2 = routeWidth(route, t2), y2 = routeDeckY(route, t2);
         if (routeInGap(route, t2)) y2 = route.samples[i2].y;
         sp.push(s2.x + n2.x*side*w2, y2 + 0.02, s2.z + n2.z*side*w2);
-        sp.push(s2.x + n2.x*side*w2, y2 - 0.95, s2.z + n2.z*side*w2);
+        sp.push(s2.x + n2.x*side*(w2 + 2.6), -0.18, s2.z + n2.z*side*(w2 + 2.6));
         if (i2 < m-1 && !routeInGap(route, (i2+0.5)/(m-1))){
           var a2 = i2*2;
           si.push(a2, a2+1, a2+2, a2+1, a2+3, a2+2);
@@ -2746,13 +2755,13 @@ function buildingTextures(seed, base, style){
       sg.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
       sg.setIndex(si); sg.computeVertexNormals();
       var skirt = new THREE.Mesh(sg, toonMat({
-        color: route.id === 'bridge' ? 0x39466e : 0x4a3a6e,
+        color: route.id === 'east' ? 0x2e5a4e : 0x2c5468,
         side:THREE.DoubleSide }));
       skirt.castShadow = true;
       scene.add(skirt);
     });
-    /* rails: instanced posts + twin bars, missing where broken / gap */
-    var railMat = toonMat({ color: route.id === 'bridge' ? 0xffd23e : 0x19d3ff,
+    /* guardrails: instanced posts + twin bars, continuous both sides */
+    var railMat = toonMat({ color: route.id === 'east' ? 0xffd23e : 0x19d3ff,
       emissive: route.color, emissiveIntensity:0.22 });
     var postGeo = new THREE.CylinderGeometry(0.07,0.09,1.15,6);
     postGeo.translate(0,0.57,0);
@@ -2792,106 +2801,25 @@ function buildingTextures(seed, base, style){
     posts.count = nPost; bars.count = nBar;
     bars.castShadow = true;
     scene.add(posts); scene.add(bars);
-    /* supports: bridge pillars / alley rooftop blocks */
-    if (route.id === 'bridge'){
-      var pillarGeo = new THREE.CylinderGeometry(1.05,1.35,1,10);
-      pillarGeo.translate(0,0.5,0);
-      var pillars = new THREE.InstancedMesh(pillarGeo,
-        toonMat({ color:0x4a5578 }), 16);
-      var beamGeo = new THREE.BoxGeometry(1,0.7,1.4);
-      var beams = new THREE.InstancedMesh(beamGeo,
-        toonMat({ color:0x39466e }), 16);
-      var nP = 0;
-      for (var t5=0.07;t5<0.95 && nP<16;t5+=0.065){
-        var pt5 = routePoint(route, t5, 0);
-        if (mainDist(pt5.x, pt5.z) < 13) continue;  /* bridge crosses main */
-        dummy.position.set(pt5.x, 0, pt5.z);
-        dummy.rotation.set(0,0,0);
-        dummy.scale.set(1, Math.max(pt5.y-0.7, 0.5), 1);
-        dummy.updateMatrix(); pillars.setMatrixAt(nP, dummy.matrix);
-        dummy.position.set(pt5.x, pt5.y-0.75, pt5.z);
-        dummy.rotation.set(0, Math.atan2(pt5.tangent.x, pt5.tangent.z), 0);
-        dummy.scale.set(routeWidth(route,t5)*2+2.6, 1, 1);
-        dummy.updateMatrix(); beams.setMatrixAt(nP, dummy.matrix);
-        nP++;
-      }
-      pillars.count = nP; beams.count = nP;
-      pillars.castShadow = true; beams.castShadow = true;
-      scene.add(pillars); scene.add(beams);
-      /* service-yard containers under the bridge (clear of the fall line) */
-      var contMat2 = toonMat({ color:0xffffff });
-      var conts = new THREE.InstancedMesh(new THREE.BoxGeometry(11,4.6,4.6),
-        contMat2, 14);
-      var contCols2 = [0xff2e63,0x19b5ff,0xff7a1a,0x3ddc68,0xffd23e,0x6d28d9];
-      var nC = 0;
-      for (var t6=0.12;t6<0.92 && nC<14;t6+=0.062){
-        var side6 = nC % 2 ? 1 : -1;
-        var pt6 = routePoint(route, t6, side6*13.5);
-        if (mainDist(pt6.x, pt6.z) < 13 || distToRoutes(pt6.x, pt6.z) < 9) continue;
-        dummy.position.set(pt6.x, 2.3, pt6.z);
-        dummy.rotation.set(0, Math.atan2(pt6.tangent.x, pt6.tangent.z) + Math.PI/2, 0);
-        dummy.scale.set(1,1,1); dummy.updateMatrix();
-        conts.setMatrixAt(nC, dummy.matrix);
-        conts.setColorAt(nC, new THREE.Color(contCols2[nC % contCols2.length]));
-        nC++;
-      }
-      conts.count = nC; conts.castShadow = true;
-      scene.add(conts);
-    } else {
-      var roofTex = canvasTex(256,256,function(ctx,w,h){
-        ctx.fillStyle = '#2c2a4e'; ctx.fillRect(0,0,w,h);
-        for (var wy=16;wy<h-20;wy+=42) for (var wx=14;wx<w-20;wx+=42){
-          ctx.fillStyle = Math.random()<0.55 ? '#ffd98a' : '#16203c';
-          ctx.fillRect(wx,wy,26,28);
-          ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 3; ctx.strokeRect(wx,wy,26,28);
-        }
-      });
-      roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
-      for (var t7=0.06;t7<0.97;t7+=0.085){
-        if (routeInGap(route, t7)) continue;
-        var pt7 = routePoint(route, t7, 0);
-        if (mainDist(pt7.x, pt7.z) < 17) continue;
-        var bh = Math.max(pt7.y - 0.45, 1);
-        var block = ink(new THREE.Mesh(
-          new THREE.BoxGeometry(routeWidth(route,t7)*2+2.4, bh, 15),
-          toonMat({ map:roofTex })));
-        block.position.set(pt7.x, bh/2, pt7.z);
-        block.rotation.y = Math.atan2(pt7.tangent.x, pt7.tangent.z);
-        block.castShadow = true; block.receiveShadow = true;
-        scene.add(block);
-        var parapet = new THREE.Mesh(
-          new THREE.BoxGeometry(routeWidth(route,t7)*2+3.1, 0.5, 15.7),
-          toonMat({ color:0x171233 }));
-        parapet.position.set(pt7.x, bh + 0.1, pt7.z);
-        parapet.rotation.y = block.rotation.y;
-        scene.add(parapet);
-      }
-      /* street below the leap, with steam vents */
-      var gapPt = routePoint(route, (route.gap.t0+route.gap.t1)/2, 0);
-      var street = new THREE.Mesh(new THREE.BoxGeometry(15, 0.18, 34),
-        toonMat({ color:0x232a4a }));
-      street.position.set(gapPt.x, 0.09, gapPt.z);
-      street.rotation.y = Math.atan2(gapPt.tangent.x, gapPt.tangent.z);
-      street.receiveShadow = true;
-      scene.add(street);
-      for (var vi=0;vi<3;vi++){
-        var vent = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTexture,
-          color:0xcfe9ff, transparent:true, opacity:0.32, depthWrite:false }));
-        var vp = routePoint(route, route.gap.t0 + 0.02 + vi*0.035, vi%2 ? 4.5 : -4.5);
-        vent.position.set(vp.x, 1.6, vp.z);
-        vent.scale.set(5,7,1);
-        scene.add(vent);
-        (function(vspr, phase){
-          animateScenery(function(tt){
-            if (reducedMotion) return;
-            var f = 0.5 + 0.5*Math.sin(tt*1.7 + phase);
-            vspr.material.opacity = 0.16 + f*0.24;
-            vspr.scale.set(4+f*2.4, 6+f*4, 1);
-            vspr.position.y = 1.4 + f*1.6;
-          });
-        })(vent, vi*2.2);
-      }
+    /* ground-level dressing: reflective marker posts on the
+       embankment shoulder, clear of the driving line */
+    var markerGeo = new THREE.CylinderGeometry(0.09, 0.11, 1.05, 7);
+    markerGeo.translate(0, 0.52, 0);
+    var markers = new THREE.InstancedMesh(markerGeo,
+      toonMat({ color:0xf2f5ff, emissive:route.color, emissiveIntensity:0.3 }),
+      40);
+    var nMk = 0;
+    for (var t8=0.06; t8<0.97 && nMk<40; t8+=0.045){
+      var mkSide = (nMk % 2) ? 1 : -1;
+      var mkPt = routePoint(route, t8, mkSide*(routeWidth(route,t8)+1.15));
+      dummy.position.set(mkPt.x, mkPt.y - 0.55, mkPt.z);
+      dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1);
+      dummy.updateMatrix();
+      markers.setMatrixAt(nMk++, dummy.matrix);
     }
+    markers.count = nMk;
+    markers.userData.detailLevel = 1;
+    scene.add(markers);
     /* entry gantry + advance sign on the main circuit */
     var gateT = 0.045;
     var gate = routePoint(route, gateT, 0);
@@ -2902,7 +2830,7 @@ function buildingTextures(seed, base, style){
     gantry.lookAt(gateBack.x, gate.y, gateBack.z);
     scene.add(gantry);
     var gBoard = signBoard(signTexture(
-      [route.name, route.id === 'bridge' ? 'NO COVER · MIND THE WIND' : 'TIGHT · SLIPPERY · LEAP AHEAD'],
+      [route.name, route.id === 'east' ? 'WIDE · GROUND LEVEL · EASY LINE' : 'WIDE · GROUND LEVEL · REPAIR CRATE'],
       '#171233', '#ffffff', route.css), gateW, 2.3);
     gBoard.position.y = 5.4;
     gantry.add(gBoard);
@@ -2923,7 +2851,7 @@ function buildingTextures(seed, base, style){
     scene.add(advGrp);
     var advBoard = signBoard(signTexture(
       [route.short + ' CUT ' + (route.entrySide > 0 ? '◀' : '▶'),
-       route.id === 'bridge' ? 'FAST BUT EXPOSED' : 'SKILL ROUTE · REPAIR CRATE'],
+       route.id === 'east' ? 'EASY GROUND ROUTE' : 'EASY ROUTE · REPAIR CRATE'],
       '#171233', '#ffffff', route.css), 11.5, 2.9);
     advBoard.position.y = 4.4;
     advGrp.add(advBoard);
@@ -2933,7 +2861,7 @@ function buildingTextures(seed, base, style){
       post2.position.set(off, 2.8, -0.3);
       advGrp.add(post2);
     });
-    /* painted arrows: main road funnel + on deck */
+    /* painted arrows: main road funnel + on the valley road */
     var arrIdx = ((route.entryIdx - 22) % N + N) % N;
     var arrS = samples[arrIdx], arrN = normals[arrIdx], arrT = tangents[arrIdx];
     roadArrow(arrS.x + arrN.x*route.entrySide*4.2, arrS.y,
@@ -2956,47 +2884,26 @@ function buildingTextures(seed, base, style){
       scene.add(ring);
     }
   });
-  /* hazard signage + windsocks */
-  var bridge = routeById('bridge'), alley = routeById('alley');
-  addSign(bridge, 0.32, -(routeWidth(bridge,0.32)+1.6),
-    ['⚠ CROSSWIND', 'GUSTS PUSH YOU SIDEWAYS'], 7.5, 1.9, 1.6);
-  addSign(bridge, 0.555, routeWidth(bridge,0.555)+1.6,
-    ['⚠ BROKEN RAIL', 'LONG WAY DOWN'], 7.5, 1.9, 1.6);
-  addSign(alley, 0.245, routeWidth(alley,0.245)+1.6,
-    ['⚠ SLIPPERY', 'METAL PLATES · NO GRIP'], 7.5, 1.9, 1.6);
-  addSign(alley, 0.565, -(routeWidth(alley,0.565)+1.6),
-    ['JUMP AHEAD', 'CARRY SPEED · LAND FLAT'], 7.5, 1.9, 1.6);
-  [0.38, 0.56, 0.72].forEach(function(wt, wi){
-    var wp = routePoint(bridge, wt, -(routeWidth(bridge,wt)+0.7));
-    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,4.6,7),
-      toonMat({ color:0xe8ecf6 }));
-    pole.position.set(wp.x, wp.y + 2.3, wp.z);
-    scene.add(pole);
-    var sock = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 10, 1, true),
-      toonMat({ color:0xff7a1a, emissive:0xff7a1a, emissiveIntensity:0.35,
-        side:THREE.DoubleSide }));
-    sock.position.set(wp.x, wp.y + 4.45, wp.z);
-    scene.add(sock);
-    (function(sk, baseX, baseY, baseZ, phase){
-      animateScenery(function(tt){
-        var gust = reducedMotion ? 0.4 :
-          0.5 + 0.5*Math.sin(tt*0.9 + phase) * Math.sin(tt*0.37 + phase*2);
-        sk.rotation.z = Math.PI/2 - 0.25 - gust*0.55;
-        sk.rotation.y = Math.sin(tt*1.3 + phase)*0.35;
-        sk.position.set(baseX + gust*1.1, baseY - (1-gust)*0.5, baseZ);
-      });
-    })(sock, wp.x, wp.y + 4.45, wp.z, wi*2.4);
-  });
+  /* friendly route signage along the valley roads */
+  var east = routeById('east'), west = routeById('west');
+  addSign(east, 0.30, -(routeWidth(east,0.30)+1.8),
+    ['GROUND ROUTE', 'WIDE + FORGIVING'], 7.5, 1.9, 1.6);
+  addSign(east, 0.62, routeWidth(east,0.62)+1.8,
+    ['VALLEY ROAD', 'GUARDRAILS ALL THE WAY'], 7.5, 1.9, 1.6);
+  addSign(west, 0.24, routeWidth(west,0.24)+1.8,
+    ['GROUND ROUTE', 'REPAIR CRATE AHEAD'], 7.5, 1.9, 1.6);
+  addSign(west, 0.58, -(routeWidth(west,0.58)+1.8),
+    ['HILL CLIMB', 'STEADY THROTTLE · WIDE ROAD'], 7.5, 1.9, 1.6);
   /* destructible barriers partially blocking each route */
   function routeBarrier(route, t, lat, gapLane, label){
     var pt = routePoint(route, t, lat);
     makeDestructible(pt.x, pt.y, pt.z,
       Math.atan2(pt.tangent.x, pt.tangent.z), route.id, t, gapLane, label);
   }
-  routeBarrier(bridge, 0.075, 1.35, -1.7, 'SKYBRIDGE ENTRY BARRIER');
-  routeBarrier(bridge, 0.685, -1.15, 1.5, 'SKYBRIDGE CHICANE CRATES');
-  routeBarrier(alley, 0.085, -1.05, 1.35, 'ALLEY ENTRY BARRIER');
-  routeBarrier(alley, 0.465, 1.15, -1.35, 'ALLEY CHICANE CRATES');
+  routeBarrier(east, 0.075, 2.2, -2.7, 'EAST VALLEY ENTRY BARRIER');
+  routeBarrier(east, 0.685, -2.0, 2.7, 'EAST VALLEY CRATES');
+  routeBarrier(west, 0.085, -2.0, 2.6, 'WEST VALLEY ENTRY BARRIER');
+  routeBarrier(west, 0.465, 2.0, -2.6, 'WEST VALLEY CRATES');
   /* main-circuit start-straight kicker ramp (optional jump lane) */
   (function(){
     var rows = 18, cols = 7, rp = [], ruv = [], ridx = [];
@@ -4432,7 +4339,7 @@ var previewAngle = -2.45, previewDragging = false;
    blocked (private mode, iframe policy) progress simply lives in
    memory for the session and the garage says so. XP is earned in every
    race (Player 1's profile in split-screen) from finishing position,
-   wrecks, drifting, near misses, clean overtakes, accuracy, shortcuts
+   wrecks, drifting, near misses, clean overtakes, accuracy, cut-throughs
    and challenges; career events add clear bonuses and championship
    points. Unlocks come from XP milestones or specific feats — never
    random, never grind-only. */
@@ -4443,9 +4350,9 @@ var CAREER_EVENTS = [
     routeRisk:0.8, rockets:'normal', clearText:'Finish in the top 4',
     desc:'2 laps · gentle rivals · learn the harbour circuit',
     clear:function(c){ return c.pos <= 4; } },
-  { id:'shortcut', name:'2 · SHORTCUT TRIAL', laps:3, aiSkill:0.94, aiAggro:0.7,
-    routeRisk:1.3, rockets:'normal', clearText:'Top 4 and use a shortcut twice',
-    desc:'3 laps · rivals gamble on Skybridge & Rooftop Alley',
+  { id:'shortcut', name:'2 · CUT-THROUGH TRIAL', laps:3, aiSkill:0.94, aiAggro:0.7,
+    routeRisk:1.2, rockets:'normal', clearText:'Top 4 and use a ground cut-through twice',
+    desc:'3 laps · rivals use the East & West Valley ground cuts',
     clear:function(c){ return c.pos <= 4 && c.stats.routeUses >= 2; } },
   { id:'demolition', name:'3 · DEMOLITION ROUND', laps:3, aiSkill:0.97, aiAggro:1.18,
     routeRisk:1.0, rockets:'bonus', clearText:'Top 4 and wreck 2 rivals',
@@ -4481,9 +4388,9 @@ var CHALLENGES = [
     desc:'60%+ gun accuracy in one race (30+ shots)',
     test:function(c){ return c.stats.shots >= 30 &&
       c.stats.hits / c.stats.shots >= 0.6; } },
-  { id:'cleanShortcut', name:'Thread the Needle', xp:120,
-    desc:'Take a shortcut and stick a clean landing on it',
-    test:function(c){ return (c.stats.cleanShortcuts || 0) >= 1; } },
+  { id:'cleanShortcut', name:'Stick the Landing', xp:120,
+    desc:'Take the ground jump lane and stick a clean landing',
+    test:function(c){ return (c.stats.cleanLandings || 0) >= 1; } },
   { id:'wrecker3', name:'Wrecking Crew', xp:120,
     desc:'Wreck 3 rivals in one race',
     test:function(c){ return c.kills >= 3; } },
@@ -6021,17 +5928,17 @@ function rebuildRacer(car, typeId, skinIdx){
    wounded · RONIN races clean · SPECTRE blocks and defends ·
    BANDIT remembers who hit him · FURY drifts everything. */
 var PERSONALITIES = {
-  hunter:  { label:'THE HUNTER', blurb:'hunts the leader, follows you onto shortcuts',
+  hunter:  { label:'THE HUNTER', blurb:'hunts the leader, follows you onto the ground cuts',
     skill:0.985, aggression:0.95, targetMode:'leader', block:0.25, revenge:0.4,
     rocketMin:18, rocketMax:135, gunHeat:88, specialEager:0.8, driftCurve:0.5,
     cornerRisk:1.03, nitroAt:34, pickupSeek:0.3, recovery:0.9, evade:0.75,
     laneRange:4.6, laneEvery:[2.2,4.5], contactAvoid:0.5, routeRisk:0.55 },
-  chaos:   { label:'CHAOS AGENT', blurb:'wild lines, takes every shortcut, loves a scrap',
+  chaos:   { label:'CHAOS AGENT', blurb:'wild lines, takes every cut-through, loves a scrap',
     skill:0.945, aggression:0.9, targetMode:'weakest', block:0.15, revenge:0.55,
     rocketMin:16, rocketMax:120, gunHeat:82, specialEager:1.0, driftCurve:0.44,
     cornerRisk:1.06, nitroAt:28, pickupSeek:0.55, recovery:0.72, evade:0.85,
     laneRange:5.4, laneEvery:[1.4,3.2], contactAvoid:0.25, routeRisk:0.9 },
-  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded; loves the alley repair',
+  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded; loves the west repair crate',
     skill:0.965, aggression:0.62, targetMode:'weakest', block:0.35, revenge:0.3,
     rocketMin:24, rocketMax:128, gunHeat:64, specialEager:0.6, driftCurve:0.56,
     cornerRisk:1.0, nitroAt:44, pickupSeek:0.95, recovery:0.92, evade:0.8,
@@ -6041,7 +5948,7 @@ var PERSONALITIES = {
     rocketMin:30, rocketMax:112, gunHeat:52, specialEager:0.45, driftCurve:0.6,
     cornerRisk:1.02, nitroAt:40, pickupSeek:0.65, recovery:1.15, evade:0.9,
     laneRange:2.6, laneEvery:[4,7], contactAvoid:1.0, routeRisk:0.16 },
-  blocker: { label:'THE BLOCKER', blurb:'mirrors your line, mines narrow decks behind him',
+  blocker: { label:'THE BLOCKER', blurb:'mirrors your line, mines the road behind him',
     skill:0.96, aggression:0.55, targetMode:'nearest', block:1.0, revenge:0.35,
     rocketMin:26, rocketMax:118, gunHeat:66, specialEager:0.95, driftCurve:0.58,
     cornerRisk:0.99, nitroAt:48, pickupSeek:0.5, recovery:1.0, evade:0.7,
@@ -6443,9 +6350,9 @@ function addPickup(kind, px, py, pz, routeId){
     var s = samples[idx], n = normals[idx];
     addPickup(kinds[i % 3], s.x + n.x*lane, s.y + 1.25, s.z + n.z*lane, 'main');
   }
-  /* rewarding pickups on the risky routes: exposed on the bridge,
-     a repair crate in the alley, nitro for a clean leap landing,
-     and a nitro crate floating over the jump lane */
+  /* rewarding pickups on the ground cut-throughs: rockets and nitro
+     in the east valley, a repair crate in the west valley, and a
+     nitro crate floating over the jump lane */
   function routePickup(routeId, kind, t, lat, lift){
     var route = routeById(routeId);
     var idx = clamp(Math.round(t*(route.count-1)), 0, route.count-1);
@@ -6453,11 +6360,11 @@ function addPickup(kind, px, py, pz, routeId){
     addPickup(kind, s.x + n.x*lat, routeDeckY(route, t) + 1.25 + (lift||0),
               s.z + n.z*lat, routeId);
   }
-  routePickup('bridge', 'rocket', 0.40, 0, 0);
-  routePickup('bridge', 'nitro', 0.74, 0.8, 0);
-  routePickup('alley', 'repair', 0.36, 0, 0);
-  routePickup('alley', 'nitro', 0.845, 0, 0.6);
-  routePickup('alley', 'rocket', 0.93, -0.7, 0);
+  routePickup('east', 'rocket', 0.40, 0, 0);
+  routePickup('east', 'nitro', 0.74, 0.8, 0);
+  routePickup('west', 'repair', 0.36, 0, 0);
+  routePickup('west', 'nitro', 0.78, 0, 0);
+  routePickup('west', 'rocket', 0.93, -0.7, 0);
   var jumpIdx = MAIN_RAMP.endIdx + 13;
   var js = samples[jumpIdx], jn = normals[jumpIdx];
   addPickup('nitro', js.x + jn.x*MAIN_RAMP.lane, js.y + 3.1,
@@ -7757,7 +7664,7 @@ function refreshProgressionUI(){
     ['Gun accuracy (all-time / best)', acc + '% / ' +
       Math.round(r.bestAccuracy * 100) + '%'],
     ['Rocket accuracy', rAcc + '% (' + r.rocketsHit + '/' + r.rocketsFired + ')'],
-    ['Shortcuts taken (best race)', r.shortcuts + ' (' + r.shortcutsBest +
+    ['Ground cut-throughs taken (best race)', r.shortcuts + ' (' + r.shortcutsBest +
       ') · clean landings ' + r.cleanLandings],
     ['Challenges', CHALLENGES.filter(function(c){ return save.challenges[c.id]; }).length +
       '/' + CHALLENGES.length],
@@ -8116,7 +8023,7 @@ function startRace(mode, rerollAI, eventDef){
       'CLEAR: ' + currentEvent.clearText.toUpperCase(), 1.6);
   else
     showMessage('APEX ARSENAL',
-      'SKYBRIDGE EAST · ROOFTOP ALLEY WEST · NO COVER ON EITHER', 1.05);
+      'EAST + WEST VALLEY CUTS · WIDE GROUND ROUTES', 1.05);
   focusGame();
 }
 function startCareerEvent(index){
@@ -8203,7 +8110,7 @@ function finishRace(){
       '<div class="sbRow"><span>Clean overtakes ×' + st.overtakes + '</span><b>' + st.overtakePts + '</b></div>' +
       '<div class="sbRow"><span>Direct rocket hits ×' + st.directHits + '</span><b>' + (st.directHits * 60) + '</b></div>' +
       '<div class="sbRow"><span>Jumps ×' + st.jumps + ' · clean landings ×' + st.cleanLandings +
-        ' · shortcuts ×' + st.routeUses + '</span><b>' + (st.cleanLandings * 80) + '</b></div>' +
+        ' · ground cuts ×' + st.routeUses + '</span><b>' + (st.cleanLandings * 80) + '</b></div>' +
       '<div class="sbRow"><span>Gun accuracy ' + acc + '% · rockets ' + rAcc + '%</span><b></b></div>' +
       '<div class="sbRow sbTotal"><span>TOTAL</span><span>' + st.score + ' PTS</span></div>';
   });
@@ -8244,7 +8151,7 @@ function finishRace(){
   var gunAcc = pst.shots ? pst.hits / pst.shots : 0;
   xpRow('Weapon accuracy', (pst.shots >= 20 ? Math.round(gunAcc * 60) : 0) +
     Math.min(40, pst.directHits * 10));
-  xpRow('Shortcuts ×' + pst.routeUses + ' · clean landings ×' + pst.cleanLandings,
+  xpRow('Ground cut-throughs ×' + pst.routeUses + ' · clean landings ×' + pst.cleanLandings,
     Math.min(75, pst.routeUses * 25) + Math.min(30, pst.cleanLandings * 10));
   var newlyChallenges = [];
   CHALLENGES.forEach(function(ch){
@@ -9095,7 +9002,7 @@ function syncCarMesh(car, dt){
 
 /* ---- surface tracking, progress & checkpoints ----
    Every step a car is matched to the surface it is actually on: the
-   main circuit or one shortcut deck. Switching only happens at the
+   main circuit or one valley road. Switching only happens at the
    entry funnel / merge, progress only advances on a valid surface in
    small continuous steps, and sector checkpoints must be passed in
    order — so infield cuts, reversing over the line and resets can
@@ -9135,8 +9042,9 @@ function updateCarSurface(car, dt){
       }
     }
   }
-  /* fallen below a deck (alley gap / off the bridge): stay down there,
-     progress frozen, until reset — never snap back up onto the deck */
+  /* somehow below the road surface (launched over a guardrail):
+     stay down there, progress frozen, until reset — never snap
+     back up onto the road */
   if (surf.route && !surf.gap && !car.airborne &&
       (car.absY || 0) < surf.y - 2.5){
     surf.onSurface = false;
@@ -9152,8 +9060,7 @@ function updateCarSurface(car, dt){
     if (car.routeId !== 'main'){
       car.stats.routeUses++;
       if (isHuman(car)){
-        showMessage('', pname(car) + surf.route.name + ' — ' +
-          (surf.route.id === 'bridge' ? 'NO COVER!' : 'MIND THE LEAP!'), 1.5);
+        showMessage('', pname(car) + surf.route.name + ' — GROUND ROUTE', 1.5);
         eventTag(car, surf.route.name, '');
         sfx.pickup();
       }
@@ -9237,9 +9144,9 @@ function updateCarSurface(car, dt){
   return surf;
 }
 
-/* Rails / barriers for whichever surface the car is on. Openings at
-   shortcut entries, merges, the alley gap and the broken bridge rail
-   let cars leave the deck — and fall. */
+/* Guardrails / barriers for whichever surface the car is on. The
+   only openings are at cut-through entries and merges; the valley
+   roads are railed all the way round. */
 function collideSurface(car, dt, surf){
   if (car.airborne && (car.airY || 0) > 1.25) return;
   var maxLat = surf.route ? surf.width + 0.45 : HALF_W + 0.8;
@@ -9472,7 +9379,7 @@ function updateVertical(car, dt, surf, ctrl){
           if (isHuman(car)) eventTag(car, 'ROUGH LANDING!', 'bad');
           if (fall > 15) damage(car, (fall-13)*2.4, null, landPos);
         } else if (!surf.onDeck && isHuman(car)){
-          eventTag(car, 'DOWN BELOW — RESET OR CLIMB BACK', 'bad');
+          eventTag(car, 'OFF THE ROAD — PRESS R TO RESET', 'bad');
         }
       }
       car.airTime = 0;
@@ -9492,11 +9399,13 @@ function updateVertical(car, dt, surf, ctrl){
 }
 
 /* AI route choice: decided once per route per lap, from personality,
-   race position, damage, car type and who they are chasing. Risk-takers
-   (HAVOC, FURY) and opportunists (JACKAL, especially wounded and
-   hunting the alley repair crate) take shortcuts; RONIN and SPECTRE
-   mostly stay on the main route; VIPER and BANDIT follow their target
-   onto a shortcut. No teleporting: they drive the entry like anyone. */
+   race position, damage, car type and who they are chasing. The
+   valley roads are wide and forgiving, so most rivals use them
+   sometimes; HAVOC and FURY take them often, JACKAL especially when
+   wounded and hunting the west repair crate, RONIN and SPECTRE
+   mostly stay on the main route, and VIPER and BANDIT follow their
+   target onto a cut. No teleporting: they drive the entry like
+   anyone. */
 function aiDecideRoutes(car, per){
   if (state !== 'racing' && state !== 'countdown') return;
   ROUTES.forEach(function(route){
@@ -9511,12 +9420,10 @@ function aiDecideRoutes(car, per){
     if (car.racePos >= 5) p += 0.16;            /* chasing: gamble */
     else if (car.racePos === 1) p -= 0.12;      /* leading: protect it */
     var hpFrac = car.hp / Math.max(car.maxHp, 1);
-    if (route.id === 'bridge' && hpFrac < 0.38) p -= 0.38;  /* exposed */
-    if (route.id === 'alley' && hpFrac < 0.55)
+    if (route.id === 'west' && hpFrac < 0.55)
       p += per.pickupSeek * 0.34;               /* repair crate in there */
-    if (route.id === 'alley' && car.carType === 'kaiju') p -= 0.16;
     if (car.carType === 'viper' || car.carType === 'tempest') p += 0.08;
-    if (car.carType === 'shogun' && route.id === 'bridge') p += 0.1;
+    if (car.carType === 'shogun' && route.id === 'east') p += 0.06;
     /* hunters / revenge riders follow their target in */
     racers.forEach(function(other){
       if (other === car || other.wrecked > 0) return;
@@ -9694,15 +9601,7 @@ function aiControls(car, dt){
   var targetSpeed = car.topSpeed * (1 + rubber) * per.cornerRisk *
     clamp(1 - curveAmt*0.58, 0.38, 1);
   if (surf && surf.route) targetSpeed *= surf.route.speedFactor;
-  if (plannedRoute) targetSpeed = Math.min(targetSpeed,
-    plannedRoute.id === 'alley' ? 31 : 37);
-  if (surf && surf.hazard) targetSpeed = Math.min(targetSpeed,
-    surf.hazard.kind === 'slippery' ? 25 : 34);
-  /* carry enough speed for the alley leap; cap the bridge crest */
-  if (car.routeId === 'alley' && surf && surf.t > 0.5 && surf.t < 0.69)
-    targetSpeed = Math.max(targetSpeed, 29 + per.routeRisk*4);
-  if (car.routeId === 'bridge' && surf && surf.t > 0.36 && surf.t < 0.52)
-    targetSpeed = Math.min(targetSpeed, 39);
+  if (plannedRoute) targetSpeed = Math.min(targetSpeed, 41);
   car.aiDriftCd = Math.max(0, (car.aiDriftCd || 0) - dt);
   var handbrake = evadeHandbrake;
   if (!recovering && !car.airborne && curveAmt > per.driftCurve &&
@@ -9761,7 +9660,7 @@ function aiControls(car, dt){
         if (d < 48 && to.dot(fwdV) < -4){ behind++; behindDist = Math.min(behindDist, d); }
       });
       var dropRange = 26 + per.specialEager * 18 +
-        (car.routeId !== 'main' ? 14 : 0);   /* narrow deck: drops bite */
+        (car.routeId !== 'main' ? 10 : 0);   /* valley road: drops bite */
       var want = false;
       if ((spKind === 'mine' || spKind === 'oil') &&
           car.specialAmmo > 0 && behind > 0 && behindDist < dropRange &&
@@ -10004,8 +9903,6 @@ function updateCar(car, dt){
     if (car.recoverTimer > 0 && !ctrl.handbrake) grip = Math.max(grip, 10);
     if (overdrive && !ctrl.handbrake && car.oilTimer <= 0)
       grip = Math.max(grip, 9.5);   /* storm cells plant the car */
-    if (surfPrev.hazard && surfPrev.hazard.kind === 'slippery' && !car.airborne)
-      grip = Math.min(grip, 3.1);          /* alley metal plates */
     if (car.wrecked > 0) grip = 2.2;
     if (car.airborne || (car.airY || 0) > 0.22) grip = Math.min(grip, 1.1);
     latSpeed *= Math.exp(-grip * dt);
@@ -10013,17 +9910,7 @@ function updateCar(car, dt){
 
     car.velX = fwdX*fSpeed + sideX*latSpeed;
     car.velZ = fwdZ*fSpeed + sideZ*latSpeed;
-    /* bridge crosswind: telegraphed gusts shove the car sideways */
     car.windGust = 0;
-    if (surfPrev.hazard && surfPrev.hazard.kind === 'wind' &&
-        car.wrecked <= 0 && state === 'racing'){
-      var gust = Math.max(0, Math.sin(elapsed*0.85 + 1.7) *
-                             Math.sin(elapsed*0.37));
-      car.windGust = gust;
-      var windForce = gust * (car.airborne ? 5.2 : 3.4) / Math.sqrt(car.mass || 1);
-      car.velX += surfPrev.normal.x * windForce * dt;
-      car.velZ += surfPrev.normal.z * windForce * dt;
-    }
 
     /* steering yaw: handbrake quickens rotation at speed; recovery
        assistance caps how fast a knocked car can keep spinning */
@@ -10653,7 +10540,8 @@ function writeHUD(car, suffix){
   el['nitroFill'+p].style.width = clamp(car.nitro, 0, 100) + '%';
   el['nitroFill'+p].style.backgroundColor =
     car.driftGainRate > 0 ? '#ffd23e' : '#19b5ff';
-  setText('rockets'+p, el['rocketNum'+p], 'ROCKETS ×' + car.rockets);
+  setText('rockets'+p, el['rocketNum'+p],
+    'ROCKETS ×' + car.rockets + ' [' + (car.human === 2 ? '.' : 'G') + ']');
   setText('flares'+p, el['flareNum'+p],
     'FLARES ×' + (car.flares || 0) + ' [' + (car.human === 2 ? 'L' : 'Q') + ']');
   var heat = clamp(car.gunHeat || 0, 0, 100);
@@ -10664,8 +10552,9 @@ function writeHUD(car, suffix){
     car.overheated > 0 ? 'VENTING ' + car.overheated.toFixed(1) + 's'
       : heat > 72 ? 'HOT!' : heat > 8 ? Math.round(heat) + '%' : 'READY');
   setText('gunState'+p, el['gunState'+p],
-    car.empTimer > 0 ? 'GUNS OFFLINE'
-      : car.overheated > 0 ? 'GUNS OVERHEATED' : 'GUNS READY');
+    (car.empTimer > 0 ? 'GUNS OFFLINE'
+      : car.overheated > 0 ? 'GUNS OVERHEATED' : 'GUNS READY') +
+    ' [' + (car.human === 2 ? ',' : 'F') + ']');
   setText('score'+p, el['scoreLine'+p],
     car.stats.score + ' <small>PTS</small>');
   var ev = el['eventTag'+p];
@@ -10779,7 +10668,7 @@ function drawMinimap(){
   mm.strokeStyle = 'rgba(40,48,80,0.9)';
   mm.lineWidth = 3.5;
   mm.stroke();
-  /* shortcuts: bridge in gold, alley in cyan, jumps as green dots */
+  /* ground cut-throughs: east in gold, west in cyan */
   ROUTES.forEach(function(route){
     mm.beginPath();
     for (var ri=0;ri<route.count;ri+=4){
@@ -10795,14 +10684,12 @@ function drawMinimap(){
     mm.stroke();
     mm.shadowBlur = 0;
     mm.setLineDash([]);
-    if (route.ramp){
-      var ji = Math.round(route.ramp.t1*(route.count-1));
-      var jp = mmPoint(route.samples[ji].x, route.samples[ji].z);
-      mm.beginPath(); mm.arc(jp[0],jp[1],4.2,0,Math.PI*2);
-      mm.fillStyle = '#3ddc68'; mm.fill();
-      mm.lineWidth = 1.6; mm.strokeStyle = '#0b0918'; mm.stroke();
-    }
   });
+  /* optional start-straight jump lane as a green dot */
+  var jumpPt = mmPoint(samples[MAIN_RAMP.endIdx].x, samples[MAIN_RAMP.endIdx].z);
+  mm.beginPath(); mm.arc(jumpPt[0], jumpPt[1], 4.2, 0, Math.PI*2);
+  mm.fillStyle = '#3ddc68'; mm.fill();
+  mm.lineWidth = 1.6; mm.strokeStyle = '#0b0918'; mm.stroke();
   /* start/finish marker */
   var sp3 = mmPoint(samples[0].x, samples[0].z);
   mm.beginPath(); mm.arc(sp3[0], sp3[1], 4.6, 0, Math.PI*2);
