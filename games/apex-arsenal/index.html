@@ -818,17 +818,17 @@ var IS_TOUCH_DEVICE = ('ontouchstart' in window) || navigator.maxTouchPoints > 0
 function qualitySettings(q){
   var dpr = window.devicePixelRatio || 1;
   if (q === 'high') return { pixelRatio:Math.min(dpr,2), shadow:4096,
-    fx:1.15, bloom:0.42, detail:2, shadowEvery:1, exposure:1.2 };
+    fx:1.15, bloom:0.26, detail:2, shadowEvery:1, exposure:1.05 };
   if (q === 'balanced') return { pixelRatio:Math.min(dpr,1.5), shadow:2048,
-    fx:0.85, bloom:0.32, detail:1, shadowEvery:1, exposure:1.17 };
+    fx:0.85, bloom:0.2, detail:1, shadowEvery:1, exposure:1.03 };
   if (q === 'performance') return { pixelRatio:Math.min(dpr,1)*0.85, shadow:1024,
-    fx:0.58, bloom:0, detail:0, shadowEvery:2, exposure:1.14 };
+    fx:0.58, bloom:0, detail:0, shadowEvery:2, exposure:1.0 };
   /* auto: start rich, let dynamic resolution protect the frame rate */
   if (LOW_POWER) return { pixelRatio:0.75, shadow:1024,
-    fx:0.58, bloom:0, detail:0, shadowEvery:2, exposure:1.14 };
+    fx:0.58, bloom:0, detail:0, shadowEvery:2, exposure:1.0 };
   return { pixelRatio:Math.min(dpr, IS_TOUCH_DEVICE ? 1.6 : 1.85),
     shadow:IS_TOUCH_DEVICE ? 2048 : 3072,
-    fx:1, bloom:0.38, detail:2, shadowEvery:1, exposure:1.19 };
+    fx:1, bloom:0.24, detail:2, shadowEvery:1, exposure:1.04 };
 }
 var QS = qualitySettings(graphicsQuality);
 var dynamicScale = 1;          /* Auto-only resolution scaler, 0.62..1 */
@@ -863,7 +863,7 @@ try {
   if (LOW_POWER) throw new Error('skip env on software renderer');
   var pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
-  if ('environmentIntensity' in scene) scene.environmentIntensity = 0.78;
+  if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
 } catch(e) { /* environment is a nicety, not a requirement */ }
 
 /* Post-processing: tasteful bloom for headlights, tracers, explosions,
@@ -876,7 +876,7 @@ try {
     composer.addPass(new THREE.RenderPass(scene, camera));
     bloomPass = new THREE.UnrealBloomPass(
       new THREE.Vector2(window.innerWidth/2, window.innerHeight/2),
-      QS.bloom || 0.38, 0.55, 0.86);
+      QS.bloom || 0.24, 0.32, 1.0);
     composer.addPass(bloomPass);
     if (THREE.OutputPass) composer.addPass(new THREE.OutputPass());
   }
@@ -5276,25 +5276,25 @@ function buildCar(skin, typeId){
   grp.rotation.order = 'YXZ';
   var paint = new THREE.MeshPhysicalMaterial({ color: skin.primary,
     roughness:0.27, metalness:0.34, clearcoat:1, clearcoatRoughness:0.035,
-    envMapIntensity:1.85, vertexColors:true });
+    envMapIntensity:0.95, vertexColors:true });
   var paintPart = new THREE.MeshPhysicalMaterial({ color: skin.primary,
     roughness:0.27, metalness:0.34, clearcoat:1, clearcoatRoughness:0.035,
-    envMapIntensity:1.85 });
+    envMapIntensity:0.95 });
   var accent = new THREE.MeshPhysicalMaterial({ color: skin.accent,
     roughness:0.28, metalness:0.26, clearcoat:1, clearcoatRoughness:0.05,
-    envMapIntensity:1.6 });
+    envMapIntensity:0.9 });
   var stripeMat = new THREE.MeshPhysicalMaterial({ color: skin.stripe,
     roughness:0.36, metalness:0.15, clearcoat:0.9, clearcoatRoughness:0.1,
-    envMapIntensity:1.2, side:THREE.DoubleSide });
+    envMapIntensity:0.75, side:THREE.DoubleSide });
   var glassMat = new THREE.MeshPhysicalMaterial({ color:0x10263e,
     roughness:0.045, metalness:0.05, clearcoat:1, clearcoatRoughness:0.025,
-    envMapIntensity:2.3, vertexColors:true });
+    envMapIntensity:1.15, vertexColors:true });
   var headMat = new THREE.MeshStandardMaterial({ color:0xeaf6ff,
-    emissive:0xcfeaff, emissiveIntensity:3.1, roughness:0.2 });
+    emissive:0xcfeaff, emissiveIntensity:2.0, roughness:0.2 });
   var tailMat = new THREE.MeshStandardMaterial({ color:0x4d000d,
-    emissive:0xff1a3d, emissiveIntensity:2.1, roughness:0.3 });
+    emissive:0xff1a3d, emissiveIntensity:1.5, roughness:0.3 });
   var podGlowMat = new THREE.MeshStandardMaterial({ color:0x1a0d05,
-    emissive:0xff5e1a, emissiveIntensity:1.6, roughness:0.5 });
+    emissive:0xff5e1a, emissiveIntensity:1.2, roughness:0.5 });
 
   /* static detail parts merged per material: a rich car, few draw calls */
   var buckets = {};
@@ -5421,7 +5421,7 @@ function buildCar(skin, typeId){
   /* flank decals and side intakes, hugging the body side */
   var decalMat = new THREE.MeshPhysicalMaterial({ map: decalTexture(skin),
     transparent: true, depthWrite: false, roughness:0.36, metalness:0.15,
-    clearcoat:0.9, clearcoatRoughness:0.1, envMapIntensity:1.2,
+    clearcoat:0.9, clearcoatRoughness:0.1, envMapIntensity:0.8,
     polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide });
   decalMat.userData.sharedMap = true;
   G.decal.forEach(function(geo){
@@ -5907,7 +5907,7 @@ function buildCar(skin, typeId){
   /* neon underglow in the livery accent: manga street-racer, kept subtle */
   var underglow = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 6.0),
     new THREE.MeshBasicMaterial({ map: glowTexture, color: skin.accent,
-      transparent: true, opacity: 0.16, depthWrite: false,
+      transparent: true, opacity: 0.10, depthWrite: false,
       blending: THREE.AdditiveBlending }));
   underglow.rotation.x = -Math.PI/2;
   underglow.position.y = 0.045;
@@ -5920,15 +5920,15 @@ function buildCar(skin, typeId){
   if (QS.detail >= 1){
     [-1,1].forEach(function(side){
       var hg = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
-        color:0xbfe4ff, transparent:true, opacity:0.5, depthWrite:false,
+        color:0xbfe4ff, transparent:true, opacity:0.32, depthWrite:false,
         blending:THREE.AdditiveBlending }));
       hg.position.set(side*T.headX, T.headY + 0.03, T.headZ + 0.24);
-      hg.scale.set(1.15, 0.7, 1);
+      hg.scale.set(0.9, 0.55, 1);
       hg.renderOrder = 6;
       grp.add(hg);
     });
     tailGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture,
-      color:0xff2244, transparent:true, opacity:0.42, depthWrite:false,
+      color:0xff2244, transparent:true, opacity:0.3, depthWrite:false,
       blending:THREE.AdditiveBlending }));
     tailGlow.position.set(0, T.tailY, T.tailZ - 0.20);
     tailGlow.scale.set(2.3, 0.6, 1);
@@ -6188,7 +6188,7 @@ var previewCar = null;
   /* turntable */
   var disc = new THREE.Mesh(new THREE.CircleGeometry(4.6, 64),
     new THREE.MeshPhysicalMaterial({ color:0x2a1e5e, roughness:0.42, metalness:0.18,
-      clearcoat:0.45, clearcoatRoughness:0.3, envMapIntensity:0.55 }));
+      clearcoat:0.45, clearcoatRoughness:0.3, envMapIntensity:0.35 }));
   disc.rotation.x = -Math.PI/2; disc.position.y = 0.04; disc.receiveShadow = true;
   grp.add(disc);
   [[4.6,4.85,0xffd23e],[3.9,4.02,0xff2e63]].forEach(function(r){
@@ -6232,7 +6232,7 @@ var previewCar = null;
     ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 18; ctx.strokeRect(0,0,w,h);
   });
   var wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 13.2),
-    toonMat({ map: wallTex, emissive:0xffffff, emissiveMap:wallTex, emissiveIntensity:0.44 }));
+    toonMat({ map: wallTex, emissive:0xffffff, emissiveMap:wallTex, emissiveIntensity:0.2 }));
   wall.position.set(0, 6.6, 9.5);
   wall.rotation.y = Math.PI;
   grp.add(wall);
@@ -6287,7 +6287,7 @@ var previewCar = null;
   [[-6.5,0xff2e63],[6.5,0x19d3ff]].forEach(function(streak){
     var sp2 = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 13),
       new THREE.MeshBasicMaterial({ map:glowTexture, color:streak[1],
-        transparent:true, opacity:0.20, depthWrite:false,
+        transparent:true, opacity:0.10, depthWrite:false,
         blending:THREE.AdditiveBlending }));
     sp2.rotation.x = -Math.PI/2;
     sp2.position.set(streak[0], 0.06, 1.5);
@@ -6295,16 +6295,16 @@ var previewCar = null;
     sp2.userData.detailLevel = 1;
     grp.add(sp2);
   });
-  var garageLight = new THREE.PointLight(0xcfe6ff, 125, 48, 1.65);
+  var garageLight = new THREE.PointLight(0xcfe6ff, 34, 48, 1.65);
   garageLight.position.set(0, 7.6, -3);
   grp.add(garageLight);
-  var garageRim = new THREE.PointLight(0xff5da2, 68, 42, 1.65);
+  var garageRim = new THREE.PointLight(0xff5da2, 24, 42, 1.65);
   garageRim.position.set(-9, 4.5, 6);
   grp.add(garageRim);
-  var garageFill = new THREE.PointLight(0x7ee2ff, 52, 40, 1.65);
+  var garageFill = new THREE.PointLight(0x7ee2ff, 18, 40, 1.65);
   garageFill.position.set(7, 3.2, -8);
   grp.add(garageFill);
-  var showSpot = new THREE.SpotLight(0xfff2d8, 260, 42, 0.52, 0.65, 1.5);
+  var showSpot = new THREE.SpotLight(0xfff2d8, 72, 42, 0.46, 0.8, 1.5);
   showSpot.position.set(-4.5, 11.5, -6.5);
   showSpot.target.position.set(0, 0.4, 0);
   grp.add(showSpot); grp.add(showSpot.target);
@@ -6373,7 +6373,7 @@ var previewCar = null;
       ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 16; ctx.strokeRect(0,0,w,h);
     });
     var poster = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 4.1),
-      toonMat({ map:tex, emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.3 }));
+      toonMat({ map:tex, emissive:0xffffff, emissiveMap:tex, emissiveIntensity:0.16 }));
     poster.position.set(post[2], 6.4, 9.35);
     poster.rotation.y = Math.PI;
     grp.add(poster);
@@ -10217,9 +10217,9 @@ function updateCar(car, dt){
       f.scale.set(1, s, 1);
     }
   });
-  car.tailMat.emissiveIntensity = (ctrl.brake || ctrl.handbrake) ? 5.2 : 2.1;
+  car.tailMat.emissiveIntensity = (ctrl.brake || ctrl.handbrake) ? 3.2 : 1.5;
   if (car.tailGlow)
-    car.tailGlow.material.opacity = (ctrl.brake || ctrl.handbrake) ? 0.8 : 0.42;
+    car.tailGlow.material.opacity = (ctrl.brake || ctrl.handbrake) ? 0.55 : 0.3;
   car.group.visible = state === 'garage' ? false :
     (car.invuln > 0 ? (Math.floor(performance.now()/110) % 2 === 0) : true);
   syncCarMesh(car, dt);
@@ -10548,6 +10548,7 @@ function updateCamera(dt, t){
     }
     if (Math.abs(camera.fov - 55) > 0.1){ camera.fov = 55; camera.updateProjectionMatrix(); }
     headlight.intensity = 0; headlight2.intensity = 0;
+    sun.intensity = 0.5;   /* showroom key light, not full race sun indoors */
     sun.position.set(GARAGE_POS.x - 26, 34, GARAGE_POS.z - 30);
     sun.target.position.copy(GARAGE_POS);
     return;
@@ -10563,8 +10564,9 @@ function updateCamera(dt, t){
     light.position.y += 1.1 + (car.airY || 0);
     light.target.position.copy(car.pos).addScaledVector(fwd, 46);
     light.target.position.y = car.pos.y;
-    light.intensity = 82;
+    light.intensity = 60;
   });
+  sun.intensity = 1.65;
   var sx = Math.round(player.pos.x/4)*4, sz = Math.round(player.pos.z/4)*4;
   sun.position.set(sx - 190, player.pos.y + 150, sz - 270);
   sun.target.position.set(sx, player.pos.y, sz);
