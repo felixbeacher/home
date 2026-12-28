@@ -1203,9 +1203,12 @@ function surfaceInfoMain(pos, hint){
   var idx = nearestSampleWindow(pos, hint || 0, 20, 26);
   var lat = lateralOf(pos, idx);
   var onDeck = Math.abs(lat) <= HALF_W + 1.6;
-  var y = onDeck ? samples[idx].y + mainRampHeight(idx, lat) : groundY(pos, idx);
+  var deckY = samples[idx].y + mainRampHeight(idx, lat);
+  var y = onDeck ? deckY : groundY(pos, idx);
+  var edx = pos.x - samples[idx].x, edz = pos.z - samples[idx].z;
   return { routeId:'main', route:null, idx:idx, routeIdx:0, t:idx/N,
-    lat:lat, dist:Math.abs(lat), width:HALF_W, y:y,
+    lat:lat, dist:Math.abs(lat), euclid:Math.hypot(edx, edz),
+    width:HALF_W, y:y, deckY:deckY,
     sample:samples[idx], tangent:tangents[idx], normal:normals[idx],
     onSurface:Math.abs(lat) <= HALF_W + 2.1,
     onDeck:onDeck, gap:false, hazard:null,
@@ -1229,7 +1232,8 @@ function surfaceInfoRoute(route, pos, hint, lo, hi){
   var hazard = (route.hazard && t >= route.hazard.t0 && t <= route.hazard.t1)
     ? route.hazard : null;
   return { routeId:route.id, route:route, idx:route.entryIdx + t*route.span,
-    routeIdx:best, t:t, lat:lat, dist:Math.abs(lat), width:width,
+    routeIdx:best, t:t, lat:lat, dist:Math.abs(lat),
+    euclid:Math.sqrt(bestD), width:width,
     y:routeDeckY(route, t), deckY:s.y, sample:s, tangent:route.tangents[best],
     normal:n, onSurface:Math.abs(lat) <= width + 1.9,
     onDeck:!gap && Math.abs(lat) <= width + 0.9, gap:gap, hazard:hazard,
@@ -1285,15 +1289,15 @@ function updateDestructibles(dt){
 }
 
 /* ============================== track meshes ============================== */
-function ribbon(latA, latB, yOff, mat, vScale){
+function ribbon(latA, latB, yOff, mat, vScale, skipFn, uRepeat){
   var pos = [], uv = [], idx = [];
   for (var i=0;i<=N;i++){
     var s = samples[i % N], n = normals[i % N];
     pos.push(s.x + n.x*latA, s.y + yOff, s.z + n.z*latA);
     pos.push(s.x + n.x*latB, s.y + yOff, s.z + n.z*latB);
     var v = i * (trackLength/N) / vScale;
-    uv.push(0, v, 1, v);
-    if (i < N){
+    uv.push(0, v, uRepeat || 1, v);
+    if (i < N && !(skipFn && skipFn(i % N))){
       var a = i*2;
       idx.push(a, a+1, a+2, a+1, a+3, a+2);
     }
@@ -1395,8 +1399,34 @@ var runoffTex = canvasTex(256,256,function(ctx,w,h){
   }
 });
 runoffTex.wrapS = runoffTex.wrapT = THREE.RepeatWrapping;
-ribbon(-HALF_W-8, HALF_W+8, -0.06, new THREE.MeshStandardMaterial({
-  map: runoffTex, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.25 }), 10);
+/* Runoff aprons are side strips only, and they are cut away wherever a
+   valley road passes underneath them: a flat apron at main-deck height
+   stretched over the lower valley deck would visually bury cars driving
+   the cut-through (roofs clipping through the shelf). */
+var runoffCut = { '1':[], '-1':[] };
+for (var rci=0;rci<N;rci++){
+  [1,-1].forEach(function(side){
+    var cut = false;
+    for (var r=0;r<ROUTES.length && !cut;r++){
+      var rt = ROUTES[r];
+      for (var j=0;j<rt.count;j+=2){
+        var rs = rt.samples[j];
+        var dx = rs.x - samples[rci].x, dz = rs.z - samples[rci].z;
+        if (dx*dx + dz*dz > 400) continue;
+        var latR = dx*normals[rci].x + dz*normals[rci].z;
+        if (Math.sign(latR) === side && Math.abs(latR) < HALF_W + 14 &&
+            rs.y < samples[rci].y - 0.45){ cut = true; break; }
+      }
+    }
+    runoffCut[String(side)][rci] = cut;
+  });
+}
+var runoffMat = new THREE.MeshStandardMaterial({
+  map: runoffTex, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.25 });
+ribbon(HALF_W - 0.1, HALF_W + 8, -0.06, runoffMat, 10,
+  function(i){ return runoffCut['1'][i]; }, 0.3);
+ribbon(-HALF_W - 8, -HALF_W + 0.1, -0.06, runoffMat, 10,
+  function(i){ return runoffCut['-1'][i]; }, 0.3);
 
 var kerbTex = canvasTex(128,256,function(ctx,w,h){
   ctx.scale(2,2); w = 64; h = 128;
@@ -1416,8 +1446,10 @@ var kerbTex = canvasTex(128,256,function(ctx,w,h){
 kerbTex.wrapS = kerbTex.wrapT = THREE.RepeatWrapping;
 var kerbMat = new THREE.MeshStandardMaterial({ map: kerbTex,
   roughness: 0.58, metalness: 0.04, envMapIntensity: 0.55 });
-ribbon(HALF_W, HALF_W+1.15, 0.015, kerbMat, 3.2);
-ribbon(-HALF_W-1.15, -HALF_W, 0.015, kerbMat, 3.2);
+ribbon(HALF_W, HALF_W+1.15, 0.015, kerbMat, 3.2,
+  function(i){ return !!mainGapAt(i, 1); });
+ribbon(-HALF_W-1.15, -HALF_W, 0.015, kerbMat, 3.2,
+  function(i){ return !!mainGapAt(i, -1); });
 
 /* start line */
 (function(){
@@ -7540,7 +7572,9 @@ function placeCarAtSafe(car, speed){
     car.pos.set(rs.x + rn.x*useLane, routeDeckY(route, t), rs.z + rn.z*useLane);
     car.heading = Math.atan2(route.tangents[rIdx].x, route.tangents[rIdx].z);
   } else {
-    var idx = ((safe.idx % N) + N) % N;
+    var safeIdx = isFinite(safe.idx) ? safe.idx :
+      (isFinite(car.idx) ? car.idx : 0);
+    var idx = ((Math.round(safeIdx) % N) + N) % N;
     car.routeId = 'main'; car.routeIdx = 0; car.idx = idx;
     car.pos.set(samples[idx].x + normals[idx].x*lane, samples[idx].y,
                 samples[idx].z + normals[idx].z*lane);
@@ -9002,7 +9036,12 @@ function updateSpecials(dt){
 var SEG_LEN = trackLength / N;
 function syncCarMesh(car, dt){
   car.group.position.copy(car.pos);
-  car.group.position.y += (car.airY || 0) + (car.suspY || 0);
+  /* Mesh can never render below the sampled road surface by more than
+     suspension travel, whatever state the vertical physics is in. */
+  var meshAirY = isFinite(car.airY) ? Math.max(car.airY, 0) : 0;
+  var meshSuspY = isFinite(car.suspY) ? clamp(car.suspY, -0.18, 0.22) : 0;
+  car.group.position.y = (isFinite(car.pos.y) ? car.pos.y : 0) +
+    meshAirY + meshSuspY;
   if (car.contactShadow){
     var hgt = Math.max(0, car.airY || 0);
     car.contactShadow.position.y = 0.03 - hgt - (car.suspY || 0);
@@ -9034,6 +9073,23 @@ function syncCarMesh(car, dt){
    order — so infield cuts, reversing over the line and resets can
    never manufacture a lap. */
 function updateCarSurface(car, dt){
+  /* finite-value guard: a NaN position/heading/progress can never be
+     allowed to propagate into surface sampling (it would bury or
+     freeze the car). Recover onto the last safe deck point instead;
+     placeCarAtSafe recomputes position from deck samples, so this
+     cannot loop. */
+  if (!isFinite(car.pos.x) || !isFinite(car.pos.z) ||
+      !isFinite(car.heading) || !isFinite(car.progress) ||
+      !isFinite(car.idx)){
+    if (!isFinite(car.heading)) car.heading = 0;
+    if (!isFinite(car.idx)) car.idx = 0;
+    if (!isFinite(car.progress))
+      car.progress = (car.checkpoint || 0) * CHECKPOINT_SECTOR;
+    car.surface = null;
+    placeCarAtSafe(car, 10);
+  }
+  if (car.pos.y < -1.5 && (state === 'racing' || state === 'finished'))
+    resetToTrack(car);   /* below the world floor: only a bug gets here */
   var prevRoute = car.routeId;
   var mainInfo = surfaceInfoMain(car.pos, car.idx);
   var surf = mainInfo;
@@ -9041,11 +9097,22 @@ function updateCarSurface(car, dt){
     var route = routeById(car.routeId);
     var rInfo = surfaceInfoRoute(route, car.pos, car.routeIdx);
     surf = rInfo;
-    /* merge back when the main deck is clearly the closer surface */
-    if (rInfo.t > 0.88 && mainInfo.dist < rInfo.dist - 0.4 &&
-        Math.abs(mainInfo.lat) < HALF_W + 1.5){
+    /* Merge back only once the car is genuinely over the main ribbon.
+       Lateral distance alone is not enough: it measures distance to
+       the centreline's infinite line, so a car still on the valley
+       deck beside the merge could be handed the higher main deck and
+       pop up through the runoff. */
+    if (rInfo.t > 0.86 && Math.abs(mainInfo.lat) <= HALF_W + 0.6 &&
+        mainInfo.euclid < rInfo.euclid + 2.5){
       surf = mainInfo;
     } else if (rInfo.t >= 0.995){
+      surf = mainInfo;
+    } else if (rInfo.t < 0.62 && Math.abs(mainInfo.lat) <= HALF_W - 0.4 &&
+        mainInfo.deckY > rInfo.y + 0.8 &&
+        rInfo.dist > mainInfo.dist + 0.5){
+      /* Switched at the entry funnel but never actually left the main
+         road (drove straight on): hand the car back to the main deck
+         before the diverging valley deck can pull it under the road. */
       surf = mainInfo;
     }
   } else {
@@ -9060,23 +9127,62 @@ function updateCarSurface(car, dt){
         Math.round(rt.count*0.30));
       var headingAlign = Math.sin(car.heading)*cand.tangent.x +
                          Math.cos(car.heading)*cand.tangent.z;
-      var onEntrySide = mainInfo.lat * rt.entrySide > 1.6;
-      if (cand.dist < mainInfo.dist - 0.7 && cand.onSurface &&
-          headingAlign > 0.3 && (onEntrySide || cand.dist < 2.2)){
+      /* Entry switch gates. The old test compared lateral distances
+         only, so a car on the main road up to 40 samples BEFORE the
+         entry — anywhere near the valley centreline's line extension
+         — was switched onto the valley surface and then followed its
+         deck down to ~9 m below the main road: every car sank through
+         the road around the East Valley entry (~10 s in). Now the car
+         must be physically at the funnel (true Euclidean distance),
+         over the valley ribbon, and either crossing the main road's
+         entry edge or at the point where the two decks still meet. */
+      var committed = mainInfo.lat * rt.entrySide > HALF_W - 1.6;
+      var atFunnel = cand.y >= mainInfo.deckY - 0.9 &&
+        cand.euclid < mainInfo.euclid - 0.4 &&
+        mainInfo.lat * rt.entrySide > 2.2;
+      if (cand.onSurface && cand.dist <= cand.width + 0.7 &&
+          cand.euclid <= cand.width + 1.6 &&
+          headingAlign > 0.25 && (committed || atFunnel)){
         surf = cand;
         break;
       }
     }
   }
-  /* somehow below the road surface (launched over a guardrail):
-     stay down there, progress frozen, until reset — never snap
-     back up onto the road */
-  if (surf.route && !surf.gap && !car.airborne &&
-      (car.absY || 0) < surf.y - 2.5){
-    surf.onSurface = false;
-    surf.onDeck = false;
-    surf.y = car.pos.y;
-    surf.belowDeck = true;
+  /* Support floor: while a valley-route car's XZ is still over (or
+     just leaving) the main ribbon, the main deck is the physical
+     surface under it, so the ground height can never drop below that
+     deck. The support blends down to the valley deck across the
+     embankment as the car leaves the main ribbon, and blends back up
+     at the merge — a ramp, never a sink through the road. */
+  if (surf.route){
+    var mainLatAbs = Math.abs(mainInfo.lat);
+    if (mainLatAbs <= HALF_W + 3.5 && mainInfo.deckY > surf.y){
+      var fade = smooth01((mainLatAbs - (HALF_W - 0.2)) / 4.7);
+      var supportY = lerp(mainInfo.deckY, surf.y, fade);
+      if (supportY > surf.y){
+        surf.supportY = supportY;
+        surf.y = supportY;
+      }
+    }
+  }
+  if (!isFinite(surf.y)) surf.y = isFinite(surf.deckY) ? surf.deckY : 0;
+  /* Somehow below the deck while over it (sunk through): snap back up
+     onto the road, never stay buried. Below the deck but BESIDE the
+     ribbon (launched over a guardrail) is genuine off-road: stay on
+     the ground down there, progress frozen, until reset/recovery. */
+  if (!surf.gap && !car.airborne && isFinite(car.absY) &&
+      car.absY < (surf.deckY != null ? surf.deckY : surf.y) - 2.5){
+    if (Math.abs(surf.lat) <= surf.width + 0.4){
+      car.pos.y = surf.y;
+      car.absY = surf.y;
+      car.airY = 0; car.airVel = 0;
+      car.recoverTimer = Math.max(car.recoverTimer || 0, 0.5);
+    } else if (surf.route){
+      surf.onSurface = false;
+      surf.onDeck = false;
+      surf.y = car.pos.y;
+      surf.belowDeck = true;
+    }
   }
   car.routeId = surf.routeId;
   car.routeIdx = surf.routeIdx;
@@ -9144,6 +9250,7 @@ function updateCarSurface(car, dt){
     }
     if (surf.onDeck && !car.airborne &&
         Math.abs(surf.lat) < surf.width - 0.3 &&
+        Math.abs(surf.y - (surf.deckY != null ? surf.deckY : surf.y)) < 0.6 &&
         (!car.lastSafe || car.progress >= car.lastSafe.progress - 9)){
       car.lastSafe = { routeId:car.routeId, idx:car.idx,
         routeIdx:car.routeIdx, progress:car.progress,
@@ -9175,6 +9282,11 @@ function updateCarSurface(car, dt){
    roads are railed all the way round. */
 function collideSurface(car, dt, surf){
   if (car.airborne && (car.airY || 0) > 1.25) return;
+  /* Riding the main deck on support height while nominally on a valley
+     route (entry funnel / merge overlap): the valley guardrails must
+     not drag the car sideways off the main road. */
+  if (surf.route && surf.supportY != null &&
+      surf.supportY > surf.deckY + 0.5) return;
   var maxLat = surf.route ? surf.width + 0.45 : HALF_W + 0.8;
   var lat = surf.lat;
   if (Math.abs(lat) <= maxLat) return;
@@ -9293,7 +9405,13 @@ function collideDestructibles(car){
    on fall speed and attitude — clean ones pay nitro and points,
    rough ones scrub speed, shake the car and can bend armour. */
 function updateVertical(car, dt, surf, ctrl){
-  var surfY = surf.y;
+  dt = clamp(isFinite(dt) ? dt : 0, 0, 0.05);
+  var surfY = isFinite(surf.y) ? surf.y :
+    (isFinite(surf.deckY) ? surf.deckY : 0);
+  if (!isFinite(car.absY)) car.absY = surfY;
+  if (!isFinite(car.airVel)) car.airVel = 0;
+  if (!isFinite(car.pos.y)) car.pos.y = surfY;
+  if (!isFinite(car.airY)) car.airY = 0;
   if (!car.airborne && (car.airVel || 0) > 0.6 &&
       (state === 'racing' || state === 'finished')){
     car.airborne = true;
@@ -9362,7 +9480,9 @@ function updateVertical(car, dt, surf, ctrl){
     car.rollVel = (car.rollVel || 0) * Math.exp(-dt*1.4);
     car.airY = Math.max(car.absY - (surf.gap ? surf.deckY : surfY), 0);
     car.airPeak = Math.max(car.airPeak || 0, car.airY);
-    if (car.absY <= surfY && car.airVel < 0){
+    /* Land on the deck — including when the deck rises into the car
+       (merge support climb) and buries it: never stay below the road. */
+    if ((car.absY <= surfY && car.airVel < 0) || car.absY < surfY - 0.35){
       var fall = Math.abs(car.airVel);
       var pitchErr = Math.abs(angleWrap(car.visualPitch || 0));
       var rollErr = Math.abs(angleWrap(car.visualRoll || 0));
@@ -9421,7 +9541,7 @@ function updateVertical(car, dt, surf, ctrl){
   /* suspension spring: landing compression and rebound */
   car.suspVel = (car.suspVel || 0) +
     (-(car.suspY || 0)*95 - (car.suspVel || 0)*11) * dt;
-  car.suspY = clamp((car.suspY || 0) + car.suspVel*dt, -0.34, 0.22);
+  car.suspY = clamp((car.suspY || 0) + car.suspVel*dt, -0.18, 0.22);
 }
 
 /* AI route choice: decided once per route per lap, from personality,
