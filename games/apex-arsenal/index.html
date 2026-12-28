@@ -159,6 +159,74 @@
   #fsBtn:hover { filter:brightness(1.08); }
   body.garage #fsBtn { left:auto; right:16px; }
 
+  /* ---------- Exit + single-player control panel ---------- */
+  #exitBtn { position:fixed; z-index:31; top:calc(58px + env(safe-area-inset-top,0px));
+    left:50%; transform:translateX(-50%) skewX(-8deg); display:none;
+    padding:7px 16px 6px; border:3px solid #0b0918; border-radius:0;
+    background:#ff2e63; color:#fff; cursor:pointer; pointer-events:auto;
+    font-family:"Anton","Arial Black",Impact,sans-serif; font-size:14px;
+    letter-spacing:1.5px; box-shadow:4px 4px 0 #0b0918;
+    text-shadow:1px 1px 0 #0b0918; }
+  #exitBtn:hover { filter:brightness(1.1); }
+  #exitBtn.confirm { background:#ffd23e; color:#14102b; text-shadow:none; }
+  body.racing #exitBtn { display:block; }
+  body.garage #exitBtn { display:none !important; }
+  #ctrlPanel { position:fixed; z-index:28; right:14px;
+    bottom:calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    display:none; gap:6px; align-items:stretch; padding:8px;
+    background:rgba(11,9,24,.52); border:2px solid rgba(255,255,255,.34);
+    box-shadow:5px 5px 0 rgba(11,9,24,.55); backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);
+    clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px)); }
+  body.panelOn #ctrlPanel { display:flex; }
+  body.panelOn #touchUI { display:none !important; }
+  .cpGroup { display:flex; gap:6px; }
+  .cpGroup + .cpGroup { border-left:2px solid rgba(255,255,255,.22); padding-left:6px; }
+  .cpBtn { width:54px; height:52px; padding:3px 1px 2px; cursor:pointer;
+    pointer-events:auto; touch-action:none; user-select:none; -webkit-user-select:none;
+    border:2px solid #0b0918; border-radius:0; outline:1px solid rgba(255,255,255,.4);
+    background:rgba(36,27,82,.78); color:#fff; font-family:inherit;
+    font-size:10px; font-weight:700; letter-spacing:.6px; line-height:1.05;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+  .cpBtn .ic { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:18px; line-height:1; }
+  .cpBtn.gas { background:rgba(20,140,70,.8); }
+  .cpBtn.brake { background:rgba(200,30,60,.8); }
+  .cpBtn.fire { background:rgba(255,122,26,.85); }
+  .cpBtn.active { background:#ffd23e; color:#14102b; transform:translateY(1px);
+    outline-color:#fff; }
+  .cpBtn:focus-visible, #panelToggle:focus-visible, #exitBtn:focus-visible {
+    outline:3px solid #19d3ff; outline-offset:2px; }
+  #panelToggle { position:fixed; z-index:29; right:14px; display:none;
+    bottom:calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    padding:5px 11px 4px; border:2px solid #0b0918; border-radius:0;
+    background:rgba(11,9,24,.62); color:#cfe9ff; cursor:pointer; pointer-events:auto;
+    font-family:"Anton","Arial Black",Impact,sans-serif; font-size:11px;
+    letter-spacing:1.5px; transform:skewX(-8deg); }
+  body.panelAvail #panelToggle { display:block; }
+  body.panelOn #panelToggle {
+    bottom:calc(84px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  body.twoP #ctrlPanel, body.twoP #panelToggle,
+  body.garage #ctrlPanel, body.garage #panelToggle { display:none !important; }
+  @media (max-width:980px) {
+    .cpBtn { width:46px; height:50px; font-size:9px; }
+    .cpBtn .ic { font-size:16px; }
+  }
+  @media (max-width:760px) {
+    #ctrlPanel { left:8px; right:8px; gap:4px; padding:6px;
+      bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    .cpGroup { gap:4px; flex:1; }
+    .cpGroup + .cpGroup { padding-left:4px; }
+    .cpBtn { flex:1; width:auto; min-width:0; height:50px; font-size:8.5px; }
+    .cpBtn .ic { font-size:15px; }
+    body.panelOn #minimapWrap {
+      bottom:calc(82px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    body.panelOn #minimap { width:82px; height:82px; }
+    body.panelOn #panelToggle { right:10px;
+      bottom:calc(74px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+    #exitBtn { top:calc(54px + env(safe-area-inset-top,0px)); font-size:12.5px;
+      padding:6px 12px 5px; }
+  }
+
   /* ---------- Touch controls ---------- */
   #touchUI { position:fixed; inset:0; z-index:12; pointer-events:none; display:none; }
   body.touch #touchUI { display:block; }
@@ -419,6 +487,28 @@
   <div class="tbtn" id="btnFlare">FLARE</div>
 </div>
 
+<button id="exitBtn" type="button" aria-label="Exit game to garage">EXIT GAME</button>
+<button id="panelToggle" type="button" aria-label="Show or hide control panel">CONTROLS ▾</button>
+<div id="ctrlPanel" aria-label="Single-player control panel">
+  <div class="cpGroup">
+    <button class="cpBtn" type="button" data-hold="left" aria-label="Steer left"><span class="ic">◀</span>LEFT</button>
+    <button class="cpBtn" type="button" data-hold="right" aria-label="Steer right"><span class="ic">▶</span>RIGHT</button>
+  </div>
+  <div class="cpGroup">
+    <button class="cpBtn gas" type="button" data-hold="gas" aria-label="Accelerate"><span class="ic">▲</span>GAS</button>
+    <button class="cpBtn brake" type="button" data-hold="brake" aria-label="Brake or reverse"><span class="ic">▼</span>BRAKE</button>
+    <button class="cpBtn" type="button" data-hold="drift" aria-label="Drift handbrake"><span class="ic">↻</span>DRIFT</button>
+    <button class="cpBtn" type="button" data-hold="nitro" aria-label="Nitro"><span class="ic">N</span>NITRO</button>
+  </div>
+  <div class="cpGroup">
+    <button class="cpBtn fire" type="button" data-hold="fire" aria-label="Fire guns"><span class="ic">✦</span>GUNS</button>
+    <button class="cpBtn" type="button" data-action="rocket" aria-label="Fire rocket"><span class="ic">▲</span>ROCKET</button>
+    <button class="cpBtn" type="button" data-action="special" aria-label="Special weapon"><span class="ic">★</span>SPECIAL</button>
+    <button class="cpBtn" type="button" data-action="flare" aria-label="Countermeasure flare"><span class="ic">✧</span>FLARE</button>
+    <button class="cpBtn" type="button" data-action="reset" aria-label="Reset to track"><span class="ic">⟲</span>RESET</button>
+  </div>
+</div>
+
 <div class="overlay" id="startOverlay">
   <div class="garagePanel" id="garagePanel">
     <div class="garageHead">
@@ -447,11 +537,13 @@
     <button class="bigBtn" id="startBtn">START RACE →</button>
     <div class="controlsLine kbNote"><b>P1</b> WASD drive · <b>C</b> handbrake/drift · <b>F</b> guns (watch the heat!) · <b>G</b> rocket · <b>E</b> special · <b>Q</b> flare · <b>L-SHIFT</b> nitro<br>
       <b>P2</b> Arrows drive · <b>R-SHIFT</b> handbrake/drift · <b>,</b> guns · <b>.</b> rocket · <b>;</b> special · <b>L</b> flare · <b>/</b> nitro · <b>R</b>/<b>0</b> reset · <b>M</b> sound<br>
-      Guns overheat if you hold the trigger. When the lock warning flashes, pop a <b>flare</b> or throw a hard drift to break the rocket's tracking. Clean overtakes, near misses and long drifts earn nitro and points.
+      Guns overheat if you hold the trigger. When the lock warning flashes, pop a <b>flare</b> or throw a hard drift to break the rocket's tracking. Clean overtakes, near misses and long drifts earn nitro and points.<br>
+      <b>SHORTCUTS:</b> east <b>SKYBRIDGE CUT</b> — narrow, elevated, no cover, crest jump and crosswinds. West <b>ROOFTOP ALLEY</b> — tight S-bends, slippery plates and a container leap (carry speed, land flat: gas/brake trim pitch in the air). Both are faster clean, slower botched, and wide open to rockets, mines, oil and EMP. Smash crate barriers at speed or thread the gap.
       <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare.</span></div>
     <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive and <b>DRIFT</b> with steering
       to slide and earn nitro. <b>FIRE</b> guns (they overheat!), <b>ROCKET</b> homing rocket, <b>NITRO</b> boost,
-      <b>SPECIAL</b> your car's signature weapon, <b>FLARE</b> decoys an incoming rocket when the lock warning flashes. Two-player needs a PC keyboard or two gamepads.</div>
+      <b>SPECIAL</b> your car's signature weapon, <b>FLARE</b> decoys an incoming rocket when the lock warning flashes. Two-player needs a PC keyboard or two gamepads.<br>
+      <b>SHORTCUTS:</b> east Skybridge Cut (exposed, crest jump, crosswind) and west Rooftop Alley (tight, slippery, container leap). Faster clean, slower botched, no cover from weapons.</div>
   </div>
 </div>
 <div id="garageHint">DRAG TO SPIN · ←→ CAR · ↑↓ SKIN</div>
@@ -742,6 +834,185 @@ function groundY(pos, idx){
   return lerp(ty, 0, t*t);
 }
 
+/* ================= Phase 3: jumps, ramps & shortcuts =================
+   Two alternative routes branch off the main circuit and rejoin it:
+   - SKYBRIDGE CUT (east): a narrow elevated bridge, flowing but fully
+     exposed, with a crest jump, a broken-rail section and crosswinds.
+   - ROOFTOP ALLEY (west): a tight S-bend alley over rooftops with
+     slippery plates and a container leap over a street gap.
+   Progress is measured in main-circuit sample units; a shortcut maps
+   its own length onto the main span it replaces, so position/laps stay
+   comparable whichever route a driver takes. Progress only advances
+   while a car is on a valid surface (main deck, shortcut deck, or
+   airborne over one) and only in small continuous steps, so cutting
+   across the infield or reversing over the line cannot gain a lap. */
+var CHECKPOINT_SECTOR = 75;              /* 12 sectors per lap */
+var MAIN_RAMP = { startIdx: 47, endIdx: 62, lane: -4.3, halfLane: 2.7, height: 2.1 };
+var ROUTES = [
+  { id:'bridge', name:'SKYBRIDGE CUT', short:'SKYBRIDGE',
+    entryIdx:160, exitIdx:290, entrySide:1, exitSide:-1,
+    halfWidth:3.15, speedFactor:0.80, color:0xffd23e, css:'#ffd23e',
+    blurb:'Narrow, elevated, no cover. Crest jump + crosswind.',
+    points:[[134,-26,9],[144,0,14],[122,28,15],[136,56,13],[116,80,9],[114,88,7]],
+    ramp:{ t0:0.44, t1:0.52, height:1.7, name:'CREST JUMP' },
+    gap:null, brokenRail:{ t0:0.58, t1:0.66, side:1 },
+    hazard:{ kind:'wind', t0:0.34, t1:0.78, label:'CROSSWIND' } },
+  { id:'alley', name:'ROOFTOP ALLEY', short:'ALLEY',
+    entryIdx:475, exitIdx:625, entrySide:1, exitSide:1,
+    halfWidth:2.85, speedFactor:0.74, color:0x19d3ff, css:'#19d3ff',
+    blurb:'Tight rooftop S-bends, slippery plates, container leap.',
+    points:[[-42,192,3],[-58,176,5.5],[-52,158,8],[-70,144,10],[-88,130,11],[-90,110,10.5],[-102,94,11]],
+    ramp:{ t0:0.60, t1:0.69, height:1.9, name:'CONTAINER LEAP' },
+    gap:{ t0:0.69, t1:0.79 },
+    brokenRail:{ t0:0.79, t1:0.86, side:-1 },
+    hazard:{ kind:'slippery', t0:0.27, t1:0.42, label:'SLIPPERY PLATES' } }
+];
+ROUTES.forEach(function(route){
+  var entry = samples[route.entryIdx], exit = samples[route.exitIdx];
+  var ctrl = [entry.clone()];
+  route.points.forEach(function(pt){ ctrl.push(new THREE.Vector3(pt[0], pt[2], pt[1])); });
+  ctrl.push(exit.clone());
+  route.curve = new THREE.CatmullRomCurve3(ctrl, false, 'catmullrom', 0.35);
+  route.length = route.curve.getLength();
+  route.span = route.exitIdx - route.entryIdx;
+  if (route.span < 0) route.span += N;
+  route.mainLength = route.span * (trackLength / N);
+  var m = Math.max(60, Math.round(route.length / 1.3));
+  route.samples = []; route.tangents = []; route.normals = [];
+  for (var i=0;i<m;i++){
+    var u = i/(m-1);
+    route.samples.push(route.curve.getPointAt(u));
+    var t = route.curve.getTangentAt(u); t.y = 0;
+    if (t.lengthSq() < 0.0001) t.set(0,0,1);
+    t.normalize();
+    route.tangents.push(t);
+    route.normals.push(new THREE.Vector3(-t.z, 0, t.x));
+  }
+  route.count = m;
+});
+function routeById(id){
+  for (var i=0;i<ROUTES.length;i++) if (ROUTES[i].id === id) return ROUTES[i];
+  return null;
+}
+function smooth01(t){ t = clamp(t, 0, 1); return t*t*(3 - 2*t); }
+function routeWidth(route, t){
+  var endF = clamp(Math.min(t, 1-t) / 0.13, 0, 1);
+  return lerp(6.9, route.halfWidth, smooth01(endF));
+}
+function routeInGap(route, t){
+  return !!(route.gap && t >= route.gap.t0 && t <= route.gap.t1);
+}
+function routeDeckY(route, t){
+  if (routeInGap(route, t)) return 0;
+  var idx = clamp(Math.round(t * (route.count - 1)), 0, route.count - 1);
+  var y = route.samples[idx].y;
+  if (route.ramp && t >= route.ramp.t0 && t <= route.ramp.t1)
+    y += route.ramp.height *
+      Math.pow((t - route.ramp.t0) / (route.ramp.t1 - route.ramp.t0), 1.2);
+  return y;
+}
+function mainRampHeight(idx, lat){
+  if (idx < MAIN_RAMP.startIdx || idx > MAIN_RAMP.endIdx) return 0;
+  var latF = clamp((MAIN_RAMP.halfLane - Math.abs(lat - MAIN_RAMP.lane)) / 1.1, 0, 1);
+  if (latF <= 0) return 0;
+  var f = (idx - MAIN_RAMP.startIdx) / (MAIN_RAMP.endIdx - MAIN_RAMP.startIdx);
+  return MAIN_RAMP.height * Math.pow(clamp(f,0,1), 1.2) * smooth01(latF);
+}
+function nearestSampleWindow(pos, hint, back, fwd){
+  var best = hint, bestD = Infinity;
+  for (var k=-back;k<=fwd;k++){
+    var idx = ((hint + k) % N + N) % N;
+    var dx = pos.x - samples[idx].x, dz = pos.z - samples[idx].z;
+    var d = dx*dx + dz*dz;
+    if (d < bestD){ bestD = d; best = idx; }
+  }
+  return best;
+}
+function surfaceInfoMain(pos, hint){
+  var idx = nearestSampleWindow(pos, hint || 0, 20, 26);
+  var lat = lateralOf(pos, idx);
+  var onDeck = Math.abs(lat) <= HALF_W + 1.6;
+  var y = onDeck ? samples[idx].y + mainRampHeight(idx, lat) : groundY(pos, idx);
+  return { routeId:'main', route:null, idx:idx, routeIdx:0, t:idx/N,
+    lat:lat, dist:Math.abs(lat), width:HALF_W, y:y,
+    sample:samples[idx], tangent:tangents[idx], normal:normals[idx],
+    onSurface:Math.abs(lat) <= HALF_W + 2.1,
+    onDeck:onDeck, gap:false, hazard:null,
+    ramp:mainRampHeight(idx, lat) > 0.25 };
+}
+function surfaceInfoRoute(route, pos, hint, lo, hi){
+  var m = route.count;
+  var start = lo != null ? lo : Math.max(0, (hint || 0) - 30);
+  var end = hi != null ? hi : Math.min(m - 1, (hint || 0) + 36);
+  var best = clamp(hint || 0, start, end), bestD = Infinity;
+  for (var i=start;i<=end;i++){
+    var dx = pos.x - route.samples[i].x, dz = pos.z - route.samples[i].z;
+    var d = dx*dx + dz*dz;
+    if (d < bestD){ bestD = d; best = i; }
+  }
+  var s = route.samples[best], n = route.normals[best];
+  var lat = (pos.x - s.x)*n.x + (pos.z - s.z)*n.z;
+  var t = best/(m - 1);
+  var width = routeWidth(route, t);
+  var gap = routeInGap(route, t);
+  var hazard = (route.hazard && t >= route.hazard.t0 && t <= route.hazard.t1)
+    ? route.hazard : null;
+  return { routeId:route.id, route:route, idx:route.entryIdx + t*route.span,
+    routeIdx:best, t:t, lat:lat, dist:Math.abs(lat), width:width,
+    y:routeDeckY(route, t), deckY:s.y, sample:s, tangent:route.tangents[best],
+    normal:n, onSurface:Math.abs(lat) <= width + 1.9,
+    onDeck:!gap && Math.abs(lat) <= width + 0.9, gap:gap, hazard:hazard,
+    ramp:!!(route.ramp && t >= route.ramp.t0 && t <= route.ramp.t1) };
+}
+function distToRoutes(x, z){
+  var best = Infinity;
+  ROUTES.forEach(function(route){
+    for (var i=0;i<route.count;i+=3){
+      var dx = x - route.samples[i].x, dz = z - route.samples[i].z;
+      var d = dx*dx + dz*dz;
+      if (d < best) best = d;
+    }
+  });
+  return Math.sqrt(best);
+}
+/* Is this main-circuit sample/side inside a shortcut entry or exit gap
+   (where the barrier must open so cars can branch or merge)? */
+function mainGapAt(idx, side){
+  for (var i=0;i<ROUTES.length;i++){
+    var r = ROUTES[i];
+    var dEntry = Math.abs(((idx - r.entryIdx + N*1.5) % N) - N/2);
+    var dExit = Math.abs(((idx - r.exitIdx + N*1.5) % N) - N/2);
+    if (side === r.entrySide && dEntry <= 17) return r;
+    if (side === r.exitSide && dExit <= 17) return r;
+  }
+  return null;
+}
+function progressMod(progress){
+  return ((progress % N) + N) % N;
+}
+/* Destructible track furniture (filled in by the route builder). */
+var destructibles = [];
+function resetDestructibles(){
+  destructibles.forEach(function(d){
+    d.active = true; d.timer = 0;
+    if (d.group) d.group.visible = true;
+  });
+}
+function updateDestructibles(dt){
+  destructibles.forEach(function(d){
+    if (d.active) return;
+    d.timer -= dt;
+    if (d.timer > 0) return;
+    var clear = true;
+    if (typeof racers !== 'undefined')
+      racers.forEach(function(car){
+        if (car.pos.distanceTo(d.pos) < 13) clear = false;
+      });
+    if (clear){ d.active = true; if (d.group) d.group.visible = true; }
+    else d.timer = 1.5;
+  });
+}
+
 /* ============================== track meshes ============================== */
 function ribbon(latA, latB, yOff, mat, vScale){
   var pos = [], uv = [], idx = [];
@@ -931,6 +1202,7 @@ ribbon(-HALF_W-1.15, -HALF_W, 0.015, kerbMat, 3.2);
   var k = 0;
   for (var side=-1; side<=1; side+=2){
     for (var i=0;i<N;i+=step){
+      if (mainGapAt(i, side)) continue;   /* shortcut entry / merge gap */
       var s = samples[i], n = normals[i], t = tangents[i];
       dummy.position.set(s.x + n.x*side*(HALF_W+1.75), s.y + 0.5, s.z + n.z*side*(HALF_W+1.75));
       dummy.rotation.set(0, Math.atan2(t.x, t.z), 0);
@@ -1060,7 +1332,10 @@ function distToTrack(x, z){
     var d = dx*dx + dz*dz;
     if (d < best) best = d;
   }
-  return Math.sqrt(best);
+  /* shortcut decks are circuit too: buildings, trees and furniture
+     must clear the bridge and the alley, not just the main loop */
+  var rd = distToRoutes(x, z);
+  return Math.min(Math.sqrt(best), rd);
 }
 
 var glowTexture = canvasTex(64,64,function(ctx,w,h){
@@ -1536,6 +1811,7 @@ function buildingTextures(seed, base, style){
   for (var i=0;i<N;i+=34){
     var side = ((i/34)|0) % 2 === 0 ? 1 : -1;
     var s = samples[i], n = normals[i];
+    if (distToRoutes(s.x + n.x*side*(HALF_W+3.1), s.z + n.z*side*(HALF_W+3.1)) < 7.5) continue;
     positions.push({
       x: s.x + n.x*side*(HALF_W+3.1), y: s.y, z: s.z + n.z*side*(HALF_W+3.1),
       hx: s.x + n.x*side*(HALF_W+0.4), hz: s.z + n.z*side*(HALF_W+0.4),
@@ -1948,11 +2224,543 @@ function buildingTextures(seed, base, style){
       grp.add(pole);
     });
     grp.position.set(s.x + n.x*side*(HALF_W+10), s.y, s.z + n.z*side*(HALF_W+10));
+    if (distToRoutes(grp.position.x, grp.position.z) < 17) return;
     grp.lookAt(s.x, s.y, s.z);
     scene.add(grp);
   });
 })();
 
+
+/* ================= Phase 3 route decks, signs & hazards =================
+   Bridge and alley decks are ribbons over the route centrelines with
+   inked edges, instanced rails/pillars, rooftop blocks under the alley,
+   signposted entries and telegraphed hazards. Destructible crate
+   barriers partially block each route: smash through at speed (and
+   lose momentum) or thread the gap. They rebuild after ~22s when the
+   way is clear, and reset every race. */
+(function buildRoutes(){
+  var dummy = new THREE.Object3D();
+  function signTexture(lines, bg, fg, accent){
+    return canvasTex(1024, 256, function(ctx,w,h){
+      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = accent; ctx.fillRect(0,0,w,26); ctx.fillRect(0,h-26,w,26);
+      ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 16; ctx.strokeRect(0,0,w,h);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '900 92px "Arial Black", Arial, sans-serif';
+      ctx.lineWidth = 14; ctx.strokeStyle = '#0b0918'; ctx.lineJoin = 'round';
+      ctx.strokeText(lines[0], w/2, lines[1] ? h/2 - 42 : h/2);
+      ctx.fillStyle = fg; ctx.fillText(lines[0], w/2, lines[1] ? h/2 - 42 : h/2);
+      if (lines[1]){
+        ctx.font = '900 54px Arial, sans-serif';
+        ctx.fillStyle = accent; ctx.fillText(lines[1], w/2, h/2 + 58);
+      }
+    });
+  }
+  function signBoard(tex, w, h){
+    var side = toonMat({ color:0x22262f });
+    var face = toonMat({ map:tex, emissiveMap:tex, emissive:0xffffff, emissiveIntensity:0.5 });
+    var board = ink(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.28),
+      [side, side, side, side, face, side]));
+    board.castShadow = true;
+    return board;
+  }
+  function deckTexture(route){
+    var tex = canvasTex(256, 256, function(ctx,w,h){
+      ctx.fillStyle = route.id === 'bridge' ? '#2e3a5c' : '#3a3358';
+      ctx.fillRect(0,0,w,h);
+      for (var i=0;i<2600;i++){
+        var v = 40 + Math.random()*55;
+        ctx.fillStyle = 'rgb(' + (v*0.8|0) + ',' + (v*0.9|0) + ',' + (v*1.3|0) + ')';
+        ctx.fillRect(Math.random()*w, Math.random()*h, 2.4, 2.4);
+      }
+      /* steel plate seams on the bridge, roof felt seams in the alley */
+      ctx.fillStyle = 'rgba(11,9,24,0.55)';
+      ctx.fillRect(0, 0, w, 5); ctx.fillRect(0, h/2, w, 5);
+      if (route.id === 'alley'){
+        ctx.fillStyle = 'rgba(25,211,255,0.20)';
+        ctx.fillRect(w*0.18, 0, w*0.64, h);
+      }
+      ctx.fillStyle = '#0b0918';
+      ctx.fillRect(0, 0, 17, h); ctx.fillRect(w-17, 0, 17, h);
+      ctx.fillStyle = route.css;
+      ctx.fillRect(3, 0, 11, h); ctx.fillRect(w-14, 0, 11, h);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(w/2-5, 18, 10, 92);
+      /* hazard chevrons baked into the deck edges */
+      ctx.fillStyle = route.id === 'bridge' ? '#ff2e63' : '#ffd23e';
+      for (var cy=0; cy<h; cy+=64){
+        ctx.beginPath(); ctx.moveTo(20,cy); ctx.lineTo(38,cy+16); ctx.lineTo(20,cy+32);
+        ctx.lineTo(20,cy+20); ctx.lineTo(29,cy+16); ctx.lineTo(20,cy+12); ctx.closePath(); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(w-20,cy); ctx.lineTo(w-38,cy+16); ctx.lineTo(w-20,cy+32);
+        ctx.lineTo(w-20,cy+20); ctx.lineTo(w-29,cy+16); ctx.lineTo(w-20,cy+12); ctx.closePath(); ctx.fill();
+      }
+    });
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+  function mainDist(x, z){
+    var best = Infinity;
+    for (var i=0;i<N;i+=6){
+      var dx = x - samples[i].x, dz = z - samples[i].z;
+      var d = dx*dx + dz*dz;
+      if (d < best) best = d;
+    }
+    return Math.sqrt(best);
+  }
+  function routePoint(route, t, lat){
+    var idx = clamp(Math.round(t*(route.count-1)), 0, route.count-1);
+    var s = route.samples[idx], n = route.normals[idx];
+    return { idx:idx, x:s.x + n.x*(lat||0), z:s.z + n.z*(lat||0),
+             y:routeDeckY(route, t), tangent:route.tangents[idx], normal:n };
+  }
+  function addSign(route, t, lat, lines, w, h, postH){
+    var pt = routePoint(route, t, lat);
+    var grp = new THREE.Group();
+    grp.position.set(pt.x, pt.y, pt.z);
+    var back = routePoint(route, Math.max(0, t-0.06), lat);
+    grp.lookAt(back.x, pt.y, back.z);
+    scene.add(grp);
+    var board = signBoard(signTexture(lines, '#171233', '#ffffff', route.css), w, h);
+    board.position.y = postH + h/2;
+    grp.add(board);
+    [-w/2+0.5, w/2-0.5].forEach(function(off){
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.14,postH+h,7),
+        toonMat({ color:0x39404e }));
+      post.position.set(off, (postH+h)/2, -0.25);
+      grp.add(post);
+    });
+    return grp;
+  }
+  var arrowTex = canvasTex(256,256,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    ctx.fillStyle = '#ffd23e'; ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 12;
+    ctx.beginPath();
+    ctx.moveTo(w/2, 18); ctx.lineTo(w-42, h/2); ctx.lineTo(w/2+34, h/2);
+    ctx.lineTo(w/2+34, h-20); ctx.lineTo(w/2-34, h-20); ctx.lineTo(w/2-34, h/2);
+    ctx.lineTo(42, h/2); ctx.closePath(); ctx.fill(); ctx.stroke();
+  });
+  function roadArrow(x, y, z, heading, scale, color){
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(4.6*scale, 5.6*scale),
+      new THREE.MeshBasicMaterial({ map:arrowTex, transparent:true,
+        depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2,
+        color:color || 0xffffff }));
+    m.rotation.x = -Math.PI/2; m.rotation.z = heading + Math.PI;
+    m.position.set(x, y + 0.045, z);
+    m.renderOrder = 2;
+    scene.add(m);
+  }
+
+  /* ---- destructible crate barriers ---- */
+  var crateTex = canvasTex(128,128,function(ctx,w,h){
+    ctx.fillStyle = '#8a5a2e'; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = 'rgba(40,22,8,0.8)'; ctx.lineWidth = 7;
+    ctx.strokeRect(4,4,w-8,h-8);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(w,h);
+    ctx.moveTo(w,0); ctx.lineTo(0,h); ctx.stroke();
+    ctx.fillStyle = '#ffd23e'; ctx.fillRect(0, h/2-13, w, 26);
+    ctx.fillStyle = '#0b0918'; ctx.font = '900 24px Arial'; ctx.textAlign = 'center';
+    ctx.fillText('APEX', w/2, h/2+8);
+  });
+  var barrierStripeTex = canvasTex(256,64,function(ctx,w,h){
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,w,h);
+    ctx.fillStyle = '#ff2e63';
+    for (var x=-h;x<w;x+=52){
+      ctx.beginPath(); ctx.moveTo(x,h); ctx.lineTo(x+26,0); ctx.lineTo(x+52,0);
+      ctx.lineTo(x+26,h); ctx.closePath(); ctx.fill();
+    }
+    ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 8; ctx.strokeRect(0,0,w,h);
+  });
+  function makeDestructible(x, y, z, heading, routeId, atT, gapLane, label){
+    var grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.rotation.y = heading;
+    scene.add(grp);
+    var crateMat = toonMat({ map:crateTex });
+    [[-1.15,0.62,0],[0,0.62,0.25],[1.15,0.62,0],[-0.58,1.82,0.1],[0.58,1.82,0.1]]
+      .forEach(function(cp){
+        var crate = ink(new THREE.Mesh(new THREE.BoxGeometry(1.18,1.18,1.18), crateMat));
+        crate.position.set(cp[0], cp[1], cp[2]);
+        crate.rotation.y = rand(-0.08,0.08);
+        crate.castShadow = true;
+        grp.add(crate);
+      });
+    var board = ink(new THREE.Mesh(new THREE.BoxGeometry(3.7,0.72,0.18),
+      toonMat({ map:barrierStripeTex, emissiveMap:barrierStripeTex,
+        emissive:0xffffff, emissiveIntensity:0.28 })));
+    board.position.set(0, 1.05, 0.78);
+    board.castShadow = true;
+    grp.add(board);
+    [-1.85,1.85].forEach(function(off){
+      var barrel = ink(new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,1.05,13),
+        toonMat({ color:0xff7a1a, emissive:0xff7a1a, emissiveIntensity:0.18 })));
+      barrel.position.set(off, 0.53, 0.35);
+      barrel.castShadow = true;
+      grp.add(barrel);
+    });
+    var d = { group:grp, pos:new THREE.Vector3(x,y,z), heading:heading,
+      routeId:routeId, atT:atT, gapLane:gapLane, label:label,
+      active:true, timer:0, radius:2.35 };
+    destructibles.push(d);
+    return d;
+  }
+
+  ROUTES.forEach(function(route){
+    var m = route.count;
+    /* deck ribbon (gap segment omitted: that is the leap) */
+    var pos = [], uv = [], idxArr = [];
+    for (var i=0;i<m;i++){
+      var t = i/(m-1), s = route.samples[i], n = route.normals[i];
+      var wdt = routeWidth(route, t), y = routeDeckY(route, t);
+      if (routeInGap(route, t)) y = route.samples[i].y;   /* vertices unused */
+      pos.push(s.x + n.x*wdt, y + 0.02, s.z + n.z*wdt);
+      pos.push(s.x - n.x*wdt, y + 0.02, s.z - n.z*wdt);
+      var v = t * route.length / 9;
+      uv.push(0, v, 1, v);
+      if (i < m-1 && !routeInGap(route, (i+0.5)/(m-1))){
+        var a = i*2;
+        idxArr.push(a, a+1, a+2, a+1, a+3, a+2);
+      }
+    }
+    var deckGeo = new THREE.BufferGeometry();
+    deckGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    deckGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+    deckGeo.setIndex(idxArr);
+    deckGeo.computeVertexNormals();
+    var deck = new THREE.Mesh(deckGeo, toonMat({ map:deckTexture(route),
+      side:THREE.DoubleSide }));
+    deck.receiveShadow = true; deck.castShadow = true;
+    scene.add(deck);
+    /* deck skirts / parapets */
+    [-1,1].forEach(function(side){
+      var sp = [], si = [];
+      for (var i2=0;i2<m;i2++){
+        var t2 = i2/(m-1), s2 = route.samples[i2], n2 = route.normals[i2];
+        var w2 = routeWidth(route, t2), y2 = routeDeckY(route, t2);
+        if (routeInGap(route, t2)) y2 = route.samples[i2].y;
+        sp.push(s2.x + n2.x*side*w2, y2 + 0.02, s2.z + n2.z*side*w2);
+        sp.push(s2.x + n2.x*side*w2, y2 - 0.95, s2.z + n2.z*side*w2);
+        if (i2 < m-1 && !routeInGap(route, (i2+0.5)/(m-1))){
+          var a2 = i2*2;
+          si.push(a2, a2+1, a2+2, a2+1, a2+3, a2+2);
+        }
+      }
+      var sg = new THREE.BufferGeometry();
+      sg.setAttribute('position', new THREE.Float32BufferAttribute(sp,3));
+      sg.setIndex(si); sg.computeVertexNormals();
+      var skirt = new THREE.Mesh(sg, toonMat({
+        color: route.id === 'bridge' ? 0x39466e : 0x4a3a6e,
+        side:THREE.DoubleSide }));
+      skirt.castShadow = true;
+      scene.add(skirt);
+    });
+    /* rails: instanced posts + twin bars, missing where broken / gap */
+    var railMat = toonMat({ color: route.id === 'bridge' ? 0xffd23e : 0x19d3ff,
+      emissive: route.color, emissiveIntensity:0.22 });
+    var postGeo = new THREE.CylinderGeometry(0.07,0.09,1.15,6);
+    postGeo.translate(0,0.57,0);
+    var posts = new THREE.InstancedMesh(postGeo, toonMat({ color:0x39404e }), m*2);
+    var barGeo = new THREE.BoxGeometry(0.12,0.14,1);
+    var bars = new THREE.InstancedMesh(barGeo, railMat, m*4);
+    var nPost = 0, nBar = 0;
+    function railMissing(t, side){
+      if (t < 0.035 || t > 0.965 || routeInGap(route, t)) return true;
+      if (route.brokenRail && side === route.brokenRail.side &&
+          t >= route.brokenRail.t0 && t <= route.brokenRail.t1) return true;
+      return false;
+    }
+    [-1,1].forEach(function(side){
+      for (var i3=0;i3<m-4;i3+=4){
+        var t3 = i3/(m-1), t4 = (i3+4)/(m-1);
+        if (railMissing(t3, side) || railMissing(t4, side)) continue;
+        var pA = routePoint(route, t3, side*(routeWidth(route,t3)+0.22));
+        var pB = routePoint(route, t4, side*(routeWidth(route,t4)+0.22));
+        var segLen = Math.hypot(pB.x-pA.x, pB.z-pA.z);
+        var ang = Math.atan2(pB.x-pA.x, pB.z-pA.z);
+        [0.52, 1.02].forEach(function(hgt){
+          dummy.position.set((pA.x+pB.x)/2, (pA.y+pB.y)/2 + hgt, (pA.z+pB.z)/2);
+          dummy.rotation.set(0, ang, 0);
+          dummy.scale.set(1, 1, segLen + 0.12);
+          dummy.updateMatrix();
+          if (nBar < bars.count) bars.setMatrixAt(nBar++, dummy.matrix);
+        });
+        if (i3 % 8 === 0){
+          dummy.position.set(pA.x, pA.y, pA.z);
+          dummy.rotation.set(0,0,0); dummy.scale.set(1,1,1);
+          dummy.updateMatrix();
+          if (nPost < posts.count) posts.setMatrixAt(nPost++, dummy.matrix);
+        }
+      }
+    });
+    posts.count = nPost; bars.count = nBar;
+    bars.castShadow = true;
+    scene.add(posts); scene.add(bars);
+    /* supports: bridge pillars / alley rooftop blocks */
+    if (route.id === 'bridge'){
+      var pillarGeo = new THREE.CylinderGeometry(1.05,1.35,1,10);
+      pillarGeo.translate(0,0.5,0);
+      var pillars = new THREE.InstancedMesh(pillarGeo,
+        toonMat({ color:0x4a5578 }), 16);
+      var beamGeo = new THREE.BoxGeometry(1,0.7,1.4);
+      var beams = new THREE.InstancedMesh(beamGeo,
+        toonMat({ color:0x39466e }), 16);
+      var nP = 0;
+      for (var t5=0.07;t5<0.95 && nP<16;t5+=0.065){
+        var pt5 = routePoint(route, t5, 0);
+        if (mainDist(pt5.x, pt5.z) < 13) continue;  /* bridge crosses main */
+        dummy.position.set(pt5.x, 0, pt5.z);
+        dummy.rotation.set(0,0,0);
+        dummy.scale.set(1, Math.max(pt5.y-0.7, 0.5), 1);
+        dummy.updateMatrix(); pillars.setMatrixAt(nP, dummy.matrix);
+        dummy.position.set(pt5.x, pt5.y-0.75, pt5.z);
+        dummy.rotation.set(0, Math.atan2(pt5.tangent.x, pt5.tangent.z), 0);
+        dummy.scale.set(routeWidth(route,t5)*2+2.6, 1, 1);
+        dummy.updateMatrix(); beams.setMatrixAt(nP, dummy.matrix);
+        nP++;
+      }
+      pillars.count = nP; beams.count = nP;
+      pillars.castShadow = true; beams.castShadow = true;
+      scene.add(pillars); scene.add(beams);
+      /* service-yard containers under the bridge (clear of the fall line) */
+      var contMat2 = toonMat({ color:0xffffff });
+      var conts = new THREE.InstancedMesh(new THREE.BoxGeometry(11,4.6,4.6),
+        contMat2, 14);
+      var contCols2 = [0xff2e63,0x19b5ff,0xff7a1a,0x3ddc68,0xffd23e,0x6d28d9];
+      var nC = 0;
+      for (var t6=0.12;t6<0.92 && nC<14;t6+=0.062){
+        var side6 = nC % 2 ? 1 : -1;
+        var pt6 = routePoint(route, t6, side6*13.5);
+        if (mainDist(pt6.x, pt6.z) < 13 || distToRoutes(pt6.x, pt6.z) < 9) continue;
+        dummy.position.set(pt6.x, 2.3, pt6.z);
+        dummy.rotation.set(0, Math.atan2(pt6.tangent.x, pt6.tangent.z) + Math.PI/2, 0);
+        dummy.scale.set(1,1,1); dummy.updateMatrix();
+        conts.setMatrixAt(nC, dummy.matrix);
+        conts.setColorAt(nC, new THREE.Color(contCols2[nC % contCols2.length]));
+        nC++;
+      }
+      conts.count = nC; conts.castShadow = true;
+      scene.add(conts);
+    } else {
+      var roofTex = canvasTex(256,256,function(ctx,w,h){
+        ctx.fillStyle = '#2c2a4e'; ctx.fillRect(0,0,w,h);
+        for (var wy=16;wy<h-20;wy+=42) for (var wx=14;wx<w-20;wx+=42){
+          ctx.fillStyle = Math.random()<0.55 ? '#ffd98a' : '#16203c';
+          ctx.fillRect(wx,wy,26,28);
+          ctx.strokeStyle = '#0b0918'; ctx.lineWidth = 3; ctx.strokeRect(wx,wy,26,28);
+        }
+      });
+      roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
+      for (var t7=0.06;t7<0.97;t7+=0.085){
+        if (routeInGap(route, t7)) continue;
+        var pt7 = routePoint(route, t7, 0);
+        if (mainDist(pt7.x, pt7.z) < 17) continue;
+        var bh = Math.max(pt7.y - 0.45, 1);
+        var block = ink(new THREE.Mesh(
+          new THREE.BoxGeometry(routeWidth(route,t7)*2+2.4, bh, 15),
+          toonMat({ map:roofTex })));
+        block.position.set(pt7.x, bh/2, pt7.z);
+        block.rotation.y = Math.atan2(pt7.tangent.x, pt7.tangent.z);
+        block.castShadow = true; block.receiveShadow = true;
+        scene.add(block);
+        var parapet = new THREE.Mesh(
+          new THREE.BoxGeometry(routeWidth(route,t7)*2+3.1, 0.5, 15.7),
+          toonMat({ color:0x171233 }));
+        parapet.position.set(pt7.x, bh + 0.1, pt7.z);
+        parapet.rotation.y = block.rotation.y;
+        scene.add(parapet);
+      }
+      /* street below the leap, with steam vents */
+      var gapPt = routePoint(route, (route.gap.t0+route.gap.t1)/2, 0);
+      var street = new THREE.Mesh(new THREE.BoxGeometry(15, 0.18, 34),
+        toonMat({ color:0x232a4a }));
+      street.position.set(gapPt.x, 0.09, gapPt.z);
+      street.rotation.y = Math.atan2(gapPt.tangent.x, gapPt.tangent.z);
+      street.receiveShadow = true;
+      scene.add(street);
+      for (var vi=0;vi<3;vi++){
+        var vent = new THREE.Sprite(new THREE.SpriteMaterial({ map:glowTexture,
+          color:0xcfe9ff, transparent:true, opacity:0.32, depthWrite:false }));
+        var vp = routePoint(route, route.gap.t0 + 0.02 + vi*0.035, vi%2 ? 4.5 : -4.5);
+        vent.position.set(vp.x, 1.6, vp.z);
+        vent.scale.set(5,7,1);
+        scene.add(vent);
+        (function(vspr, phase){
+          animateScenery(function(tt){
+            if (reducedMotion) return;
+            var f = 0.5 + 0.5*Math.sin(tt*1.7 + phase);
+            vspr.material.opacity = 0.16 + f*0.24;
+            vspr.scale.set(4+f*2.4, 6+f*4, 1);
+            vspr.position.y = 1.4 + f*1.6;
+          });
+        })(vent, vi*2.2);
+      }
+    }
+    /* entry gantry + advance sign on the main circuit */
+    var gateT = 0.045;
+    var gate = routePoint(route, gateT, 0);
+    var gateW = routeWidth(route, gateT)*2 + 2.5;
+    var gantry = new THREE.Group();
+    gantry.position.set(gate.x, gate.y, gate.z);
+    var gateBack = routePoint(route, 0, 0);
+    gantry.lookAt(gateBack.x, gate.y, gateBack.z);
+    scene.add(gantry);
+    var gBoard = signBoard(signTexture(
+      [route.name, route.id === 'bridge' ? 'NO COVER · MIND THE WIND' : 'TIGHT · SLIPPERY · LEAP AHEAD'],
+      '#171233', '#ffffff', route.css), gateW, 2.3);
+    gBoard.position.y = 5.4;
+    gantry.add(gBoard);
+    [-gateW/2+0.4, gateW/2-0.4].forEach(function(off){
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.2,6.4,8),
+        toonMat({ color:0x39404e }));
+      post.position.set(off, 3.2, -0.3);
+      post.castShadow = true;
+      gantry.add(post);
+    });
+    var advIdx = ((route.entryIdx - 44) % N + N) % N;
+    var advS = samples[advIdx], advN = normals[advIdx];
+    var advGrp = new THREE.Group();
+    advGrp.position.set(advS.x + advN.x*route.entrySide*(HALF_W+4.6), advS.y,
+                        advS.z + advN.z*route.entrySide*(HALF_W+4.6));
+    var advBack = samples[((advIdx-30)%N+N)%N];
+    advGrp.lookAt(advBack.x, advS.y, advBack.z);
+    scene.add(advGrp);
+    var advBoard = signBoard(signTexture(
+      [route.short + ' CUT ' + (route.entrySide > 0 ? '◀' : '▶'),
+       route.id === 'bridge' ? 'FAST BUT EXPOSED' : 'SKILL ROUTE · REPAIR CRATE'],
+      '#171233', '#ffffff', route.css), 11.5, 2.9);
+    advBoard.position.y = 4.4;
+    advGrp.add(advBoard);
+    [-4.6,4.6].forEach(function(off){
+      var post2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,5.6,8),
+        toonMat({ color:0x39404e }));
+      post2.position.set(off, 2.8, -0.3);
+      advGrp.add(post2);
+    });
+    /* painted arrows: main road funnel + on deck */
+    var arrIdx = ((route.entryIdx - 22) % N + N) % N;
+    var arrS = samples[arrIdx], arrN = normals[arrIdx], arrT = tangents[arrIdx];
+    roadArrow(arrS.x + arrN.x*route.entrySide*4.2, arrS.y,
+              arrS.z + arrN.z*route.entrySide*4.2,
+              Math.atan2(arrT.x, arrT.z) + route.entrySide*0.55, 1.15, route.color);
+    [0.16, 0.86].forEach(function(tt2){
+      var ap = routePoint(route, tt2, 0);
+      roadArrow(ap.x, ap.y, ap.z, Math.atan2(ap.tangent.x, ap.tangent.z), 0.8, route.color);
+    });
+    /* landing target after the jump */
+    if (route.ramp){
+      var landT = route.gap ? route.gap.t1 + 0.035 : route.ramp.t1 + 0.09;
+      var lp = routePoint(route, landT, 0);
+      var ring = new THREE.Mesh(new THREE.RingGeometry(2.1, 2.75, 36),
+        new THREE.MeshBasicMaterial({ color:0x3ddc68, transparent:true, opacity:0.9,
+          depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 }));
+      ring.rotation.x = -Math.PI/2;
+      ring.position.set(lp.x, lp.y + 0.06, lp.z);
+      ring.renderOrder = 2;
+      scene.add(ring);
+    }
+  });
+  /* hazard signage + windsocks */
+  var bridge = routeById('bridge'), alley = routeById('alley');
+  addSign(bridge, 0.32, -(routeWidth(bridge,0.32)+1.6),
+    ['⚠ CROSSWIND', 'GUSTS PUSH YOU SIDEWAYS'], 7.5, 1.9, 1.6);
+  addSign(bridge, 0.555, routeWidth(bridge,0.555)+1.6,
+    ['⚠ BROKEN RAIL', 'LONG WAY DOWN'], 7.5, 1.9, 1.6);
+  addSign(alley, 0.245, routeWidth(alley,0.245)+1.6,
+    ['⚠ SLIPPERY', 'METAL PLATES · NO GRIP'], 7.5, 1.9, 1.6);
+  addSign(alley, 0.565, -(routeWidth(alley,0.565)+1.6),
+    ['JUMP AHEAD', 'CARRY SPEED · LAND FLAT'], 7.5, 1.9, 1.6);
+  [0.38, 0.56, 0.72].forEach(function(wt, wi){
+    var wp = routePoint(bridge, wt, -(routeWidth(bridge,wt)+0.7));
+    var pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.1,4.6,7),
+      toonMat({ color:0xe8ecf6 }));
+    pole.position.set(wp.x, wp.y + 2.3, wp.z);
+    scene.add(pole);
+    var sock = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.6, 10, 1, true),
+      toonMat({ color:0xff7a1a, emissive:0xff7a1a, emissiveIntensity:0.35,
+        side:THREE.DoubleSide }));
+    sock.position.set(wp.x, wp.y + 4.45, wp.z);
+    scene.add(sock);
+    (function(sk, baseX, baseY, baseZ, phase){
+      animateScenery(function(tt){
+        var gust = reducedMotion ? 0.4 :
+          0.5 + 0.5*Math.sin(tt*0.9 + phase) * Math.sin(tt*0.37 + phase*2);
+        sk.rotation.z = Math.PI/2 - 0.25 - gust*0.55;
+        sk.rotation.y = Math.sin(tt*1.3 + phase)*0.35;
+        sk.position.set(baseX + gust*1.1, baseY - (1-gust)*0.5, baseZ);
+      });
+    })(sock, wp.x, wp.y + 4.45, wp.z, wi*2.4);
+  });
+  /* destructible barriers partially blocking each route */
+  function routeBarrier(route, t, lat, gapLane, label){
+    var pt = routePoint(route, t, lat);
+    makeDestructible(pt.x, pt.y, pt.z,
+      Math.atan2(pt.tangent.x, pt.tangent.z), route.id, t, gapLane, label);
+  }
+  routeBarrier(bridge, 0.075, 1.35, -1.7, 'SKYBRIDGE ENTRY BARRIER');
+  routeBarrier(bridge, 0.685, -1.15, 1.5, 'SKYBRIDGE CHICANE CRATES');
+  routeBarrier(alley, 0.085, -1.05, 1.35, 'ALLEY ENTRY BARRIER');
+  routeBarrier(alley, 0.465, 1.15, -1.35, 'ALLEY CHICANE CRATES');
+  /* main-circuit start-straight kicker ramp (optional jump lane) */
+  (function(){
+    var rows = 18, cols = 7, rp = [], ruv = [], ridx = [];
+    for (var i=0;i<=rows;i++){
+      var idx = MAIN_RAMP.startIdx + (MAIN_RAMP.endIdx-MAIN_RAMP.startIdx)*i/rows;
+      var ii = Math.round(idx), s = samples[ii], n = normals[ii];
+      for (var j=0;j<=cols;j++){
+        var lat = MAIN_RAMP.lane - MAIN_RAMP.halfLane + (j/cols)*MAIN_RAMP.halfLane*2;
+        rp.push(s.x + n.x*lat, s.y + mainRampHeight(ii, lat) + 0.03, s.z + n.z*lat);
+        ruv.push(j/cols, i/rows*2.2);
+        if (i<rows && j<cols){
+          var a = i*(cols+1)+j;
+          ridx.push(a, a+1, a+cols+1, a+1, a+cols+2, a+cols+1);
+        }
+      }
+    }
+    var rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.Float32BufferAttribute(rp,3));
+    rg.setAttribute('uv', new THREE.Float32BufferAttribute(ruv,2));
+    rg.setIndex(ridx); rg.computeVertexNormals();
+    var rampTex = canvasTex(256,256,function(ctx,w,h){
+      ctx.fillStyle = '#ffd23e'; ctx.fillRect(0,0,w,h);
+      ctx.fillStyle = '#0b0918';
+      for (var x=-h;x<w;x+=64){
+        ctx.beginPath(); ctx.moveTo(x,h); ctx.lineTo(x+32,0); ctx.lineTo(x+64,0);
+        ctx.lineTo(x+32,h); ctx.closePath(); ctx.fill();
+      }
+      ctx.fillStyle = '#ff2e63'; ctx.fillRect(0,0,w,20);
+    });
+    rampTex.wrapS = rampTex.wrapT = THREE.RepeatWrapping;
+    var rampMesh = new THREE.Mesh(rg, toonMat({ map:rampTex, side:THREE.DoubleSide }));
+    rampMesh.castShadow = true; rampMesh.receiveShadow = true;
+    scene.add(rampMesh);
+    var signIdx = MAIN_RAMP.startIdx - 9;
+    var ss = samples[signIdx], sn = normals[signIdx];
+    var sGrp = new THREE.Group();
+    sGrp.position.set(ss.x + sn.x*(MAIN_RAMP.lane-4.6), ss.y,
+                      ss.z + sn.z*(MAIN_RAMP.lane-4.6));
+    var sBack = samples[((signIdx-28)%N+N)%N];
+    sGrp.lookAt(sBack.x, ss.y, sBack.z);
+    scene.add(sGrp);
+    var sBoard = signBoard(signTexture(['JUMP LANE', 'SMASH OR SWERVE'],
+      '#171233', '#ffffff', '#ffd23e'), 8.5, 2.15);
+    sBoard.position.y = 3.6;
+    sGrp.add(sBoard);
+    var bIdx = MAIN_RAMP.startIdx - 4;
+    var bs = samples[bIdx], bn = normals[bIdx], bt = tangents[bIdx];
+    makeDestructible(bs.x + bn.x*MAIN_RAMP.lane, bs.y,
+      bs.z + bn.z*MAIN_RAMP.lane, Math.atan2(bt.x, bt.z),
+      'main', bIdx/N, 0.6, 'JUMP LANE CRATES');
+    var landIdx = MAIN_RAMP.endIdx + 24;
+    var ls = samples[landIdx], ln = normals[landIdx];
+    var lRing = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.9, 36),
+      new THREE.MeshBasicMaterial({ color:0x3ddc68, transparent:true, opacity:0.9,
+        depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 }));
+    lRing.rotation.x = -Math.PI/2;
+    lRing.position.set(ls.x + ln.x*MAIN_RAMP.lane, ls.y + 0.06,
+                       ls.z + ln.z*MAIN_RAMP.lane);
+    lRing.renderOrder = 2;
+    scene.add(lRing);
+  })();
+})();
 
 /* ================= harbour, ferris wheel & track furniture =================
    The detail layer: a working quay with cranes and container stacks, boats
@@ -2349,8 +3157,8 @@ function buildingTextures(seed, base, style){
         var idx3 = ((c.idx - 26 + k2*7) % N + N) % N;
         var sd3 = -outsideSide(idx3);
         var sm3 = samples[idx3], n3 = normals[idx3];
-        coneSpots.push([sm3.x + n3.x*sd3*(HALF_W+0.55), sm3.y,
-                        sm3.z + n3.z*sd3*(HALF_W+0.55)]);
+        var cx3 = sm3.x + n3.x*sd3*(HALF_W+0.55), cz3 = sm3.z + n3.z*sd3*(HALF_W+0.55);
+        if (distToRoutes(cx3, cz3) > 5) coneSpots.push([cx3, sm3.y, cz3]);
       }
     });
     var coneGeo = new THREE.ConeGeometry(0.34, 0.85, 12); coneGeo.translate(0,0.43,0);
@@ -3095,6 +3903,7 @@ function updateSkids(dt){
 function tyreFX(car, dt){
   if (state !== 'racing' && state !== 'finished') return;
   if (car.wrecked > 0) return;
+  if (car.airborne && (car.airY || 0) > 0.25){ car.slipAmt = 0; return; }
   var speed = car.velMag != null ? car.velMag : Math.abs(car.speed);
   var ctrl = car.ctrl || {};
   var slipAngle = Math.abs(car.slipAngle || 0);
@@ -4489,41 +5298,41 @@ function rebuildRacer(car, typeId, skinIdx){
    wounded · RONIN races clean · SPECTRE blocks and defends ·
    BANDIT remembers who hit him · FURY drifts everything. */
 var PERSONALITIES = {
-  hunter:  { label:'THE HUNTER', blurb:'hunts the race leader, rockets early',
+  hunter:  { label:'THE HUNTER', blurb:'hunts the leader, follows you onto shortcuts',
     skill:0.985, aggression:0.95, targetMode:'leader', block:0.25, revenge:0.4,
     rocketMin:18, rocketMax:135, gunHeat:88, specialEager:0.8, driftCurve:0.5,
     cornerRisk:1.03, nitroAt:34, pickupSeek:0.3, recovery:0.9, evade:0.75,
-    laneRange:4.6, laneEvery:[2.2,4.5], contactAvoid:0.5 },
-  chaos:   { label:'CHAOS AGENT', blurb:'wild lines, eager specials, loves a scrap',
+    laneRange:4.6, laneEvery:[2.2,4.5], contactAvoid:0.5, routeRisk:0.55 },
+  chaos:   { label:'CHAOS AGENT', blurb:'wild lines, takes every shortcut, loves a scrap',
     skill:0.945, aggression:0.9, targetMode:'weakest', block:0.15, revenge:0.55,
     rocketMin:16, rocketMax:120, gunHeat:82, specialEager:1.0, driftCurve:0.44,
     cornerRisk:1.06, nitroAt:28, pickupSeek:0.55, recovery:0.72, evade:0.85,
-    laneRange:5.4, laneEvery:[1.4,3.2], contactAvoid:0.25 },
-  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded',
+    laneRange:5.4, laneEvery:[1.4,3.2], contactAvoid:0.25, routeRisk:0.9 },
+  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded; loves the alley repair',
     skill:0.965, aggression:0.62, targetMode:'weakest', block:0.35, revenge:0.3,
     rocketMin:24, rocketMax:128, gunHeat:64, specialEager:0.6, driftCurve:0.56,
     cornerRisk:1.0, nitroAt:44, pickupSeek:0.95, recovery:0.92, evade:0.8,
-    laneRange:4.2, laneEvery:[3,6], contactAvoid:0.7 },
-  clean:   { label:'CLEAN RACER', blurb:'precise lines, fair fights, fast recovery',
+    laneRange:4.2, laneEvery:[3,6], contactAvoid:0.7, routeRisk:0.78 },
+  clean:   { label:'CLEAN RACER', blurb:'precise lines, prefers the main route, fast recovery',
     skill:0.99, aggression:0.38, targetMode:'nearest', block:0.1, revenge:0.05,
     rocketMin:30, rocketMax:112, gunHeat:52, specialEager:0.45, driftCurve:0.6,
     cornerRisk:1.02, nitroAt:40, pickupSeek:0.65, recovery:1.15, evade:0.9,
-    laneRange:2.6, laneEvery:[4,7], contactAvoid:1.0 },
-  blocker: { label:'THE BLOCKER', blurb:'mirrors your line, mines the road behind',
+    laneRange:2.6, laneEvery:[4,7], contactAvoid:1.0, routeRisk:0.16 },
+  blocker: { label:'THE BLOCKER', blurb:'mirrors your line, mines narrow decks behind him',
     skill:0.96, aggression:0.55, targetMode:'nearest', block:1.0, revenge:0.35,
     rocketMin:26, rocketMax:118, gunHeat:66, specialEager:0.95, driftCurve:0.58,
     cornerRisk:0.99, nitroAt:48, pickupSeek:0.5, recovery:1.0, evade:0.7,
-    laneRange:3.6, laneEvery:[3.5,6.5], contactAvoid:0.6 },
-  revenge: { label:'REVENGE RIDER', blurb:'remembers exactly who hit him',
+    laneRange:3.6, laneEvery:[3.5,6.5], contactAvoid:0.6, routeRisk:0.3 },
+  revenge: { label:'REVENGE RIDER', blurb:'remembers who hit him — and follows them anywhere',
     skill:0.955, aggression:0.78, targetMode:'revenge', block:0.3, revenge:1.0,
     rocketMin:18, rocketMax:132, gunHeat:80, specialEager:0.75, driftCurve:0.5,
     cornerRisk:1.04, nitroAt:32, pickupSeek:0.45, recovery:0.85, evade:0.65,
-    laneRange:4.8, laneEvery:[2.4,5], contactAvoid:0.4 },
-  drifter: { label:'DRIFT DEVIL', blurb:'sideways everywhere, nitro always burning',
+    laneRange:4.8, laneEvery:[2.4,5], contactAvoid:0.4, routeRisk:0.62 },
+  drifter: { label:'DRIFT DEVIL', blurb:'sideways everywhere, jumps everything, nitro burning',
     skill:0.95, aggression:0.66, targetMode:'nearest', block:0.2, revenge:0.45,
     rocketMin:20, rocketMax:122, gunHeat:70, specialEager:0.65, driftCurve:0.36,
     cornerRisk:1.08, nitroAt:24, pickupSeek:0.4, recovery:0.68, evade:0.95,
-    laneRange:5.2, laneEvery:[1.8,4], contactAvoid:0.35 }
+    laneRange:5.2, laneEvery:[1.8,4], contactAvoid:0.35, routeRisk:0.86 }
 };
 var RACER_DEFS = [
   { name:'VIPER',   carType:'viper',  skin:6, persona:'hunter' },
@@ -4556,6 +5365,10 @@ var racers = RACER_DEFS.map(function(def, i){
     driftEarned: 0, driftGainRate: 0, driftCooldown: 0,
     recoverTimer: 0, wallHitCd: 0, impactCd: 0, aiDriftCd: 0,
     airY: 0, airVel: 0, visualRoll: 0, visualPitch: 0,
+    routeId:'main', routeIdx:0, surface:null, airborne:false, airTime:0,
+    airPeak:0, absY:0, surfaceVelY:0, suspY:0, suspVel:0,
+    routePlan:{}, routeDecisions:{}, lastSafe:null, offSurfaceTimer:0,
+    checkpoint:0, routeMsgCd:0, hazardMsgCd:0,
     rollVel: 0, pitchVel: 0, controlLoss: 0, contactTimer: 0,
     hp: 100, maxHp: 100, rockets: 4, nitro: 55, flares: 3, flareCd: 0,
     gunHeat: 0, overheated: 0, heatDelay: 0, aiGunRest: 0,
@@ -4582,7 +5395,8 @@ function freshStats(){
   return { score:0, positionPts:0, killPts:0, driftPts:0, driftFloat:0,
     chainPts:0, nearMisses:0, nearMissPts:0, overtakes:0, overtakePts:0,
     directHits:0, shots:0, hits:0, rocketsFired:0, rocketsHit:0,
-    flaresUsed:0, bestChain:1 };
+    flaresUsed:0, bestChain:1, jumps:0, cleanLandings:0, routeUses:0,
+    barriersSmashed:0 };
 }
 var player = racers[racers.length-1];
 var player2 = racers[racers.length-2];   /* FURY becomes Player 2 in split-screen */
@@ -4603,6 +5417,9 @@ function resetCarMotion(car, speed){
   car.steerInput = 0; car.stuckTimer = 0;
   car.airY = 0; car.airVel = 0; car.visualRoll = 0; car.visualPitch = 0;
   car.rollVel = 0; car.pitchVel = 0; car.controlLoss = 0;
+  car.airborne = false; car.airTime = 0; car.airPeak = 0;
+  car.absY = car.pos.y; car.surfaceVelY = 0;
+  car.suspY = 0; car.suspVel = 0; car.offSurfaceTimer = 0;
 }
 
 /* player headlight beam */
@@ -4825,45 +5642,66 @@ var PICKUP_TYPES = {
   nitro:  { label:'NITRO FULL', color:0x19b5ff, glyph:'N',  css:'#19b5ff' }
 };
 var pickups = [];
+function addPickup(kind, px, py, pz, routeId){
+  var def = PICKUP_TYPES[kind];
+  var tex = canvasTex(128,128,function(ctx,w,h){
+    ctx.fillStyle = '#10142a'; ctx.fillRect(0,0,w,h);
+    ctx.strokeStyle = def.css; ctx.lineWidth = 7; ctx.strokeRect(7,7,w-14,h-14);
+    ctx.fillStyle = def.css;
+    ctx.font = '900 64px Arial, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(def.glyph, w/2, h/2 + 3);
+  });
+  var grp = new THREE.Group();
+  var crate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15),
+    toonMat({ map: tex, emissiveMap: tex, emissive: 0xffffff,
+      emissiveIntensity: 0.75, roughness: 0.5 }));
+  crate.castShadow = true;
+  grp.add(crate);
+  var ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.06, 8, 32),
+    new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.85,
+      blending: THREE.AdditiveBlending, depthWrite: false }));
+  ring.rotation.x = Math.PI/2;
+  ring.position.y = -0.85;
+  grp.add(ring);
+  var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: def.color,
+    transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  spr.scale.set(4.2, 4.2, 1);
+  grp.add(spr);
+  grp.position.set(px, py, pz);
+  scene.add(grp);
+  pickups.push({ kind: kind, group: grp, crate: crate, ring: ring,
+    pos: new THREE.Vector3(px, py, pz), baseY: py, routeId: routeId || 'main',
+    active: true, timer: 0, phase: rand(0, Math.PI*2) });
+}
 (function(){
+  /* safer basic pickups stay on the main route */
   var kinds = ['rocket','nitro','repair'];
   for (var i=0;i<15;i++){
-    var kind = kinds[i % 3];
-    var def = PICKUP_TYPES[kind];
     var idx = 95 + Math.floor(i * (N - 190) / 15);
     var lane = [-4.6, 0, 4.6][i % 3];
     var s = samples[idx], n = normals[idx];
-    var tex = canvasTex(128,128,function(ctx,w,h){
-      ctx.fillStyle = '#10142a'; ctx.fillRect(0,0,w,h);
-      ctx.strokeStyle = def.css; ctx.lineWidth = 7; ctx.strokeRect(7,7,w-14,h-14);
-      ctx.fillStyle = def.css;
-      ctx.font = '900 64px Arial, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(def.glyph, w/2, h/2 + 3);
-    });
-    var grp = new THREE.Group();
-    var crate = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15),
-      toonMat({ map: tex, emissiveMap: tex, emissive: 0xffffff,
-        emissiveIntensity: 0.75, roughness: 0.5 }));
-    crate.castShadow = true;
-    grp.add(crate);
-    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.06, 8, 32),
-      new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.85,
-        blending: THREE.AdditiveBlending, depthWrite: false }));
-    ring.rotation.x = Math.PI/2;
-    ring.position.y = -0.85;
-    grp.add(ring);
-    var spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture, color: def.color,
-      transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
-    spr.scale.set(4.2, 4.2, 1);
-    grp.add(spr);
-    var px = s.x + n.x*lane, pz = s.z + n.z*lane;
-    grp.position.set(px, s.y + 1.25, pz);
-    scene.add(grp);
-    pickups.push({ kind: kind, group: grp, crate: crate, ring: ring,
-      pos: new THREE.Vector3(px, s.y + 1.25, pz), baseY: s.y + 1.25,
-      active: true, timer: 0, phase: rand(0, Math.PI*2) });
+    addPickup(kinds[i % 3], s.x + n.x*lane, s.y + 1.25, s.z + n.z*lane, 'main');
   }
+  /* rewarding pickups on the risky routes: exposed on the bridge,
+     a repair crate in the alley, nitro for a clean leap landing,
+     and a nitro crate floating over the jump lane */
+  function routePickup(routeId, kind, t, lat, lift){
+    var route = routeById(routeId);
+    var idx = clamp(Math.round(t*(route.count-1)), 0, route.count-1);
+    var s = route.samples[idx], n = route.normals[idx];
+    addPickup(kind, s.x + n.x*lat, routeDeckY(route, t) + 1.25 + (lift||0),
+              s.z + n.z*lat, routeId);
+  }
+  routePickup('bridge', 'rocket', 0.40, 0, 0);
+  routePickup('bridge', 'nitro', 0.74, 0.8, 0);
+  routePickup('alley', 'repair', 0.36, 0, 0);
+  routePickup('alley', 'nitro', 0.845, 0, 0.6);
+  routePickup('alley', 'rocket', 0.93, -0.7, 0);
+  var jumpIdx = MAIN_RAMP.endIdx + 13;
+  var js = samples[jumpIdx], jn = normals[jumpIdx];
+  addPickup('nitro', js.x + jn.x*MAIN_RAMP.lane, js.y + 3.1,
+            js.z + jn.z*MAIN_RAMP.lane, 'main');
 })();
 
 /* ============================== weapons pools ============================== */
@@ -5345,6 +6183,33 @@ var sfx = {
     tone(988, 0.14, 'square', 0.08, 988, { verb: 0.2 });
     tone(988, 0.14, 'square', 0.08, 988, { delay: 0.22, verb: 0.2 });
   },
+  jump: function(pos){
+    var sp = spatial(pos), v = 0.55 * sp.vol; if (v < 0.006) return;
+    noiseBurst(0.55, 'bandpass', 500, 3400, v*0.8,
+      { pan: sp.pan, cutoff: sp.cutoff, verb: 0.35, q: 1.6, attack: 0.04 });
+    tone(392, 0.4, 'triangle', v*0.35, 784, { pan: sp.pan, verb: 0.4 });
+  },
+  land: function(pos, hard){
+    var sp = spatial(pos), v = (hard ? 0.95 : 0.55) * Math.pow(sp.vol, 0.8);
+    if (v < 0.008) return;
+    tone(hard ? 72 : 92, 0.34, 'sine', v, 36, { pan: sp.pan, cutoff: sp.cutoff, verb: 0.3 });
+    noiseBurst(0.24, 'lowpass', 900, 140, v*0.85,
+      { pan: sp.pan, cutoff: sp.cutoff, brown: true });
+    if (!hard) [659, 988].forEach(function(f,i){
+      tone(f, 0.18, 'triangle', v*0.28, null, { pan: sp.pan, delay: 0.03 + i*0.06, verb: 0.35 });
+    });
+  },
+  barrierBreak: function(pos){
+    var sp = spatial(pos), v = 0.85 * Math.pow(sp.vol, 0.75);
+    if (v < 0.008) return;
+    noiseBurst(0.32, 'bandpass', 2400, 320, v, { pan: sp.pan, cutoff: sp.cutoff, verb: 0.4, q: 0.8 });
+    noiseBurst(0.4, 'lowpass', 800, 110, v*0.8, { pan: sp.pan, brown: true, verb: 0.35 });
+    for (var i=0;i<6;i++)
+      noiseBurst(rand(0.04,0.09), 'bandpass', rand(1200,3200), 600,
+        v*rand(0.08,0.2), { pan: clamp(sp.pan + rand(-0.4,0.4), -0.9, 0.9),
+          delay: rand(0.08, 0.55), q: 2.4 });
+    metalHit(v*0.6, sp);
+  },
   horn: function(){
     var pan = rand(-0.7, 0.7);
     [98, 147].forEach(function(f){
@@ -5627,6 +6492,7 @@ window.addEventListener('keyup', function(e){
 });
 window.addEventListener('blur', function(){
   keys = {};
+  clearPanelInput();
   if (state === 'racing' || state === 'countdown')
     showMessage('', 'CLICK THE GAME, THEN DRIVE', 2.5);
 });
@@ -5650,15 +6516,127 @@ bindTouch('btnRocket', null, function(){ rocketQueued = true; });
 bindTouch('btnSpecial', null, function(){ specialQueued = true; });
 bindTouch('btnFlare', null, function(){ flareQueued = true; });
 
+/* ---- Exit Game + discreet single-player control panel ----
+   Exit sits top-centre away from driving controls and needs a second
+   tap to confirm. It returns to the garage (race state, weapons,
+   particles and timers reset via placeOnGrid) without touching the
+   fullscreen preference. The panel is single-player only, press-and-
+   hold, and clears itself on release, blur, hide, finish or exit. */
+var panelInput = { left:false, right:false, gas:false, brake:false,
+                   drift:false, nitro:false, fire:false };
+var panelShown = true;                 /* remembered for the session */
+var panelPointers = {};
+function clearPanelInput(){
+  Object.keys(panelInput).forEach(function(k){ panelInput[k] = false; });
+  panelPointers = {};
+  document.querySelectorAll('#ctrlPanel .cpBtn.active').forEach(function(b){
+    b.classList.remove('active');
+  });
+  Object.keys(touch).forEach(function(k){ touch[k] = false; });
+  document.querySelectorAll('#touchUI .tbtn.active').forEach(function(b){
+    b.classList.remove('active');
+  });
+}
+function updateRaceChrome(){
+  var inRace = (state === 'racing' || state === 'countdown');
+  document.body.classList.toggle('racing', inRace);
+  var panelAvail = inRace && !twoPlayer;
+  document.body.classList.toggle('panelAvail', panelAvail);
+  document.body.classList.toggle('panelOn', panelAvail && panelShown);
+  var toggle = document.getElementById('panelToggle');
+  if (toggle) toggle.textContent = panelShown ? 'CONTROLS ▾' : 'CONTROLS ▴';
+  if (!panelAvail) clearPanelInput();
+}
+var exitArmedUntil = 0, exitArmTimer = null;
+function disarmExit(){
+  exitArmedUntil = 0;
+  var btn = document.getElementById('exitBtn');
+  if (btn){ btn.textContent = 'EXIT GAME'; btn.classList.remove('confirm'); }
+  if (exitArmTimer){ clearTimeout(exitArmTimer); exitArmTimer = null; }
+}
+function exitToGarage(){
+  disarmExit();
+  clearPanelInput();
+  keys = {};
+  rocketQueued = false; rocketQueued2 = false;
+  specialQueued = false; specialQueued2 = false;
+  flareQueued = false; flareQueued2 = false;
+  padRocketQueued = [false, false];
+  padSpecialQueued = [false, false];
+  padFlareQueued = [false, false];
+  enterGarage();          /* resets race; fullscreen preference preserved */
+  updateRaceChrome();
+}
+(function(){
+  var exitBtn = document.getElementById('exitBtn');
+  exitBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    if (performance.now() < exitArmedUntil){
+      exitToGarage();
+    } else {
+      exitArmedUntil = performance.now() + 2600;
+      exitBtn.textContent = 'EXIT? TAP AGAIN';
+      exitBtn.classList.add('confirm');
+      if (exitArmTimer) clearTimeout(exitArmTimer);
+      exitArmTimer = setTimeout(disarmExit, 2650);
+    }
+    exitBtn.blur();
+  });
+  var toggle = document.getElementById('panelToggle');
+  toggle.addEventListener('click', function(e){
+    e.preventDefault();
+    panelShown = !panelShown;
+    if (!panelShown) clearPanelInput();
+    updateRaceChrome();
+    toggle.blur();
+  });
+  document.querySelectorAll('#ctrlPanel .cpBtn').forEach(function(btn){
+    var hold = btn.getAttribute('data-hold');
+    var action = btn.getAttribute('data-action');
+    function down(e){
+      e.preventDefault();
+      if (twoPlayer || (state !== 'racing' && state !== 'countdown')) return;
+      try { btn.setPointerCapture(e.pointerId); } catch(err) {}
+      panelPointers[e.pointerId] = btn;
+      btn.classList.add('active');
+      if (hold) panelInput[hold] = true;
+      if (action === 'rocket') rocketQueued = true;
+      else if (action === 'special') specialQueued = true;
+      else if (action === 'flare') flareQueued = true;
+      else if (action === 'reset') resetToTrack(player);
+    }
+    function up(e){
+      if (e) e.preventDefault();
+      delete panelPointers[e.pointerId];
+      var stillHeld = Object.keys(panelPointers).some(function(id){
+        return panelPointers[id] === btn;
+      });
+      if (!stillHeld){
+        btn.classList.remove('active');
+        if (hold) panelInput[hold] = false;
+      }
+    }
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('pointerleave', up);
+    btn.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+    btn.addEventListener('click', function(e){ e.preventDefault(); btn.blur(); });
+  });
+  document.addEventListener('visibilitychange', function(){
+    if (document.hidden) clearPanelInput();
+  });
+})();
+
 function readInput(){
   return {
-    left:  !!(keys['a'] || keys['arrowleft'] || touch.left),
-    right: !!(keys['d'] || keys['arrowright'] || touch.right),
-    gas:   !!(keys['w'] || keys['arrowup'] || touch.gas),
-    brake: !!(keys['s'] || keys['arrowdown'] || touch.brake),
-    fire:  !!(keys[' '] || keys['j'] || touch.fire),
-    nitro: !!(keys['shiftl'] || keys['l'] || touch.nitro),
-    handbrake: !!(keys['c'] || keys['v'] || keys['shiftr'] || touch.drift)
+    left:  !!(keys['a'] || keys['arrowleft'] || touch.left || panelInput.left),
+    right: !!(keys['d'] || keys['arrowright'] || touch.right || panelInput.right),
+    gas:   !!(keys['w'] || keys['arrowup'] || touch.gas || panelInput.gas),
+    brake: !!(keys['s'] || keys['arrowdown'] || touch.brake || panelInput.brake),
+    fire:  !!(keys[' '] || keys['j'] || touch.fire || panelInput.fire),
+    nitro: !!(keys['shiftl'] || keys['l'] || touch.nitro || panelInput.nitro),
+    handbrake: !!(keys['c'] || keys['v'] || keys['shiftr'] || touch.drift || panelInput.drift)
   };
 }
 function toggleMute(){
@@ -5808,6 +6786,11 @@ function placeOnGrid(){
     car.stats = freshStats();
     car.lastAttacker = null; car.revengeTimer = 0; car.critWarned = false;
     car.evadeTimer = 0; car.evadeCd = 0; car.contactTimer = 0;
+    car.routeId = 'main'; car.routeIdx = 0; car.surface = null;
+    car.routePlan = {}; car.routeDecisions = {}; car.checkpoint = 0;
+    car.lastSafe = { routeId:'main', idx:idx, routeIdx:0,
+      progress:car.progress, x:car.pos.x, y:car.pos.y, z:car.pos.z,
+      heading:car.heading };
     car.rocketTarget = null; car.aimTarget = null;
     car.eventText = ''; car.eventTimer = 0; car.eventKind = '';
     updateDamageVisual(car);
@@ -5824,34 +6807,57 @@ function placeOnGrid(){
   scorchPool.forEach(function(e){ e.age = 99; });
   debrisPool.forEach(function(d){ d.life = 0; });
   pickups.forEach(function(p){ p.active = true; p.timer = 0; p.group.visible = true; });
+  resetDestructibles();
   el.killFeed.innerHTML = '';
   playerPrevPos = 8;
 }
-function resetToTrack(car){
-  /* Find the genuinely nearest point on the circuit (not just near the
-     car's last known sample), put the car on the centre line facing along
-     the track, rolling, with its camera snapped in behind it. */
-  var best = car.idx, bestD = Infinity;
-  for (var i=0;i<N;i++){
-    var dx = car.pos.x - samples[i].x, dz = car.pos.z - samples[i].z;
-    var d = dx*dx + dz*dz;
-    if (d < bestD){ bestD = d; best = i; }
+function placeCarAtSafe(car, speed){
+  /* Put the car on its current route (or its last safe point if it has
+     fallen off), facing along that route, rolling. Progress is never
+     granted by a reset: it stays where the car had genuinely reached. */
+  var safe = car.lastSafe;
+  var onSurface = car.surface && car.surface.onSurface && !car.airborne;
+  if (onSurface){
+    safe = { routeId:car.routeId, idx:car.idx, routeIdx:car.routeIdx,
+      progress:car.progress };
+  } else if (!safe){
+    safe = { routeId:'main', idx:car.idx, routeIdx:0, progress:car.progress };
   }
-  var delta = best - car.idx;
-  if (delta > N/2) delta -= N;
-  if (delta < -N/2) delta += N;
-  car.progress += delta;
-  car.idx = best;
-  var s = samples[best];
-  var lane = car.human === 2 ? 2.4 : -2.4;   /* own lane: resets never stack cars */
-  car.pos.set(s.x + normals[best].x*lane, s.y, s.z + normals[best].z*lane);
-  car.heading = Math.atan2(tangents[best].x, tangents[best].z);
-  resetCarMotion(car, state === 'countdown' ? 0 :
-    Math.max(Math.min(car.velMag || car.speed, 14), 10));
-  car.recoverTimer = 0.6;
-  if (car.wrecked > 0){ car.wrecked = 0; car.hp = Math.max(car.hp, 35); car.invuln = Math.max(car.invuln, 1.5); }
+  var lane = car.human === 2 ? 1.6 : -1.6;
+  if (safe.routeId !== 'main'){
+    var route = routeById(safe.routeId);
+    var rIdx = clamp(safe.routeIdx || 0, 4, route.count - 5);
+    var t = rIdx/(route.count - 1);
+    if (routeInGap(route, t)) rIdx = Math.floor(route.gap.t1*(route.count-1)) + 6;
+    t = rIdx/(route.count - 1);
+    var rs = route.samples[rIdx], rn = route.normals[rIdx];
+    var useLane = clamp(lane, -routeWidth(route,t)+1.4, routeWidth(route,t)-1.4);
+    car.routeId = route.id; car.routeIdx = rIdx;
+    car.idx = Math.round(route.entryIdx + t*route.span) % N;
+    car.pos.set(rs.x + rn.x*useLane, routeDeckY(route, t), rs.z + rn.z*useLane);
+    car.heading = Math.atan2(route.tangents[rIdx].x, route.tangents[rIdx].z);
+  } else {
+    var idx = ((safe.idx % N) + N) % N;
+    car.routeId = 'main'; car.routeIdx = 0; car.idx = idx;
+    car.pos.set(samples[idx].x + normals[idx].x*lane, samples[idx].y,
+                samples[idx].z + normals[idx].z*lane);
+    car.heading = Math.atan2(tangents[idx].x, tangents[idx].z);
+  }
+  if (safe.progress != null && !onSurface)
+    car.progress = Math.min(car.progress, safe.progress + 4);
+  car.surface = null;
+  resetCarMotion(car, speed);
+  car.recoverTimer = 0.7;
+  car.lastSafe = { routeId:car.routeId, idx:car.idx, routeIdx:car.routeIdx,
+    progress:car.progress, x:car.pos.x, y:car.pos.y, z:car.pos.z,
+    heading:car.heading };
   car.group.visible = true;
   syncCarMesh(car, 0);
+}
+function resetToTrack(car){
+  placeCarAtSafe(car, state === 'countdown' ? 0 :
+    Math.max(Math.min(car.velMag || car.speed, 14), 10));
+  if (car.wrecked > 0){ car.wrecked = 0; car.hp = Math.max(car.hp, 35); car.invuln = Math.max(car.invuln, 1.5); }
   if (isHuman(car)){
     snapView(views[car.human - 1]);
     showMessage('', pname(car) + 'BACK ON TRACK', 0.9);
@@ -6031,6 +7037,9 @@ function enterGarage(){
   if (previewCar) previewCar.visible = true;
   el.endOverlay.classList.add('hidden');
   el.startOverlay.classList.remove('hidden');
+  clearPanelInput();
+  disarmExit();
+  updateRaceChrome();
   refreshGarageUI();
   updateHUD(true);
 }
@@ -6061,9 +7070,12 @@ function startRace(mode, rerollAI){
   el.startOverlay.classList.add('hidden');
   el.endOverlay.classList.add('hidden');
   snapCamera();
+  clearPanelInput();
+  disarmExit();
+  updateRaceChrome();
   updateHUD(true);
   showMessage('APEX ARSENAL',
-    'VIPER HUNTS THE LEADER · SPECTRE BLOCKS · BANDIT REMEMBERS', 1.05);
+    'SKYBRIDGE EAST · ROOFTOP ALLEY WEST · NO COVER ON EITHER', 1.05);
   focusGame();
 }
 document.getElementById('startBtn').addEventListener('click', function(){
@@ -6078,6 +7090,9 @@ document.getElementById('menuBtn').addEventListener('click', function(){
 
 function finishRace(){
   state = 'finished';
+  clearPanelInput();
+  disarmExit();
+  updateRaceChrome();
   clearSpecialDrops();
   var sorted = racers.slice().sort(compareRacers);
   sorted.forEach(function(car, i){
@@ -6127,6 +7142,8 @@ function finishRace(){
       '<div class="sbRow"><span>Near misses ×' + st.nearMisses + '</span><b>' + st.nearMissPts + '</b></div>' +
       '<div class="sbRow"><span>Clean overtakes ×' + st.overtakes + '</span><b>' + st.overtakePts + '</b></div>' +
       '<div class="sbRow"><span>Direct rocket hits ×' + st.directHits + '</span><b>' + (st.directHits * 60) + '</b></div>' +
+      '<div class="sbRow"><span>Jumps ×' + st.jumps + ' · clean landings ×' + st.cleanLandings +
+        ' · shortcuts ×' + st.routeUses + '</span><b>' + (st.cleanLandings * 80) + '</b></div>' +
       '<div class="sbRow"><span>Gun accuracy ' + acc + '% · rockets ' + rAcc + '%</span><b></b></div>' +
       '<div class="sbRow sbTotal"><span>TOTAL</span><span>' + st.score + ' PTS</span></div>';
   });
@@ -6314,13 +7331,9 @@ function wreck(car, attacker, opts){
   }
 }
 function respawn(car){
-  var s = samples[car.idx];
-  var lane = car.human === 2 ? 2.4 : -2.4;
-  car.pos.set(s.x + normals[car.idx].x*lane, s.y, s.z + normals[car.idx].z*lane);
-  car.heading = Math.atan2(tangents[car.idx].x, tangents[car.idx].z);
+  placeCarAtSafe(car, 13);
   car.hp = car.maxHp; car.wrecked = 0; car.invuln = 2.6;
   car.flares = Math.max(car.flares, 2);
-  resetCarMotion(car, 13);
   car.recoverTimer = 0.8;
   updateDamageVisual(car);
   syncCarMesh(car, 0);
@@ -6478,7 +7491,7 @@ function fireGuns(car){
   var target = car.aimTarget && car.aimTarget.wrecked <= 0 ? car.aimTarget : null;
   if (isHuman(car)) target = findTarget(car, 0.24, 110);
   if (target){
-    var aim = target.pos.clone(); aim.y += 0.65;
+    var aim = target.pos.clone(); aim.y += 0.65 + (target.airY || 0);
     aim.addScaledVector(forwardOf(target), target.speed * (aim.distanceTo(tip)/175));
     dir = aim.sub(tip).normalize();
   }
@@ -6513,7 +7526,7 @@ function fireRocket(car){
   var r = rocketsPool[rocketCursor]; rocketCursor = (rocketCursor+1) % rocketsPool.length;
   var side = new THREE.Vector3(Math.cos(car.heading), 0, -Math.sin(car.heading));
   r.pos.copy(car.pos).addScaledVector(side, car.rocketSide*1.05);
-  r.pos.y += 0.95;
+  r.pos.y += 0.95 + (car.airY || 0);
   r.pos.addScaledVector(forwardOf(car), 0.4);
   r.vel.copy(forwardOf(car)).multiplyScalar(Math.max(car.speed, 8) + 34);
   r.vel.y = 1.2;
@@ -6556,7 +7569,8 @@ function explodeRocket(r, hitCar){
   var ownerScored = false;
   racers.forEach(function(car){
     if (car.wrecked > 0) return;
-    var d = car.pos.distanceTo(p);
+    var carP = car.pos.clone(); carP.y += car.airY || 0;
+    var d = carP.distanceTo(p);
     if (d > 10.5) return;
     var isDirect = car === hitCar;
     var dmg = isDirect ? 58 : lerp(40, 9, clamp(d/10.5, 0, 1));
@@ -6691,7 +7705,9 @@ function useSpecial(car){
     var zapped = 0;
     racers.forEach(function(other){
       if (other === car || other.wrecked > 0 || other.finished) return;
-      if (other.pos.distanceTo(car.pos) > 27) return;
+      var empDy = (other.pos.y+(other.airY||0)) - (car.pos.y+(car.airY||0));
+      if (Math.hypot(other.pos.x-car.pos.x, other.pos.z-car.pos.z) > 27 ||
+          Math.abs(empDy) > 9) return;
       if (other.shieldTimer > 0){
         burstSparks(other.pos.clone().add(new THREE.Vector3(0,0.8,0)), 16, 9, 0.4, 0.9, 1, 1);
         return;
@@ -6732,7 +7748,8 @@ function explodeMine(m, hitCar){
   });
   racers.forEach(function(car){
     if (car.wrecked > 0) return;
-    var d = car.pos.distanceTo(p);
+    var carP2 = car.pos.clone(); carP2.y += car.airY || 0;
+    var d = carP2.distanceTo(p);
     if (d > 8.5) return;
     var f = clamp(d/8.5, 0, 1);
     var isDirect = car === hitCar;
@@ -6768,7 +7785,7 @@ function updateSpecials(dt){
       if (car.wrecked > 0 || car.finished) continue;
       if (car === m.owner && m.age < 1.7) continue;   /* owner grace */
       var dx = car.pos.x - m.pos.x, dz = car.pos.z - m.pos.z;
-      if (dx*dx + dz*dz < 9.6 && Math.abs(car.pos.y - m.pos.y) < 2.2){
+      if (dx*dx + dz*dz < 9.6 && Math.abs(car.pos.y + (car.airY||0) - m.pos.y) < 2.2 && !car.airborne){
         explodeMine(m, car);
         break;
       }
@@ -6785,7 +7802,7 @@ function updateSpecials(dt){
       if (car.wrecked > 0 || car.finished) return;
       if (car === o.owner && o.age < 1.3) return;     /* owner grace */
       var dx = car.pos.x - o.pos.x, dz = car.pos.z - o.pos.z;
-      if (dx*dx + dz*dz > 11.5 || Math.abs(car.pos.y - o.pos.y) > 2.2) return;
+      if (dx*dx + dz*dz > 11.5 || Math.abs(car.pos.y + (car.airY||0) - o.pos.y) > 2.2 || car.airborne) return;
       car.oilTimer = Math.max(car.oilTimer, 1.5);
       if ((car.oilCd || 0) <= 0 && (car.velMag || 0) > 7){
         car.oilCd = 2.2;
@@ -6820,7 +7837,7 @@ function updateSpecials(dt){
         scene.add(car.shieldMesh);
       }
       car.shieldMesh.visible = state !== 'garage';
-      car.shieldMesh.position.set(car.pos.x, car.pos.y + 0.85, car.pos.z);
+      car.shieldMesh.position.set(car.pos.x, car.pos.y + (car.airY||0) + 0.85, car.pos.z);
       var pulse = 1 + Math.sin(elapsed*9) * 0.045;
       car.shieldMesh.scale.set(pulse, pulse*0.72, pulse);
       car.shieldMesh.material.opacity =
@@ -6833,7 +7850,7 @@ function updateSpecials(dt){
 var SEG_LEN = trackLength / N;
 function syncCarMesh(car, dt){
   car.group.position.copy(car.pos);
-  car.group.position.y += car.airY || 0;
+  car.group.position.y += (car.airY || 0) + (car.suspY || 0);
   var speedFrac = clamp(Math.abs(car.speed)/46, 0, 1);
   car.group.rotation.order = 'YXZ';
   car.group.rotation.y = car.heading + car.steerVis * speedFrac * 0.04;
@@ -6850,27 +7867,484 @@ function syncCarMesh(car, dt){
   }
 }
 
+/* ---- surface tracking, progress & checkpoints ----
+   Every step a car is matched to the surface it is actually on: the
+   main circuit or one shortcut deck. Switching only happens at the
+   entry funnel / merge, progress only advances on a valid surface in
+   small continuous steps, and sector checkpoints must be passed in
+   order — so infield cuts, reversing over the line and resets can
+   never manufacture a lap. */
+function updateCarSurface(car, dt){
+  var prevRoute = car.routeId;
+  var mainInfo = surfaceInfoMain(car.pos, car.idx);
+  var surf = mainInfo;
+  if (car.routeId !== 'main'){
+    var route = routeById(car.routeId);
+    var rInfo = surfaceInfoRoute(route, car.pos, car.routeIdx);
+    surf = rInfo;
+    /* merge back when the main deck is clearly the closer surface */
+    if (rInfo.t > 0.88 && mainInfo.dist < rInfo.dist - 0.4 &&
+        Math.abs(mainInfo.lat) < HALF_W + 1.5){
+      surf = mainInfo;
+    } else if (rInfo.t >= 0.995){
+      surf = mainInfo;
+    }
+  } else {
+    var pm = progressMod(car.progress);
+    for (var i=0;i<ROUTES.length;i++){
+      var rt = ROUTES[i];
+      var dEntry = pm - rt.entryIdx;
+      if (dEntry > N/2) dEntry -= N;
+      if (dEntry < -N/2) dEntry += N;
+      if (dEntry < -42 || dEntry > 52) continue;
+      var cand = surfaceInfoRoute(rt, car.pos, 0, 0,
+        Math.round(rt.count*0.30));
+      var headingAlign = Math.sin(car.heading)*cand.tangent.x +
+                         Math.cos(car.heading)*cand.tangent.z;
+      var onEntrySide = mainInfo.lat * rt.entrySide > 1.6;
+      if (cand.dist < mainInfo.dist - 0.7 && cand.onSurface &&
+          headingAlign > 0.3 && (onEntrySide || cand.dist < 2.2)){
+        surf = cand;
+        break;
+      }
+    }
+  }
+  /* fallen below a deck (alley gap / off the bridge): stay down there,
+     progress frozen, until reset — never snap back up onto the deck */
+  if (surf.route && !surf.gap && !car.airborne &&
+      (car.absY || 0) < surf.y - 2.5){
+    surf.onSurface = false;
+    surf.onDeck = false;
+    surf.y = car.pos.y;
+    surf.belowDeck = true;
+  }
+  car.routeId = surf.routeId;
+  car.routeIdx = surf.routeIdx;
+  car.idx = ((Math.round(surf.idx) % N) + N) % N;
+  car.surface = surf;
+  if (prevRoute !== car.routeId && state === 'racing'){
+    if (car.routeId !== 'main'){
+      car.stats.routeUses++;
+      if (isHuman(car)){
+        showMessage('', pname(car) + surf.route.name + ' — ' +
+          (surf.route.id === 'bridge' ? 'NO COVER!' : 'MIND THE LEAP!'), 1.5);
+        eventTag(car, surf.route.name, '');
+        sfx.pickup();
+      }
+    } else if (isHuman(car)){
+      eventTag(car, 'BACK ON THE MAIN ROUTE', 'good');
+    }
+  }
+  /* progress: continuous, surface-gated, checkpoint-checked */
+  if (state === 'racing' || state === 'finished'){
+    var mapped = surf.route
+      ? surf.route.entryIdx + surf.t * surf.route.span
+      : surf.idx;
+    var target = Math.round((car.progress - mapped) / N) * N + mapped;
+    var delta = target - car.progress;
+    var airborneOver = car.airborne && surf.dist <= surf.width + 3.2;
+    if (surf.onSurface || airborneOver){
+      var maxDelta = 1.1 + (car.velMag || 0) * dt / SEG_LEN * 1.9;
+      car.progress += clamp(delta, -maxDelta, maxDelta);
+      car.offSurfaceTimer = 0;
+    } else {
+      car.offSurfaceTimer = (car.offSurfaceTimer || 0) + dt;
+    }
+    var sector = Math.floor(car.progress / CHECKPOINT_SECTOR);
+    if (sector > car.checkpoint && (surf.onSurface || airborneOver))
+      car.checkpoint = sector;
+    var newLap = Math.floor(car.progress / N) + 1;
+    if (newLap > car.lap && !car.finished &&
+        car.checkpoint >= newLap * (N / CHECKPOINT_SECTOR) - (N / CHECKPOINT_SECTOR)){
+      car.lap = newLap;
+      if (isHuman(car) && state === 'racing'){
+        if (newLap === TOTAL_LAPS){ showMessage(pname(car) + 'FINAL LAP!', '', 1.8); sfx.lap(); }
+        else if (newLap < TOTAL_LAPS){ showMessage('', pname(car) + 'LAP ' + newLap, 1.5); sfx.lap(); }
+      }
+      /* destructible barriers also rebuild on a fresh lap when clear */
+      if (newLap <= TOTAL_LAPS) updateDestructibles(999);
+    }
+    if (!car.finished && car.progress >= TOTAL_LAPS * N &&
+        car.checkpoint >= TOTAL_LAPS * (N / CHECKPOINT_SECTOR) - 1){
+      car.finished = true;
+      car.finishTime = raceTime;
+      killFeed('🏁 ' + car.name + ' finished');
+      if (isHuman(car)){
+        var allDone = humans().every(function(h){ return h.finished; });
+        if (allDone){ showMessage('FINISH!', '', 2); finishRace(); }
+        else showMessage(pname(car) + 'FINISHED!', 'THE OTHER DRIVER IS STILL RACING', 2.2);
+      }
+    }
+    if (surf.onDeck && !car.airborne &&
+        Math.abs(surf.lat) < surf.width - 0.3 &&
+        (!car.lastSafe || car.progress >= car.lastSafe.progress - 9)){
+      car.lastSafe = { routeId:car.routeId, idx:car.idx,
+        routeIdx:car.routeIdx, progress:car.progress,
+        x:car.pos.x, y:surf.y, z:car.pos.z, heading:car.heading };
+    }
+    /* fallen off / lost: AI recovers promptly, humans get the hint */
+    if (car.offSurfaceTimer > 0 && car.wrecked <= 0 && state === 'racing'){
+      if (!isHuman(car) && car.offSurfaceTimer > 1.5 && !car.airborne){
+        car.offSurfaceTimer = 0;
+        resetToTrack(car);
+      } else if (isHuman(car) && car.offSurfaceTimer > 2.2 &&
+                 (car.hazardMsgCd || 0) <= 0){
+        car.hazardMsgCd = 4;
+        showMessage('', pname(car) + 'OFF ROUTE — PRESS ' +
+          (car.human === 2 ? '0' : 'R') + ' TO RESET', 1.6);
+      }
+    }
+    if (surf.hazard && isHuman(car) && (car.hazardMsgCd || 0) <= 0){
+      car.hazardMsgCd = 7;
+      eventTag(car, '⚠ ' + surf.hazard.label, 'bad');
+    }
+  }
+  car.hazardMsgCd = Math.max(0, (car.hazardMsgCd || 0) - dt);
+  return surf;
+}
+
+/* Rails / barriers for whichever surface the car is on. Openings at
+   shortcut entries, merges, the alley gap and the broken bridge rail
+   let cars leave the deck — and fall. */
+function collideSurface(car, dt, surf){
+  if (car.airborne && (car.airY || 0) > 1.25) return;
+  var maxLat = surf.route ? surf.width + 0.45 : HALF_W + 0.8;
+  var lat = surf.lat;
+  if (Math.abs(lat) <= maxLat) return;
+  var sideSign = Math.sign(lat);
+  if (!surf.route && mainGapAt(surf.idx, sideSign)) return;
+  if (surf.route){
+    if (surf.t < 0.035 || surf.t > 0.965 || surf.gap) return;
+    var br = surf.route.brokenRail;
+    if (br && sideSign === br.side && surf.t >= br.t0 && surf.t <= br.t1)
+      return;
+  }
+  var push = Math.abs(lat) - maxLat;
+  car.pos.addScaledVector(surf.normal, -sideSign * push);
+  var outX = surf.normal.x * sideSign, outZ = surf.normal.z * sideSign;
+  var velOut = car.velX*outX + car.velZ*outZ;
+  var tangentAng = Math.atan2(surf.tangent.x, surf.tangent.z);
+  var hitAngle = Math.abs(angleWrap(car.heading - tangentAng));
+  var impact = Math.max(0, velOut);
+  if (velOut > 0){
+    var restitution = impact > 9 ? 0.1 : 0.04;
+    car.velX -= outX * velOut * (1 + restitution);
+    car.velZ -= outZ * velOut * (1 + restitution);
+    var keepTangential = clamp(1 - impact*0.012, 0.72, 0.97);
+    var tangVel = car.velX*surf.tangent.x + car.velZ*surf.tangent.z;
+    var normVel = car.velX*outX + car.velZ*outZ;
+    tangVel *= keepTangential;
+    car.velX = surf.tangent.x*tangVel + outX*normVel;
+    car.velZ = surf.tangent.z*tangVel + outZ*normVel;
+  }
+  if (impact > 3.5 && car.wallHitCd <= 0){
+    car.wallHitCd = 0.22;
+    car.recoverTimer = Math.max(car.recoverTimer, 0.55);
+    car.spinVel = clamp((car.spinVel || 0) * 0.35, -0.7, 0.7);
+    var hitPos = car.pos.clone().addScaledVector(surf.normal, sideSign*1.1);
+    hitPos.y += 0.55;
+    burstSparks(hitPos, 14, 11, 1, 0.8, 0.4, 0.9);
+    sfx.thud(hitPos, clamp(impact/22, 0.2, 1));
+    car.contactTimer = Math.max(car.contactTimer || 0, 0.9);
+    if (isHuman(car)){ sfx.scrape(); addShake(car, clamp(impact*0.02, 0.08, 0.5)); }
+    if (impact > 13 && isHuman(car)) showImpactWord('CRUNCH!');
+    if (impact > 11 && car.scrapeCd <= 0){
+      car.scrapeCd = 0.8;
+      damage(car, (impact - 9) * 0.6, null, hitPos);
+    }
+  } else if ((car.velMag || 0) > 8 && isHuman(car) && car.wallHitCd <= 0){
+    car.wallHitCd = 0.3; sfx.scrape();
+  }
+  var along = car.velX*surf.tangent.x + car.velZ*surf.tangent.z;
+  var faceAlong = Math.cos(angleWrap(car.heading - tangentAng));
+  var targetAng = (along + faceAlong*4) >= 0 ? tangentAng : tangentAng + Math.PI;
+  var noseIn = hitAngle > 1.05 && (car.velMag || 0) < 8;
+  var turnRate = noseIn ? 2.4 : 0.85;
+  var angDiff = angleWrap(targetAng - car.heading);
+  car.heading += clamp(angDiff, -turnRate*dt, turnRate*dt) * (noseIn ? 1 : 0.55);
+  if (noseIn && car.ctrl && car.ctrl.gas && car.wrecked <= 0){
+    car.velX += surf.tangent.x * Math.sign(along || faceAlong || 1) * 9 * dt;
+    car.velZ += surf.tangent.z * Math.sign(along || faceAlong || 1) * 9 * dt;
+    car.recoverTimer = Math.max(car.recoverTimer, 0.4);
+  }
+  car.speed = car.velX*Math.sin(car.heading) + car.velZ*Math.cos(car.heading);
+  car.velMag = Math.hypot(car.velX, car.velZ);
+  car.latSpeed = car.velX*Math.cos(car.heading) - car.velZ*Math.sin(car.heading);
+  car.slipAngle = car.velMag > 2 ?
+    Math.atan2(car.latSpeed, Math.max(car.speed, 0.5)) : 0;
+  surf.lat = sideSign * maxLat;
+}
+
+/* Smashable crate barriers: fast = through with debris and a speed
+   tax; slow = a solid thump. Rebuilds after ~22s when clear. */
+function collideDestructibles(car){
+  if (state !== 'racing' && state !== 'finished') return;
+  car.barrierCd = Math.max(0, (car.barrierCd || 0) - 1/120);
+  destructibles.forEach(function(d){
+    if (!d.active) return;
+    var dx = car.pos.x - d.pos.x, dz = car.pos.z - d.pos.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist > d.radius + 0.95) return;
+    if (Math.abs((car.pos.y + (car.airY || 0)) - d.pos.y) > 2.5) return;
+    var speed = car.velMag || 0;
+    if (speed > 11){
+      d.active = false; d.timer = 22;
+      if (d.group) d.group.visible = false;
+      var keep = clamp(0.6 + (car.mass || 1)*0.14, 0.68, 0.86);
+      car.velX *= keep; car.velZ *= keep;
+      car.speed *= keep; car.velMag = Math.hypot(car.velX, car.velZ);
+      car.recoverTimer = Math.max(car.recoverTimer || 0, 0.45);
+      car.stats.barriersSmashed++;
+      addScore(car, 40, null);
+      var p = d.pos.clone(); p.y += 0.9;
+      spawnDebris(p, fxCount(16), 1.1);
+      burstSparks(p, fxCount(22), 10, 1, 0.78, 0.4, 1);
+      sfx.barrierBreak(d.pos);
+      addShake(car, 0.32);
+      if (isHuman(car)){
+        showImpactWord('SMASH!');
+        eventTag(car, 'BARRIER SMASHED +40', 'good');
+      }
+    } else if ((car.barrierCd || 0) <= 0){
+      car.barrierCd = 0.5;
+      var nx = dist > 0.01 ? dx/dist : Math.sin(car.heading);
+      var nz = dist > 0.01 ? dz/dist : Math.cos(car.heading);
+      car.pos.x = d.pos.x + nx*(d.radius + 0.95);
+      car.pos.z = d.pos.z + nz*(d.radius + 0.95);
+      var vn = car.velX*nx + car.velZ*nz;
+      if (vn < 0){ car.velX -= nx*vn*1.25; car.velZ -= nz*vn*1.25; }
+      car.velMag = Math.hypot(car.velX, car.velZ);
+      car.speed = car.velX*Math.sin(car.heading) + car.velZ*Math.cos(car.heading);
+      sfx.thud(d.pos, 0.55);
+      if (isHuman(car)) eventTag(car, 'CRATES! HIT THEM FASTER OR GO ROUND', 'bad');
+    }
+  });
+}
+
+/* Airborne physics: ramp lips launch with the slope's vertical speed,
+   gravity does the rest, gas/brake trim pitch, and landings are judged
+   on fall speed and attitude — clean ones pay nitro and points,
+   rough ones scrub speed, shake the car and can bend armour. */
+function updateVertical(car, dt, surf, ctrl){
+  var surfY = surf.y;
+  if (!car.airborne && (car.airVel || 0) > 0.6 &&
+      (state === 'racing' || state === 'finished')){
+    car.airborne = true;
+    car.airTime = 0; car.airPeak = 0;
+    car.absY = car.pos.y + (car.airY || 0);
+  }
+  if (!car.airborne){
+    var drop = car.pos.y - surfY;
+    var surfVel = dt > 0 ? (surfY - car.pos.y) / dt : 0;
+    if (drop > 0.55 && (car.velMag || 0) > 7 &&
+        (state === 'racing' || state === 'finished')){
+      car.airborne = true;
+      car.airTime = 0; car.airPeak = drop;
+      car.absY = car.pos.y;
+      car.airVel = clamp((car.surfaceVelY || 0) * 0.92, 0, 11.5);
+      /* ramp lips launch by slope x speed, even if the smoothed
+         surface velocity has already faded at the lip */
+      if (surf.route && surf.route.ramp &&
+          surf.t > surf.route.ramp.t1 - 0.01 &&
+          surf.t < surf.route.ramp.t1 + 0.04){
+        var rSlope = surf.route.ramp.height /
+          ((surf.route.ramp.t1 - surf.route.ramp.t0) * surf.route.length);
+        car.airVel = Math.max(car.airVel,
+          clamp((car.velMag || 0) * rSlope * 0.95, 0, 11.5));
+      }
+      if (!surf.route && surf.idx >= MAIN_RAMP.endIdx &&
+          surf.idx <= MAIN_RAMP.endIdx + 3 &&
+          Math.abs(surf.lat - MAIN_RAMP.lane) < MAIN_RAMP.halfLane){
+        var mSlope = MAIN_RAMP.height /
+          ((MAIN_RAMP.endIdx - MAIN_RAMP.startIdx) * SEG_LEN);
+        car.airVel = Math.max(car.airVel,
+          clamp((car.velMag || 0) * mSlope * 0.95, 0, 11.5));
+      }
+      car.pitchVel = clamp(-car.airVel * 0.085, -0.95, 0);
+      car.visualPitch = Math.min(car.visualPitch || 0, -0.06);
+      if (car.airVel > 1.6 || drop > 1.3){
+        car.stats.jumps++;
+        sfx.jump(car.pos);
+        if (isHuman(car)){
+          eventTag(car, 'AIRBORNE! GAS/BRAKE TRIM PITCH', 'good');
+          addShake(car, 0.08);
+        }
+      }
+    } else {
+      car.surfaceVelY = lerp(car.surfaceVelY || 0,
+        clamp(surfVel, -15, 15), 0.55);
+      car.pos.y = surfY;
+      car.absY = surfY;
+      car.airY = 0;
+    }
+  }
+  if (car.airborne){
+    car.airTime += dt;
+    car.airVel -= 21.5 * dt;
+    car.absY += car.airVel * dt;
+    if (ctrl && state === 'racing'){
+      if (ctrl.gas) car.pitchVel = clamp((car.pitchVel || 0) - 0.55*dt, -2.2, 2.2);
+      if (ctrl.brake) car.pitchVel = clamp((car.pitchVel || 0) + 0.85*dt, -2.2, 2.2);
+      if (ctrl.steer) car.rollVel = clamp((car.rollVel || 0) +
+        ctrl.steer * 0.55 * dt, -3.2, 3.2);
+    }
+    car.pitchVel = clamp((car.pitchVel || 0) + 0.3*dt +
+      (-(car.visualPitch || 0)*1.15 - (car.pitchVel || 0)*0.55)*dt, -2.6, 2.6);
+    car.visualPitch = (car.visualPitch || 0) + (car.pitchVel || 0)*dt;
+    car.visualRoll = (car.visualRoll || 0) + (car.rollVel || 0)*dt;
+    car.rollVel = (car.rollVel || 0) * Math.exp(-dt*1.4);
+    car.airY = Math.max(car.absY - (surf.gap ? surf.deckY : surfY), 0);
+    car.airPeak = Math.max(car.airPeak || 0, car.airY);
+    if (car.absY <= surfY && car.airVel < 0){
+      var fall = Math.abs(car.airVel);
+      var pitchErr = Math.abs(angleWrap(car.visualPitch || 0));
+      var rollErr = Math.abs(angleWrap(car.visualRoll || 0));
+      var clean = car.airTime > 0.42 && fall < 12.8 && pitchErr < 0.5 &&
+                  rollErr < 0.5 && surf.onDeck;
+      var hard = fall > 14.2 || pitchErr > 0.85 || rollErr > 0.9;
+      car.airborne = false;
+      car.absY = surfY; car.airY = 0; car.airVel = 0;
+      car.suspVel = -clamp(fall * 0.55, 0, 7.5);
+      car.visualPitch = Math.round((car.visualPitch || 0)/(Math.PI*2)) * Math.PI*2;
+      car.visualRoll = Math.round((car.visualRoll || 0)/(Math.PI*2)) * Math.PI*2;
+      car.pitchVel = 0; car.rollVel = 0;
+      car.surfaceVelY = 0;
+      if (car.airTime > 0.28 && state !== 'garage'){
+        var landPos = car.pos.clone(); landPos.y = surfY + 0.3;
+        burstSparks(landPos, fxCount(hard ? 20 : 10), hard ? 9 : 6,
+          1, 0.8, 0.45, 0.7);
+        for (var li=0; li<fxCount(hard ? 8 : 4); li++)
+          smoke.spawn(car.pos.x+rand(-1,1), surfY+0.3, car.pos.z+rand(-1,1),
+            rand(-2.6,2.6), rand(0.6,1.7), rand(-2.6,2.6),
+            rand(0.5,1), rand(0.8,1.5), 0.6,0.55,0.6, 0.4, -0.7, 1, 2.2);
+        sfx.land(car.pos, hard);
+        addShake(car, clamp(fall/24, 0.1, hard ? 0.55 : 0.34));
+        car.recoverTimer = Math.max(car.recoverTimer || 0, hard ? 0.9 : 0.5);
+        if (clean){
+          car.stats.cleanLandings++;
+          addScore(car, 80, null);
+          awardNitro(car, 8, 'CLEAN LANDING');
+          if (isHuman(car)){
+            eventTag(car, 'CLEAN LANDING +80', 'good');
+            showImpactWord('STUCK IT!');
+          }
+        } else if (hard){
+          car.velX *= 0.6; car.velZ *= 0.6;
+          car.speed *= 0.6; car.velMag = Math.hypot(car.velX, car.velZ);
+          car.spinVel = clamp((car.spinVel || 0) +
+            (Math.random()<0.5 ? -1 : 1) * clamp(pitchErr, 0.3, 1.1), -1.7, 1.7);
+          car.controlLoss = Math.max(car.controlLoss || 0, 0.8);
+          if (isHuman(car)) eventTag(car, 'ROUGH LANDING!', 'bad');
+          if (fall > 15) damage(car, (fall-13)*2.4, null, landPos);
+        } else if (!surf.onDeck && isHuman(car)){
+          eventTag(car, 'DOWN BELOW — RESET OR CLIMB BACK', 'bad');
+        }
+      }
+      car.airTime = 0;
+    }
+  } else {
+    var settle = 1 - Math.exp(-dt*7);
+    car.visualRoll = lerp(car.visualRoll || 0,
+      Math.round((car.visualRoll || 0)/(Math.PI*2))*Math.PI*2, settle);
+    car.visualPitch = lerp(car.visualPitch || 0,
+      Math.round((car.visualPitch || 0)/(Math.PI*2))*Math.PI*2, settle);
+  }
+  car.pos.y = surfY;
+  /* suspension spring: landing compression and rebound */
+  car.suspVel = (car.suspVel || 0) +
+    (-(car.suspY || 0)*95 - (car.suspVel || 0)*11) * dt;
+  car.suspY = clamp((car.suspY || 0) + car.suspVel*dt, -0.34, 0.22);
+}
+
+/* AI route choice: decided once per route per lap, from personality,
+   race position, damage, car type and who they are chasing. Risk-takers
+   (HAVOC, FURY) and opportunists (JACKAL, especially wounded and
+   hunting the alley repair crate) take shortcuts; RONIN and SPECTRE
+   mostly stay on the main route; VIPER and BANDIT follow their target
+   onto a shortcut. No teleporting: they drive the entry like anyone. */
+function aiDecideRoutes(car, per){
+  if (state !== 'racing' && state !== 'countdown') return;
+  ROUTES.forEach(function(route){
+    var lapBase = Math.floor(Math.max(car.progress, 0) / N) * N;
+    var entryAbs = lapBase + route.entryIdx;
+    if (entryAbs < car.progress - 30) entryAbs += N;
+    var dist = entryAbs - car.progress;
+    var key = route.id + '@' + entryAbs;
+    if (dist > 95 || dist < 14 || car.routeDecisions[key]) return;
+    car.routeDecisions[key] = true;
+    var p = per.routeRisk != null ? per.routeRisk : 0.4;
+    if (car.racePos >= 5) p += 0.16;            /* chasing: gamble */
+    else if (car.racePos === 1) p -= 0.12;      /* leading: protect it */
+    var hpFrac = car.hp / Math.max(car.maxHp, 1);
+    if (route.id === 'bridge' && hpFrac < 0.38) p -= 0.38;  /* exposed */
+    if (route.id === 'alley' && hpFrac < 0.55)
+      p += per.pickupSeek * 0.34;               /* repair crate in there */
+    if (route.id === 'alley' && car.carType === 'kaiju') p -= 0.16;
+    if (car.carType === 'viper') p += 0.08;
+    if (car.carType === 'shogun' && route.id === 'bridge') p += 0.1;
+    /* hunters / revenge riders follow their target in */
+    racers.forEach(function(other){
+      if (other === car || other.wrecked > 0) return;
+      if (other.routeId === route.id && other.progress > car.progress &&
+          other.progress - car.progress < 170){
+        if (per.targetMode === 'leader' && other.racePos === 1) p += 0.42;
+        if (per.targetMode === 'revenge' && other === car.lastAttacker) p += 0.45;
+        if (per.targetMode === 'weakest' && other.hp < other.maxHp*0.45) p += 0.25;
+      }
+    });
+    /* a slow car ahead on the main route makes the cut tempting */
+    racers.forEach(function(other){
+      if (other !== car && other.routeId === 'main' &&
+          other.progress > car.progress && other.progress - car.progress < 42 &&
+          other.velMag < car.velMag - 6) p += 0.12;
+    });
+    car.routePlan[route.id] = Math.random() < clamp(p, 0.03, 0.96);
+  });
+}
+function aiPlannedRoute(car){
+  if (car.routeId !== 'main') return null;
+  for (var i=0;i<ROUTES.length;i++){
+    var route = ROUTES[i];
+    if (!car.routePlan[route.id]) continue;
+    var lapBase = Math.floor(Math.max(car.progress, 0) / N) * N;
+    var entryAbs = lapBase + route.entryIdx;
+    if (entryAbs < car.progress - 30) entryAbs += N;
+    var dist = entryAbs - car.progress;
+    if (dist < 62 && dist > -26) return route;
+  }
+  return null;
+}
+
 function aiControls(car, dt){
   var per = car.persona || PERSONALITIES.clean;
+  aiDecideRoutes(car, per);
+  var surf = car.surface;
+  var surfWidth = surf ? surf.width : HALF_W;
+  var laneLimit = Math.max(surfWidth - 1.25, 1.1);
   var lookAhead = Math.round((11 + Math.abs(car.speed)*0.85) / SEG_LEN);
   car.laneTimer -= dt;
   if (car.laneTimer <= 0){
     car.laneTimer = rand(per.laneEvery[0], per.laneEvery[1]);
     car.lane = rand(-per.laneRange, per.laneRange);
   }
-  var lane = car.lane;
+  var lane = clamp(car.lane * clamp(surfWidth/HALF_W, 0.34, 1), -laneLimit, laneLimit);
+  var plannedRoute = aiPlannedRoute(car);
+  if (plannedRoute) lane = plannedRoute.entrySide * 4.1;
   var wantPickup = car.hp < car.maxHp * (0.3 + per.pickupSeek*0.3) ||
                    (car.rockets === 0 && per.pickupSeek > 0.4) ||
                    (car.flares === 0 && per.pickupSeek > 0.7);
   if (wantPickup){
     for (var pi=0; pi<pickups.length; pi++){
       var p = pickups[pi];
-      if (!p.active) continue;
+      if (!p.active || p.routeId !== car.routeId) continue;
       var d = p.pos.distanceTo(car.pos);
       if (d < 55 + per.pickupSeek*45){
         var toP = p.pos.clone().sub(car.pos);
         if (toP.dot(forwardOf(car)) > 0){
-          lane = clamp(lateralOf(p.pos, car.idx), -5.5, 5.5);
+          var surfN = surf ? surf.normal : normals[car.idx];
+          var surfS = surf ? surf.sample : samples[car.idx];
+          lane = clamp((p.pos.x-surfS.x)*surfN.x + (p.pos.z-surfS.z)*surfN.z,
+            -laneLimit, laneLimit);
           break;
         }
       }
@@ -6890,19 +8364,52 @@ function aiControls(car, dt){
     }
     var avoidDist = 7 + per.contactAvoid*8;
     if (ahead > 0 && ahead < avoidDist && sideDist < 2.6){
-      var shift = 2.2 + per.contactAvoid*1.8;
-      lane = clamp(lane + (lateralOf(car.pos, car.idx) >= lateralOf(other.pos, other.idx)
-        ? shift : -shift), -5.6, 5.6);
+      var shift = (2.2 + per.contactAvoid*1.8) * clamp(surfWidth/HALF_W, 0.4, 1);
+      var myLat = surf ? surf.lat : lateralOf(car.pos, car.idx);
+      var otherLat = other.surface ? other.surface.lat : myLat;
+      lane = clamp(lane + (myLat >= otherLat ? shift : -shift),
+        -laneLimit, laneLimit);
     }
   });
   if (per.block > 0.6 && pursuer && pursuerDist < 30 && car.speed > 16){
-    var mirror = clamp(lateralOf(pursuer.pos, car.idx), -5.4, 5.4);
+    var mirror = clamp(pursuer.surface ? pursuer.surface.lat : lane,
+      -laneLimit, laneLimit);
     lane = lerp(lane, mirror, per.block);
   }
+  /* destructible barriers: thread the gap, unless a chaos/drift
+     personality arrives fast enough to smash through on purpose */
+  destructibles.forEach(function(d){
+    if (!d.active || d.routeId !== car.routeId) return;
+    var aheadDist = d.pos.distanceTo(car.pos);
+    if (aheadDist > 46) return;
+    var toD = d.pos.clone().sub(car.pos);
+    if (toD.dot(fwdV) <= 0) return;
+    var smashIt = (per.routeRisk > 0.8) && car.speed > 27 &&
+      Math.random() < 0.75;
+    if (!smashIt) lane = clamp(d.gapLane, -laneLimit, laneLimit);
+  });
   car.aiLaneSmooth = lerp(car.aiLaneSmooth || 0, lane, 1 - Math.exp(-dt*1.6));
   lane = car.aiLaneSmooth;
-  var ti = (car.idx + lookAhead) % N;
-  var target = samples[ti].clone().addScaledVector(normals[ti], lane);
+  var target;
+  if (plannedRoute){
+    var entryPt = plannedRoute.samples[Math.round(0.07*(plannedRoute.count-1))];
+    target = entryPt.clone();
+  } else if (car.routeId !== 'main' && surf && surf.route){
+    var route = surf.route;
+    var rLook = Math.round((11 + Math.abs(car.speed)*0.8) / 1.3);
+    var rTi = car.routeIdx + rLook;
+    if (rTi >= route.count - 2){
+      var mTi = (route.exitIdx + Math.max(lookAhead - 14, 6)) % N;
+      target = samples[mTi].clone().addScaledVector(normals[mTi],
+        clamp(lane, -5, 5));
+    } else {
+      target = route.samples[rTi].clone()
+        .addScaledVector(route.normals[rTi], lane);
+    }
+  } else {
+    var ti = (car.idx + lookAhead) % N;
+    target = samples[ti].clone().addScaledVector(normals[ti], lane);
+  }
   var desired = Math.atan2(target.x - car.pos.x, target.z - car.pos.z);
   var headingErr = angleWrap(desired - car.heading);
   var steer = clamp(headingErr * (1.45 + per.recovery*0.35), -1, 1);
@@ -6927,33 +8434,60 @@ function aiControls(car, dt){
   }
   if ((car.evadeTimer || 0) > 0){
     car.evadeTimer -= dt;
-    steer = clamp(steer + car.evadeDir * (0.55 + per.evade*0.5), -1, 1);
+    var evadeAmt = (0.55 + per.evade*0.5) * clamp(surfWidth/HALF_W, 0.38, 1);
+    steer = clamp(steer + car.evadeDir * evadeAmt, -1, 1);
     if (incoming && incoming.dist < 30 && per.evade > 0.8) evadeHandbrake = true;
     if (car.nitro > 30 && per.evade > 0.7) evadeNitro = true;
   }
-  var a1 = Math.atan2(tangents[(car.idx+8)%N].x, tangents[(car.idx+8)%N].z);
-  var a2 = Math.atan2(tangents[(car.idx+52)%N].x, tangents[(car.idx+52)%N].z);
-  var curveAmt = Math.abs(angleWrap(a2 - a1));
+  var curveAmt;
+  if (car.routeId !== 'main' && surf && surf.route){
+    var rt = surf.route.tangents;
+    var ri1 = clamp(car.routeIdx + 6, 0, surf.route.count-1);
+    var ri2 = clamp(car.routeIdx + 38, 0, surf.route.count-1);
+    curveAmt = Math.abs(angleWrap(
+      Math.atan2(rt[ri2].x, rt[ri2].z) - Math.atan2(rt[ri1].x, rt[ri1].z)));
+  } else if (plannedRoute){
+    curveAmt = 0.34;
+  } else {
+    var a1 = Math.atan2(tangents[(car.idx+8)%N].x, tangents[(car.idx+8)%N].z);
+    var a2 = Math.atan2(tangents[(car.idx+52)%N].x, tangents[(car.idx+52)%N].z);
+    curveAmt = Math.abs(angleWrap(a2 - a1));
+  }
   var refProgress = player.progress;
   if (twoPlayer) refProgress = Math.max(player.progress, player2.progress);
   var rubber = clamp((refProgress - car.progress) / (N*0.9), -0.035, 0.05);
   var targetSpeed = car.topSpeed * (1 + rubber) * per.cornerRisk *
     clamp(1 - curveAmt*0.58, 0.38, 1);
+  if (surf && surf.route) targetSpeed *= surf.route.speedFactor;
+  if (plannedRoute) targetSpeed = Math.min(targetSpeed,
+    plannedRoute.id === 'alley' ? 31 : 37);
+  if (surf && surf.hazard) targetSpeed = Math.min(targetSpeed,
+    surf.hazard.kind === 'slippery' ? 25 : 34);
+  /* carry enough speed for the alley leap; cap the bridge crest */
+  if (car.routeId === 'alley' && surf && surf.t > 0.5 && surf.t < 0.69)
+    targetSpeed = Math.max(targetSpeed, 29 + per.routeRisk*4);
+  if (car.routeId === 'bridge' && surf && surf.t > 0.36 && surf.t < 0.52)
+    targetSpeed = Math.min(targetSpeed, 39);
   car.aiDriftCd = Math.max(0, (car.aiDriftCd || 0) - dt);
   var handbrake = evadeHandbrake;
-  if (!recovering && curveAmt > per.driftCurve && car.speed > targetSpeed + 3 &&
-      Math.abs(steer) > 0.42 && car.aiDriftCd <= 0){
+  if (!recovering && !car.airborne && curveAmt > per.driftCurve &&
+      car.speed > targetSpeed + 3 && Math.abs(steer) > 0.42 &&
+      car.aiDriftCd <= 0 &&
+      (car.routeId === 'main' || per.routeRisk > 0.8)){
     handbrake = true;
     if (Math.abs(car.slipAngle || 0) > 0.3)
       car.aiDriftCd = rand(1.2, 2.6) / (1.4 - per.driftCurve);
   }
   if (handbrake) targetSpeed *= 1.1;
-  var wrongWay = Math.abs(headingErr) > 1.85 && (car.velMag || 0) < 9;
+  var wrongWay = Math.abs(headingErr) > 1.85 && (car.velMag || 0) < 9 &&
+    !plannedRoute;
   var gas = wrongWay ? false : car.speed < targetSpeed;
   var brake = wrongWay ? car.speed > 1 : car.speed > targetSpeed + 7;
+  if (car.airborne){ gas = true; brake = false; handbrake = false; }
   var nitro = evadeNitro ||
-    (!handbrake && car.nitro > per.nitroAt && curveAmt < 0.16 &&
-     car.speed > 24 && Math.random() < 0.008);
+    (!handbrake && !car.airborne && car.nitro > per.nitroAt &&
+     curveAmt < 0.16 && car.speed > 24 && Math.random() < 0.008 &&
+     (car.routeId === 'main' || per.routeRisk > 0.55));
   car.fireTimer -= dt;
   car.aiGunRest = Math.max(0, (car.aiGunRest || 0) - dt);
   car.aimTarget = null;
@@ -6991,7 +8525,8 @@ function aiControls(car, dt){
         if (d < 27) near++;
         if (d < 48 && to.dot(fwdV) < -4){ behind++; behindDist = Math.min(behindDist, d); }
       });
-      var dropRange = 26 + per.specialEager * 18;
+      var dropRange = 26 + per.specialEager * 18 +
+        (car.routeId !== 'main' ? 14 : 0);   /* narrow deck: drops bite */
       var want = false;
       if ((spKind === 'mine' || spKind === 'oil') &&
           car.specialAmmo > 0 && behind > 0 && behindDist < dropRange &&
@@ -7181,8 +8716,9 @@ function updateCar(car, dt){
     }
     var velMag = Math.hypot(car.velX, car.velZ);
     var slipAngle = velMag > 2 ? Math.atan2(latSpeed, Math.max(fSpeed, 0.5)) : 0;
-    var latNow = lateralOf(car.pos, car.idx);
-    car.offTrack = Math.abs(latNow) > HALF_W - 0.4;
+    if (!car.surface) car.surface = surfaceInfoMain(car.pos, car.idx);
+    var surfPrev = car.surface;
+    car.offTrack = !surfPrev.onDeck;
     var gasAmt = ctrl.gas ? clamp(ctrl.gasAmt != null ? ctrl.gasAmt : 1, 0, 1) : 0;
     var brakeAmt = ctrl.brake ? clamp(ctrl.brakeAmt != null ? ctrl.brakeAmt : 1, 0, 1) : 0;
 
@@ -7190,12 +8726,13 @@ function updateCar(car, dt){
     if (ctrl.gas && car.wrecked <= 0){
       var accel = 34 * car.accelMul * clamp(1 - fSpeed/(top*1.22), 0.06, 1) +
         (usingNitro ? 22 * clamp((top + 14 - fSpeed)/16, 0, 1) : 0);
+      if (car.airborne) accel *= usingNitro ? 0.4 : 0.12;
       /* rear wheels are locked on the handbrake: drive is mostly wasted,
          but a bootful of throttle still helps hold / pull out of a slide */
       if (ctrl.handbrake) accel *= 0.55;
       fSpeed += accel * gasAmt * dt;
     }
-    if (ctrl.brake){
+    if (ctrl.brake && !car.airborne){
       if (fSpeed > 0.6) fSpeed -= 50 * brakeAmt * dt;
       else fSpeed = Math.max(fSpeed - 21 * brakeAmt * dt, -14);
     }
@@ -7224,13 +8761,26 @@ function updateCar(car, dt){
     if (ctrl.handbrake) grip = Math.min(grip, counterSteer ? 4.2 : 1.9);
     if (car.oilTimer > 0) grip = Math.min(grip, 1.05);   /* oil: no grip at all */
     if (car.recoverTimer > 0 && !ctrl.handbrake) grip = Math.max(grip, 10);
+    if (surfPrev.hazard && surfPrev.hazard.kind === 'slippery' && !car.airborne)
+      grip = Math.min(grip, 3.1);          /* alley metal plates */
     if (car.wrecked > 0) grip = 2.2;
-    if ((car.airY || 0) > 0.22) grip = Math.min(grip, 1.1);
+    if (car.airborne || (car.airY || 0) > 0.22) grip = Math.min(grip, 1.1);
     latSpeed *= Math.exp(-grip * dt);
     if (car.offTrack) latSpeed *= Math.exp(-0.8 * dt);
 
     car.velX = fwdX*fSpeed + sideX*latSpeed;
     car.velZ = fwdZ*fSpeed + sideZ*latSpeed;
+    /* bridge crosswind: telegraphed gusts shove the car sideways */
+    car.windGust = 0;
+    if (surfPrev.hazard && surfPrev.hazard.kind === 'wind' &&
+        car.wrecked <= 0 && state === 'racing'){
+      var gust = Math.max(0, Math.sin(elapsed*0.85 + 1.7) *
+                             Math.sin(elapsed*0.37));
+      car.windGust = gust;
+      var windForce = gust * (car.airborne ? 5.2 : 3.4) / Math.sqrt(car.mass || 1);
+      car.velX += surfPrev.normal.x * windForce * dt;
+      car.velZ += surfPrev.normal.z * windForce * dt;
+    }
 
     /* steering yaw: handbrake quickens rotation at speed; recovery
        assistance caps how fast a knocked car can keep spinning */
@@ -7242,6 +8792,7 @@ function updateCar(car, dt){
     if (Math.abs(slipAngle) > 0.5 && !counterSteer)
       yawMul *= clamp(1 - (Math.abs(slipAngle)-0.5)*1.15, 0.32, 1);
     if (car.recoverTimer > 0) yawMul = Math.min(yawMul, 1.05);
+    if (car.airborne) yawMul *= 0.36;      /* limited air control */
     var yaw = ctrl.steer * car.handling * yawRate * yawMul *
               clamp(speedForYaw/8.5, 0, 1) *
               (1 - clamp(velMag/105, 0, 0.34)) * Math.sign(fSpeed || 1);
@@ -7280,6 +8831,7 @@ function updateCar(car, dt){
        ~32, the car must straighten briefly to reset the chain, and
        off-track / nitro-burning / crawling slides earn nothing. */
     var cleanDrift = state === 'racing' && car.wrecked <= 0 && !car.offTrack &&
+      !car.airborne &&
       !usingNitro && fSpeed > 11 && velMag > 15 &&
       Math.abs(slipAngle) > 0.17 && Math.abs(slipAngle) < 0.82;
     car.drifting = cleanDrift || (state === 'racing' && car.wrecked <= 0 &&
@@ -7326,101 +8878,10 @@ function updateCar(car, dt){
     car.pos.x += car.velX * dt;
     car.pos.z += car.velZ * dt;
 
-    /* progress / lap tracking */
-    var newIdx = nearestSample(car.pos, car.idx);
-    var delta = newIdx - car.idx;
-    if (delta > N/2) delta -= N;
-    if (delta < -N/2) delta += N;
-    car.progress += delta;
-    car.idx = newIdx;
-    var newLap = Math.floor(car.progress / N) + 1;
-    if (newLap > car.lap && !car.finished){
-      car.lap = newLap;
-      if (isHuman(car) && state === 'racing'){
-        if (newLap === TOTAL_LAPS){ showMessage(pname(car) + 'FINAL LAP!', '', 1.8); sfx.lap(); }
-        else if (newLap < TOTAL_LAPS){ showMessage('', pname(car) + 'LAP ' + newLap, 1.5); sfx.lap(); }
-      }
-    }
-    if (!car.finished && car.progress >= TOTAL_LAPS * N){
-      car.finished = true;
-      car.finishTime = raceTime;
-      killFeed('🏁 ' + car.name + ' finished');
-      if (isHuman(car)){
-        var allDone = humans().every(function(h){ return h.finished; });
-        if (allDone){ showMessage('FINISH!', '', 2); finishRace(); }
-        else showMessage(pname(car) + 'FINISHED!', 'THE OTHER DRIVER IS STILL RACING', 2.2);
-      }
-    }
-
-    /* --- barrier collision + recovery ---------------------------------
-       Kill the into-wall velocity (with a whisper of bounce), keep the
-       along-wall momentum, and ease the nose back parallel to the wall
-       instead of snapping it. Nose-in and crawling gets a stronger
-       turn-back assist so nobody stays pinned. */
-    var lat = lateralOf(car.pos, car.idx);
-    var maxLat = HALF_W + 0.8;
-    if (Math.abs(lat) > maxLat){
-      var sideSign = Math.sign(lat);
-      var push = Math.abs(lat) - maxLat;
-      car.pos.addScaledVector(normals[car.idx], -sideSign * push);
-      var outX = normals[car.idx].x * sideSign;
-      var outZ = normals[car.idx].z * sideSign;
-      var velOut = car.velX*outX + car.velZ*outZ;
-      var tangentAng = Math.atan2(tangents[car.idx].x, tangents[car.idx].z);
-      var hitAngle = Math.abs(angleWrap(car.heading - tangentAng));
-      var impact = Math.max(0, velOut);
-      if (velOut > 0){
-        var restitution = impact > 9 ? 0.1 : 0.04;
-        car.velX -= outX * velOut * (1 + restitution);
-        car.velZ -= outZ * velOut * (1 + restitution);
-        var keepTangential = clamp(1 - impact*0.012, 0.72, 0.97);
-        var tangVel = car.velX*tangents[car.idx].x + car.velZ*tangents[car.idx].z;
-        var normVel = car.velX*outX + car.velZ*outZ;
-        tangVel *= keepTangential;
-        car.velX = tangents[car.idx].x*tangVel + outX*normVel;
-        car.velZ = tangents[car.idx].z*tangVel + outZ*normVel;
-      }
-      if (impact > 3.5 && car.wallHitCd <= 0){
-        car.wallHitCd = 0.22;
-        car.recoverTimer = Math.max(car.recoverTimer, 0.55);
-        car.spinVel = clamp((car.spinVel || 0) * 0.35, -0.7, 0.7);
-        var hitPos = car.pos.clone().addScaledVector(normals[car.idx], sideSign*1.1);
-        hitPos.y += 0.55;
-        burstSparks(hitPos, 14, 11, 1, 0.8, 0.4, 0.9);
-        sfx.thud(hitPos, clamp(impact/22, 0.2, 1));
-        car.contactTimer = Math.max(car.contactTimer || 0, 0.9);
-        if (isHuman(car)){ sfx.scrape(); addShake(car, clamp(impact*0.02, 0.08, 0.5)); }
-        if (impact > 13 && isHuman(car)) showImpactWord('CRUNCH!');
-        if (impact > 11 && car.scrapeCd <= 0){
-          car.scrapeCd = 0.8;
-          damage(car, (impact - 9) * 0.6, null, hitPos);
-        }
-      } else if (velMag > 8 && isHuman(car) && car.wallHitCd <= 0){
-        car.wallHitCd = 0.3; sfx.scrape();
-      }
-      /* ease the nose parallel to the wall, choosing the tangent
-         direction the car is already travelling / facing */
-      var along = car.velX*tangents[car.idx].x + car.velZ*tangents[car.idx].z;
-      var faceAlong = Math.cos(angleWrap(car.heading - tangentAng));
-      var targetAng = (along + faceAlong*4) >= 0 ? tangentAng : tangentAng + Math.PI;
-      var noseIn = hitAngle > 1.05 && velMag < 8;
-      var turnRate = noseIn ? 2.4 : 0.85;
-      var angDiff = angleWrap(targetAng - car.heading);
-      car.heading += clamp(angDiff, -turnRate*dt, turnRate*dt) *
-                     (noseIn ? 1 : 0.55);
-      if (noseIn && ctrl.gas && car.wrecked <= 0){
-        /* rolling escape: feed a little speed back along the track */
-        car.velX += tangents[car.idx].x * Math.sign(along || faceAlong || 1) * 9 * dt;
-        car.velZ += tangents[car.idx].z * Math.sign(along || faceAlong || 1) * 9 * dt;
-        car.recoverTimer = Math.max(car.recoverTimer, 0.4);
-      }
-      /* republish speed after the wall has had its say */
-      car.speed = car.velX*Math.sin(car.heading) + car.velZ*Math.cos(car.heading);
-      car.velMag = Math.hypot(car.velX, car.velZ);
-      car.latSpeed = car.velX*Math.cos(car.heading) - car.velZ*Math.sin(car.heading);
-      car.slipAngle = car.velMag > 2 ?
-        Math.atan2(car.latSpeed, Math.max(car.speed, 0.5)) : 0;
-    }
+    /* surface, progress, checkpoints, rails and crate barriers */
+    var surfNow = updateCarSurface(car, dt);
+    collideSurface(car, dt, surfNow);
+    collideDestructibles(car);
 
     /* stuck detection on real travel speed; AI recovers sooner, humans
        get the reset hint before frustration sets in */
@@ -7441,44 +8902,25 @@ function updateCar(car, dt){
     dt > 0 ? clamp((car.speed - prevSpeed) / dt / 32, -1, 1) : 0,
     1 - Math.exp(-dt*9));
 
-  if ((car.airY || 0) > 0 || (car.airVel || 0) > 0){
-    car.airVel = (car.airVel || 0) - 24*dt;
-    car.airY = (car.airY || 0) + car.airVel*dt;
-    car.visualRoll = (car.visualRoll || 0) + (car.rollVel || 0)*dt;
-    car.visualPitch = (car.visualPitch || 0) + (car.pitchVel || 0)*dt;
-    if (car.airY <= 0){
-      var landSpeed = Math.abs(car.airVel);
-      car.airY = 0; car.airVel = 0;
-      car.rollVel = 0; car.pitchVel = 0;
-      car.visualRoll = Math.round(car.visualRoll / (Math.PI*2)) * Math.PI*2;
-      car.visualPitch = Math.round(car.visualPitch / (Math.PI*2)) * Math.PI*2;
-      if (landSpeed > 3.2 && state !== 'garage'){
-        burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.3,0)),
-          fxCount(12), 7, 1, 0.8, 0.45, 0.7);
-        for (var li=0; li<fxCount(5); li++)
-          smoke.spawn(car.pos.x+rand(-1,1), car.pos.y+0.3, car.pos.z+rand(-1,1),
-            rand(-2.4,2.4), rand(0.6,1.6), rand(-2.4,2.4),
-            rand(0.5,1), rand(0.8,1.4), 0.6,0.55,0.6, 0.4, -0.7, 1, 2.2);
-        sfx.thud(car.pos, clamp(landSpeed/11, 0.25, 1));
-        addShake(car, clamp(landSpeed/26, 0.1, 0.42));
-        car.recoverTimer = Math.max(car.recoverTimer || 0, 0.55);
-        car.spinVel = clamp((car.spinVel || 0) * 0.45, -0.8, 0.8);
-      }
-    }
+  if (!car.surface) car.surface = surfaceInfoMain(car.pos, car.idx);
+  updateVertical(car, dt, car.surface, ctrl);
+  /* pitch from the deck slope, whichever route the car is on */
+  var slope = 0;
+  if (car.surface.route){
+    var rr = car.surface.route;
+    var ra = rr.samples[clamp(car.routeIdx+4,0,rr.count-1)];
+    var rb = rr.samples[clamp(car.routeIdx-4,0,rr.count-1)];
+    slope = Math.atan2(routeDeckY(rr, clamp(car.surface.t+0.03,0,1)) -
+                       routeDeckY(rr, clamp(car.surface.t-0.03,0,1)),
+                       Math.max(Math.hypot(ra.x-rb.x, ra.z-rb.z), 1));
   } else {
-    var settle = 1 - Math.exp(-dt*7);
-    car.visualRoll = lerp(car.visualRoll || 0,
-      Math.round((car.visualRoll || 0)/(Math.PI*2))*Math.PI*2, settle);
-    car.visualPitch = lerp(car.visualPitch || 0,
-      Math.round((car.visualPitch || 0)/(Math.PI*2))*Math.PI*2, settle);
+    var ahead = samples[(car.idx+5)%N], behind = samples[((car.idx-5)%N+N)%N];
+    slope = Math.atan2(ahead.y - behind.y, 10*SEG_LEN);
   }
-  /* height + pitch from the road */
-  car.pos.y = groundY(car.pos, car.idx);
-  var ahead = samples[(car.idx+5)%N], behind = samples[((car.idx-5)%N+N)%N];
-  var slope = Math.atan2(ahead.y - behind.y, 10*SEG_LEN);
   var align = Math.cos(angleWrap(car.heading -
-    Math.atan2(tangents[car.idx].x, tangents[car.idx].z)));
-  car.pitch = lerp(car.pitch || 0, slope * align, 1 - Math.exp(-dt*7));
+    Math.atan2(car.surface.tangent.x, car.surface.tangent.z)));
+  car.pitch = lerp(car.pitch || 0, car.airborne ? 0 : slope * align,
+    1 - Math.exp(-dt*7));
 
   tyreFX(car, dt);
 
@@ -7545,6 +8987,8 @@ function carCollisions(){
       var dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
       var d2 = dx*dx + dz*dz;
       if (d2 > 10.2) continue;
+      if (Math.abs((a.pos.y+(a.airY||0)) - (b.pos.y+(b.airY||0))) > 1.7)
+        continue;   /* one car is jumping clean over the other */
       var d = Math.sqrt(d2), nx, nz;
       if (d < 0.01){
         /* perfectly stacked (double reset): separate sideways */
@@ -7640,7 +9084,7 @@ function updateWeapons(dt){
       var car = racers[i];
       if (car === b.owner || car.wrecked > 0) continue;
       var dx = b.pos.x - car.pos.x, dz = b.pos.z - car.pos.z;
-      if (dx*dx + dz*dz < 3.6 && b.pos.y > car.pos.y - 0.2 && b.pos.y < car.pos.y + 1.7){
+      if (dx*dx + dz*dz < 3.6 && b.pos.y > car.pos.y + (car.airY||0) - 0.2 && b.pos.y < car.pos.y + (car.airY||0) + 1.7){
         b.active = false;
         if (b.owner && b.owner.stats) b.owner.stats.hits++;
         damage(car, (isHuman(car) ? 2.1 : 2.7) * (b.owner.gunMul || 1), b.owner,
@@ -7668,7 +9112,7 @@ function updateWeapons(dt){
       turnRate = 3.4;
     } else if (r.target && r.target.wrecked <= 0 && !r.target.finished){
       var tgt = r.target;
-      aimPoint = tgt.pos.clone(); aimPoint.y += 0.7;
+      aimPoint = tgt.pos.clone(); aimPoint.y += 0.7 + (tgt.airY || 0);
       aimPoint.addScaledVector(forwardOf(tgt), tgt.speed * 0.22);
       var evasive = Math.abs(tgt.slipAngle || 0) > 0.24 ||
         (tgt.ctrl && tgt.ctrl.handbrake && (tgt.velMag || 0) > 16) ||
@@ -7730,6 +9174,15 @@ function updateWeapons(dt){
       r.idxHint = nearestSample(r.pos, r.idxHint != null ? r.idxHint : (r.owner ? r.owner.idx : 0));
       if (r.pos.y < samples[r.idxHint].y + 0.22 &&
           Math.abs(lateralOf(r.pos, r.idxHint)) < HALF_W + 3) hit = true;
+      if (!hit) ROUTES.forEach(function(route){
+        if (hit) return;
+        var info = surfaceInfoRoute(route, r.pos,
+          r.routeHint != null ? r.routeHint : Math.round(route.count/2),
+          0, route.count-1);
+        r.routeHint = info.routeIdx;
+        if (!info.gap && info.dist < info.width + 1 &&
+            r.pos.y < info.y + 0.22) hit = true;
+      });
       if (r.pos.y < 0.25) hit = true;
     }
     if (hit) explodeRocket(r, hitCar);
@@ -7752,7 +9205,8 @@ function updatePickups(dt, t){
       var car = racers[i];
       if (car.wrecked > 0 || car.finished) continue;
       var dx = car.pos.x - p.pos.x, dz = car.pos.z - p.pos.z;
-      if (dx*dx + dz*dz < 9.5){
+      if (dx*dx + dz*dz < 9.5 &&
+          Math.abs(car.pos.y + (car.airY||0) + 0.8 - p.pos.y) < 3.1){
         p.active = false; p.timer = 9; p.group.visible = false;
         if (p.kind === 'rocket'){
           car.rockets = Math.min(car.rockets + 3, 9);
@@ -7786,8 +9240,9 @@ var views = [
 function snapView(v){
   var fwd = forwardOf(v.car);
   v.pos.copy(v.car.pos).addScaledVector(fwd, -10.2);
-  v.pos.y = v.car.pos.y + 4.1;
-  v.look.set(v.car.pos.x + fwd.x*9, v.car.pos.y + 1.4, v.car.pos.z + fwd.z*9);
+  v.pos.y = v.car.pos.y + (v.car.airY || 0) + 4.1;
+  v.look.set(v.car.pos.x + fwd.x*9, v.car.pos.y + (v.car.airY||0) + 1.4,
+             v.car.pos.z + fwd.z*9);
   v.shake = 0; v.dmg = 0;
 }
 function snapCamera(){ views.forEach(snapView); }
@@ -7800,16 +9255,20 @@ function updateView(v, dt){
   var fwd = new THREE.Vector3(Math.sin(camAng), 0, Math.cos(camAng));
   var speedRatio = clamp((car.velMag || Math.abs(car.speed))/52, 0, 1.25);
   var desired = car.pos.clone().addScaledVector(fwd, -(9.7 + speedRatio*2.4));
-  desired.y = car.pos.y + 3.95 + speedRatio*0.65;
+  desired.y = car.pos.y + (car.airY || 0) + 3.95 + speedRatio*0.65 +
+    (car.airborne ? 0.7 : 0);
   var behindIdx = nearestSample(desired, car.idx);
   desired.y = Math.max(desired.y, samples[behindIdx].y + 2.6);
+  if (car.surface && car.surface.route)
+    desired.y = Math.max(desired.y, car.surface.y + 2.4);
   v.pos.lerp(desired, 1 - Math.exp(-dt * (state === 'countdown' ? 3.6 : 7.4)));
   v.look.copy(car.pos).addScaledVector(fwd, 10);
   /* glance into the turn: local +X is the car's left */
   var side = new THREE.Vector3(Math.cos(car.heading), 0, -Math.sin(car.heading));
   v.look.addScaledVector(side, car.steerVis * 2.4);
-  v.look.y = car.pos.y + 1.35;
-  var targetFov = 66 + speedRatio*7 + (car.usingNitro ? 6 : 0);
+  v.look.y = car.pos.y + (car.airY || 0) + 1.35;
+  var targetFov = 66 + speedRatio*7 + (car.usingNitro ? 6 : 0) +
+    (car.airborne ? 4 : 0);
   v.fov = lerp(v.fov, targetFov, 1 - Math.exp(-dt*5.5));
   v.shake = Math.min(0.85, v.shake) * Math.exp(-dt*3.4);
   v.shakePhase = (v.shakePhase || 0) + dt * 34;
@@ -7840,7 +9299,7 @@ function updateCamera(dt, t){
     if (i === 1 && !twoPlayer){ light.intensity = 0; return; }
     var fwd = forwardOf(car);
     light.position.copy(car.pos).addScaledVector(fwd, 2);
-    light.position.y += 1.1;
+    light.position.y += 1.1 + (car.airY || 0);
     light.target.position.copy(car.pos).addScaledVector(fwd, 46);
     light.target.position.y = car.pos.y;
     light.intensity = 62;
@@ -8047,6 +9506,28 @@ function drawMinimap(){
   mm.strokeStyle = 'rgba(40,48,80,0.9)';
   mm.lineWidth = 3.5;
   mm.stroke();
+  /* shortcuts: bridge in gold, alley in cyan, jumps as green dots */
+  ROUTES.forEach(function(route){
+    mm.beginPath();
+    for (var ri=0;ri<route.count;ri+=4){
+      var rp = mmPoint(route.samples[ri].x, route.samples[ri].z);
+      if (ri===0) mm.moveTo(rp[0],rp[1]); else mm.lineTo(rp[0],rp[1]);
+    }
+    mm.strokeStyle = 'rgba(11,9,24,0.9)';
+    mm.lineWidth = 5.5; mm.setLineDash([]);
+    mm.stroke();
+    mm.strokeStyle = route.css;
+    mm.lineWidth = 3; mm.setLineDash([6,4]);
+    mm.stroke();
+    mm.setLineDash([]);
+    if (route.ramp){
+      var ji = Math.round(route.ramp.t1*(route.count-1));
+      var jp = mmPoint(route.samples[ji].x, route.samples[ji].z);
+      mm.beginPath(); mm.arc(jp[0],jp[1],4.2,0,Math.PI*2);
+      mm.fillStyle = '#3ddc68'; mm.fill();
+      mm.lineWidth = 1.6; mm.strokeStyle = '#0b0918'; mm.stroke();
+    }
+  });
   racers.forEach(function(car){
     var p = mmPoint(car.pos.x, car.pos.z);
     mm.beginPath();
@@ -8153,6 +9634,7 @@ function step(dt){
   if (state === 'racing' || state === 'finished') carCollisions();
   updateWeapons(dt);
   updateSpecials(dt);
+  updateDestructibles(dt);
   updateFlares(dt);
   updatePickups(dt, elapsed);
   if (state === 'racing') checkTrafficNearMisses(dt);
@@ -8200,7 +9682,8 @@ function step(dt){
   if (state === 'racing' && !reducedMotion){
     humans().forEach(function(h){
       pace = Math.max(pace, clamp(((h.velMag || Math.abs(h.speed)) - 34) / 26, 0, 1) +
-        (h.usingNitro ? 0.35 : 0) + (h.drifting ? 0.22 : 0));
+        (h.usingNitro ? 0.35 : 0) + (h.drifting ? 0.22 : 0) +
+        (h.airborne ? 0.3 : 0));
     });
   }
   if (hudTick) speedLinesEl.style.opacity = clamp(pace, 0, 0.85).toFixed(3);
