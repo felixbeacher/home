@@ -214,9 +214,9 @@
   @media (max-width:760px) {
     #ctrlPanel { left:8px; right:8px; gap:4px; padding:6px;
       bottom:calc(8px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
-    .cpGroup { gap:4px; flex:1; }
+    .cpGroup { gap:4px; flex:1; min-width:0; }
     .cpGroup + .cpGroup { padding-left:4px; }
-    .cpBtn { flex:1; width:auto; min-width:0; height:50px; font-size:8.5px; }
+    .cpBtn { flex:1; width:auto; min-width:0; height:50px; font-size:8.5px; overflow:hidden; }
     .cpBtn .ic { font-size:15px; }
     body.panelOn #minimapWrap {
       bottom:calc(82px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
@@ -344,6 +344,70 @@
   #rivalRoster b { color:#fff; letter-spacing:.5px; }
   #rivalRoster .persona { color:#ffd23e; font-weight:700; letter-spacing:.5px; }
   @media (max-width:760px){ #rivalRoster{grid-template-columns:1fr; font-size:12px;} }
+  /* ---------- Career / progression ---------- */
+  .modeRow { margin-bottom:10px; }
+  .modeRow .segBtn { font-size:15px; }
+  #careerBox { margin:0 0 12px; padding:10px 12px; background:rgba(11,9,24,.55);
+    border:3px solid #0b0918; box-shadow:5px 5px 0 rgba(11,9,24,.7); }
+  .xpLine { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;
+    font-weight:700; letter-spacing:.6px; font-size:14px; color:#dbe6ff; }
+  .xpLine b { color:#ffd23e; font-family:"Anton","Arial Black",Impact,sans-serif;
+    letter-spacing:1.2px; font-size:16px; }
+  .xpBar { height:12px; margin:6px 0 9px; background:rgba(255,255,255,.14);
+    border:2px solid #0b0918; transform:skewX(-12deg); overflow:hidden; }
+  .xpBar i { display:block; height:100%; background:repeating-linear-gradient(90deg,#3ddc68 0 14px,#19d3ff 14px 28px);
+    transition:width .35s ease; }
+  #eventGrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .eventCard { cursor:pointer; text-align:left; border:3px solid #0b0918; background:#221a4e;
+    color:#fff; padding:8px 10px; box-shadow:4px 4px 0 #0b0918; font-family:inherit; }
+  .eventCard:hover { background:#2b2160; }
+  .eventCard.sel { background:#ffd23e; color:#14102b; }
+  .eventCard.locked { opacity:.62; filter:grayscale(.55); cursor:not-allowed; }
+  .eventCard.done { border-color:#3ddc68; }
+  .eventName { font-family:"Anton","Arial Black",Impact,sans-serif; font-size:14.5px;
+    letter-spacing:.4px; line-height:1.08; }
+  .eventMeta { font-size:11.5px; font-weight:700; line-height:1.35; color:#b9c6f2; margin-top:3px; }
+  .eventCard.sel .eventMeta { color:#4a3510; }
+  .eventState { font-size:10.5px; font-weight:700; letter-spacing:1px; color:#3ddc68; margin-top:4px; }
+  .eventCard.locked .eventState { color:#ffb03a; }
+  .careerNote, .saveNote, .unlockNote { font-size:12.5px; font-weight:600; line-height:1.45;
+    color:#b9c6f2; margin-top:8px; }
+  .unlockNote { min-height:18px; color:#ffd7ea; }
+  .carCard.locked, .skinSwatch.locked { filter:grayscale(.75); opacity:.78; }
+  .carCard.locked .carName::before { content:"🔒 "; }
+  .carCard.viewing { outline:3px dashed #ffb03a; outline-offset:2px; }
+  .lockCond { display:none; font-size:10.5px; font-weight:700; line-height:1.3;
+    color:#ffb03a; margin-top:5px; }
+  .carCard.locked .lockCond, .skinSwatch.locked .lockCond { display:block; }
+  .skinSwatch.locked .skinPaint { filter:grayscale(1) brightness(.55); }
+  .skinSwatch .lockCond { padding:0 3px 2px; }
+  .progToggle { width:100%; cursor:pointer; border:3px solid #0b0918; padding:9px 10px;
+    background:#241b52; color:#cfe9ff; font-family:"Anton","Arial Black",Impact,sans-serif;
+    font-size:14px; letter-spacing:1.2px; box-shadow:4px 4px 0 #0b0918; transform:skewX(-6deg); }
+  .progToggle.on { background:#3ddc68; color:#08131f; }
+  details.progBox { margin-top:10px; background:rgba(11,9,24,.5); border:3px solid #0b0918;
+    padding:8px 11px; }
+  details.progBox summary { cursor:pointer; font-family:"Anton","Arial Black",Impact,sans-serif;
+    letter-spacing:1.5px; color:#ffd23e; font-size:15px; }
+  .recordsGrid { display:grid; grid-template-columns:1fr auto; gap:3px 14px; margin-top:8px;
+    font-size:13.5px; font-weight:600; color:#dbe6ff; }
+  .recordsGrid b { color:#fff; text-align:right; font-variant-numeric:tabular-nums; }
+  .challengeRow { display:flex; gap:8px; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.13);
+    font-size:13px; font-weight:600; color:#dbe6ff; line-height:1.35; }
+  .challengeRow .tick { flex:none; width:22px; text-align:center; }
+  .challengeRow.done { color:#a7f3c5; }
+  .challengeRow small { display:block; color:#8fa3d9; font-weight:700; }
+  #resetSaveBtn { margin-top:10px; cursor:pointer; border:2.5px solid #0b0918; background:#3a1030;
+    color:#ffb3c8; font-family:inherit; font-weight:700; letter-spacing:1px; font-size:12px;
+    padding:7px 12px; box-shadow:3px 3px 0 #0b0918; }
+  #resetSaveBtn.confirm { background:#ff2e63; color:#fff; }
+  #careerResult { margin:12px auto 4px; max-width:440px; text-align:left; }
+  .unlockBanner { margin-top:10px; padding:9px 12px; background:#3ddc68; color:#08131f;
+    border:3px solid #0b0918; box-shadow:5px 5px 0 #0b0918; transform:skewX(-4deg);
+    font-weight:700; line-height:1.4; font-size:14.5px; }
+  .unlockBanner b { font-family:"Anton","Arial Black",Impact,sans-serif; letter-spacing:1px; }
+  .failBanner { background:#ffd23e; }
+  @media (max-width:760px){ #eventGrid{grid-template-columns:1fr;} }
   body.touch .touchNote { display:block; }
   body.touch .kbNote { display:none; }
 
@@ -516,7 +580,19 @@
       <div class="garageTitle">THE GARAGE</div>
       <div class="garageSub">Choose your machine. Pick a skin. Then cause trouble.</div>
     </div>
-    <div class="segRow" role="group" aria-label="Number of players">
+    <div class="segRow modeRow" role="group" aria-label="Race mode">
+      <button class="segBtn sel" id="quickModeBtn">QUICK RACE</button>
+      <button class="segBtn" id="careerModeBtn">★ CAREER</button>
+    </div>
+    <div id="careerBox" class="hidden">
+      <div class="xpLine"><span id="careerSummary">LEVEL 1 · 0 XP</span><span id="careerNext"></span></div>
+      <div class="xpBar"><i id="xpFill" style="width:0%"></i></div>
+      <div id="eventGrid"></div>
+      <button class="bigBtn" id="careerStartBtn" type="button"
+        style="width:100%;margin-top:10px;background:#ff2e63;color:#fff">START EVENT →</button>
+      <div class="careerNote" id="careerNote"></div>
+    </div>
+    <div class="segRow" id="playerModeRow" role="group" aria-label="Number of players">
       <button class="segBtn sel" id="mode1Btn">1 PLAYER</button>
       <button class="segBtn" id="mode2Btn">2 PLAYERS · SPLIT</button>
     </div>
@@ -530,8 +606,22 @@
     <div id="specialDesc"></div>
     <div class="secLabel"><span>SKIN / LIVERY</span><span class="who" id="skinWho"></span></div>
     <div id="skinGrid"></div>
+    <div class="unlockNote" id="unlockNote"></div>
     <div class="secLabel"><span>MACHINE SPECS</span></div>
     <div class="statRows" id="statRows"></div>
+    <div class="secLabel"><span>RECORDS &amp; UNLOCKS</span></div>
+    <button class="progToggle" id="freePlayBtn" type="button">FAMILY FREE PLAY: OFF</button>
+    <div class="saveNote" id="freePlayNote">Free Play unlocks every car and livery in Quick Race / split-screen only. Career always uses what you have earned.</div>
+    <details class="progBox" id="recordsBox">
+      <summary>🏆 SAVED RECORDS</summary>
+      <div class="recordsGrid" id="recordsGrid"></div>
+      <div class="saveNote" id="saveNote"></div>
+      <button id="resetSaveBtn" type="button">RESET SAVED PROGRESS</button>
+    </details>
+    <details class="progBox" id="challengesBox">
+      <summary>★ CHALLENGES</summary>
+      <div id="challengeList"></div>
+    </details>
     <div class="secLabel"><span>KNOW YOUR RIVALS</span></div>
     <div id="rivalRoster"></div>
     <button class="bigBtn" id="startBtn">START RACE →</button>
@@ -554,7 +644,9 @@
     <div class="tagline" id="endTag">RACE COMPLETE</div>
     <div id="resultsTable"></div>
     <div id="scoreBreakdown"></div>
+    <div id="careerResult"></div>
     <div class="btnRow">
+      <button class="bigBtn hidden" id="nextEventBtn">NEXT EVENT →</button>
       <button class="bigBtn" id="againBtn">RACE AGAIN</button>
       <button class="bigBtn secondary" id="menuBtn">GARAGE</button>
     </div>
@@ -4071,9 +4163,39 @@ var CAR_TYPES = {
     stripeHood:[1.35,2.38], stripeDeck:[-2.38,-1.70],
     vent:{ z0:1.62, z1:2.02, x:0.52, w:0.34 },
     exhaustX:[0.36,0.52], exhaustY:0.26
+  },
+  tempest: {
+    name:'TEMPEST X', cls:'TWIN-FIN OVERDRIVE GT', topSpeed:49, maxHp:106, mass:1.08,
+    handling:1.09, accel:1.09, gun:1.03, rockets:1,
+    special:{ kind:'overdrive', icon:'🌩', name:'TEMPEST OVERDRIVE', cooldown:13,
+      blurb:'Four seconds of storm power: higher top speed, planted grip, a nitro surge and a ram that hurts rivals far more than it hurts you.' },
+    desc:'The career prize. Twin dorsal fins, a roof scoop and storm cells in the flanks. Nearly Viper-fast, far tougher, and it turns like it is on rails — until Overdrive turns it into a battering ram.',
+    width:2.12,
+    body:[[-2.52,.80,.84,.32],[-2.46,.99,.92,.22],[-2.10,1.06,.96,.16],
+          [-1.58,1.08,.98,.15],[-1.00,1.00,.92,.15],[-0.30,.95,.88,.15],
+          [0.40,.96,.87,.15],[0.95,1.01,.89,.15],[1.50,1.03,.90,.15],
+          [1.95,.99,.80,.16],[2.30,.91,.66,.20],[2.52,.74,.52,.28],
+          [2.60,.50,.44,.36]],
+    bodyOpts:{ drop:0.11, k:3.9, inset:0.13, bulge:0.014 },
+    cabin:[[-1.68,.50,.94,.72],[-1.34,.63,1.10,.73],[-0.90,.70,1.20,.74],
+           [-0.30,.72,1.24,.74],[0.30,.71,1.20,.74],[0.80,.68,1.06,.74],
+           [1.20,.61,.90,.74],[1.46,.52,.78,.74]],
+    cabinOpts:{ shoulderAbove:0.26, k:3.0, inset:0.07, bulge:0 },
+    roofZ:[-0.74,0.28], roofHalf:0.59, trimY:0.86, trimX:0.70,
+    wheelF:0.345, wheelR:0.395, wheelW:0.34, wheelXF:0.85, wheelXR:0.84,
+    frontZ:1.52, rearZ:-1.58,
+    wingW:2.04, wingY:1.32, wingZ:-2.32, gunX:0.66, gunY:0.93, gunZ:1.10,
+    podX:0.92, podY:1.04, podZ:-1.62, headX:0.60, headY:0.56, headZ:2.46,
+    tailY:0.80, tailZ:-2.53, grille:{ gw:0.62, y0:0.25, y1:0.43, z:2.58, curve:0.11 },
+    mirrorX:0.72, mirrorY:0.96, mirrorZ:0.80,
+    decal:{ z0:-1.04, z1:0.94, y0:0.28, y1:0.72 },
+    intake:{ z0:-1.08, z1:-0.80, y0:0.50, y1:0.76 },
+    stripeHood:[1.30,2.40], stripeDeck:[-2.42,-1.72],
+    vent:{ z0:1.60, z1:2.02, x:0.53, w:0.34 },
+    exhaustX:[0.38,0.55], exhaustY:0.27
   }
 };
-var CAR_ORDER = ['ronin','kaiju','shogun','viper'];
+var CAR_ORDER = ['ronin','kaiju','shogun','viper','tempest'];
 
 var SKINS = [
   { name:'Crimson Ronin', primary:'#e01f3d', accent:'#ffd23e', stripe:'#ffffff', pattern:'bolt' },
@@ -4083,13 +4205,322 @@ var SKINS = [
   { name:'Sakura Storm',  primary:'#ff5da2', accent:'#7c4dff', stripe:'#ffffff', pattern:'wave' },
   { name:'Arctic Ghost',  primary:'#eef4ff', accent:'#19b5ff', stripe:'#12233f', pattern:'checker' },
   { name:'Royal Violet',  primary:'#6d28d9', accent:'#ff2e9e', stripe:'#ffd23e', pattern:'bolt' },
-  { name:'Carbon Gold',   primary:'#26262f', accent:'#ffb03a', stripe:'#ffb03a', pattern:'checker' }
+  { name:'Carbon Gold',   primary:'#26262f', accent:'#ffb03a', stripe:'#ffb03a', pattern:'checker' },
+  { name:'Ultraviolet',   primary:'#3b0764', accent:'#22d3ee', stripe:'#f0abfc', pattern:'wave' },
+  { name:'Apex Champion', primary:'#111827', accent:'#ffd23e', stripe:'#ff2e63', pattern:'bolt' }
 ];
 /* garage selection state: one entry per human player */
 var selections = [ { car:'ronin', skin:0 }, { car:'kaiju', skin:2 } ];
 var garageMode = 1;        /* 1 or 2 players */
 var activePlayer = 0;      /* whose car is on the turntable: 0 = P1, 1 = P2 */
 var previewAngle = -2.45, previewDragging = false;
+/* ================= career, unlockables & saved records =================
+   Versioned local save (schema v1) in localStorage under one key.
+   Corrupt / old / unavailable storage never breaks the game: unknown
+   fields are dropped, missing fields take defaults, and if storage is
+   blocked (private mode, iframe policy) progress simply lives in
+   memory for the session and the garage says so. XP is earned in every
+   race (Player 1's profile in split-screen) from finishing position,
+   wrecks, drifting, near misses, clean overtakes, accuracy, shortcuts
+   and challenges; career events add clear bonuses and championship
+   points. Unlocks come from XP milestones or specific feats — never
+   random, never grind-only. */
+var SAVE_KEY = 'apexArsenal.save';
+var SAVE_VERSION = 1;
+var CAREER_EVENTS = [
+  { id:'rookie', name:'1 · ROOKIE CUP', laps:2, aiSkill:0.90, aiAggro:0.55,
+    routeRisk:0.8, rockets:'normal', clearText:'Finish in the top 4',
+    desc:'2 laps · gentle rivals · learn the harbour circuit',
+    clear:function(c){ return c.pos <= 4; } },
+  { id:'shortcut', name:'2 · SHORTCUT TRIAL', laps:3, aiSkill:0.94, aiAggro:0.7,
+    routeRisk:1.3, rockets:'normal', clearText:'Top 4 and use a shortcut twice',
+    desc:'3 laps · rivals gamble on Skybridge & Rooftop Alley',
+    clear:function(c){ return c.pos <= 4 && c.stats.routeUses >= 2; } },
+  { id:'demolition', name:'3 · DEMOLITION ROUND', laps:3, aiSkill:0.97, aiAggro:1.18,
+    routeRisk:1.0, rockets:'bonus', clearText:'Top 4 and wreck 2 rivals',
+    desc:'3 laps · extra rockets · everyone is hunting',
+    clear:function(c){ return c.pos <= 4 && c.kills >= 2; } },
+  { id:'norockets', name:'4 · NO-ROCKETS CHALLENGE', laps:3, aiSkill:0.99, aiAggro:0.85,
+    routeRisk:1.05, rockets:'none', clearText:'Finish in the top 3 — guns & specials only',
+    desc:'3 laps · no rockets for anyone · flares still work',
+    clear:function(c){ return c.pos <= 3 && c.stats.rocketsFired === 0; } },
+  { id:'revenge', name:'5 · REVENGE RIVAL', laps:3, aiSkill:1.0, aiAggro:1.1,
+    routeRisk:1.1, rockets:'normal', clearText:'Finish ahead of VIPER, the Hunter',
+    desc:'3 laps · VIPER is faster, meaner and remembers you',
+    clear:function(c){ return c.pos < c.viperPos; } },
+  { id:'final', name:'6 · APEX CHAMPIONSHIP FINAL', laps:4, aiSkill:1.03, aiAggro:1.22,
+    routeRisk:1.15, rockets:'bonus', clearText:'Win the race',
+    desc:'4 laps · extra rockets · the whole grid at full attack',
+    clear:function(c){ return c.pos === 1; } }
+];
+var CHALLENGES = [
+  { id:'noRocketWin', name:'Silent Arsenal', xp:150,
+    desc:'Win any race without firing a rocket',
+    test:function(c){ return c.pos === 1 && c.stats.rocketsFired === 0; } },
+  { id:'armour50', name:'Untouchable-ish', xp:120,
+    desc:'Finish in the top 3 with at least 50% armour left',
+    test:function(c){ return c.pos <= 3 && c.hpFrac >= 0.5; } },
+  { id:'score2000', name:'Points Machine', xp:120,
+    desc:'Score 2,000+ points in one race',
+    test:function(c){ return c.stats.score >= 2000; } },
+  { id:'drift450', name:'Drift Devil', xp:120,
+    desc:'Earn 450+ drift points in one race',
+    test:function(c){ return c.stats.driftPts >= 450; } },
+  { id:'accuracy60', name:'Deadeye', xp:120,
+    desc:'60%+ gun accuracy in one race (30+ shots)',
+    test:function(c){ return c.stats.shots >= 30 &&
+      c.stats.hits / c.stats.shots >= 0.6; } },
+  { id:'cleanShortcut', name:'Thread the Needle', xp:120,
+    desc:'Take a shortcut and stick a clean landing on it',
+    test:function(c){ return (c.stats.cleanShortcuts || 0) >= 1; } },
+  { id:'wrecker3', name:'Wrecking Crew', xp:120,
+    desc:'Wreck 3 rivals in one race',
+    test:function(c){ return c.kills >= 3; } },
+  { id:'nearMiss5', name:'Living Dangerously', xp:120,
+    desc:'5 near misses in one race',
+    test:function(c){ return c.stats.nearMisses >= 5; } }
+];
+/* Unlocks: XP milestone OR a named feat, whichever comes first. */
+var UNLOCK_DEFS = [
+  { kind:'skin', index:7, xp:700, altText:'or clear the Rookie Cup',
+    alt:function(sv){ return eventClears(sv,'rookie') > 0; } },
+  { kind:'skin', index:8, xp:1400, altText:'or complete Drift Devil',
+    alt:function(sv){ return !!sv.challenges.drift450; } },
+  { kind:'car', id:'tempest', xp:2100, altText:'or clear the Demolition Round',
+    alt:function(sv){ return eventClears(sv,'demolition') > 0; } },
+  { kind:'skin', index:9, xp:3200, altText:'or win the Championship Final',
+    alt:function(sv){ return !!sv.career.champion; } }
+];
+function eventClears(sv, id){
+  var e = sv && sv.career && sv.career.events && sv.career.events[id];
+  return e ? (e.clears || 0) : 0;
+}
+function defaultSave(){
+  return {
+    version: SAVE_VERSION, xp: 0,
+    career: { champion:false, points:0, events:{} },
+    unlocks: { cars:['ronin','kaiju','shogun','viper'],
+               skins:[0,1,2,3,4,5,6] },
+    challenges: {},
+    records: { races:0, wins:0, podiums:0, bestPos:0, bestScore:0,
+      bestLap:0, bestTimes:{}, kills:0, bestKills:0,
+      driftTotal:0, driftBest:0, bestChain:1,
+      shots:0, hits:0, rocketsFired:0, rocketsHit:0, bestAccuracy:0,
+      shortcuts:0, shortcutsBest:0, cleanLandings:0 },
+    prefs: { selections:[{car:'ronin',skin:0},{car:'kaiju',skin:2}],
+      garageMode:1, raceMode:'quick', selectedEvent:0,
+      freePlay:false, panelShown:true, muted:false }
+  };
+}
+function num(v, d){ v = Number(v); return isFinite(v) && v >= 0 ? v : (d || 0); }
+function sanitizeSave(raw){
+  var sv = defaultSave();
+  if (!raw || typeof raw !== 'object') return sv;
+  /* v0 / unversioned saves had the same top-level shape minus prefs;
+     anything recognisable is carried forward, the rest defaults. */
+  sv.xp = Math.floor(num(raw.xp));
+  if (raw.career && typeof raw.career === 'object'){
+    sv.career.champion = !!raw.career.champion;
+    sv.career.points = Math.floor(num(raw.career.points));
+    var evs = raw.career.events || {};
+    CAREER_EVENTS.forEach(function(ev){
+      var e = evs[ev.id];
+      if (e && typeof e === 'object') sv.career.events[ev.id] = {
+        attempts:Math.floor(num(e.attempts)), clears:Math.floor(num(e.clears)),
+        bestPos:Math.floor(num(e.bestPos)), bestScore:Math.floor(num(e.bestScore)),
+        bestTime:num(e.bestTime), bestPoints:Math.floor(num(e.bestPoints)) };
+    });
+  }
+  if (raw.unlocks && typeof raw.unlocks === 'object'){
+    if (Array.isArray(raw.unlocks.cars))
+      raw.unlocks.cars.forEach(function(id){
+        if (CAR_ORDER.indexOf(id) >= 0 && sv.unlocks.cars.indexOf(id) < 0)
+          sv.unlocks.cars.push(id);
+      });
+    if (Array.isArray(raw.unlocks.skins))
+      raw.unlocks.skins.forEach(function(i){
+        i = Math.floor(num(i, -1));
+        if (i >= 0 && i < SKINS.length && sv.unlocks.skins.indexOf(i) < 0)
+          sv.unlocks.skins.push(i);
+      });
+  }
+  if (raw.challenges && typeof raw.challenges === 'object')
+    CHALLENGES.forEach(function(ch){
+      if (raw.challenges[ch.id]) sv.challenges[ch.id] = true;
+    });
+  if (raw.records && typeof raw.records === 'object'){
+    var r = raw.records, d = sv.records;
+    ['races','wins','podiums','bestPos','bestScore','kills','bestKills',
+     'driftTotal','driftBest','shots','hits','rocketsFired','rocketsHit',
+     'shortcuts','shortcutsBest','cleanLandings'].forEach(function(k){
+      d[k] = Math.floor(num(r[k]));
+    });
+    d.bestLap = num(r.bestLap);
+    d.bestChain = Math.max(1, num(r.bestChain, 1));
+    d.bestAccuracy = clamp(num(r.bestAccuracy), 0, 1);
+    if (r.bestTimes && typeof r.bestTimes === 'object')
+      [2,3,4].forEach(function(laps){
+        var t = num(r.bestTimes[laps] != null ? r.bestTimes[laps]
+                                              : r.bestTimes[String(laps)]);
+        if (t > 0) d.bestTimes[laps] = t;
+      });
+    if (num(r.bestRaceTime) > 0 && !d.bestTimes[3])
+      d.bestTimes[3] = num(r.bestRaceTime);   /* v0 field name */
+  }
+  if (raw.prefs && typeof raw.prefs === 'object'){
+    var pr = raw.prefs;
+    if (Array.isArray(pr.selections))
+      [0,1].forEach(function(i){
+        var sel = pr.selections[i];
+        if (sel && CAR_ORDER.indexOf(sel.car) >= 0)
+          sv.prefs.selections[i].car = sel.car;
+        if (sel && Math.floor(num(sel.skin,-1)) >= 0 &&
+            Math.floor(num(sel.skin,-1)) < SKINS.length)
+          sv.prefs.selections[i].skin = Math.floor(num(sel.skin));
+      });
+    sv.prefs.garageMode = pr.garageMode === 2 ? 2 : 1;
+    sv.prefs.raceMode = pr.raceMode === 'career' ? 'career' : 'quick';
+    sv.prefs.selectedEvent = clamp(Math.floor(num(pr.selectedEvent)),
+      0, CAREER_EVENTS.length - 1);
+    sv.prefs.freePlay = !!pr.freePlay;
+    sv.prefs.panelShown = pr.panelShown !== false;
+    sv.prefs.muted = !!pr.muted;
+  }
+  return sv;
+}
+var saveAvailable = false, saveNotice = '';
+var save = defaultSave();
+(function loadSave(){
+  try {
+    var probe = '__apex_probe__';
+    window.localStorage.setItem(probe, '1');
+    window.localStorage.removeItem(probe);
+    saveAvailable = true;
+  } catch(e) { saveAvailable = false; }
+  if (!saveAvailable){
+    saveNotice = 'Saving is unavailable in this browser session, so progress lasts until the tab closes.';
+    return;
+  }
+  try {
+    var rawText = window.localStorage.getItem(SAVE_KEY);
+    if (!rawText) return;                       /* fresh save */
+    var raw = JSON.parse(rawText);
+    if (raw && raw.version > SAVE_VERSION)
+      saveNotice = 'Save was made by a newer version; recognisable progress was kept.';
+    save = sanitizeSave(raw);
+  } catch(e) {
+    save = defaultSave();
+    saveNotice = 'Saved data was unreadable, so a fresh career was started. Nothing else was touched.';
+  }
+})();
+function persistSave(){
+  if (!saveAvailable) return false;
+  try {
+    save.version = SAVE_VERSION;
+    window.localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    return true;
+  } catch(e) {
+    saveAvailable = false;
+    saveNotice = 'Saving became unavailable, so progress now lasts until the tab closes.';
+    return false;
+  }
+}
+function resetSaveData(){
+  save = defaultSave();
+  if (saveAvailable){
+    try { window.localStorage.removeItem(SAVE_KEY); } catch(e) {}
+  }
+  persistSave();
+}
+/* live progression state (mirrored into save.prefs) */
+var raceMode = save.prefs.raceMode;            /* quick | career */
+var selectedCareerEvent = save.prefs.selectedEvent;
+var currentEvent = null;                       /* event being raced, or null */
+var currentRouteRiskMul = 1;
+var viewedLockedCar = null, viewedLockedSkin = null;
+selections = [ { car:save.prefs.selections[0].car, skin:save.prefs.selections[0].skin },
+               { car:save.prefs.selections[1].car, skin:save.prefs.selections[1].skin } ];
+garageMode = raceMode === 'career' ? 1 : save.prefs.garageMode;
+function syncSavePrefs(){
+  save.prefs.selections = [ {car:selections[0].car, skin:selections[0].skin},
+                            {car:selections[1].car, skin:selections[1].skin} ];
+  save.prefs.garageMode = garageMode;
+  save.prefs.raceMode = raceMode;
+  save.prefs.selectedEvent = selectedCareerEvent;
+  persistSave();
+}
+function levelForXp(xp){ return Math.floor(Math.sqrt(Math.max(xp,0) / 250)) + 1; }
+function xpForLevel(level){ return Math.pow(level - 1, 2) * 250; }
+function unlockDefForCar(id){
+  for (var i=0;i<UNLOCK_DEFS.length;i++)
+    if (UNLOCK_DEFS[i].kind === 'car' && UNLOCK_DEFS[i].id === id)
+      return UNLOCK_DEFS[i];
+  return null;
+}
+function unlockDefForSkin(index){
+  for (var i=0;i<UNLOCK_DEFS.length;i++)
+    if (UNLOCK_DEFS[i].kind === 'skin' && UNLOCK_DEFS[i].index === index)
+      return UNLOCK_DEFS[i];
+  return null;
+}
+function isCarEarned(id){ return save.unlocks.cars.indexOf(id) >= 0; }
+function isSkinEarned(i){ return save.unlocks.skins.indexOf(i) >= 0; }
+/* Free Play opens everything in Quick Race / split-screen only. */
+function isCarSelectable(id){
+  return isCarEarned(id) || (raceMode === 'quick' && save.prefs.freePlay);
+}
+function isSkinSelectable(i){
+  return isSkinEarned(i) || (raceMode === 'quick' && save.prefs.freePlay);
+}
+function unlockProgressText(def){
+  if (!def) return '';
+  return 'Unlock at ' + def.xp.toLocaleString() + ' XP ' + def.altText +
+    ' — you have ' + save.xp.toLocaleString() + ' XP';
+}
+function unlockName(def){
+  return def.kind === 'car' ? CAR_TYPES[def.id].name + ' (car)'
+                            : SKINS[def.index].name + ' livery';
+}
+/* Grant any unlock whose condition is now met; returns the new ones. */
+function refreshUnlocks(){
+  var newly = [];
+  UNLOCK_DEFS.forEach(function(def){
+    var earned = def.kind === 'car' ? isCarEarned(def.id)
+                                    : isSkinEarned(def.index);
+    if (earned) return;
+    if (save.xp >= def.xp || def.alt(save)){
+      if (def.kind === 'car') save.unlocks.cars.push(def.id);
+      else save.unlocks.skins.push(def.index);
+      newly.push(def);
+    }
+  });
+  return newly;
+}
+refreshUnlocks();   /* a returning/migrated save may already qualify */
+function sanitizeSelections(){
+  selections.forEach(function(sel){
+    if (!isCarSelectable(sel.car)) sel.car = 'ronin';
+    if (!isSkinSelectable(sel.skin)) sel.skin = 0;
+  });
+}
+sanitizeSelections();
+function eventRecord(id){
+  if (!save.career.events[id])
+    save.career.events[id] = { attempts:0, clears:0, bestPos:0,
+      bestScore:0, bestTime:0, bestPoints:0 };
+  return save.career.events[id];
+}
+function eventUnlocked(index){
+  if (index <= 0) return true;
+  return eventClears(save, CAREER_EVENTS[index - 1].id) > 0;
+}
+function nextEventIndex(){
+  for (var i=0;i<CAREER_EVENTS.length;i++)
+    if (eventClears(save, CAREER_EVENTS[i].id) === 0)
+      return eventUnlocked(i) ? i : -1;
+  return -1;
+}
+
 
 /* ================= sculpted bodywork =================
    The body and glasshouse are lofts: smooth cross-sections swept along
@@ -4685,7 +5116,8 @@ function buildCar(skin, typeId){
     { x:-T.wheelXR, z:T.rearZ,  front:false, r:T.wheelR },
     { x: T.wheelXR, z:T.rearZ,  front:false, r:T.wheelR }
   ];
-  var rearWmul = typeId === 'kaiju' ? 1.38 : typeId === 'shogun' ? 1.15 : 1.25;
+  var rearWmul = typeId === 'kaiju' ? 1.38 : typeId === 'shogun' ? 1.15 :
+      typeId === 'tempest' ? 1.32 : 1.25;
 
   /* body shell and glasshouse */
   var body = new THREE.Mesh(G.body, paint);
@@ -4695,7 +5127,8 @@ function buildCar(skin, typeId){
     var glass = new THREE.Mesh(G.cabin, glassMat);
     glass.castShadow = true;
     grp.add(glass);
-    var roof = new THREE.Mesh(G.roof, (typeId === 'viper' || typeId === 'shogun') ? carbonMat : paintPart);
+    var roof = new THREE.Mesh(G.roof, (typeId === 'viper' || typeId === 'shogun' ||
+      typeId === 'tempest') ? carbonMat : paintPart);
     roof.castShadow = true;
     grp.add(roof);
     /* roof edge pinstripes, window trim, A/B/C pillars on the glass */
@@ -4791,7 +5224,7 @@ function buildCar(skin, typeId){
   [-1,1].forEach(function(side){
     part(carbonMat, rbox(0.07, 0.17, T.frontZ - T.rearZ - 0.95, 0.03),
       side*(sideXAt(T, 0, 0.30) - 0.015), 0.24, (T.frontZ + T.rearZ)/2);
-    if (typeId === 'ronin' || typeId === 'viper' || typeId === 'shogun')
+    if (typeId === 'ronin' || typeId === 'viper' || typeId === 'shogun' || typeId === 'tempest')
       part(carbonMat, rbox(0.34, 0.025, 0.22, 0.01),
         side*(T.width/2 - 0.04), 0.33, frontTipZ - 0.42, 0, -side*0.3, side*0.16);
   });
@@ -5101,6 +5534,39 @@ function buildCar(skin, typeId){
       { depth:0.035, bevelEnabled:true, bevelThickness:0.008, bevelSize:0.008, bevelSegments:2 });
     finGeo2.translate(0,0,-0.0175); finGeo2.rotateY(-Math.PI/2);
     part(accent, finGeo2, 0, 0.86, -1.52);
+  } else if (typeId === 'tempest'){
+    /* --- Tempest X: twin dorsal fins, roof scoop, storm cells --- */
+    [-1,1].forEach(function(side){
+      var finShape4 = new THREE.Shape();
+      finShape4.moveTo(0.72,0); finShape4.lineTo(-0.92,0.02);
+      finShape4.lineTo(-1.14,0.44); finShape4.lineTo(-0.62,0.48);
+      finShape4.quadraticCurveTo(0.16,0.20,0.72,0);
+      var finGeo4 = new THREE.ExtrudeGeometry(finShape4,
+        { depth:0.035, bevelEnabled:true, bevelThickness:0.008, bevelSize:0.008, bevelSegments:2 });
+      finGeo4.translate(0,0,-0.0175); finGeo4.rotateY(-Math.PI/2);
+      part(carbonMat, finGeo4, side*0.34, 0.92, -1.46, 0, 0, -side*0.07);
+      part(accent, new THREE.BoxGeometry(0.04, 0.04, 0.42),
+        side*0.375, 1.38, -2.18, 0.08, 0, -side*0.07);
+      /* glowing storm cell low in the flank */
+      part(podGlowMat, rbox(0.05, 0.16, 1.05, 0.02),
+        side*(sideXAt(T, -0.15, 0.42) + 0.02), 0.42, -0.15, 0, 0, side*0.05);
+      part(carbonMat, rbox(0.045, 0.05, 1.12, 0.015),
+        side*(sideXAt(T, -0.15, 0.54) + 0.02), 0.54, -0.15, 0, 0, side*0.05);
+      /* splitter blade + canard stack at the nose */
+      part(carbonMat, rbox(0.04, 0.26, 0.58, 0.015),
+        side*0.96, 0.24, 2.34, 0, side*0.08);
+      part(accent, new THREE.BoxGeometry(0.045, 0.04, 0.58),
+        side*0.96, 0.38, 2.34, 0, side*0.08);
+      /* rear diffuser fin */
+      part(carbonMat, rbox(0.035, 0.34, 0.44, 0.015),
+        side*0.62, 0.34, -2.44, -0.10);
+    });
+    /* roof scoop feeding the storm cells */
+    part(carbonMat, rbox(0.46, 0.20, 0.78, 0.06), 0, 1.30, -0.42, -0.06);
+    part(trimDarkMat, rbox(0.36, 0.13, 0.06, 0.02), 0, 1.32, -0.02, -0.06);
+    part(accent, rbox(0.48, 0.04, 0.80, 0.015), 0, 1.42, -0.42, -0.06);
+    /* central nose blade */
+    part(chromeMat, rbox(0.035, 0.20, 0.62, 0.01), 0, 0.34, 2.42, 0.10);
   }
   if (T.cabin){
     [-1,1].forEach(function(side){
@@ -5376,6 +5842,7 @@ var racers = RACER_DEFS.map(function(def, i){
     finished: false, finishTime: 0, wrecked: 0, invuln: 0,
     gunCd: 0, gunSide: 0, rocketCd: 0, rocketSide: 1,
     specialCd: 0, specialAmmo: 6, empTimer: 0, shieldTimer: 0, oilTimer: 0,
+    overdriveTimer: 0, lapStart: 0, bestLapRace: 0,
     specialAiTimer: rand(4, 9), shieldMesh: null,
     skill: persona ? persona.skill : 1,
     aggression: persona ? persona.aggression : 0.6,
@@ -5396,7 +5863,7 @@ function freshStats(){
     chainPts:0, nearMisses:0, nearMissPts:0, overtakes:0, overtakePts:0,
     directHits:0, shots:0, hits:0, rocketsFired:0, rocketsHit:0,
     flaresUsed:0, bestChain:1, jumps:0, cleanLandings:0, routeUses:0,
-    barriersSmashed:0 };
+    cleanShortcuts:0, barriersSmashed:0 };
 }
 var player = racers[racers.length-1];
 var player2 = racers[racers.length-2];   /* FURY becomes Player 2 in split-screen */
@@ -5627,7 +6094,10 @@ var previewCar = null;
 function updatePreview(){
   var sel = selections[activePlayer];
   if (previewCar){ scene.remove(previewCar); disposeGroup(previewCar); }
-  var built = buildCar(SKINS[sel.skin], sel.car);
+  var built = viewedLockedCar
+    ? buildCar({ name:'Locked', primary:'#14101f', accent:'#2a2440',
+        stripe:'#1d1830', pattern:'bolt' }, viewedLockedCar)
+    : buildCar(SKINS[sel.skin], sel.car);
   previewCar = built.group;
   previewCar.position.set(GARAGE_POS.x, 0.07, GARAGE_POS.z);
   previewCar.rotation.y = previewAngle;
@@ -6406,8 +6876,8 @@ function readGamepads(){
       else if (twoPlayer) resetToTrack(player2);
     }
     if (pressed(9)){
-      if (state === 'garage') startRace(garageMode, true);
-      else if (state === 'finished') startRace(null, false);
+      if (state === 'garage') startSelectedRace();
+      else if (state === 'finished') startAgainRace();
     }
     padPrevButtons[slot] = (pad.buttons || []).map(function(b){
       return !!(b && b.value > 0.5);
@@ -6480,9 +6950,9 @@ window.addEventListener('keydown', function(e){
     else if (k === '1') setGarageMode(1);
     else if (k === '2') setGarageMode(2);
     else if ((k === 'enter' || k === ' ') && !onButton)
-      startRace(garageMode, true);
+      startSelectedRace();
   }
-  else if (k === 'enter' && state === 'finished') startRace(null, false);
+  else if (k === 'enter' && state === 'finished') startAgainRace();
 });
 window.addEventListener('keyup', function(e){
   var k = eventKey(e);
@@ -6524,7 +6994,7 @@ bindTouch('btnFlare', null, function(){ flareQueued = true; });
    hold, and clears itself on release, blur, hide, finish or exit. */
 var panelInput = { left:false, right:false, gas:false, brake:false,
                    drift:false, nitro:false, fire:false };
-var panelShown = true;                 /* remembered for the session */
+var panelShown = save.prefs.panelShown !== false;
 var panelPointers = {};
 function clearPanelInput(){
   Object.keys(panelInput).forEach(function(k){ panelInput[k] = false; });
@@ -6586,6 +7056,8 @@ function exitToGarage(){
   toggle.addEventListener('click', function(e){
     e.preventDefault();
     panelShown = !panelShown;
+    save.prefs.panelShown = panelShown;
+    persistSave();
     if (!panelShown) clearPanelInput();
     updateRaceChrome();
     toggle.blur();
@@ -6641,9 +7113,13 @@ function readInput(){
 }
 function toggleMute(){
   audio.muted = !audio.muted;
+  save.prefs.muted = audio.muted;
+  persistSave();
   document.getElementById('muteBtn').textContent = audio.muted ? '🔇' : '🔊';
   if (audio.master) audio.master.gain.value = audio.muted ? 0 : 0.85;
 }
+audio.muted = !!save.prefs.muted;
+document.getElementById('muteBtn').textContent = audio.muted ? '🔇' : '🔊';
 document.getElementById('muteBtn').addEventListener('click', function(e){
   e.stopPropagation(); initAudio(); toggleMute();
 });
@@ -6775,11 +7251,15 @@ function placeOnGrid(){
     car.heading = Math.atan2(tangents[idx].x, tangents[idx].z);
     car.hp = car.maxHp;
     car.rockets = isHuman(car) ? 4 + car.rocketBonus : 3;
+    if (currentEvent && currentEvent.rockets === 'none') car.rockets = 0;
+    else if (currentEvent && currentEvent.rockets === 'bonus')
+      car.rockets += 3;
     car.flares = 3; car.flareCd = 0;
     car.gunHeat = 0; car.overheated = 0; car.heatDelay = 0; car.aiGunRest = 0;
     car.nitro = 55; car.lap = 1; car.finished = false; car.finishTime = 0;
     car.wrecked = 0; car.invuln = 0; car.gunCd = 0; car.rocketCd = 0;
     car.specialCd = 0; car.empTimer = 0; car.shieldTimer = 0; car.oilTimer = 0;
+    car.overdriveTimer = 0; car.lapStart = 0; car.bestLapRace = 0;
     car.specialAmmo = CAR_TYPES[car.carType].special.ammo || 0;
     car.specialAiTimer = rand(4, 9);
     car.kills = 0; car.racePos = i+1; car.prevPos = i+1;
@@ -6887,7 +7367,8 @@ function buildGarageUI(){
       '<span>ARM</span><span class="miniBar"><i style="width:' + Math.round(statFrac('armour',T)*100) + '%"></i></span>' +
       '<span>HND</span><span class="miniBar"><i style="width:' + Math.round(statFrac('handling',T)*100) + '%"></i></span>' +
       '</div>' +
-      '<div class="carSpecial">' + T.special.icon + ' ' + T.special.name + '</div>';
+      '<div class="carSpecial">' + T.special.icon + ' ' + T.special.name + '</div>' +
+      '<div class="lockCond"></div>';
     btn.addEventListener('click', function(){ chooseCar(id); });
     carGrid.appendChild(btn);
   });
@@ -6900,7 +7381,8 @@ function buildGarageUI(){
     btn.innerHTML =
       '<div class="skinPaint" style="background:linear-gradient(120deg,' +
         skin.primary + ' 0 58%,' + skin.accent + ' 58% 82%,' + skin.stripe + ' 82% 100%)"></div>' +
-      '<span class="skinName">' + skin.name + '</span>';
+      '<span class="skinName">' + skin.name + '</span>' +
+      '<span class="lockCond"></span>';
     btn.addEventListener('click', function(){ chooseSkin(i); });
     skinGrid.appendChild(btn);
   });
@@ -6911,19 +7393,119 @@ function buildGarageUI(){
     return '<div><b>' + def.name + '</b> <span class="persona">' + per.label +
       '</span> — ' + per.blurb + '</div>';
   }).join('');
+  var eventGrid = document.getElementById('eventGrid');
+  CAREER_EVENTS.forEach(function(ev, i){
+    var btn = document.createElement('button');
+    btn.className = 'eventCard';
+    btn.id = 'eventCard-' + i;
+    btn.type = 'button';
+    btn.addEventListener('click', function(){ selectCareerEvent(i); });
+    eventGrid.appendChild(btn);
+  });
   document.getElementById('statRows').innerHTML = rows.map(function(r){
     return '<span>' + r[0] + '</span>' +
       '<span class="statBar"><i id="statBar-' + r[1] + '" style="background-color:' + r[2] + '"></i></span>' +
       '<span id="statVal-' + r[1] + '"></span>';
   }).join('');
 }
+function refreshProgressionUI(){
+  var level = levelForXp(save.xp);
+  var lo = xpForLevel(level), hi = xpForLevel(level + 1);
+  document.getElementById('careerSummary').innerHTML =
+    '<b>LEVEL ' + level + '</b> · ' + save.xp.toLocaleString() + ' XP · ' +
+    save.career.points + ' CAREER PTS' +
+    (save.career.champion ? ' · 👑 CHAMPION' : '');
+  document.getElementById('careerNext').textContent =
+    (hi - save.xp).toLocaleString() + ' XP to Level ' + (level + 1);
+  document.getElementById('xpFill').style.width =
+    clamp((save.xp - lo) / Math.max(hi - lo, 1) * 100, 0, 100) + '%';
+  CAREER_EVENTS.forEach(function(ev, i){
+    var card = document.getElementById('eventCard-' + i);
+    if (!card) return;
+    var rec = save.career.events[ev.id] || {};
+    var unlocked = eventUnlocked(i), done = (rec.clears || 0) > 0;
+    card.className = 'eventCard' + (i === selectedCareerEvent && unlocked ? ' sel' : '') +
+      (unlocked ? '' : ' locked') + (done ? ' done' : '');
+    card.setAttribute('aria-label', ev.name + (unlocked ? '' : ' (locked)'));
+    var stateTxt = !unlocked
+      ? '🔒 CLEAR EVENT ' + i + ' TO UNLOCK'
+      : done ? '✓ CLEARED ×' + rec.clears +
+          (rec.bestPos ? ' · BEST ' + ordinal(rec.bestPos).toUpperCase() : '') +
+          (rec.bestPoints ? ' · ' + rec.bestPoints + ' PTS' : '')
+      : (i === nextEventIndex() ? '★ NEXT EVENT' : 'OPEN') +
+          (rec.bestPos ? ' · BEST ' + ordinal(rec.bestPos).toUpperCase() : '');
+    card.innerHTML = '<div class="eventName">' + ev.name + '</div>' +
+      '<div class="eventMeta">' + ev.desc + '<br>Clear: ' + ev.clearText + '</div>' +
+      '<div class="eventState">' + stateTxt + '</div>';
+  });
+  var selEv = CAREER_EVENTS[selectedCareerEvent];
+  document.getElementById('careerNote').textContent =
+    'Career is solo. Clear an event to unlock the next; XP, records and challenges are earned in every race. Selected: ' +
+    selEv.name + ' — ' + selEv.clearText + '.';
+  var r = save.records;
+  var acc = r.shots ? Math.round(r.hits / r.shots * 100) : 0;
+  var rAcc = r.rocketsFired ? Math.round(r.rocketsHit / r.rocketsFired * 100) : 0;
+  var rows = [
+    ['Level / XP', level + ' · ' + save.xp.toLocaleString() + ' XP'],
+    ['Races · wins · podiums', r.races + ' · ' + r.wins + ' · ' + r.podiums],
+    ['Best finish / score', (r.bestPos ? ordinal(r.bestPos) : '—') +
+      ' · ' + (r.bestScore ? r.bestScore.toLocaleString() + ' pts' : '—')],
+    ['Best lap', r.bestLap ? fmtTime(r.bestLap) : '—'],
+    ['Best 3-lap race', r.bestTimes[3] ? fmtTime(r.bestTimes[3]) : '—'],
+    ['Best 2-lap / 4-lap', (r.bestTimes[2] ? fmtTime(r.bestTimes[2]) : '—') +
+      ' / ' + (r.bestTimes[4] ? fmtTime(r.bestTimes[4]) : '—')],
+    ['Wrecks inflicted (best race)', r.kills + ' (' + r.bestKills + ')'],
+    ['Drift points total / best race', r.driftTotal.toLocaleString() +
+      ' / ' + r.driftBest.toLocaleString() + ' · chain ×' + r.bestChain.toFixed(1)],
+    ['Gun accuracy (all-time / best)', acc + '% / ' +
+      Math.round(r.bestAccuracy * 100) + '%'],
+    ['Rocket accuracy', rAcc + '% (' + r.rocketsHit + '/' + r.rocketsFired + ')'],
+    ['Shortcuts taken (best race)', r.shortcuts + ' (' + r.shortcutsBest +
+      ') · clean landings ' + r.cleanLandings],
+    ['Challenges', CHALLENGES.filter(function(c){ return save.challenges[c.id]; }).length +
+      '/' + CHALLENGES.length],
+    ['Cars / liveries unlocked', save.unlocks.cars.length + '/' + CAR_ORDER.length +
+      ' · ' + save.unlocks.skins.length + '/' + SKINS.length],
+    ['This session', sessionBest.races + ' races · best ' +
+      sessionBest.score.toLocaleString() + ' pts · ' + sessionBest.wins + ' wins']
+  ];
+  document.getElementById('recordsGrid').innerHTML = rows.map(function(row){
+    return '<span>' + row[0] + '</span><b>' + row[1] + '</b>';
+  }).join('');
+  document.getElementById('saveNote').textContent = saveAvailable
+    ? 'Progress saves automatically in this browser (save v' + SAVE_VERSION + ').' +
+      (saveNotice ? ' ' + saveNotice : '')
+    : saveNotice;
+  document.getElementById('challengeList').innerHTML = CHALLENGES.map(function(ch){
+    var done = !!save.challenges[ch.id];
+    return '<div class="challengeRow' + (done ? ' done' : '') + '">' +
+      '<span class="tick">' + (done ? '★' : '☆') + '</span><span><b>' + ch.name +
+      '</b> — ' + ch.desc + '<small>' + (done ? 'Completed' : '+' + ch.xp + ' XP') +
+      '</small></span></div>';
+  }).join('');
+  var fp = document.getElementById('freePlayBtn');
+  fp.textContent = 'FAMILY FREE PLAY: ' + (save.prefs.freePlay ? 'ON — ALL UNLOCKED IN QUICK RACE' : 'OFF');
+  fp.classList.toggle('on', !!save.prefs.freePlay);
+  document.getElementById('freePlayNote').textContent = raceMode === 'career'
+    ? 'Free Play applies to Quick Race / split-screen only — Career always uses what you have earned.'
+    : 'Free Play unlocks every car and livery in Quick Race / split-screen only. Career always uses what you have earned.';
+}
 function refreshGarageUI(){
   var sel = selections[activePlayer];
   var T = CAR_TYPES[sel.car];
+  document.getElementById('quickModeBtn').classList.toggle('sel', raceMode === 'quick');
+  document.getElementById('careerModeBtn').classList.toggle('sel', raceMode === 'career');
+  document.getElementById('careerBox').classList.toggle('hidden', raceMode !== 'career');
+  document.getElementById('playerModeRow').style.display =
+    raceMode === 'career' ? 'none' : '';
+  document.getElementById('startBtn').textContent = raceMode === 'career'
+    ? 'START EVENT →' : 'START RACE →';
+  document.getElementById('careerStartBtn').textContent =
+    'START: ' + CAREER_EVENTS[selectedCareerEvent].name.replace(/^\d+ · /, '') + ' →';
   document.getElementById('mode1Btn').classList.toggle('sel', garageMode === 1);
   document.getElementById('mode2Btn').classList.toggle('sel', garageMode === 2);
   var tabs = document.getElementById('playerTabs');
-  tabs.classList.toggle('show', garageMode === 2);
+  tabs.classList.toggle('show', garageMode === 2 && raceMode === 'quick');
   document.getElementById('tabP1').classList.toggle('sel', activePlayer === 0);
   document.getElementById('tabP2').classList.toggle('sel', activePlayer === 1);
   document.getElementById('tabP1').textContent =
@@ -6934,24 +7516,62 @@ function refreshGarageUI(){
     garageMode === 2 ? '— PLAYER ' + (activePlayer + 1) : '';
   document.getElementById('skinWho').textContent = '— ' + SKINS[sel.skin].name.toUpperCase();
   CAR_ORDER.forEach(function(id){
-    document.getElementById('carCard-' + id).classList.toggle('sel', id === sel.car);
+    var card = document.getElementById('carCard-' + id);
+    var selectable = isCarSelectable(id);
+    card.classList.toggle('sel', id === sel.car && !viewedLockedCar);
+    card.classList.toggle('locked', !selectable);
+    card.classList.toggle('viewing', id === viewedLockedCar);
+    card.querySelector('.lockCond').textContent = selectable ? ''
+      : unlockProgressText(unlockDefForCar(id));
+    card.setAttribute('aria-label', 'Choose ' + CAR_TYPES[id].name +
+      (selectable ? '' : ' (locked: ' + unlockProgressText(unlockDefForCar(id)) + ')'));
   });
   SKINS.forEach(function(skin, i){
-    document.getElementById('skinSwatch-' + i).classList.toggle('sel', i === sel.skin);
+    var sw = document.getElementById('skinSwatch-' + i);
+    var selectable = isSkinSelectable(i);
+    sw.classList.toggle('sel', i === sel.skin);
+    sw.classList.toggle('locked', !selectable);
+    sw.querySelector('.lockCond').textContent = selectable ? ''
+      : '🔒 ' + (unlockDefForSkin(i) ? unlockDefForSkin(i).xp.toLocaleString() + ' XP' : '');
+    sw.setAttribute('aria-label', 'Choose skin ' + skin.name +
+      (selectable ? '' : ' (locked: ' + unlockProgressText(unlockDefForSkin(i)) + ')'));
   });
-  document.getElementById('carDesc').textContent = T.desc;
+  var note = document.getElementById('unlockNote');
+  if (viewedLockedCar){
+    note.textContent = '🔒 ' + CAR_TYPES[viewedLockedCar].name + ' — ' +
+      unlockProgressText(unlockDefForCar(viewedLockedCar)) +
+      '. Silhouette preview only; your selected car is still ' + T.name + '.';
+  } else if (viewedLockedSkin != null){
+    note.textContent = '🔒 ' + SKINS[viewedLockedSkin].name + ' livery — ' +
+      unlockProgressText(unlockDefForSkin(viewedLockedSkin)) + '.';
+  } else {
+    var nextDef = null;
+    UNLOCK_DEFS.forEach(function(def){
+      var earned = def.kind === 'car' ? isCarEarned(def.id) : isSkinEarned(def.index);
+      if (!earned && !nextDef) nextDef = def;
+    });
+    note.textContent = nextDef
+      ? 'Next unlock: ' + unlockName(nextDef) + ' — ' + unlockProgressText(nextDef) + '.'
+      : '★ Every car and livery unlocked. Apex Arsenal complete.';
+    if (raceMode === 'quick' && save.prefs.freePlay)
+      note.textContent += ' Free Play is on, so everything is selectable here.';
+  }
+  document.getElementById('carDesc').textContent = viewedLockedCar
+    ? CAR_TYPES[viewedLockedCar].desc : T.desc;
+  var shownT = viewedLockedCar ? CAR_TYPES[viewedLockedCar] : T;
   document.getElementById('specialDesc').innerHTML =
-    '<b>SPECIAL · ' + T.special.icon + ' ' + T.special.name + '</b> — ' + T.special.blurb +
-    ' <b>' + (T.special.ammo ? ('×' + T.special.ammo + ' carried') :
-      ('recharges in ' + T.special.cooldown + 's')) + '</b>';
-  [['speed', Math.round(T.topSpeed*3.6) + ''],
-   ['armour', T.maxHp + ''],
-   ['handling', Math.round(statFrac('handling',T)*100) + ''],
-   ['gun', Math.round(statFrac('gun',T)*100) + '']].forEach(function(pair){
+    '<b>SPECIAL · ' + shownT.special.icon + ' ' + shownT.special.name + '</b> — ' + shownT.special.blurb +
+    ' <b>' + (shownT.special.ammo ? ('×' + shownT.special.ammo + ' carried') :
+      ('recharges in ' + shownT.special.cooldown + 's')) + '</b>';
+  [['speed', Math.round(shownT.topSpeed*3.6) + ''],
+   ['armour', shownT.maxHp + ''],
+   ['handling', Math.round(statFrac('handling',shownT)*100) + ''],
+   ['gun', Math.round(statFrac('gun',shownT)*100) + '']].forEach(function(pair){
     document.getElementById('statBar-' + pair[0]).style.width =
-      Math.round(statFrac(pair[0], T)*100) + '%';
+      Math.round(statFrac(pair[0], shownT)*100) + '%';
     document.getElementById('statVal-' + pair[0]).textContent = pair[1];
   });
+  refreshProgressionUI();
   updatePreview();
 }
 function garageBlip(freq){
@@ -6960,19 +7580,95 @@ function garageBlip(freq){
   tone((freq || 760)*2, 0.12, 'sine', 0.06, null, { delay: 0.03, verb: 0.25 });
 }
 function chooseCar(id){
+  if (!isCarSelectable(id)){
+    viewedLockedCar = id; viewedLockedSkin = null;
+    garageBlip(220);
+    refreshGarageUI();
+    return;
+  }
+  viewedLockedCar = null;
   selections[activePlayer].car = id;
   garageBlip(660);
+  syncSavePrefs();
   refreshGarageUI();
 }
 function chooseSkin(i){
+  if (!isSkinSelectable(i)){
+    viewedLockedSkin = i;
+    garageBlip(220);
+    refreshGarageUI();
+    return;
+  }
+  viewedLockedSkin = null;
   selections[activePlayer].skin = i;
   garageBlip(920);
+  syncSavePrefs();
   refreshGarageUI();
 }
 function setGarageMode(m){
+  if (raceMode === 'career') m = 1;
   garageMode = m;
   if (m === 1) activePlayer = 0;
   garageBlip(m === 2 ? 880 : 620);
+  syncSavePrefs();
+  refreshGarageUI();
+}
+function setRaceMode(mode){
+  raceMode = mode === 'career' ? 'career' : 'quick';
+  if (raceMode === 'career'){ garageMode = 1; activePlayer = 0; }
+  viewedLockedCar = null; viewedLockedSkin = null;
+  sanitizeSelections();
+  garageBlip(raceMode === 'career' ? 980 : 620);
+  syncSavePrefs();
+  refreshGarageUI();
+}
+function selectCareerEvent(i){
+  if (!eventUnlocked(i)){
+    garageBlip(220);
+    document.getElementById('careerNote').textContent =
+      '🔒 ' + CAREER_EVENTS[i].name + ' is locked — clear ' +
+      CAREER_EVENTS[i - 1].name + ' first (' + CAREER_EVENTS[i - 1].clearText + ').';
+    return;
+  }
+  selectedCareerEvent = i;
+  garageBlip(840);
+  syncSavePrefs();
+  refreshGarageUI();
+}
+function toggleFreePlay(){
+  save.prefs.freePlay = !save.prefs.freePlay;
+  viewedLockedCar = null; viewedLockedSkin = null;
+  sanitizeSelections();
+  garageBlip(save.prefs.freePlay ? 1040 : 520);
+  syncSavePrefs();
+  refreshGarageUI();
+}
+var resetArmedUntil = 0;
+function resetSavedProgress(){
+  var btn = document.getElementById('resetSaveBtn');
+  if (performance.now() >= resetArmedUntil){
+    resetArmedUntil = performance.now() + 3500;
+    btn.textContent = 'RESET EVERYTHING? TAP AGAIN';
+    btn.classList.add('confirm');
+    setTimeout(function(){
+      if (performance.now() >= resetArmedUntil){
+        btn.textContent = 'RESET SAVED PROGRESS';
+        btn.classList.remove('confirm');
+      }
+    }, 3600);
+    return;
+  }
+  resetArmedUntil = 0;
+  btn.textContent = 'RESET SAVED PROGRESS';
+  btn.classList.remove('confirm');
+  resetSaveData();
+  raceMode = 'quick'; selectedCareerEvent = 0; garageMode = 1; activePlayer = 0;
+  selections = [ {car:'ronin',skin:0}, {car:'kaiju',skin:2} ];
+  viewedLockedCar = null; viewedLockedSkin = null;
+  sessionBest = { score:0, position:9, time:0, races:0, wins:0 };
+  saveNotice = 'Saved progress reset. Fresh career, same garage.';
+  garageBlip(440);
+  syncSavePrefs();
   refreshGarageUI();
 }
 function setActivePlayer(i){
@@ -6982,11 +7678,25 @@ function setActivePlayer(i){
 }
 function cycleCar(dir){
   var idx = CAR_ORDER.indexOf(selections[activePlayer].car);
-  chooseCar(CAR_ORDER[(idx + dir + CAR_ORDER.length) % CAR_ORDER.length]);
+  for (var step=1; step<=CAR_ORDER.length; step++){
+    var id = CAR_ORDER[(idx + dir*step + CAR_ORDER.length*step) % CAR_ORDER.length];
+    if (isCarSelectable(id)){ chooseCar(id); return; }
+  }
 }
 function cycleSkin(dir){
-  chooseSkin((selections[activePlayer].skin + dir + SKINS.length) % SKINS.length);
+  var idx = selections[activePlayer].skin;
+  for (var step=1; step<=SKINS.length; step++){
+    var i = (idx + dir*step + SKINS.length*step) % SKINS.length;
+    if (isSkinSelectable(i)){ chooseSkin(i); return; }
+  }
 }
+document.getElementById('quickModeBtn').addEventListener('click', function(){ setRaceMode('quick'); });
+document.getElementById('careerModeBtn').addEventListener('click', function(){ setRaceMode('career'); });
+document.getElementById('freePlayBtn').addEventListener('click', toggleFreePlay);
+document.getElementById('careerStartBtn').addEventListener('click', function(){
+  startSelectedRace();
+});
+document.getElementById('resetSaveBtn').addEventListener('click', resetSavedProgress);
 document.getElementById('mode1Btn').addEventListener('click', function(){ setGarageMode(1); });
 document.getElementById('mode2Btn').addEventListener('click', function(){ setGarageMode(2); });
 document.getElementById('tabP1').addEventListener('click', function(){ setActivePlayer(0); });
@@ -7017,16 +7727,22 @@ function applySelections(rerollAI){
   if (twoPlayer) rebuildRacer(player2, selections[1].car, selections[1].skin);
   else rebuildRacer(player2, RACER_DEFS[6].carType, RACER_DEFS[6].skin);
   if (rerollAI){
+    var carPool = CAR_ORDER.filter(function(id){ return isCarSelectable(id); });
+    var skinPool = SKINS.map(function(_, i){ return i; })
+      .filter(function(i){ return isSkinSelectable(i); });
     racers.forEach(function(car){
       if (isHuman(car) || car === player2) return;
       rebuildRacer(car,
-        CAR_ORDER[(Math.random()*CAR_ORDER.length)|0],
-        (Math.random()*SKINS.length)|0);
+        carPool[(Math.random()*carPool.length)|0],
+        skinPool[(Math.random()*skinPool.length)|0]);
     });
   }
 }
 function enterGarage(){
   state = 'garage';
+  currentEvent = null;
+  currentRouteRiskMul = 1;
+  TOTAL_LAPS = 3;
   twoPlayer = false;
   document.body.classList.add('garage');
   document.body.classList.remove('twoP');
@@ -7044,11 +7760,28 @@ function enterGarage(){
   updateHUD(true);
 }
 
-function startRace(mode, rerollAI){
+function startRace(mode, rerollAI, eventDef){
   initAudio();
   tryFullscreen(false);   /* fullscreen is the default way to race */
-  if (mode === 1 || mode === 2) garageMode = mode;
-  twoPlayer = garageMode === 2;
+  currentEvent = eventDef || null;
+  currentRouteRiskMul = currentEvent ? currentEvent.routeRisk : 1;
+  TOTAL_LAPS = currentEvent ? currentEvent.laps : 3;
+  if (currentEvent){ raceMode = 'career'; garageMode = 1; }
+  else if (mode === 1 || mode === 2) garageMode = mode;
+  sanitizeSelections();
+  twoPlayer = garageMode === 2 && !currentEvent;
+  /* AI difficulty: persona baseline, scaled by the career event.
+     VIPER gets an extra edge in the Revenge Rival round. */
+  racers.forEach(function(car){
+    if (!car.persona) return;
+    car.skill = car.persona.skill * (currentEvent ? currentEvent.aiSkill : 1);
+    car.aggression = clamp(car.persona.aggression *
+      (currentEvent ? currentEvent.aiAggro : 1), 0.08, 1.25);
+    if (currentEvent && currentEvent.id === 'revenge' && car.name === 'VIPER'){
+      car.skill *= 1.035;
+      car.aggression = clamp(car.aggression * 1.25, 0, 1.3);
+    }
+  });
   document.body.classList.remove('garage');
   document.body.classList.toggle('twoP', twoPlayer);
   player.name = twoPlayer ? 'PLAYER 1' : 'YOU';
@@ -7074,22 +7807,45 @@ function startRace(mode, rerollAI){
   disarmExit();
   updateRaceChrome();
   updateHUD(true);
-  showMessage('APEX ARSENAL',
-    'SKYBRIDGE EAST · ROOFTOP ALLEY WEST · NO COVER ON EITHER', 1.05);
+  if (currentEvent)
+    showMessage(currentEvent.name.replace(/^\d+ · /, ''),
+      'CLEAR: ' + currentEvent.clearText.toUpperCase(), 1.6);
+  else
+    showMessage('APEX ARSENAL',
+      'SKYBRIDGE EAST · ROOFTOP ALLEY WEST · NO COVER ON EITHER', 1.05);
   focusGame();
 }
-document.getElementById('startBtn').addEventListener('click', function(){
-  startRace(garageMode, true);
-});
-document.getElementById('againBtn').addEventListener('click', function(){
-  startRace(null, false);
+function startCareerEvent(index){
+  if (!eventUnlocked(index)) index = Math.max(nextEventIndex(), 0);
+  selectedCareerEvent = index;
+  raceMode = 'career';
+  eventRecord(CAREER_EVENTS[index].id).attempts++;
+  syncSavePrefs();
+  startRace(1, true, CAREER_EVENTS[index]);
+}
+function startSelectedRace(){
+  if (raceMode === 'career') startCareerEvent(selectedCareerEvent);
+  else startRace(garageMode, true);
+}
+var lastRaceEventIndex = -1;
+function startAgainRace(){
+  if (lastRaceEventIndex >= 0) startCareerEvent(lastRaceEventIndex);
+  else startRace(null, false);
+}
+document.getElementById('startBtn').addEventListener('click', startSelectedRace);
+document.getElementById('againBtn').addEventListener('click', startAgainRace);
+document.getElementById('nextEventBtn').addEventListener('click', function(){
+  var nxt = nextEventIndex();
+  if (nxt >= 0) startCareerEvent(nxt);
 });
 document.getElementById('menuBtn').addEventListener('click', function(){
   enterGarage();
 });
 
 function finishRace(){
+  if (state === 'finished') return;   /* rewards are granted exactly once */
   state = 'finished';
+  lastRaceEventIndex = currentEvent ? CAREER_EVENTS.indexOf(currentEvent) : -1;
   clearPanelInput();
   disarmExit();
   updateRaceChrome();
@@ -7162,7 +7918,145 @@ function finishRace(){
     '<div class="sbRow"><span>Session best finish / time</span><b>' +
     ordinal(sessionBest.position).toUpperCase() +
     (sessionBest.time ? ' · ' + fmtTime(sessionBest.time) : '') + '</b></div>';
+
+  /* ---- progression: XP, challenges, career, unlocks, records ----
+     Player 1's profile earns in every mode, split-screen included. */
+  var pst = player.stats;
+  var viperCar = null;
+  sorted.forEach(function(car){ if (car.name === 'VIPER') viperCar = car; });
+  var ctx = { pos:pPos, kills:player.kills, stats:pst,
+    hpFrac: clamp(player.hp / Math.max(player.maxHp, 1), 0, 1),
+    viperPos: viperCar ? sorted.indexOf(viperCar) + 1 : 9,
+    finished: player.finished };
+  var levelBefore = levelForXp(save.xp);
+  var xpRows = [];
+  function xpRow(label, pts){ if (pts > 0) xpRows.push([label, pts]); }
+  xpRow('Finishing position (' + ordinal(pPos) + ')',
+    [300,240,200,160,130,100,80,60][pPos - 1] || 50);
+  xpRow('Wrecks inflicted ×' + player.kills, Math.min(160, player.kills * 40));
+  xpRow('Drifting', Math.min(80, Math.round(pst.driftPts / 8)));
+  xpRow('Near misses ×' + pst.nearMisses, Math.min(50, pst.nearMisses * 10));
+  xpRow('Clean overtakes ×' + pst.overtakes, Math.min(60, pst.overtakes * 15));
+  var gunAcc = pst.shots ? pst.hits / pst.shots : 0;
+  xpRow('Weapon accuracy', (pst.shots >= 20 ? Math.round(gunAcc * 60) : 0) +
+    Math.min(40, pst.directHits * 10));
+  xpRow('Shortcuts ×' + pst.routeUses + ' · clean landings ×' + pst.cleanLandings,
+    Math.min(75, pst.routeUses * 25) + Math.min(30, pst.cleanLandings * 10));
+  var newlyChallenges = [];
+  CHALLENGES.forEach(function(ch){
+    if (!save.challenges[ch.id] && ch.test(ctx)){
+      save.challenges[ch.id] = true;
+      newlyChallenges.push(ch);
+      xpRow('Challenge: ' + ch.name, ch.xp);
+    }
+  });
+  var eventCleared = false, careerPts = 0;
+  if (currentEvent){
+    eventCleared = !!currentEvent.clear(ctx);
+    careerPts = ([25,18,15,12,10,8,6,4][pPos - 1] || 2) +
+      player.kills * 2 + (eventCleared ? 10 : 0);
+    xpRow(eventCleared ? 'Event cleared!' : 'Event completed',
+      eventCleared ? 150 : 40);
+    var rec = eventRecord(currentEvent.id);
+    if (eventCleared) rec.clears++;
+    if (!rec.bestPos || pPos < rec.bestPos) rec.bestPos = pPos;
+    rec.bestScore = Math.max(rec.bestScore, pst.score);
+    if (player.finished && (!rec.bestTime || player.finishTime < rec.bestTime))
+      rec.bestTime = player.finishTime;
+    rec.bestPoints = Math.max(rec.bestPoints, careerPts);
+    save.career.points = CAREER_EVENTS.reduce(function(sum, ev){
+      var r2 = save.career.events[ev.id];
+      return sum + (r2 ? (r2.bestPoints || 0) : 0);
+    }, 0);
+    if (currentEvent.id === 'final' && eventCleared)
+      save.career.champion = true;
+  }
+  var xpEarned = xpRows.reduce(function(sum, row){ return sum + row[1]; }, 0);
+  save.xp += xpEarned;
+  var newlyUnlocked = refreshUnlocks();
+  var levelAfter = levelForXp(save.xp);
+
+  var R = save.records;
+  R.races++;
+  if (pPos === 1) R.wins++;
+  if (pPos <= 3) R.podiums++;
+  if (!R.bestPos || pPos < R.bestPos) R.bestPos = pPos;
+  R.bestScore = Math.max(R.bestScore, pst.score);
+  if (player.bestLapRace && (!R.bestLap || player.bestLapRace < R.bestLap))
+    R.bestLap = player.bestLapRace;
+  if (player.finished &&
+      (!R.bestTimes[TOTAL_LAPS] || player.finishTime < R.bestTimes[TOTAL_LAPS]))
+    R.bestTimes[TOTAL_LAPS] = player.finishTime;
+  R.kills += player.kills;
+  R.bestKills = Math.max(R.bestKills, player.kills);
+  R.driftTotal += pst.driftPts;
+  R.driftBest = Math.max(R.driftBest, pst.driftPts);
+  R.bestChain = Math.max(R.bestChain, pst.bestChain);
+  R.shots += pst.shots; R.hits += pst.hits;
+  R.rocketsFired += pst.rocketsFired; R.rocketsHit += pst.rocketsHit;
+  if (pst.shots >= 20) R.bestAccuracy = Math.max(R.bestAccuracy, gunAcc);
+  R.shortcuts += pst.routeUses;
+  R.shortcutsBest = Math.max(R.shortcutsBest, pst.routeUses);
+  R.cleanLandings += pst.cleanLandings;
+
+  var nxtIdx = nextEventIndex();
+  if (currentEvent && eventCleared && nxtIdx >= 0)
+    selectedCareerEvent = nxtIdx;
+  syncSavePrefs();
+
+  sb += '<div class="sbTitle" style="margin-top:10px">XP EARNED</div>' +
+    xpRows.map(function(row){
+      return '<div class="sbRow"><span>' + row[0] + '</span><b>+' + row[1] + '</b></div>';
+    }).join('') +
+    '<div class="sbRow sbTotal"><span>TOTAL XP</span><span>+' + xpEarned + '</span></div>' +
+    '<div class="sbRow"><span>Level ' + levelAfter +
+      (levelAfter > levelBefore ? ' <span class="sbBest">LEVEL UP!</span>' : '') +
+      ' · ' + save.xp.toLocaleString() + ' XP</span><b>' +
+      (xpForLevel(levelAfter + 1) - save.xp).toLocaleString() + ' to next</b></div>' +
+    '<div class="xpBar"><i style="width:' +
+      clamp((save.xp - xpForLevel(levelAfter)) /
+        Math.max(xpForLevel(levelAfter + 1) - xpForLevel(levelAfter), 1) * 100, 0, 100) +
+      '%"></i></div>' +
+    '<div class="sbRow"><span>All-time best score / finish</span><b>' +
+      R.bestScore.toLocaleString() + ' PTS · ' + ordinal(R.bestPos).toUpperCase() +
+      '</b></div>' +
+    '<div class="sbRow"><span>All-time best lap' +
+      (player.bestLapRace ? ' (this race ' + fmtTime(player.bestLapRace) + ')' : '') +
+      '</span><b>' + (R.bestLap ? fmtTime(R.bestLap) : '—') + '</b></div>';
   el.scoreBreakdown.innerHTML = sb;
+
+  var cr = '';
+  if (currentEvent){
+    if (eventCleared && currentEvent.id === 'final')
+      cr += '<div class="unlockBanner"><b>👑 APEX CHAMPION!</b> You won the ' +
+        'Championship Final and earned ' + careerPts + ' career points.</div>';
+    else if (eventCleared)
+      cr += '<div class="unlockBanner"><b>★ EVENT CLEARED!</b> ' + currentEvent.name +
+        ' complete · +' + careerPts + ' career points' +
+        (nxtIdx >= 0 ? ' · next: ' + CAREER_EVENTS[nxtIdx].name : '') + '.</div>';
+    else
+      cr += '<div class="unlockBanner failBanner"><b>EVENT NOT CLEARED</b> — ' +
+        currentEvent.clearText + '. You still earned the XP and records above; ' +
+        'retry when ready.</div>';
+  }
+  newlyChallenges.forEach(function(ch){
+    cr += '<div class="unlockBanner"><b>★ CHALLENGE COMPLETE:</b> ' + ch.name +
+      ' — ' + ch.desc + ' (+' + ch.xp + ' XP)</div>';
+  });
+  newlyUnlocked.forEach(function(def){
+    cr += '<div class="unlockBanner"><b>🔓 UNLOCKED:</b> ' + unlockName(def) +
+      (def.kind === 'car'
+        ? ' — find it in the garage, special and all.'
+        : ' — find it in Skin / Livery.') + '</div>';
+  });
+  document.getElementById('careerResult').innerHTML = cr;
+  var nextBtn = document.getElementById('nextEventBtn');
+  var showNext = !!(currentEvent && eventCleared && nxtIdx >= 0);
+  nextBtn.classList.toggle('hidden', !showNext);
+  if (showNext) nextBtn.textContent = 'NEXT: ' +
+    CAREER_EVENTS[nxtIdx].name.replace(/^\d+ · /, '') + ' →';
+  document.getElementById('againBtn').textContent = currentEvent
+    ? (eventCleared ? 'REPLAY EVENT' : 'RETRY EVENT') : 'RACE AGAIN';
   el.endOverlay.classList.remove('hidden');
   if (pPos === 1 || (twoPlayer && p2Pos === 1)) sfx.fanfare(); else sfx.lap();
 }
@@ -7509,6 +8403,14 @@ function fireGuns(car){
 }
 
 function fireRocket(car){
+  if (currentEvent && currentEvent.rockets === 'none'){
+    if (isHuman(car) && state === 'racing' && (car.rocketMsgCd || 0) <= 0){
+      car.rocketMsgCd = 1.2;
+      showMessage('', pname(car) + 'NO ROCKETS IN THIS EVENT — GUNS & SPECIAL ONLY', 1.2);
+      sfx.denied();
+    }
+    return;
+  }
   if (car.empTimer > 0){
     if (isHuman(car) && state === 'racing')
       showMessage('', pname(car) + 'EMP HIT — WEAPONS OFFLINE', 1.0);
@@ -7635,7 +8537,8 @@ function rocketNearMiss(r, car){
 /* ============================== special weapons ==============================
    One signature weapon per car, shared by humans and AI:
    Ronin GT = EMP pulse · Kaiju Muscle = proximity mines ·
-   Shogun Marauder = oil slicks · Neon Viper = Aegis shield surge. */
+   Shogun Marauder = oil slicks · Neon Viper = Aegis shield surge ·
+   Tempest X = Overdrive ram. */
 function dropPos(car, back){
   var f = forwardOf(car);
   return new THREE.Vector3(car.pos.x - f.x*back, car.pos.y, car.pos.z - f.z*back);
@@ -7723,6 +8626,18 @@ function useSpecial(car){
       showImpactWord('BZZZT!');
       showMessage('', zapped ? ('EMP PULSE — ' + zapped + ' RIVAL' + (zapped>1?'S':'') + ' FRIED')
                              : 'EMP PULSE — NOBODY IN RANGE', 1.2);
+    }
+  } else if (sp.kind === 'overdrive'){
+    car.specialCd = sp.cooldown;
+    car.overdriveTimer = 4.2;
+    car.nitro = Math.min(100, car.nitro + 30);
+    shockwave(car.pos, 7.5, 0xffd23e);
+    flashLight(car.pos.clone().add(new THREE.Vector3(0,0.8,0)), 34, 0xffd23e);
+    burstSparks(car.pos.clone().add(new THREE.Vector3(0,0.8,0)), 36, 11, 1, 0.85, 0.3, 0.9);
+    sfx.empZap(car.pos);
+    if (isHuman(car)){
+      showImpactWord('OVERDRIVE!');
+      showMessage('', pname(car) + 'TEMPEST OVERDRIVE — RAM THEM!', 1.3);
     }
   } else if (sp.kind === 'shield'){
     car.specialCd = sp.cooldown;
@@ -7956,6 +8871,11 @@ function updateCarSurface(car, dt){
     var newLap = Math.floor(car.progress / N) + 1;
     if (newLap > car.lap && !car.finished &&
         car.checkpoint >= newLap * (N / CHECKPOINT_SECTOR) - (N / CHECKPOINT_SECTOR)){
+      var lapDur = raceTime - (car.lapStart || 0);
+      if (state === 'racing' && lapDur > 25 &&
+          (!car.bestLapRace || lapDur < car.bestLapRace))
+        car.bestLapRace = lapDur;
+      car.lapStart = raceTime;
       car.lap = newLap;
       if (isHuman(car) && state === 'racing'){
         if (newLap === TOTAL_LAPS){ showMessage(pname(car) + 'FINAL LAP!', '', 1.8); sfx.lap(); }
@@ -7966,6 +8886,9 @@ function updateCarSurface(car, dt){
     }
     if (!car.finished && car.progress >= TOTAL_LAPS * N &&
         car.checkpoint >= TOTAL_LAPS * (N / CHECKPOINT_SECTOR) - 1){
+      var finalLapDur = raceTime - (car.lapStart || 0);
+      if (finalLapDur > 25 && (!car.bestLapRace || finalLapDur < car.bestLapRace))
+        car.bestLapRace = finalLapDur;
       car.finished = true;
       car.finishTime = raceTime;
       killFeed('🏁 ' + car.name + ' finished');
@@ -8222,6 +9145,7 @@ function updateVertical(car, dt, surf, ctrl){
         car.recoverTimer = Math.max(car.recoverTimer || 0, hard ? 0.9 : 0.5);
         if (clean){
           car.stats.cleanLandings++;
+          if (surf.route) car.stats.cleanShortcuts++;
           addScore(car, 80, null);
           awardNitro(car, 8, 'CLEAN LANDING');
           if (isHuman(car)){
@@ -8272,7 +9196,7 @@ function aiDecideRoutes(car, per){
     var key = route.id + '@' + entryAbs;
     if (dist > 95 || dist < 14 || car.routeDecisions[key]) return;
     car.routeDecisions[key] = true;
-    var p = per.routeRisk != null ? per.routeRisk : 0.4;
+    var p = (per.routeRisk != null ? per.routeRisk : 0.4) * currentRouteRiskMul;
     if (car.racePos >= 5) p += 0.16;            /* chasing: gamble */
     else if (car.racePos === 1) p -= 0.12;      /* leading: protect it */
     var hpFrac = car.hp / Math.max(car.maxHp, 1);
@@ -8280,7 +9204,7 @@ function aiDecideRoutes(car, per){
     if (route.id === 'alley' && hpFrac < 0.55)
       p += per.pickupSeek * 0.34;               /* repair crate in there */
     if (route.id === 'alley' && car.carType === 'kaiju') p -= 0.16;
-    if (car.carType === 'viper') p += 0.08;
+    if (car.carType === 'viper' || car.carType === 'tempest') p += 0.08;
     if (car.carType === 'shogun' && route.id === 'bridge') p += 0.1;
     /* hunters / revenge riders follow their target in */
     racers.forEach(function(other){
@@ -8533,6 +9457,8 @@ function aiControls(car, dt){
           car.speed > 14) want = true;
       else if (spKind === 'emp' && car.specialCd <= 0 &&
                near >= (per.specialEager > 0.75 ? 1 : 2)) want = true;
+      else if (spKind === 'overdrive' && car.specialCd <= 0 &&
+               car.speed > 23 && (near > 0 || behindDist < 24)) want = true;
       else if (spKind === 'shield' && car.specialCd <= 0 &&
                (car.hp < car.maxHp * (0.35 + per.specialEager*0.3) ||
                 behindDist < 18 || incoming)) want = true;
@@ -8623,10 +9549,12 @@ function humanControls(car, dt){
 function updateCar(car, dt){
   car.gunCd = Math.max(0, car.gunCd - dt);
   car.rocketCd = Math.max(0, car.rocketCd - dt);
+  car.rocketMsgCd = Math.max(0, (car.rocketMsgCd || 0) - dt);
   car.specialCd = Math.max(0, car.specialCd - dt);
   car.empTimer = Math.max(0, car.empTimer - dt);
   car.shieldTimer = Math.max(0, car.shieldTimer - dt);
   car.oilTimer = Math.max(0, car.oilTimer - dt);
+  car.overdriveTimer = Math.max(0, (car.overdriveTimer || 0) - dt);
   car.oilCd = Math.max(0, (car.oilCd || 0) - dt);
   car.shieldHitCd = Math.max(0, (car.shieldHitCd || 0) - dt);
   car.specialMsgCd = Math.max(0, (car.specialMsgCd || 0) - dt);
@@ -8722,10 +9650,12 @@ function updateCar(car, dt){
     var gasAmt = ctrl.gas ? clamp(ctrl.gasAmt != null ? ctrl.gasAmt : 1, 0, 1) : 0;
     var brakeAmt = ctrl.brake ? clamp(ctrl.brakeAmt != null ? ctrl.brakeAmt : 1, 0, 1) : 0;
 
-    var top = car.topSpeed + (usingNitro ? 14 : 0);
+    var overdrive = (car.overdriveTimer || 0) > 0 && car.wrecked <= 0;
+    var top = car.topSpeed + (usingNitro ? 14 : 0) + (overdrive ? 7 : 0);
     if (ctrl.gas && car.wrecked <= 0){
       var accel = 34 * car.accelMul * clamp(1 - fSpeed/(top*1.22), 0.06, 1) +
-        (usingNitro ? 22 * clamp((top + 14 - fSpeed)/16, 0, 1) : 0);
+        (usingNitro ? 22 * clamp((top + 14 - fSpeed)/16, 0, 1) : 0) +
+        (overdrive ? 15 * clamp((top + 10 - fSpeed)/16, 0, 1) : 0);
       if (car.airborne) accel *= usingNitro ? 0.4 : 0.12;
       /* rear wheels are locked on the handbrake: drive is mostly wasted,
          but a bootful of throttle still helps hold / pull out of a slide */
@@ -8744,7 +9674,7 @@ function updateCar(car, dt){
     }
     /* drag + rolling resistance */
     fSpeed -= fSpeed * 0.105 * dt;
-    if (!usingNitro && fSpeed > car.topSpeed + 2)
+    if (!usingNitro && !overdrive && fSpeed > car.topSpeed + 2)
       fSpeed -= (fSpeed - car.topSpeed - 2) * 0.9 * dt;
     if (!ctrl.gas && !ctrl.brake && !ctrl.handbrake)
       fSpeed -= Math.sign(fSpeed) * Math.min(Math.abs(fSpeed), 3.2*dt);
@@ -8761,6 +9691,8 @@ function updateCar(car, dt){
     if (ctrl.handbrake) grip = Math.min(grip, counterSteer ? 4.2 : 1.9);
     if (car.oilTimer > 0) grip = Math.min(grip, 1.05);   /* oil: no grip at all */
     if (car.recoverTimer > 0 && !ctrl.handbrake) grip = Math.max(grip, 10);
+    if (overdrive && !ctrl.handbrake && car.oilTimer <= 0)
+      grip = Math.max(grip, 9.5);   /* storm cells plant the car */
     if (surfPrev.hazard && surfPrev.hazard.kind === 'slippery' && !car.airborne)
       grip = Math.min(grip, 3.1);          /* alley metal plates */
     if (car.wrecked > 0) grip = 2.2;
@@ -8968,8 +9900,8 @@ function updateCar(car, dt){
 
   /* nitro flames, brake light, invulnerability blink */
   car.flames.forEach(function(f){
-    f.visible = !!usingNitro;
-    if (usingNitro){
+    f.visible = !!usingNitro || (car.overdriveTimer || 0) > 0;
+    if (f.visible){
       var s = rand(0.8, 1.45);
       f.scale.set(1, s, 1);
     }
@@ -9059,6 +9991,17 @@ function carCollisions(){
           var dmgAmt = (closing - 8) * 0.55;
           damage(a, dmgAmt, b, mid);
           damage(b, dmgAmt, a, mid);
+        }
+        /* Tempest Overdrive ram: one-sided hurt, credited to the rammer */
+        var rammer = (a.overdriveTimer || 0) > 0 && !(b.overdriveTimer > 0) ? a
+          : (b.overdriveTimer || 0) > 0 && !(a.overdriveTimer > 0) ? b : null;
+        if (rammer && closing > 5){
+          var victim = rammer === a ? b : a;
+          damage(victim, clamp((closing - 4) * 1.15, 4, 19), rammer, mid);
+          applyImpact(victim, victim === b ? nx : -nx, victim === b ? nz : -nz,
+            clamp(closing * 0.32, 2, 7), {});
+          if (isHuman(rammer)) eventTag(rammer, 'TEMPEST RAM ON ' + victim.name + '!', 'good');
+          if (isHuman(victim)) eventTag(victim, 'RAMMED BY ' + rammer.name + '!', 'bad');
         }
       }
     }
@@ -9209,7 +10152,8 @@ function updatePickups(dt, t){
           Math.abs(car.pos.y + (car.airY||0) + 0.8 - p.pos.y) < 3.1){
         p.active = false; p.timer = 9; p.group.visible = false;
         if (p.kind === 'rocket'){
-          car.rockets = Math.min(car.rockets + 3, 9);
+          if (!(currentEvent && currentEvent.rockets === 'none'))
+            car.rockets = Math.min(car.rockets + 3, 9);
           car.flares = Math.min((car.flares || 0) + 1, 5);
           if (CAR_TYPES[car.carType].special.ammo)
             car.specialAmmo = Math.min(car.specialAmmo + 3, 9);
@@ -9222,7 +10166,9 @@ function updatePickups(dt, t){
         burstSparks(car.pos.clone().add(new THREE.Vector3(0,1,0)), 20, 7,
           1, 0.9, 0.55, 1.2);
         if (isHuman(car)){
-          showMessage('', pname(car) + PICKUP_TYPES[p.kind].label, 1.15);
+          showMessage('', pname(car) + (p.kind === 'rocket' && currentEvent &&
+            currentEvent.rockets === 'none'
+            ? 'FLARE +1 · SPECIAL +3 (NO ROCKETS)' : PICKUP_TYPES[p.kind].label), 1.15);
           sfx.pickup();
           updateHUD(true);
         }
@@ -9428,6 +10374,7 @@ function writeHUD(car, suffix){
     ? '<span class="spAmmo">×' + car.specialAmmo + '</span> <span class="spReady">READY</span>'
     : '<span class="spCd">EMPTY — ORANGE CRATE</span>';
   else if (car.shieldTimer > 0) spState = '<span class="spReady">SHIELD UP ' + car.shieldTimer.toFixed(1) + 's</span>';
+  else if ((car.overdriveTimer || 0) > 0) spState = '<span class="spReady">OVERDRIVE ' + car.overdriveTimer.toFixed(1) + 's</span>';
   else if (car.specialCd > 0) spState = '<span class="spCd">' + car.specialCd.toFixed(1) + 's</span>';
   else spState = '<span class="spReady">READY</span>';
   setText('special'+p, el['specialLine'+p],
