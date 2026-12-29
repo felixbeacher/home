@@ -603,13 +603,15 @@ export function createJacketTexture(topStyle, primary, accent) {
     ctx.fillRect(0, 0, w, h);
 
     if (topStyle === 'redbull_pro') {
-      // Navy/primary pro team jacket with diagonal silver/crimson chest stripe & back Red Bull emblem
+      // Navy/primary pro team jacket with diagonal silver/crimson chest stripe & front + back Red Bull emblem
       ctx.fillStyle = '#e2e8f0';
       ctx.fillRect(0, 92, w, 26);
       ctx.fillStyle = '#dc143c';
       ctx.fillRect(0, 116, w, 16);
-      // Red Bull emblem on chest & back (UV wraps horizontally around box/cylinder)
+      // Front chest (u=0.5) & rear back (u=0/1 seam) Red Bull emblems!
       drawRedBullEmblem(ctx, w * 0.5, 118, 0.88, '#ffffff');
+      drawRedBullEmblem(ctx, 0, 118, 0.82, '#ffffff');
+      drawRedBullEmblem(ctx, w, 118, 0.82, '#ffffff');
     } else if (topStyle === 'puffer') {
       // Horizontal down baffles
       for (let y = 0; y < h; y += 32) {

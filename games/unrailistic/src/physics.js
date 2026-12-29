@@ -30,6 +30,8 @@ export class SkiPhysics {
     this.heading = 0;
     this.visualYawOffset = 0;
     this.isSwitch = false;
+    this.manualSwitch = false;
+    this.switchRevertTimer = 0;
 
     this.grounded = true;
     this.grinding = false;
@@ -217,6 +219,8 @@ export class SkiPhysics {
     this.heading = 0;
     this.visualYawOffset = 0;
     this.isSwitch = false;
+    this.manualSwitch = false;
+    this.switchRevertTimer = 0;
 
     this.grounded = true;
     this.grinding = false;
@@ -330,6 +334,8 @@ export class SkiPhysics {
   toggleSwitch() {
     if (!this.grounded || this.grinding || this.onLift || this.fallPhase) return;
     this.isSwitch = !this.isSwitch;
+    this.manualSwitch = this.isSwitch;
+    this.switchRevertTimer = 0;
     this.audio.playTick();
     this.cb.onToast?.(this.isSwitch ? 'SWITCH STANCE (+35% BONUS)' : 'REGULAR STANCE', '#38bdf8');
   }
@@ -755,6 +761,9 @@ export class SkiPhysics {
         this.fallPhase = null;
         this.getUpProgress = 0;
         this.grounded = true;
+        this.isSwitch = false;
+        this.manualSwitch = false;
+        this.switchRevertTimer = 0;
         this.airQuat.identity();
         this.vel.set(Math.sin(this.heading) * 7.5, 0, Math.cos(this.heading) * 7.5);
         this.world.emitSpray(this.pos, new THREE.Vector3(0, 1.2, 0), 6, 0xe0f2fe);
@@ -909,6 +918,15 @@ export class SkiPhysics {
     const carveGrip = (eqPhys.carveGrip || 1.0) * buffs.carveMult;
     const speedBoost = (eqPhys.topSpeedMult || 1.0) * buffs.speedMult;
     const popTotal = (eqPhys.popMult || 1.0) * buffs.popMult;
+
+    // Auto-revert cleanly back to forward stance after a stylish trick Switch landing (unless player manually toggled Switch with X!)
+    if (this.isSwitch && !this.manualSwitch && this.switchRevertTimer > 0) {
+      this.switchRevertTimer -= dt;
+      if (this.switchRevertTimer <= 0) {
+        this.isSwitch = false;
+        this.switchRevertTimer = 0;
+      }
+    }
 
     const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
     this.steer += (steerInput - this.steer) * Math.min(1, dt * (isPowder ? 6.5 * Math.min(1.4, powderFloat) : 10.5));
@@ -1158,6 +1176,11 @@ export class SkiPhysics {
         this.freeRoll *= Math.max(0, 1 - dt * 5);
       }
 
+      if (steerIn === 0 && Math.abs(this.freeYaw) < 2.25) {
+        // Gently self-align small mid-air steering adjustments back forward so players don't accidentally land backward!
+        this.freeYaw *= Math.max(0, 1 - dt * 7.5);
+      }
+
       if (pitchIn === 0) {
         const remP = normalizeAngle(this.freePitch);
         if (Math.abs(remP) < 0.8) this.freePitch -= remP * Math.min(1, dt * 8);
@@ -1189,7 +1212,8 @@ export class SkiPhysics {
   _classifyFreeTrick() {
     const absYawDeg = Math.abs(this.freeYaw) * (180 / Math.PI);
     const flips = Math.round(this.freePitch / (Math.PI * 2));
-    const spinSteps = Math.round(absYawDeg / 180);
+    // Require a deliberate 135°+ rotation before registering an odd 180° Switch spin (prevents accidental Switch flips from normal air steering!)
+    const spinSteps = absYawDeg < 135 ? 0 : Math.round(absYawDeg / 180);
     const spinDeg = spinSteps * 180;
 
     if (flips !== 0 && spinDeg >= 360) {
@@ -1259,7 +1283,16 @@ export class SkiPhysics {
       }
     }
 
-    if (flipSwitch) this.isSwitch = !this.isSwitch;
+    if (flipSwitch) {
+      this.isSwitch = !this.isSwitch;
+      if (this.isSwitch && !this.manualSwitch) {
+        // Hold stylish Switch landing for 2.4s (keeping +35% Switch bonus if immediately hitting the next jump), then cleanly pivot forward!
+        this.switchRevertTimer = 2.4;
+      } else if (!this.isSwitch) {
+        this.manualSwitch = false;
+        this.switchRevertTimer = 0;
+      }
+    }
 
     const airHeight = Math.max(0, this.peakAirHeight - this.launchHeight);
     if (airHeight > this.compMaxAir) this.compMaxAir = airHeight;

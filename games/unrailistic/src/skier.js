@@ -29,11 +29,15 @@ function createRealisticSkiGeometry() {
 
   const geo = new THREE.BoxGeometry(maxW, thickness, length, 4, 1, segsZ);
   const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
     const zn = z / (length * 0.5); // -1 = tail, 0 = boot, +1 = FRONT SHOVEL TIP
+
+    // Flip top-face V so ski brand tip crests & forward chevrons point toward +Z (front shovel tip)!
+    if (y > 0) uv.setY(i, 1 - uv.getY(i));
 
     let widthScale = 0.78;
     if (zn >= 0) {
@@ -96,9 +100,9 @@ function createRealisticSnowboardGeometry() {
 // Anatomical Sculpted Technical Ski Jacket Torso (natural chest/back curvature, raglan shoulder yoke & draped hem!)
 function createTailoredTorsoGeometry() {
   const pts = [
-    new THREE.Vector2(0.01, -0.11),
-    new THREE.Vector2(0.242, -0.09),  // Draped alpine jacket hem covering hip/pelvis seam cleanly!
-    new THREE.Vector2(0.232, 0.04),   // Lower hip drape
+    new THREE.Vector2(0.01, -0.13),
+    new THREE.Vector2(0.248, -0.11),  // Draped alpine jacket hem cleanly covering hip/pelvis seam!
+    new THREE.Vector2(0.236, 0.04),   // Lower hip drape
     new THREE.Vector2(0.205, 0.21),   // Natural athletic waist
     new THREE.Vector2(0.228, 0.37),   // Ribcage
     new THREE.Vector2(0.258, 0.50),   // Broad athletic chest & lats
@@ -107,7 +111,8 @@ function createTailoredTorsoGeometry() {
     new THREE.Vector2(0.106, 0.66),   // Storm collar base
     new THREE.Vector2(0.01, 0.67)
   ];
-  const geo = new THREE.LatheGeometry(pts, 28);
+  // Start lathe at phi = Math.PI so u = 0.5 sits cleanly on the FRONT (+Z) chest and u = 0/1 on the BACK (-Z)!
+  const geo = new THREE.LatheGeometry(pts, 28, Math.PI, Math.PI * 2);
   geo.scale(1.10, 1.0, 0.67);
 
   const pos = geo.attributes.position;
@@ -322,7 +327,7 @@ export class SkierRig {
 
     // ==================== GROUND-ANCHORED SKIS & SCULPTED 4-BUCKLE BOOTS ====================
     this.skisGroundGroup = new THREE.Group();
-    this.skisGroundGroup.position.set(0, 0.052, 0.08);
+    this.skisGroundGroup.position.set(0, 0.052, 0.11);
     this.model.add(this.skisGroundGroup);
 
     const skiMats = [this.matSkiSide, this.matSkiSide, this.matSkiTop, this.matSkiBase, this.matSkiSide, this.matSkiSide];
@@ -490,7 +495,7 @@ export class SkierRig {
     this.beanieCuff.position.set(0, 0.165, -0.01);
     this.headGroup.add(this.beanieCuff);
 
-    const strapBand = new THREE.Mesh(new THREE.TorusGeometry(0.161, 0.020, 8, 28), this.matGoggleFrame);
+    const strapBand = new THREE.Mesh(new THREE.TorusGeometry(0.160, 0.014, 8, 28), this.matGaiter);
     strapBand.rotation.x = Math.PI / 2;
     strapBand.scale.set(0.98, 1.06, 1);
     strapBand.position.set(0, 0.152, -0.01);
@@ -541,8 +546,9 @@ export class SkierRig {
 
       const poleGroup = new THREE.Group();
       poleGroup.position.set(0, -0.34, 0.025);
-      // Pole shafts angle sleekly downward & backward behind hands like a real alpine/park skier!
-      poleGroup.rotation.x = 1.72;
+      // Pole shafts angle sleekly downward, backward & slightly outward outside the skier's boots!
+      poleGroup.rotation.x = 1.68;
+      poleGroup.rotation.z = side * 0.14;
       const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.015, 0.13, 8), this.matGlove);
       grip.position.y = -0.02;
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0065, 1.02, 8), this.matPole);
@@ -717,9 +723,10 @@ export class SkierRig {
     let skisCrossYaw = 0;
     let skisEdgeRoll = 0;
 
-    let armLX = -0.25, armRX = -0.25;
-    let armLZ = isSB ? 0.85 : 0.32, armRZ = isSB ? -0.85 : -0.32;
-    let elbowLX = -0.45, elbowRX = -0.45;
+    let armLX = -0.32, armRX = -0.32;
+    // Outward arm abduction in Three.js: armL (-X) needs NEGATIVE rotZ; armR (+X) needs POSITIVE rotZ!
+    let armLZ = isSB ? -0.82 : -0.28, armRZ = isSB ? 0.82 : 0.28;
+    let elbowLX = -0.55, elbowRX = -0.55;
 
     if (state.onChairLift) {
       stanceYaw = isSB ? sbSign * 0.25 : 0;
@@ -731,7 +738,7 @@ export class SkierRig {
       skisY = -0.12;
       skisPitch = 0.18;
       armLX = -0.55; armRX = -0.55;
-      armLZ = 0.18; armRZ = -0.18;
+      armLZ = -0.12; armRZ = 0.12;
       elbowLX = -0.65; elbowRX = -0.65;
     } else if (state.onButtonLift) {
       useGroundedIK = !isSB;
@@ -739,7 +746,7 @@ export class SkierRig {
       hipZ = -0.03;
       torsoPitch = -0.05;
       armLX = -0.75; armRX = -0.75;
-      armLZ = 0.12; armRZ = -0.12;
+      armLZ = -0.06; armRZ = 0.06;
       elbowLX = -0.65; elbowRX = -0.65;
     } else if (state.fallPhase === 'tumble') {
       hipY = 0.62;
@@ -747,7 +754,7 @@ export class SkierRig {
       hipLX = -0.95; hipRX = 0.45;
       kneeLX = 1.1; kneeRX = 0.5;
       armLX = -1.8; armRX = 0.7;
-      armLZ = 1.2; armRZ = -1.3;
+      armLZ = -1.15; armRZ = 1.25;
       skisY = 0.18;
       skisCrossYaw = 0.45;
     } else if (state.fallPhase === 'lying') {
@@ -759,7 +766,7 @@ export class SkierRig {
       hipLX = -0.55; hipRX = -0.25;
       kneeLX = 0.85; kneeRX = 0.45;
       armLX = -0.65; armRX = -0.35;
-      armLZ = 0.95; armRZ = -0.75;
+      armLZ = -0.88; armRZ = 0.72;
       skisY = 0.08;
       skisPitch = -0.15;
       skisCrossYaw = 0.3;
@@ -774,7 +781,7 @@ export class SkierRig {
         hipLX = -0.55 - 0.75 * k; hipRX = -0.25 - 1.05 * k;
         kneeLX = 0.85 + 0.95 * k; kneeRX = 0.45 + 1.35 * k;
         armLX = -1.2; armRX = -1.2;
-        armLZ = 0.25; armRZ = -0.25;
+        armLZ = -0.22; armRZ = 0.22;
       } else {
         const k = (p - 0.45) / 0.55;
         const ease = k * k * (3 - 2 * k);
@@ -785,8 +792,8 @@ export class SkierRig {
         hipRX = -1.3 * (1 - ease) - 0.18 * ease;
         kneeLX = 1.8 * (1 - ease) + 0.36 * ease;
         kneeRX = 1.8 * (1 - ease) + 0.36 * ease;
-        armLX = -1.2 * (1 - ease) - 0.25 * ease;
-        armRX = -1.2 * (1 - ease) - 0.25 * ease;
+        armLX = -1.2 * (1 - ease) - 0.32 * ease;
+        armRX = -1.2 * (1 - ease) - 0.32 * ease;
       }
     } else if (state.grinding) {
       useGroundedIK = !isSB;
@@ -797,8 +804,8 @@ export class SkierRig {
       torsoRoll = -bal * 0.42;
       torsoYaw = (state.railStanceYaw || 0) * 0.32;
       armLX = -0.1; armRX = -0.1;
-      armLZ = 1.25 - bal * 0.35;
-      armRZ = -1.25 - bal * 0.35;
+      armLZ = -1.18 - bal * 0.32;
+      armRZ = 1.18 - bal * 0.32;
       if (state.railPress === 'nose') skisPitch = -0.24;
       else if (state.railPress === 'tail') skisPitch = 0.24;
     } else if (!state.grounded) {
@@ -812,66 +819,66 @@ export class SkierRig {
       torsoPitch = 0.22;
       hipLX = -0.55; hipRX = -0.55;
       kneeLX = 0.95; kneeRX = 0.95;
-      armLZ = 0.72; armRZ = -0.72;
+      armLZ = -0.68; armRZ = 0.68;
 
       if (grab === 'mute') {
         skisY = 0.38; skisCrossYaw = 0.38;
         torsoPitch = 0.62; torsoYaw = -0.38;
         hipLX = -1.2; hipRX = -0.9; kneeLX = 1.65; kneeRX = 1.4;
-        armRX = -1.25; armRZ = 0.45; armLZ = 1.15;
+        armRX = -1.25; armRZ = -0.42; armLZ = -1.10;
       } else if (grab === 'tail') {
         skisY = 0.34; skisPitch = -0.32;
         torsoPitch = 0.12; torsoYaw = 0.42;
         hipLX = 0.2; hipRX = -0.35; kneeLX = 1.7; kneeRX = 1.45;
-        armRX = 0.85; armLZ = 1.2;
+        armRX = 0.85; armRZ = 0.24; armLZ = -1.15;
       } else if (grab === 'japan') {
         skisY = 0.40; skisEdgeRoll = 0.48;
         torsoPitch = isSB ? -0.15 : 0.45; torsoRoll = 0.34;
         hipLX = isSB ? 0.32 : -1.0; hipRX = isSB ? 0.32 : -1.1;
         kneeLX = 1.85; kneeRX = 1.85;
-        armLX = -1.08; armRZ = -1.38;
+        armLX = -1.08; armLZ = 0.24; armRZ = 1.32;
       } else if (grab === 'blunt') {
         skisY = 0.32; skisPitch = 0.35;
         torsoPitch = 0.52;
         hipLX = -1.3; hipRX = -0.35; kneeLX = 0.45; kneeRX = 1.5;
-        armLX = -1.3; armRZ = -1.2;
+        armLX = -1.3; armLZ = -0.15; armRZ = 1.15;
       } else if (grab === 'octo') {
         skisY = 0.38; skisCrossYaw = 0.65;
         torsoPitch = 0.56;
         hipLX = -1.05; hipRX = -1.05; kneeLX = 1.5; kneeRX = 1.5;
-        armLX = -1.1; armRX = -1.1; armLZ = -0.15; armRZ = 0.15;
+        armLX = -1.1; armRX = -1.1; armLZ = 0.18; armRZ = -0.18;
       } else if (kin === 'frontflip') {
         if (level === 1 && prog > 0.2 && prog < 0.72) {
           skisY = 0.06; torsoPitch = -0.12;
           hipLX = 0.32; hipRX = 0.32; kneeLX = 0.15; kneeRX = 0.15;
-          armLX = -2.5; armRX = -2.5; armLZ = 0.18; armRZ = -0.18;
+          armLX = -2.5; armRX = -2.5; armLZ = -0.22; armRZ = 0.22;
         } else if (prog < 0.72) {
           skisY = 0.38; torsoPitch = 0.92;
           hipLX = -1.42; hipRX = -1.42; kneeLX = 1.95; kneeRX = 1.95;
-          armLX = -1.2; armRX = -1.2; armLZ = 0.12; armRZ = -0.12;
+          armLX = -1.2; armRX = -1.2; armLZ = -0.14; armRZ = 0.14;
         } else {
           skisY = 0.08; torsoPitch = 0.18;
           hipLX = -0.25; hipRX = -0.25; kneeLX = 0.45; kneeRX = 0.45;
-          armLZ = 0.85; armRZ = -0.85;
+          armLZ = -0.82; armRZ = 0.82;
         }
       } else if (kin === 'backflip' || kin === 'rodeo') {
         skisY = 0.12; torsoPitch = -0.32;
         hipLX = 0.22; hipRX = 0.22; kneeLX = 0.52; kneeRX = 0.52;
-        armLX = -0.55; armRX = -0.55; armLZ = 1.22; armRZ = -1.22;
+        armLX = -0.55; armRX = -0.55; armLZ = -1.18; armRZ = 1.18;
       } else if (kin === 'cork' || kin === 'dubcork' || kin === 'misty' || kin === 'bio') {
         skisY = 0.32; skisCrossYaw = 0.18;
         torsoPitch = kin === 'misty' || kin === 'bio' ? 0.58 : 0.32;
         torsoYaw = kin === 'misty' ? 0.35 : -0.32;
         hipLX = -0.98; hipRX = -0.92; kneeLX = 1.52; kneeRX = 1.45;
-        armLX = -0.82; armRX = -0.55; armLZ = 0.35; armRZ = -0.45;
+        armLX = -0.82; armRX = -0.55; armLZ = -0.40; armRZ = 0.46;
       } else if (kin === 'lincoln') {
         skisY = 0.18; torsoPitch = 0.08;
         hipLX = -0.38; hipRX = -0.38; kneeLX = 0.72; kneeRX = 0.72;
-        armLZ = 1.48; armRZ = -1.48;
+        armLZ = -1.38; armRZ = 1.38;
       } else if (kin === 'spin') {
         skisY = 0.20; torsoPitch = 0.20;
         hipLX = -0.45; hipRX = -0.45; kneeLX = 0.78; kneeRX = 0.78;
-        armLZ = 0.58; armRZ = -0.58;
+        armLZ = -0.58; armRZ = 0.58;
       }
     } else {
       // GROUNDED SKIING / SNOWBOARDING — Authentic Alpine Posture (Forward Shin Press, Hip-In Angulation, Downhill Gaze & Aero Tuck!)
@@ -903,23 +910,23 @@ export class SkierRig {
         hipLX = -0.24 - cAmt * 0.56; hipRX = -0.24 - cAmt * 0.56;
         kneeLX = 0.48 + cAmt * 1.05; kneeRX = 0.48 + cAmt * 1.05;
         armLX = -0.18; armRX = -0.18;
-        armLZ = 0.92 - cAmt * 0.24; armRZ = -0.92 + cAmt * 0.24;
+        armLZ = -0.84 + cAmt * 0.22; armRZ = 0.84 - cAmt * 0.22;
         elbowLX = -0.28; elbowRX = -0.28;
       } else if (state.tucking && crouch < 0.2) {
-        // REALISTIC WORLD CUP AERODYNAMIC SPEED TUCK! Elbows tucked in front of knees, poles streaming straight back!
+        // REALISTIC WORLD CUP AERODYNAMIC SPEED TUCK! Elbows tucked neatly by knees, poles streaming straight back!
         armLX = -0.92; armRX = -0.92;
-        armLZ = 0.16; armRZ = -0.16;
-        elbowLX = -1.32; elbowRX = -1.32;
+        armLZ = -0.14; armRZ = 0.14;
+        elbowLX = -1.28; elbowRX = -1.28;
         polePitch = 2.65;
       } else {
-        // Natural athletic alpine ski arm carriage: hands poised out in front of hips, outside pole leading!
-        armLX = -0.34 - cAmt * 0.36 + Math.max(0, -steer) * 0.14;
-        armRX = -0.34 - cAmt * 0.36 + Math.max(0, steer) * 0.14;
-        armLZ = 0.38 - cAmt * 0.12 + Math.abs(steer) * 0.20;
-        armRZ = -0.38 + cAmt * 0.12 - Math.abs(steer) * 0.20;
-        elbowLX = -0.84 - cAmt * 0.42;
-        elbowRX = -0.84 - cAmt * 0.42;
-        polePitch = 1.72 + cAmt * 0.45;
+        // Natural athletic alpine ski arm carriage: arms poised outward & forward, poles trailing cleanly behind!
+        armLX = -0.40 - cAmt * 0.34 + Math.max(0, steer) * 0.14;
+        armRX = -0.40 - cAmt * 0.34 + Math.max(0, -steer) * 0.14;
+        armLZ = -0.32 - Math.abs(steer) * 0.18;
+        armRZ = 0.32 + Math.abs(steer) * 0.18;
+        elbowLX = -0.78 - cAmt * 0.38;
+        elbowRX = -0.78 - cAmt * 0.38;
+        polePitch = 1.68 + cAmt * 0.42;
       }
 
       if (state.isSwitch) {
@@ -930,18 +937,19 @@ export class SkierRig {
       if (state.buttering) {
         hipY = 0.80; torsoPitch = 0.64; headPitch = -0.46;
         skisPitch = -0.30;
-        armLZ = 1.05; armRZ = -1.05;
+        armLZ = -0.95; armRZ = 0.95;
       }
     }
 
     // Solve exact 3D per-leg 2-link analytical Knee IK when grounded on Skis so BOTH shins lock at 0.000m into BOTH boot cuffs!
     if (useGroundedIK) {
       const cuffH = 0.165;
+      const cuffZ = this.skisGroundGroup.position.z - 0.025;
       const solveLegIK = (side, sockY) => {
         // Exact cuff top coordinates on individually edge-rolled ski!
         const ax = side * 0.165 - Math.sin(skisEdgeRoll) * cuffH;
         const ay = skisY + Math.cos(skisEdgeRoll) * cuffH;
-        const az = 0.055;
+        const az = cuffZ;
         const hx = hipX + side * 0.155;
         const hy = hipY + sockY;
         const hz = hipZ;
