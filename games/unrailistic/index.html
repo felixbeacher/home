@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Unrailistic — Alpine Resort 3D · The Curiosity Cabinet</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TITLE OVERLAY -->
+  <div id="titleOverlay" class="overlay-screen">
+    <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
+    <div class="title-card">
+      <div class="title-eyebrow">REALISTIC ALPINE RESORTS • PRO CAREER • SKI &amp; SNOWBOARD</div>
+      <h1 class="title-logo">UNRAILISTIC<span>ALPINE RESORT 3D</span></h1>
+      <p class="title-sub">
+        Explore 6 full alpine mountain resorts — <strong>Leysin</strong>, <strong>Saas-Fee Glacier</strong>,
+        <strong>Åre Unrailistic</strong>, <strong>LAAX</strong>, <strong>Aspen X Games</strong> &amp; <strong>Mammoth</strong>.
+        Carve groomed pistes, <strong>Off-Piste Powder Bowls</strong>, <strong>FIS Slalom</strong> &amp; <strong>Superpipes</strong>,
+        ride <strong>4 lifts</strong> (Chairlifts, Mid-Mountain Button Lift &amp; Gondola), earn coins in <strong>Career &amp; Competitions</strong>,
+        grab <strong>Coca-Cola, Red Bull &amp; Swiss Fondue</strong> boosts at the Alpine Café, and unlock specialized <strong>Skis &amp; Snowboards</strong>!
+      </p>
+      <div class="title-actions">
+        <button id="btnStartPlay" class="btn-primary">DROP IN &amp; RIDE ▶</button>
+        <button id="btnTitleCareer" class="btn-secondary">⭐ CAREER</button>
+        <button id="btnTitleComps" class="btn-secondary">🏆 COMPETITIONS</button>
+        <button id="btnTitleResorts" class="btn-secondary">🏔️ 6 RESORTS</button>
+        <button id="btnTitleLocker" class="btn-secondary">🎿 SKIS / 🏂 BOARDS</button>
+      </div>
+      <div class="title-hints">
+        <span><kbd>A</kbd><kbd>D</kbd> Carve / Spin</span>
+        <span><kbd>W</kbd><kbd>S</kbd> Tuck / Brake / Flip</span>
+        <span><kbd>Space</kbd> Pop / Stand Up</span>
+        <span><kbd>1</kbd>–<kbd>9</kbd> 360, Backflip, Frontflip, Cork 7, Misty 5, Rodeo 7, Dub Cork, Lincoln</span>
+        <span><kbd>P</kbd> Café &amp; Drinks</span>
+        <span><kbd>V</kbd> Career</span>
+        <span><kbd>L</kbd> Lifts</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Row -->
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div class="resort-row">
+          <button id="btnResortChip" class="resort-chip" title="Switch Ski Resort (M)">
+            <span class="chip-icon">🏔️</span>
+            <div class="chip-text">
+              <strong id="hudResortName">Leysin — LeysinPark</strong>
+              <small id="hudResortElev">Switzerland • 2,048 m</small>
+            </div>
+            <span class="chip-caret">▾</span>
+          </button>
+          <div id="hudPistePill" class="piste-pill">
+            <span class="piste-dot"></span><strong>SNOWPARK</strong> · LeysinPark
+          </div>
+        </div>
+
+        <div class="lane-strip" title="Instant Summit Drop-In to Any Piste or Park Line">
+          <span class="lane-title">PISTE:</span>
+          <button class="lane-btn pow" data-x="-165">Off-Piste</button>
+          <button class="lane-btn blue" data-x="-82">Blue Piste</button>
+          <button class="lane-btn" data-x="-36">Rails</button>
+          <button class="lane-btn" data-x="8">Kickers</button>
+          <button class="lane-btn" data-x="64">Superpipe</button>
+          <button class="lane-btn slalom" data-x="135">Slalom</button>
+        </div>
+
+        <div id="hudBuffsStrip" class="buffs-strip hidden"></div>
+      </div>
+
+      <div class="hud-top-center">
+        <div class="score-pill">
+          <div class="score-block">
+            <span class="score-label">RUN SCORE</span>
+            <strong id="hudRunScore">0</strong>
+          </div>
+          <div class="score-divider"></div>
+          <div class="score-block">
+            <span class="score-label">RESORT BEST</span>
+            <strong id="hudBestScore">0</strong>
+          </div>
+          <div class="score-divider"></div>
+          <div class="score-block wallet-block">
+            <span id="hudRankBadge" class="score-label rank-label">LV.1 ROOKIE</span>
+            <strong id="hudCash" class="cash-val">🪙 450</strong>
+          </div>
+        </div>
+
+        <!-- Live Competition Telemetry Strip -->
+        <div id="compHudBar" class="comp-hud-bar hidden">
+          <span id="compHudMode" class="comp-hud-mode">🏁 GIANT SLALOM</span>
+          <strong id="compHudVal" class="comp-hud-val">0.00s</strong>
+          <span id="compHudDetail" class="comp-hud-detail">Gates 0/16</span>
+          <button id="btnExitComp" class="comp-exit-btn" title="Exit Competition">✕</button>
+        </div>
+
+        <div id="comboBox" class="combo-box hidden">
+          <div class="combo-head">
+            <span id="comboScore" class="combo-pts">0</span>
+            <span id="comboMult" class="combo-mult">×1</span>
+          </div>
+          <div id="comboList" class="combo-list"></div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <button id="btnHudRideToggle" class="hud-btn cyan" title="Toggle Skis / Snowboard (G)">🎿 Skis</button>
+        <button id="btnHudShop" class="hud-btn cafe" title="Alpine Café: Buy Coca-Cola, Red Bull, Hot Meals & Boosts (P)">🥤 Café <kbd>P</kbd></button>
+        <button id="btnHudCareer" class="hud-btn gold" title="Pro Career, Rank & Missions (V)">⭐ Career <kbd>V</kbd></button>
+        <button id="btnHudComps" class="hud-btn gold" title="Enter Competitions: Slalom, Slopestyle, Pipe, Big Air, Freeride (T)">🏆 Events <kbd>T</kbd></button>
+        <button id="btnHudLocker" class="hud-btn highlight" title="Buy & Customize Skis, Snowboards & Gear (C)">🎿 Shop <kbd>C</kbd></button>
+        <button id="btnHudResorts" class="hud-btn" title="Choose Resort (M)">🏔️ Resorts <kbd>M</kbd></button>
+        <button id="btnHudLift" class="hud-btn green" title="Ride Summit Chairlift (L)">🚠 Lift <kbd>L</kbd></button>
+        <button id="btnHudButtonLift" class="hud-btn green" title="Ride Mid-Mountain Park Button Lift">🟡 Button</button>
+        <button id="btnHudSummit" class="hud-btn" title="Drop in from Summit (R)">↺ <kbd>R</kbd></button>
+        <button id="btnHudSound" class="hud-btn icon-only" title="Toggle Sound">🔊</button>
+        <a class="hud-btn cabinet-hud-link" href="../../index.html#games" title="Return to the Curiosity Cabinet">← Cabinet</a>
+        <button id="btnHudControls" class="hud-btn icon-only" title="Controls Help (H)">?</button>
+      </div>
+    </div>
+
+    <!-- Center Dynamic Popups -->
+    <div id="bannerBox" class="banner-box hidden">
+      <div id="bannerTitle" class="banner-title">STOMPED!</div>
+      <div id="bannerSub" class="banner-sub">Cork 720 • Mute Grab +1,470</div>
+    </div>
+    <div id="toastPill" class="toast-pill hidden">PERFECT LIP POP!</div>
+    <div id="liveTrickPill" class="live-trick-pill hidden">CORK 720</div>
+
+    <!-- REALISTIC WIPEOUT GET-BACK-UP PROMPT -->
+    <div id="getUpPrompt" class="get-up-prompt hidden">
+      <div class="get-up-title">💥 YOU WIPED OUT IN THE SNOW!</div>
+      <button id="btnGetUp" class="btn-primary small">STAND BACK UP — PRESS <kbd>SPACE</kbd> OR <kbd>W</kbd></button>
+    </div>
+
+    <!-- Pop Charge & Rail Balance Meters -->
+    <div id="popMeterWrap" class="meter-wrap hidden">
+      <span class="meter-label">POP CHARGE — RELEASE AT LIP!</span>
+      <div class="meter-track"><div id="popMeterFill" class="meter-fill"></div></div>
+    </div>
+
+    <div id="railBalanceWrap" class="meter-wrap rail-wrap hidden">
+      <span class="meter-label">RAIL BALANCE (<kbd>A</kbd>/<kbd>D</kbd> • <kbd>Q</kbd>/<kbd>E</kbd> SWAP • <kbd>W</kbd>/<kbd>S</kbd> PRESS)</span>
+      <div class="rail-track">
+        <div class="rail-sweet"></div>
+        <div id="railBalanceDot" class="rail-dot"></div>
+      </div>
+    </div>
+
+    <div id="liftPrompt" class="lift-prompt hidden">
+      🚠 SKI LIFT BOARDING ZONE — PRESS <kbd>L</kbd> TO RIDE BACK UP!
+    </div>
+    <div id="cafePrompt" class="lift-prompt cafe-prompt hidden">
+      🥤 ALPINE CAFÉ CHALET — PRESS <kbd>P</kbd> TO BUY COCA-COLA, DRINKS &amp; HOT MEALS!
+    </div>
+
+    <!-- Bottom HUD Row -->
+    <div class="hud-bottom">
+      <div class="telemetry-panel">
+        <div class="speed-box">
+          <strong id="hudSpeed">0</strong>
+          <span>KM/H</span>
+        </div>
+        <div class="telemetry-meta">
+          <div class="meta-row">
+            <span id="hudStance" class="stance-badge">REGULAR</span>
+            <span id="hudAir" class="air-badge hidden">AIR 0.0m</span>
+          </div>
+          <div class="progress-bar-wrap">
+            <div class="progress-track"><div id="hudProgressFill" class="progress-fill"></div></div>
+            <span id="hudProgressLabel" class="progress-label">0% DOWN MOUNTAIN</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tricks-dock">
+        <div id="trickHotbar" class="trick-hotbar"></div>
+        <div id="grabHotbar" class="grab-hotbar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIFT RIDE OVERLAY -->
+  <div id="liftOverlay" class="lift-overlay hidden">
+    <div class="lift-card">
+      <div class="lift-header">
+        <span class="lift-icon">🚠</span>
+        <div>
+          <div id="liftOverlayEyebrow" class="lift-eyebrow">RIDING CHAIRLIFT TO SUMMIT</div>
+          <strong id="liftOverlayName">LeysinPark Express Quad</strong>
+        </div>
+        <span id="liftFastBadge" class="fast-badge">4× FAST</span>
+      </div>
+      <div class="lift-progress-track"><div id="liftOverlayBar" class="lift-progress-fill"></div></div>
+      <div class="lift-footer">
+        <span id="liftOverlayPct">0% TO TOP STATION</span>
+        <span class="lift-tip">Drag screen to scout pistes • Hold <kbd>Space</kbd> for 4×</span>
+        <button id="btnLiftSkip" class="btn-small">Unload Now <kbd>Enter</kbd></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BASE VILLAGE SUMMARY & 4-LIFT / CAFÉ HUB -->
+  <div id="runEndCard" class="run-end-card hidden">
+    <div class="run-end-top">
+      <span class="run-end-eyebrow">BASE VILLAGE • 4 LIFTS &amp; ALPINE CAFÉ</span>
+      <span id="runEndNewRecord" class="new-record-badge hidden">🏆 NEW RESORT RECORD!</span>
+    </div>
+    <div class="run-end-stats">
+      <div><span>RUN SCORE</span><strong id="runEndScore">0</strong></div>
+      <div><span>BEST TRICK</span><strong id="runEndBestTrick">—</strong></div>
+      <div><span>TRICKS LANDED</span><strong id="runEndCount">0</strong></div>
+    </div>
+    <div class="run-end-actions">
+      <button id="btnEndChair" class="btn-primary small">🚠 Summit Chair</button>
+      <button id="btnEndButtonLift" class="btn-primary small alt-btn">🟡 Park Button Lift</button>
+      <button id="btnEndGondola" class="btn-primary small alt-gond">🚡 Off-Piste Gondola</button>
+      <button id="btnEndEastLift" class="btn-primary small alt-gond">⛷️ Slalom Quad</button>
+      <button id="btnEndCafe" class="btn-secondary small">🥤 Alpine Café</button>
+      <button id="btnEndLocker" class="btn-secondary small">🎿 Buy Skis</button>
+    </div>
+  </div>
+
+  <!-- COMPETITION PODIUM & RESULTS CARD -->
+  <div id="compResultCard" class="comp-result-card hidden">
+    <div class="comp-res-head">
+      <span id="compResultTitle" class="panel-eyebrow">ALPINE GIANT SLALOM</span>
+      <div id="compResultMedal" class="comp-medal">🥇 1ST PLACE — GOLD</div>
+      <div id="compResultMain" class="comp-main-score">33.42s</div>
+      <div id="compResultSub" class="comp-sub-detail">Gates Passed: 16/16</div>
+    </div>
+    <div id="compLeaderboard" class="comp-leaderboard"></div>
+    <div class="run-end-actions">
+      <button id="btnCompRetry" class="btn-primary small">↺ Race / Run Again</button>
+      <button id="btnCompFree" class="btn-secondary small">🏔️ Back to Free Ride</button>
+    </div>
+  </div>
+
+  <!-- RIDER, SKI & SNOWBOARD PRO SHOP / LOCKER DRAWER -->
+  <div id="lockerModal" class="locker-drawer hidden">
+    <div class="locker-drag-hint">🖱️ Drag left side of screen to rotate 3D Rider 360°</div>
+    <div class="locker-panel">
+      <div class="locker-header">
+        <div>
+          <span class="panel-eyebrow">PRO SKI SHOP &amp; PERSONALIZATION</span>
+          <h2>RIDER &amp; GEAR LOCKER</h2>
+        </div>
+        <div class="locker-head-right">
+          <span id="lockerCash" class="modal-wallet">🪙 450</span>
+          <button id="btnCloseLocker" class="btn-primary small">DONE ▶</button>
+        </div>
+      </div>
+      <div class="locker-tabs">
+        <button class="locker-tab active" data-tab="equipment">🎿 Skis / 🏂 Board</button>
+        <button class="locker-tab" data-tab="headgear">🪖 Helmet &amp; Goggles</button>
+        <button class="locker-tab" data-tab="apparel">🧥 Top &amp; Pants</button>
+        <button class="locker-tab" data-tab="presets">⭐ Pro Fits</button>
+      </div>
+      <div id="lockerContent" class="locker-content"></div>
+    </div>
+  </div>
+
+  <!-- ALPINE CAFÉ & MOUNTAIN SHOP MODAL (COCA-COLA, DRINKS, HOT MEALS & SNACKS!) -->
+  <div id="shopModal" class="modal-backdrop hidden">
+    <div class="modal-window wide">
+      <div class="modal-header">
+        <div>
+          <span class="panel-eyebrow">CHALET CAFÉ • DRINKS, HOT MEALS &amp; PERFORMANCE BOOSTS</span>
+          <h2>🥤 ALPINE MOUNTAIN CAFÉ &amp; SHOP</h2>
+        </div>
+        <div class="locker-head-right">
+          <span id="shopCash" class="modal-wallet">🪙 450</span>
+          <button id="btnCloseShop" class="btn-close">✕</button>
+        </div>
+      </div>
+      <div class="shop-tabs-bar">
+        <button class="shop-tab active" data-shop-tab="drinks">🥤 Cold Drinks, Sodas &amp; Energy (Coca-Cola, Red Bull, Fanta, Hot Choc...)</button>
+        <button class="shop-tab" data-shop-tab="meals">🫕 Hot Alpine Meals &amp; Snacks (Fondue, Raclette, Tartiflette, Burger...)</button>
+      </div>
+      <div id="shopGrid" class="shop-grid"></div>
+    </div>
+  </div>
+
+  <!-- PRO RIDER CAREER MODAL -->
+  <div id="careerModal" class="modal-backdrop hidden">
+    <div class="modal-window wide">
+      <div class="modal-header">
+        <div>
+          <span class="panel-eyebrow">PRO FREESTYLE &amp; ALPINE TOUR PROGRESSION</span>
+          <h2>⭐ RIDER CAREER &amp; MISSIONS</h2>
+        </div>
+        <button id="btnCloseCareer" class="btn-close">✕</button>
+      </div>
+      <div id="careerSummary" class="career-summary"></div>
+      <div id="careerMissions" class="career-missions"></div>
+    </div>
+  </div>
+
+  <!-- RESORT SELECTOR MODAL -->
+  <div id="resortModal" class="modal-backdrop hidden">
+    <div class="modal-window wide">
+      <div class="modal-header">
+        <div>
+          <span class="panel-eyebrow">WORLD ALPINE RESORT TOUR • 5 PISTES &amp; 4 LIFTS EACH</span>
+          <h2>SELECT REAL-LIFE SKI RESORT</h2>
+        </div>
+        <button id="btnCloseResort" class="btn-close">✕</button>
+      </div>
+      <div id="resortGrid" class="resort-grid"></div>
+    </div>
+  </div>
+
+  <!-- COMPETITIONS MODAL -->
+  <div id="compModal" class="modal-backdrop hidden">
+    <div class="modal-window wide">
+      <div class="modal-header">
+        <div>
+          <span class="panel-eyebrow">OFFICIAL EVENTS • WIN PRIZE CASH &amp; MEDALS</span>
+          <h2>ENTER ALPINE &amp; FREESTYLE COMPETITIONS</h2>
+        </div>
+        <button id="btnCloseComp" class="btn-close">✕</button>
+      </div>
+      <div id="compGrid" class="comp-grid"></div>
+    </div>
+  </div>
+
+  <!-- CONTROLS HELP MODAL -->
+  <div id="controlsModal" class="modal-backdrop hidden">
+    <div class="modal-window narrow">
+      <div class="modal-header">
+        <div>
+          <span class="panel-eyebrow">PRO ALPINE HANDBOOK</span>
+          <h2>CONTROLS, CAREER &amp; SHOP</h2>
+        </div>
+        <button id="btnCloseControls" class="btn-close">✕</button>
+      </div>
+      <div class="controls-body">
+        <div class="ctrl-group">
+          <h4>Skiing, Snowboarding &amp; Collisions</h4>
+          <p><kbd>A</kbd> / <kbd>D</kbd> — Carve edges (leaves persistent snow tracks!) or spin mid-air</p>
+          <p><kbd>W</kbd> / <kbd>S</kbd> — Speed Tuck / Brake (or Frontflip / Backflip in free air)</p>
+          <p><kbd>Space</kbd> — Hold &amp; release at lip for <strong>Perfect Pop</strong> • Press after a wipeout to <strong>Stand Back Up</strong></p>
+          <p><kbd>G</kbd> — Toggle <strong>Twin-Tip Skis</strong> / <strong>Snowboard</strong> &nbsp;•&nbsp; <kbd>X</kbd> Switch &nbsp;•&nbsp; <kbd>B</kbd> Butter</p>
+          <p><strong>Solid World:</strong> Trees, boulders, lift towers, arch pillars &amp; chalets are real solid objects — carve around them!</p>
+        </div>
+        <div class="ctrl-group">
+          <h4>Real-Life Freestyle Tricks &amp; Grabs</h4>
+          <p><kbd>1</kbd> 360° • <kbd>2</kbd> Backflip • <kbd>3</kbd> <strong>Frontflip</strong> • <kbd>4</kbd> <strong>Cork 720</strong> • <kbd>5</kbd> <strong>Misty 540</strong></p>
+          <p><kbd>6</kbd> <strong>Rodeo 720</strong> • <kbd>7</kbd> <strong>Dub Cork 1080</strong> • <kbd>8</kbd> <strong>Lincoln Loop</strong> • <kbd>9</kbd> Bio 900</p>
+          <p>Grabs: <kbd>J</kbd> Mute/Indy • <kbd>K</kbd> Tail • <kbd>I</kbd> Japan/Method • <kbd>U</kbd> Blunt/Melon • <kbd>O</kbd> Screaming Seaman/Stalefish</p>
+        </div>
+        <div class="ctrl-group">
+          <h4>Economy, Alpine Café, Career &amp; 4 Lifts</h4>
+          <p><kbd>P</kbd> <strong>Alpine Café &amp; Shop</strong> — Spend earned 🪙 on Coca-Cola, Red Bull, Hot Chocolate, Swiss Fondue, Tartiflette &amp; meals for timed boosts!</p>
+          <p><kbd>C</kbd> <strong>Pro Ski Shop &amp; Locker</strong> — Buy specialized <strong>Off-Piste Powder</strong>, <strong>Park &amp; Rail</strong>, <strong>Race &amp; Slalom</strong> &amp; <strong>Big Air</strong> skis &amp; boards!</p>
+          <p><kbd>V</kbd> <strong>Career</strong> • <kbd>T</kbd> <strong>Competitions</strong> • <kbd>L</kbd> <strong>Ride Nearest Lift</strong> (Summit Chair, Mid-Mountain Park Button Lift, Off-Piste Gondola, or Slalom Race Quad!)</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
