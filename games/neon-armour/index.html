@@ -41,6 +41,8 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 .bar i{display:block;height:100%;width:100%;border-radius:6px;transition:width .15s}
 .hp i{background:linear-gradient(90deg,#18e08a,#a6ff5e)}.sh i{background:linear-gradient(90deg,#37e6ff,#7db4ff)}.bo i{background:linear-gradient(90deg,#ffb02e,#ffe95e)}.ch i{background:linear-gradient(90deg,#ff7a2f,#ffd23f,#fff)}
 .ammo{position:absolute;right:14px;bottom:12px;max-width:46%;text-align:right;background:rgba(4,10,24,.66);border:1px solid #ffffff2c;border-radius:10px;padding:8px 12px;font-size:13px;line-height:1.65;font-weight:700}
+.timer{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(4,10,24,.72);border:1px solid #ffffff33;border-radius:10px;padding:7px 13px;font-weight:900;letter-spacing:.12em;font-size:16px}
+.timer.low{color:#ff6b6b;border-color:#ff4747aa}
 .score{position:absolute;top:10px;right:12px;background:rgba(4,10,24,.72);border:1px solid #ffffff33;border-radius:10px;padding:7px 13px;font-weight:900;letter-spacing:.08em}
 .map{position:absolute;right:12px;top:52px;width:104px;height:104px;background:rgba(3,8,20,.62);border:1px solid #37e6ff55;border-radius:10px}
 .arrow{position:absolute;left:50%;top:7%;transform:translateX(-50%);font-size:26px;text-shadow:0 0 12px currentColor}
@@ -62,7 +64,7 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 <div id="banner" class="hidden"><div id="bannerTxt"></div></div>
 <div class="panel" id="menu"><div class="card">
 <h1>NEON ARMOUR</h1><div class="sub">ELEVATED TURRET VIEW · VOID TANK DUEL</div>
-<p class="tag">You command from just above and behind your turret, hull and barrel in view below the crosshair. Split-screen duel on one keyboard, or solo against the AI. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Fully charged shots hit hardest — tapping is weak. You spawn with a brief shield.</p>
+<p class="tag">You command from just above and behind your turret, hull and barrel in view below the crosshair. Split-screen duel on one keyboard, or solo against the AI. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Rounds last <b>2:30</b> — then sudden death: next hit wins. Fully charged shots hit hardest. You spawn with a brief shield. Beware: your own mines arm against you after 4 seconds (half damage, orange ring).</p>
 <div class="btnrow"><button id="btn1p">▶ 1 PLAYER vs AI</button><button id="btn2p" class="pink">▶▶ 2 PLAYERS — SPLIT SCREEN</button></div>
 <div class="ctrls">
 <div class="ctrl"><h3 class="azure">P1 · AZURE (left screen)</h3>
@@ -120,19 +122,25 @@ const POWERUPS={repair:{col:0x2eff8a,label:"+30 ARMOUR"},shield:{col:0x37e6ff,la
 const $=id=>document.getElementById(id);
 const ARENA=58; // half-extent
 // ---- balance tuning (single source; P1/P2 share every value) ----
-const BAL={hp:160,tapDmg:8,chargeDmg:23,chargeTime:1.15,coolBase:.7,coolCharge:.35,
-  overMult:1.35,rapidDur:8,overDur:8,missileDmg:22,missileStart:2,missileCool:2.2,
-  missileTurn:1.55,missileSpeed:36,mineDmg:24,mineStart:2,mineCool:1.2,
-  repair:30,shieldGain:40,shieldCap:50,boostDrain:28,boostRegen:9,boostSpeed:25,spawnShield:2.5};
+// Balance pass 2: armour 160->150, tap 8->10 (15 shots), full charge 31->34
+// (5 shots, still best DPS), overcharge 45.9 (4 shots). Less spongy, no cheap kills.
+const BAL={hp:150,tapDmg:10,chargeDmg:24,chargeTime:1.15,coolBase:.7,coolCharge:.35,
+  overMult:1.35,rapidDur:8,overDur:8,missileDmg:24,missileStart:2,missileCool:2.2,
+  missileTurn:1.55,missileSpeed:36,mineDmg:26,mineStart:2,mineCool:1.2,mineOwnerArm:4,mineOwnerMult:.5,
+  repair:30,shieldGain:40,shieldCap:50,boostDrain:28,boostRegen:9,boostSpeed:25,spawnShield:2.5,
+  roundTime:150,spawnDist:34};
+// Rookie engages sooner (react down, direct opening) but misses more (aimErr up);
+// Ace flanks wider and uses weapons smarter rather than pure aimbot (aimErr up a touch).
 const DIFFS={
-  ROOKIE:{aimErr:.11,lead:.55,align:.11,react:.6,missileP:.16,mineP:.14,chargeMin:.3,chargeMax:.75,lockBreak:.45,seekHp:70},
-  VETERAN:{aimErr:.075,lead:.75,align:.09,react:.45,missileP:.3,mineP:.24,chargeMin:.45,chargeMax:1,lockBreak:.8,seekHp:60},
-  ACE:{aimErr:.025,lead:1,align:.06,react:.2,missileP:.48,mineP:.38,chargeMin:.6,chargeMax:1,lockBreak:1,seekHp:50}};
+  ROOKIE:{aimErr:.17,lead:.5,align:.13,react:.65,missileP:.14,mineP:.12,chargeMin:.25,chargeMax:.7,lockBreak:.45,seekHp:65,flank:11},
+  VETERAN:{aimErr:.10,lead:.72,align:.09,react:.55,missileP:.3,mineP:.24,chargeMin:.45,chargeMax:1,lockBreak:.8,seekHp:55,flank:14},
+  ACE:{aimErr:.05,lead:.92,align:.06,react:.35,missileP:.5,mineP:.4,chargeMin:.6,chargeMax:1,lockBreak:1,seekHp:45,flank:19}};
 let difficulty="VETERAN";try{difficulty=localStorage.getItem("neonArmourDifficulty")||"VETERAN";}catch(e){}
 if(!DIFFS[difficulty])difficulty="VETERAN";
 let quality="Auto";try{quality=localStorage.getItem("neonArmourQuality")||"Auto";}catch(e){}
 let renderer,scene,cams=[],clock,raf=0,menuAngle=0;
 let state="menu",mode=2,scores=[0,0],roundNum=1,countT=0,bannerT=0,shake=[0,0],time=0,fpsAcc=0,fpsN=0,autoScale=1;
+let roundTime=BAL.roundTime,suddenDeath=false,warned30=false;
 let tanks=[],shells=[],missiles=[],mines=[],powers=[],particles=[],effects=[],colliders=[],crates=[],powerTimer=4;
 const keys=new Set();
 let audioCtx=null,muted=false;
@@ -332,7 +340,7 @@ function buildArena(){
     g.strokeStyle="rgba(220,238,255,.30)";g.lineWidth=4;g.setLineDash([26,20]);
     g.beginPath();g.moveTo(cx,30);g.lineTo(cx,h-30);g.stroke();
     g.beginPath();g.moveTo(30,cy);g.lineTo(w-30,cy);g.stroke();g.setLineDash([]);
-    [[cx,cy-44*k,"rgba(55,230,255,.8)"],[cx,cy+44*k,"rgba(255,79,216,.8)"]].forEach(pad=>{
+    [[cx,cy-34*k,"rgba(55,230,255,.8)"],[cx,cy+34*k,"rgba(255,79,216,.8)"]].forEach(pad=>{
       g.strokeStyle=pad[2];g.lineWidth=6;g.beginPath();g.arc(pad[0],pad[1],6.4*k,0,7);g.stroke();
       g.lineWidth=3;g.beginPath();g.arc(pad[0],pad[1],4.6*k,0,7);g.stroke();});
     g.strokeStyle="rgba(255,205,90,.42)";g.lineWidth=7;g.strokeRect(26,26,w-52,h-52);
@@ -360,11 +368,11 @@ function buildArena(){
     const cap=new THREE.Mesh(new THREE.ConeGeometry((46+30)*.30,h*.34,6),
       new THREE.MeshStandardMaterial({color:0xcfe0f4,roughness:.85,flatShading:true}));
     cap.position.set(m.position.x,h*.83-2,m.position.z);cap.rotation.y=m.rotation.y;scene.add(cap);}
-  // cover blocks (colliders) — symmetric layout, spawns at (0,±44) kept clear
+  // cover blocks (colliders) — 180-degree rotationally symmetric, spawns at (0,±34) kept clear
   colliders=[];crates=[];
   const blocks=[
     [0,0,7,7,4.6],[-24,-24,10,5,3.4],[24,24,10,5,3.4],[24,-24,5,10,3.4],[-24,24,5,10,3.4],
-    [-38,0,5,14,4.2],[38,0,5,14,4.2],[0,-30,14,4,2.6],[0,30,14,4,2.6],
+    [-38,0,5,14,4.2],[38,0,5,14,4.2],[17,-30,12,4,2.6],[-17,30,12,4,2.6],
     [-14,-40,6,6,3],[14,40,6,6,3],[14,-40,6,6,3],[-14,40,6,6,3],
     [-44,-38,7,7,5],[44,38,7,7,5],[44,-38,7,7,5],[-44,38,7,7,5],
     [-30,12,4,4,2.2],[30,-12,4,4,2.2],[30,12,4,4,2.2],[-30,-12,4,4,2.2]];
@@ -654,6 +662,7 @@ function hudHTML(idx){
   return `<div class="frame"></div><div class="dash"></div>
   <div class="cross" style="color:${c.css}"><i></i></div>
   <div class="plate" style="color:${c.css}">P${idx+1} · ${c.name}</div>
+  <div class="timer" id="timer${idx}">2:30</div>
   <div class="score" id="score${idx}"></div>
   <canvas class="map" id="map${idx}" width="104" height="104"></canvas>
   <div class="arrow" id="arrow${idx}" style="color:${COL[1-idx].css}">▲</div>
@@ -684,16 +693,16 @@ function init(){
 }
 function makeTank(idx){
   const mesh=buildTankMesh(idx);
-  return{idx,x:0,z:idx?44:-44,h:idx?Math.PI:0,turret:idx?Math.PI:0,vx:0,vz:0,speed:0,
+  return{idx,x:0,z:idx?BAL.spawnDist:-BAL.spawnDist,h:idx?Math.PI:0,turret:idx?Math.PI:0,vx:0,vz:0,speed:0,
     hp:BAL.hp,shield:0,boost:100,charge:0,charging:false,cool:0,missiles:BAL.missileStart,mines:BAL.mineStart,missileCool:0,mineCool:0,
     rapidT:0,overT:0,dead:false,recoil:0,flashT:0,smokeT:0,ai:idx===1,aiT:0,aiTx:0,aiTz:0,msg:"",msgT:0,mesh,locked:false,
-    spawnT:0,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0};
+    spawnT:0,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0,aiOpenT:0};
 }
 function resetPositions(){
-  const spawns=[{x:0,z:-44,h:0},{x:0,z:44,h:Math.PI}];
+  const spawns=[{x:0,z:-BAL.spawnDist,h:0},{x:0,z:BAL.spawnDist,h:Math.PI}]; // 68m apart, mirrored
   tanks.forEach((t,i)=>{Object.assign(t,{x:spawns[i].x,z:spawns[i].z,h:spawns[i].h,turret:spawns[i].h,vx:0,vz:0,speed:0,
     hp:BAL.hp,shield:(scores[1-i]-scores[i]>=2?15:0),boost:100,charge:0,charging:false,cool:0,missiles:BAL.missileStart,mines:BAL.mineStart,missileCool:0,mineCool:0,rapidT:0,overT:0,dead:false,recoil:0,locked:false,
-    spawnT:BAL.spawnShield,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0});
+    spawnT:BAL.spawnShield,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0,aiOpenT:7});
     t.mesh.group.visible=true;syncTankMesh(t,0);});
   shells.forEach(s=>scene.remove(s.mesh));shells=[];
   missiles.forEach(s=>scene.remove(s.mesh));missiles=[];
@@ -790,7 +799,7 @@ function startRound(){
   crates.slice().forEach(c=>{if(c.hp<=0){scene.remove(c.mesh);}});
   colliders=colliders.filter(c=>!c.crate);crates=[];
   [[-18,-8],[18,8],[18,-8],[-18,8],[-8,20],[8,-20],[8,20],[-8,-20],[-46,14],[46,-14],[46,14],[-46,-14]].forEach(p=>spawnCrate(p[0],p[1]));
-  resetPositions();state="count";countT=3.2;
+  resetPositions();state="count";countT=roundNum===1?3.2:1.6;roundTime=BAL.roundTime;suddenDeath=false;warned30=false;
   banner(`ROUND ${roundNum}<small>AZURE ${scores[0]} — ${scores[1]} MAGENTA · FIRST TO 3</small>`,1.5);
 }
 function endRound(winner){
@@ -994,6 +1003,9 @@ function setMsg(t,text){t.msg=text;t.msgT=2.2;}
 function damageTank(t,amt,srcIdx){
   if(t.dead||state!=="play")return;
   if(t.spawnT>0){spawnParticles(t.x,2,t.z,8,0x37e6ff,6,.4,.4,2);setMsg(t,"SPAWN SHIELD");return;}
+  if(suddenDeath&&amt>0){t.hp=0;t.shield=0;t.dead=true;explosion(t.x,2,t.z,2.1,COL[t.idx].glow);
+    t.mesh.group.visible=false;shake[0]=shake[1]=1;
+    setTimeout(()=>{if(state==="dying")endRound(1-t.idx);},900);state="dying";bannerT=1.0;return;}
   const r=applyDamage(t.hp,t.shield,amt);t.hp=r.hp;t.shield=r.shield;
   shake[t.idx]=Math.min(1,shake[t.idx]+amt/45);
   spawnParticles(t.x,2,t.z,14,0xffb02e,8,.6,.45,3);
@@ -1058,12 +1070,12 @@ function dropMine(t){
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,.05,6,28),new THREE.MeshBasicMaterial({color:0xff2a3c,transparent:true,opacity:.55}));
   ring.rotation.x=Math.PI/2;ring.position.y=.1;mesh.add(ring);
   mesh.position.set(x,0,z);scene.add(mesh);
-  mines.push({x,z,owner:t.idx,mesh,eye,arm:1.2});
+  mines.push({x,z,owner:t.idx,mesh,eye,ring,arm:1.2,age:0,ownerArmed:false});
   beep(880,.1,"square",.04);setMsg(t,"MINE DROPPED");
 }
 function spawnPowerup(){
   // fair spots: on the z=0 midline, equidistant from both spawns, contestable, no camping
-  const spots=[[-30,0],[-24,0],[-18,0],[-12,0],[12,0],[18,0],[24,0],[30,0]]; // z=0 line: equidistant from spawns (0,±44)
+  const spots=[[-30,0],[-24,0],[-18,0],[-12,0],[12,0],[18,0],[24,0],[30,0]]; // z=0 line: equidistant from spawns (0,±34)
   const free=spots.filter(sp=>!powers.some(p=>Math.hypot(p.x-sp[0],p.z-sp[1])<6)
     &&!colliders.some(c=>(!c.crate||c.hp>0)&&Math.abs(sp[0]-c.x)<c.hx+3&&Math.abs(sp[1]-c.z)<c.hz+3));
   if(!free.length)return;
@@ -1072,7 +1084,9 @@ function spawnPowerup(){
   let pool=free;
   if(hurt>=0){const near=free.filter(sp=>Math.hypot(sp[0]-tanks[hurt].x,sp[1]-tanks[hurt].z)<Math.hypot(sp[0]-tanks[1-hurt].x,sp[1]-tanks[1-hurt].z));if(near.length)pool=near;}
   const sp=pool[Math.floor(Math.random()*pool.length)],x=sp[0],z=sp[1];
-  const bag=hurt>=0?["repair","repair","shield","shield","rapid","over","missiles"]:Object.keys(POWERUPS);
+  const late=roundTime<60; // after 90s: fewer heal/shield drops, anti-stall
+  const bag=late?["rapid","over","missiles","missiles","repair","shield"]
+    :(hurt>=0?["repair","repair","shield","shield","rapid","over","missiles"]:Object.keys(POWERUPS));
   const type=bag[Math.floor(Math.random()*bag.length)];
   const col=POWERUPS[type].col,mesh=new THREE.Group();
   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(1.05),glowMat(col,1.9));gem.position.y=2.1;gem.castShadow=true;mesh.add(gem);
@@ -1110,9 +1124,12 @@ function aiInput(t,dt){
   t.aiT-=dt;t.aiReact-=dt;
   const distO=Math.hypot(o.x-t.x,o.z-t.z);
   let tx=o.x,tz=o.z;
-  if(t.hp<D.seekHp&&powers.length){let best=null,bd=1e9;powers.forEach(p=>{const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<bd){bd=d;best=p;}});if(best){tx=best.x;tz=best.z;}}
-  else if(distO<17){tx=t.x+(t.x-o.x);tz=t.z+(t.z-o.z);} // keep range, strafe out
-  else{tx=o.x+Math.sin(time*.7+t.idx*2.4)*13;tz=o.z+Math.cos(time*.7+t.idx*2.4)*13;}
+  if(t.aiOpenT>0)t.aiOpenT-=dt;
+  const opening=t.aiOpenT>0&&distO>40; // direct opening lane: fast first contact, no orbiting yet
+  if(opening){tx=o.x;tz=o.z;}
+  else if(t.hp<D.seekHp&&powers.length){let best=null,bd=1e9;powers.forEach(p=>{const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<bd){bd=d;best=p;}});if(best){tx=best.x;tz=best.z;}}
+  else if(distO<21){tx=t.x+(t.x-o.x);tz=t.z+(t.z-o.z);} // keep range, strafe out
+  else{tx=o.x+Math.sin(time*.7+t.idx*2.4)*D.flank;tz=o.z+Math.cos(time*.7+t.idx*2.4)*D.flank;}
   // navigation: if cover blocks the way ahead, detour round it on a committed side
   const probeF=forwardVec(t.h),px=t.x+probeF.x*9,pz=t.z+probeF.z*9;
   const blocked=colliders.some(c=>(!c.crate||c.hp>0)&&Math.abs(px-c.x)<c.hx+2.6&&Math.abs(pz-c.z)<c.hz+2.6);
@@ -1145,6 +1162,7 @@ function aiInput(t,dt){
     if(distO>24&&distO<80&&t.missiles>0&&Math.random()<D.missileP)inp.missile=true;
     if(distO<20&&t.mines>0&&Math.random()<D.mineP)inp.mine=true;}
   if(t.locked&&t.boost>25&&Math.random()<D.lockBreak)inp.boost=true;
+  if(opening&&distO>48&&t.boost>30)inp.boost=true; // close the gap fast at round start
   if(distO>52&&t.boost>55&&Math.random()<.02)inp.boost=true;
   return inp;
 }
@@ -1187,9 +1205,9 @@ function updateTank(t,dt){
   if(inp.mine)dropMine(t);
   // damage smoke/fire
   t.smokeT-=dt;
-  if(t.hp<70&&t.smokeT<=0){t.smokeT=t.hp<36?.05:.13;
-    spawnParticles(t.x,3,t.z,2,t.hp<36?0xff7a2f:0x8a97ad,2.2,1.1,.62,4.5);
-    spawnSmoke(t.x,3.1,t.z,2,t.hp<36?0x2c241e:0x3c4454,1.5,3.4);}
+  if(t.hp<62&&t.smokeT<=0){t.smokeT=t.hp<32?.05:.13;
+    spawnParticles(t.x,3,t.z,2,t.hp<32?0xff7a2f:0x8a97ad,2.2,1.1,.62,4.5);
+    spawnSmoke(t.x,3.1,t.z,2,t.hp<32?0x2c241e:0x3c4454,1.5,3.4);}
   if(t.msgT>0)t.msgT-=dt;
   syncTankMesh(t,dt);
 }
@@ -1250,14 +1268,20 @@ function updateProjectiles(dt){
     return !dead;});
   // mines
   mines=mines.filter(mn=>{
-    mn.arm-=dt;mn.eye.material.emissiveIntensity=mn.arm>0?2.4:(Math.sin(time*9)>0?3.2:.4);
-    const foe=tanks[1-mn.owner];
+    mn.arm-=dt;mn.age+=dt;
+    if(!mn.ownerArmed&&mn.age>=BAL.mineOwnerArm){mn.ownerArmed=true;
+      if(mn.ring)mn.ring.material.color.setHex(0xff8c1a); // orange ring = armed against owner too
+      const ow=tanks[mn.owner];if(ow&&!ow.ai)setMsg(ow,"YOUR MINE IS LIVE");}
+    mn.eye.material.emissiveIntensity=mn.arm>0?2.4:(Math.sin(time*9)>0?3.2:.4);
+    const foe=tanks[1-mn.owner],owner=tanks[mn.owner];
     if(mn.arm<=0&&!foe.dead&&Math.hypot(mn.x-foe.x,mn.z-foe.z)<3.2){
       explosion(mn.x,1.2,mn.z,1.5,0xff2a3c);damageTank(foe,BAL.mineDmg,mn.owner);scene.remove(mn.mesh);return false;}
+    if(mn.ownerArmed&&owner&&!owner.dead&&Math.hypot(mn.x-owner.x,mn.z-owner.z)<3.2){
+      explosion(mn.x,1.2,mn.z,1.5,0xff8c1a);damageTank(owner,BAL.mineDmg*BAL.mineOwnerMult,mn.owner);scene.remove(mn.mesh);return false;}
     return true;});
   // powerups
   powerTimer-=dt;
-  if(powerTimer<=0&&powers.length<2){spawnPowerup();powerTimer=9+Math.random()*4;}
+  if(powerTimer<=0&&powers.length<2){spawnPowerup();powerTimer=roundTime<60?14+Math.random()*5:9+Math.random()*4;}
   powers=powers.filter(p=>{
     p.t+=dt;p.life-=dt;if(p.life<=0){scene.remove(p.mesh);return false;}p.gem.rotation.y+=dt*2.4;p.gem.position.y=2.1+Math.sin(p.t*2.6)*.35;p.ring.rotation.z+=dt;
     for(const t of tanks){if(!t.dead&&Math.hypot(p.x-t.x,p.z-t.z)<3.4){collectPowerup(t,p);scene.remove(p.mesh);return false;}}
@@ -1285,6 +1309,9 @@ function updateHUD(){
     $("bo"+i).style.width=clamp(t.boost,0,100)+"%";
     $("ch"+i).style.width=(t.charge*100)+"%";
     $("score"+i).innerHTML=`<span style="color:${COL[0].css}">AZURE ${scores[0]}</span> · <span style="color:${COL[1].css}">${scores[1]} MAGENTA</span>`;
+    const tm=$("timer"+i);
+    if(tm){tm.textContent=suddenDeath?"☠ SUDDEN DEATH":Math.floor(Math.max(0,roundTime)/60)+":"+String(Math.floor(Math.max(0,roundTime)%60)).padStart(2,"0");
+      tm.classList.toggle("low",suddenDeath||roundTime<=30);}
     const fx=[];if(t.rapidT>0)fx.push("RAPID "+Math.ceil(t.rapidT));if(t.overT>0)fx.push("OVERCHARGE "+Math.ceil(t.overT));
     $("ammo"+i).innerHTML=`🚀 MISSILES × ${t.missiles}<br>💣 MINES × ${t.mines}`+(fx.length?`<br><span style="color:#ffd23f">${fx.join(" · ")}</span>`:"");
     $("lock"+i).classList.toggle("hidden",!t.locked);
@@ -1424,6 +1451,11 @@ function step(dt){
     else if(state==="count"){state="play";banner("⚔ FIGHT ⚔",.8);beep(880,.25,"square",.07,440);}
   }
   else if(state==="play"||state==="dying"){
+    if(state==="play"&&!suddenDeath){
+      roundTime-=dt;
+      if(roundTime<=30&&!warned30){warned30=true;banner("⏱ 30 SECONDS<small>THEN SUDDEN DEATH — NEXT HIT WINS</small>",1.6);beep(980,.2,"square",.06);}
+      if(roundTime<=0){roundTime=0;suddenDeath=true;banner("☠ SUDDEN DEATH<small>NEXT HIT WINS THE ROUND</small>",2.0);beep(220,.5,"sawtooth",.09,-80);noiseBurst(.4,.14,600);}
+    }
     tanks.forEach(t=>updateTank(t,dt));
     updateProjectiles(dt);
     if(state==="dying"&&bannerT<=0){/* endRound via timeout */}
@@ -1472,6 +1504,8 @@ window.__NA_TEST__={get state(){return state;},get tanks(){return tanks;},get sc
   get quality(){return quality;},setQuality:q=>{quality=q;applyQuality();},
   get particles(){return particles;},get smoke(){return smoke;},
   get scorches(){return scorches;},get debris(){return debris;},explosion,
-  get trackMarks(){return trackMarks;},get MATS(){return MATS;},get TEXS(){return TEXS;},get fxLights(){return fxLights;}};
+  get trackMarks(){return trackMarks;},get MATS(){return MATS;},get TEXS(){return TEXS;},get fxLights(){return fxLights;},
+  get roundTime(){return roundTime;},setRoundTime:v=>{roundTime=v;},
+  get suddenDeath(){return suddenDeath;},get roundNum(){return roundNum;},startRound,updateProjectiles,updateTank};
 </script>
 </body></html>
