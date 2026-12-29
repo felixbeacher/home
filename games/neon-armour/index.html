@@ -42,7 +42,7 @@ kbd{background:linear-gradient(180deg,#3a2a12,#241a0c);border:1px solid #a87c34;
 .cross:after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%);clip-path:polygon(0 0,34% 0,34% 100%,0 100%,66% 0,100% 0,100% 100%,66% 100%)}
 .cross i{position:absolute;left:50%;top:50%;width:34px;height:34px;border:2px solid currentColor;border-radius:50%;transform:translate(-50%,-50%);opacity:.95;box-shadow:0 0 14px currentColor,inset 0 0 12px currentColor}
 .plate{position:absolute;top:10px;left:12px;background:rgba(4,10,24,.72);border:1px solid #ffffff33;border-radius:10px;padding:7px 12px;font-weight:900;letter-spacing:.1em}
-.bars{position:absolute;left:14px;bottom:20px;width:min(280px,40%)}
+.bars{position:absolute;left:14px;bottom:20px;width:min(210px,26%)}
 .barlab{font-size:10px;letter-spacing:.22em;color:#e8d5ae;display:flex;justify-content:space-between}
 .bar{height:13px;background:#140f08;border:1px solid #ffffff44;border-radius:7px;overflow:hidden;margin:2px 0 6px}
 .bar i{display:block;height:100%;width:100%;border-radius:6px;transition:width .15s}
@@ -56,8 +56,17 @@ kbd{background:linear-gradient(180deg,#3a2a12,#241a0c);border:1px solid #a87c34;
 .lock{position:absolute;left:50%;top:13%;white-space:nowrap;transform:translateX(-50%);color:#ff4747;font-weight:900;letter-spacing:.24em;font-size:15px;text-shadow:0 0 14px #ff0000;animation:blink .42s steps(2) infinite}
 @keyframes blink{50%{opacity:.25}}
 .msg{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-weight:800;letter-spacing:.1em;text-shadow:0 2px 10px #000;white-space:nowrap;max-width:96%;overflow:hidden;text-overflow:ellipsis}
-.hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(700px,38%);text-align:center;font-size:12.5px;font-weight:700;line-height:1.5;color:#e8d5ae;letter-spacing:.04em;text-shadow:0 1px 4px #000;background:rgba(4,8,18,.62);border:1px solid rgba(255,176,46,.28);border-radius:9px;padding:6px 10px;z-index:3}
-.hud.solo .hint{width:min(860px,58%);bottom:30px}
+.hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);width:min(540px,calc(100% - 500px));min-width:430px;text-align:left;font-size:14px;font-weight:700;line-height:1.35;color:#f4e7c8;letter-spacing:.01em;text-shadow:0 1px 4px #000;background:rgba(3,6,14,.78);border:1px solid rgba(255,176,46,.5);border-radius:12px;padding:8px 12px;z-index:3}
+.hud.solo .hint{width:min(640px,58%);bottom:24px}
+.hint .hrow{display:flex;align-items:center;gap:5px;white-space:nowrap;margin:3px 0}
+.hint .hlab{flex:0 0 74px;font-size:11px;font-weight:900;letter-spacing:.16em;color:#ffb02e}
+.hint.frost{border-color:rgba(168,220,255,.55)}
+.hint.frost .hlab{color:#a8dcff}
+.hint kbd{font-size:13.5px;padding:2px 7px;border-color:#c98f2e;color:#fff8e6;background:linear-gradient(180deg,#4a3512,#241a0c)}
+.hint.frost kbd{border-color:#7ab8e0;background:linear-gradient(180deg,#1d3a52,#0c1e30)}
+.hint .hideKey{margin-left:auto;font-size:11px;color:#cdbb96;white-space:nowrap}
+.hintTab{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:3;font-size:12px;font-weight:800;color:#e8d5ae;background:rgba(3,6,14,.72);border:1px solid rgba(255,176,46,.45);border-radius:9px;padding:5px 10px}
+.hintTab kbd{font-size:12px;padding:1px 6px}
 #banner{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;pointer-events:none;text-align:center}
 #banner div{font-size:clamp(38px,8vw,84px);font-weight:900;letter-spacing:.12em;text-shadow:0 0 14px #fff6e0,0 0 42px #ffa018,0 0 80px #ff7a1a,0 4px 18px #000}
 #banner small{display:block;font-size:clamp(14px,2.4vw,22px);letter-spacing:.3em;color:#ffe2b0;margin-top:8px}
@@ -65,9 +74,9 @@ kbd{background:linear-gradient(180deg,#3a2a12,#241a0c);border:1px solid #a87c34;
 #topbtns button{padding:6px 13px;font-size:12px;border-radius:8px;opacity:.88}
 #mousePrompt{position:fixed;left:50%;bottom:17%;transform:translateX(-50%);z-index:24;cursor:pointer;background:rgba(20,12,3,.9);border:1px solid #ffa018;border-radius:12px;padding:12px 22px;font-weight:900;letter-spacing:.1em;color:#fff3d6;box-shadow:0 0 34px #ff8c1a88,inset 0 0 18px #ffa01833;text-align:center}
 #mousePrompt small{display:block;font-weight:700;letter-spacing:.04em;color:#e8c890;margin-top:3px}
-@media(max-width:1500px){.bars{width:min(210px,32%)}.hint{width:32%}}
-@media(max-width:1100px){.map{width:80px;height:80px;top:48px}.plate{font-size:13px;padding:6px 9px}.score{font-size:13px;padding:6px 9px}.bars{width:min(200px,32%);bottom:18px}.ammo{font-size:11.5px;padding:6px 9px;bottom:18px}.hint{font-size:11px;width:30%;bottom:24px;padding:5px 7px}.hud.solo .hint{width:min(680px,58%);bottom:26px}.tutorial{font-size:13px;top:15%}}
-@media(max-width:700px){.ctrls{grid-template-columns:1fr}.map{width:60px;height:60px;top:44px}.hint{display:block;font-size:10.5px;width:94%;bottom:142px}.hud.solo .hint{width:94%;bottom:142px}.krow{grid-template-columns:104px 1fr}.tutorial{font-size:12px}.bars{bottom:16px}.ammo{font-size:10.5px;bottom:16px}.plate{font-size:11px}.score{font-size:11px}.lock{font-size:12px}}
+@media(max-width:1500px){.bars{width:min(210px,32%)}.hint{width:min(600px,94%);min-width:0;bottom:172px;font-size:13.5px}.hud.solo .hint{width:min(640px,72%);bottom:24px}}
+@media(max-width:1100px){.map{width:80px;height:80px;top:48px}.plate{font-size:13px;padding:6px 9px}.score{font-size:13px;padding:6px 9px}.bars{width:min(200px,32%);bottom:18px}.ammo{font-size:11.5px;padding:6px 9px;bottom:18px}.hint{font-size:13px;width:min(600px,96%);bottom:166px;padding:7px 9px}.hint kbd{font-size:12.5px;padding:1px 6px}.hint .hlab{flex-basis:66px}.hud.solo .hint{width:min(640px,86%);bottom:24px}.tutorial{font-size:13px;top:15%}}
+@media(max-width:700px){.ctrls{grid-template-columns:1fr}.map{width:60px;height:60px;top:44px}.hint{display:block;font-size:11.5px;width:96%;bottom:158px;padding:6px 8px}.hint kbd{font-size:11px;padding:1px 5px}.hint .hlab{flex-basis:56px;font-size:9.5px}.hint .hrow{gap:3px}.hud.solo .hint{width:96%;bottom:158px}.krow{grid-template-columns:104px 1fr}.tutorial{font-size:12px}.bars{bottom:16px}.ammo{font-size:10.5px;bottom:16px}.plate{font-size:11px}.score{font-size:11px}.lock{font-size:12px}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="topbtns" class="hidden"><button id="fsBtn">⛶ FULLSCREEN</button><button id="pauseBtn">❚❚ PAUSE</button><button id="muteBtn">🔊 SOUND</button></div>
@@ -114,7 +123,7 @@ kbd{background:linear-gradient(180deg,#3a2a12,#241a0c);border:1px solid #a87c34;
 <div class="qrow">AI DIFFICULTY (solo) <span id="dBtns"></span></div>
 <div class="qrow">MOUSE AIM (solo) <span id="mBtns"></span></div>
 <div class="qrow">GRAPHICS <span id="qBtns"></span></div>
-<p class="foot">Shared keys: <kbd>P</kbd> pause / resume · <kbd>M</kbd> sound on/off · <kbd>Esc</kbd> pause (solo: also releases the mouse) · <kbd>Enter</kbd> rematch after a match. The arrow at the top of your view points to your opponent; the minimap shows both tanks.</p>
+<p class="foot">Shared keys: <kbd>P</kbd> pause / resume · <kbd>M</kbd> sound on/off · <kbd>Esc</kbd> pause (solo: also releases the mouse) · <kbd>Enter</kbd> rematch after a match · <kbd>H</kbd> hide or show the on-screen controls panel. The arrow at the top of your view points to your opponent; the minimap shows both tanks.</p>
 </div></div>
 <div class="panel hidden" id="pause"><div class="card">
 <h1 style="font-size:38px">PAUSED</h1>
@@ -1455,8 +1464,27 @@ function buildTankMesh(idx){
 }
 
 
+function hintHTML(idx){
+  if(idx===0)return `<div class="hrow"><span class="hlab">DRIVE</span><kbd>W</kbd> forward <kbd>S</kbd> back <kbd>A</kbd><kbd>D</kbd> turn body</div>
+  <div class="hrow"><span class="hlab">GUN</span><kbd>Q</kbd><kbd>E</kbd> aim gun &nbsp; hold <kbd>F</kbd> charge, release to fire</div>
+  <div class="hrow"><span class="hlab">WEAPONS</span><kbd>G</kbd> missile <kbd>R</kbd> mine <kbd>SHIFT</kbd> boost<span class="hideKey"><kbd>H</kbd> hide</span></div>`;
+  return `<div class="hrow"><span class="hlab">DRIVE</span><kbd>↑</kbd> forward <kbd>↓</kbd> back <kbd>←</kbd><kbd>→</kbd> turn body</div>
+  <div class="hrow"><span class="hlab">GUN</span><kbd>;</kbd><kbd>'</kbd> aim gun &nbsp; hold <kbd>COMMA</kbd> charge, release to fire</div>
+  <div class="hrow"><span class="hlab">WEAPONS</span><kbd>FULL STOP</kbd> missile <kbd>L</kbd> mine <kbd>SLASH</kbd> boost<span class="hideKey"><kbd>H</kbd> hide</span></div>`;
+}
+function soloHintHTML(){
+  return `<div class="hrow"><span class="hlab">DRIVE</span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive body &nbsp;<kbd>SHIFT</kbd> boost</div>
+  <div class="hrow"><span class="hlab">GUN</span>mouse aims gun &nbsp; hold <kbd>LEFT BUTTON</kbd> charge, release to fire</div>
+  <div class="hrow"><span class="hlab">WEAPONS</span><kbd>RIGHT BUTTON</kbd> missile <kbd>MIDDLE BUTTON</kbd> or <kbd>R</kbd> mine<span class="hideKey"><kbd>H</kbd> hide</span></div>`;
+}
+let hintHidden=false;
+function applyHintVisibility(){
+  [0,1].forEach(i=>{const h=$("hint"+i),t=$("hintTab"+i);
+    if(h)h.classList.toggle("hidden",hintHidden);
+    if(t)t.classList.toggle("hidden",!hintHidden);});
+}
 function hudHTML(idx){
-  const c=COL[idx],hint=idx===0?"W forward · S back · A/D turn body | Q/E aim gun | HOLD F charge — let go to FIRE · G missile · R mine · Left Shift boost":"↑ forward · ↓ back · ←/→ turn body | ; / ' aim gun | HOLD , charge — let go to FIRE · . missile · L mine · / boost";
+  const c=COL[idx],hint=hintHTML(idx);
   return `<div class="frame"></div><div class="dash"></div>
   <div class="cross" style="color:${c.css}"><i></i></div>
   <div class="plate" style="color:${c.css}">P${idx+1} · ${c.name}</div>
@@ -1472,7 +1500,7 @@ function hudHTML(idx){
     <div class="barlab"><span>BOOST</span><span></span></div><div class="bar bo"><i id="bo${idx}"></i></div>
     <div class="barlab"><span>CANNON CHARGE</span><span></span></div><div class="bar ch"><i id="ch${idx}"></i></div>
   </div>
-  <div class="ammo" id="ammo${idx}"></div><div class="tutorial hidden" id="tut${idx}"></div><div class="hint" id="hint${idx}">${hint}</div>`;
+  <div class="ammo" id="ammo${idx}"></div><div class="tutorial hidden" id="tut${idx}"></div><div class="hint${idx===1?" frost":""}" id="hint${idx}">${hint}</div><div class="hintTab hidden" id="hintTab${idx}"><kbd>H</kbd> show controls</div>`;
 }
 function init(){
   renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true,powerPreference:"high-performance"});
@@ -1611,13 +1639,12 @@ function buildMouseButtons(){
     mk(mouseInvertY?"Invert Y: ON":"Invert Y: OFF",mouseInvertY,()=>{mouseInvertY=!mouseInvertY;});});
 }
 function updateSoloHint(){const h=$("hint0");if(!h)return;
-  h.textContent=(mode===1&&mouseAim)
-    ?"W forward · S back · A/D turn body | 🖱 MOUSE aims gun | HOLD left button charge — release to FIRE · right button missile · Left Shift boost"
-    :"W forward · S back · A/D turn body | Q/E aim gun | HOLD F charge — let go to FIRE · G missile · R mine · Left Shift boost";}
+  h.innerHTML=(mode===1&&mouseAim)?soloHintHTML():hintHTML(0);
+  applyHintVisibility();}
 function tutorialText(i){
-  if(mode===1&&i===0&&mouseAim)return "Drive with <b>W A S D</b> · aim the gun with the <b>MOUSE</b><br><b>Hold left button</b> to charge — <b>release to FIRE</b> · right button = missile";
-  if(i===0)return "Drive: <b>W</b> forward · <b>A/D</b> turn body · aim gun: <b>Q/E</b><br><b>Hold F</b> to charge — <b>let go of F to FIRE</b>";
-  return "Drive: <b>↑</b> forward · <b>←/→</b> turn body · aim gun: <b>; / '</b><br><b>Hold ,</b> to charge — <b>let go to FIRE</b>";}
+  if(mode===1&&i===0&&mouseAim)return "DRIVE with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; GUN: aim with the <b>MOUSE</b><br><b>Hold left button</b> to charge — <b>release to FIRE</b> &nbsp; right button: missile";
+  if(i===0)return "DRIVE: <kbd>W</kbd> forward, <kbd>A</kbd><kbd>D</kbd> turn body &nbsp; GUN: <kbd>Q</kbd><kbd>E</kbd> aim<br><b>Hold <kbd>F</kbd></b> to charge — <b>let go of F to FIRE</b>";
+  return "DRIVE: <kbd>↑</kbd> forward, <kbd>←</kbd><kbd>→</kbd> turn body &nbsp; GUN: <kbd>;</kbd><kbd>'</kbd> aim<br><b>Hold <kbd>COMMA</kbd></b> to charge — <b>let go to FIRE</b>";}
 function refreshMousePrompt(){const el=$("mousePrompt");if(!el)return;
   const show=mouseActive()&&!mouse.locked&&!mouse.fallback&&(state==="count"||state==="play");
   el.classList.toggle("hidden",!show);}
@@ -1739,6 +1766,7 @@ window.addEventListener("keydown",e=>{
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Comma","Period","Slash","Semicolon","Quote"].includes(e.code))e.preventDefault();
   if(e.repeat)return;keys.add(e.code);
   if(e.code==="KeyM"){muted=!muted;$("muteBtn").textContent=muted?"🔇 MUTED":"🔊 SOUND";}
+  if(e.code==="KeyH"&&(state==="play"||state==="count")){hintHidden=!hintHidden;applyHintVisibility();}
   if(e.code==="KeyP"||(e.code==="Escape"&&!mouse.locked)){if(state==="play"||state==="count"||state==="pause")togglePause();}
   if(e.code==="Enter"&&state==="over")startMatch(mode);
   if(e.code==="Enter"&&state==="menu")startMatch(2);
