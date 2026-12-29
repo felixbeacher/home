@@ -60,7 +60,7 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 <div id="banner" class="hidden"><div id="bannerTxt"></div></div>
 <div class="panel" id="menu"><div class="card">
 <h1>NEON ARMOUR</h1><div class="sub">FIRST-PERSON VOID TANK DUEL</div>
-<p class="tag">You are inside the tank. Split-screen duel on one keyboard, or solo against the AI. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>.</p>
+<p class="tag">You are inside the tank. Split-screen duel on one keyboard, or solo against the AI. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Fully charged shots hit hardest — tapping is weak. You spawn with a brief shield.</p>
 <div class="btnrow"><button id="btn1p">▶ 1 PLAYER vs AI</button><button id="btn2p" class="pink">▶▶ 2 PLAYERS — SPLIT SCREEN</button></div>
 <div class="ctrls">
 <div class="ctrl"><h3 class="azure">P1 · AZURE (top screen)</h3>
@@ -72,6 +72,7 @@ Hold+release <kbd>F</kbd> charged cannon &nbsp;<kbd>G</kbd> homing missile<br>
 Hold+release <kbd>,</kbd> charged cannon &nbsp;<kbd>.</kbd> homing missile<br>
 <kbd>L</kbd> drop mine &nbsp;<kbd>/</kbd> boost (breaks missile lock)</div>
 </div>
+<div class="qrow">AI DIFFICULTY (solo) <span id="dBtns"></span></div>
 <div class="qrow">GRAPHICS <span id="qBtns"></span></div>
 <p class="foot"><kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Esc</kbd> pause. The arrow at the top of your view points to your opponent; the minimap shows both tanks. Boost or hide behind cover when you hear the lock-on warning.</p>
 </div></div>
@@ -111,11 +112,22 @@ function homingStep(m,target,dt,turnRate,lockBroken){
   if(!lockBroken){const want=Math.atan2(target.x-m.x,target.z-m.z);m.h=turnToward(m.h,want,turnRate*dt);}
   const f=forwardVec(m.h);m.x+=f.x*m.speed*dt;m.z+=f.z*m.speed*dt;return m;
 }
-const POWERUPS={repair:{col:0x2eff8a,label:"+40 ARMOUR"},shield:{col:0x37e6ff,label:"SHIELD UP"},rapid:{col:0xffd23f,label:"RAPID CANNON"},over:{col:0xff7a2f,label:"OVERCHARGE x1.6"},missiles:{col:0xff4fd8,label:"+3 MISSILES"}};
+const POWERUPS={repair:{col:0x2eff8a,label:"+30 ARMOUR"},shield:{col:0x37e6ff,label:"SHIELD UP"},rapid:{col:0xffd23f,label:"RAPID CANNON"},over:{col:0xff7a2f,label:"OVERCHARGE x1.35"},missiles:{col:0xff4fd8,label:"+2 MISSILES +1 MINE"}};
 /*PURE-LOGIC-END*/
 
 const $=id=>document.getElementById(id);
 const ARENA=58; // half-extent
+// ---- balance tuning (single source; P1/P2 share every value) ----
+const BAL={hp:160,tapDmg:8,chargeDmg:23,chargeTime:1.15,coolBase:.7,coolCharge:.35,
+  overMult:1.35,rapidDur:8,overDur:8,missileDmg:22,missileStart:2,missileCool:2.2,
+  missileTurn:1.55,missileSpeed:36,mineDmg:24,mineStart:2,mineCool:1.2,
+  repair:30,shieldGain:40,shieldCap:50,boostDrain:28,boostRegen:9,boostSpeed:25,spawnShield:2.5};
+const DIFFS={
+  ROOKIE:{aimErr:.11,lead:.55,align:.11,react:.6,missileP:.16,mineP:.14,chargeMin:.3,chargeMax:.75,lockBreak:.45,seekHp:70},
+  VETERAN:{aimErr:.075,lead:.75,align:.09,react:.45,missileP:.3,mineP:.24,chargeMin:.45,chargeMax:1,lockBreak:.8,seekHp:60},
+  ACE:{aimErr:.025,lead:1,align:.06,react:.2,missileP:.48,mineP:.38,chargeMin:.6,chargeMax:1,lockBreak:1,seekHp:50}};
+let difficulty="VETERAN";try{difficulty=localStorage.getItem("neonArmourDifficulty")||"VETERAN";}catch(e){}
+if(!DIFFS[difficulty])difficulty="VETERAN";
 let quality="Auto";try{quality=localStorage.getItem("neonArmourQuality")||"Auto";}catch(e){}
 let renderer,scene,cams=[],clock,raf=0,menuAngle=0;
 let state="menu",mode=2,scores=[0,0],roundNum=1,countT=0,bannerT=0,shake=[0,0],time=0,fpsAcc=0,fpsN=0,autoScale=1;
@@ -228,7 +240,7 @@ function spawnCrate(x,z){
   box(3.35,.3,3.35,glowMat(0xffb02e,.8),0,.35,0,g,false);
   const core=new THREE.Mesh(new THREE.OctahedronGeometry(.75),glowMat(0xffd23f,1.9));core.position.y=1.6;g.add(core);
   scene.add(g);
-  const col={x,z,hx:1.6,hz:1.6,h:3.2,mesh:g,crate:true,hp:42,core};
+  const col={x,z,hx:1.6,hz:1.6,h:3.2,mesh:g,crate:true,hp:40,core};
   colliders.push(col);crates.push(col);return col;
 }
 function buildTankMesh(idx){
@@ -310,7 +322,7 @@ function init(){
   tanks=[makeTank(0),makeTank(1)];
   resetPositions();
   $("hud1").innerHTML=hudHTML(0);$("hud2").innerHTML=hudHTML(1);
-  buildQualityButtons();applyQuality();resize();
+  buildQualityButtons();buildDifficultyButtons();applyQuality();resize();
   window.addEventListener("resize",resize);
   clock=new THREE.Clock();
   loop();
@@ -318,18 +330,20 @@ function init(){
 function makeTank(idx){
   const mesh=buildTankMesh(idx);
   return{idx,x:0,z:idx?44:-44,h:idx?Math.PI:0,turret:idx?Math.PI:0,vx:0,vz:0,speed:0,
-    hp:100,shield:0,boost:100,charge:0,charging:false,cool:0,missiles:3,mines:3,missileCool:0,mineCool:0,
-    rapidT:0,overT:0,dead:false,recoil:0,flashT:0,smokeT:0,ai:idx===1,aiT:0,aiTx:0,aiTz:0,msg:"",msgT:0,mesh,locked:false};
+    hp:BAL.hp,shield:0,boost:100,charge:0,charging:false,cool:0,missiles:BAL.missileStart,mines:BAL.mineStart,missileCool:0,mineCool:0,
+    rapidT:0,overT:0,dead:false,recoil:0,flashT:0,smokeT:0,ai:idx===1,aiT:0,aiTx:0,aiTz:0,msg:"",msgT:0,mesh,locked:false,
+    spawnT:0,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0};
 }
 function resetPositions(){
   const spawns=[{x:0,z:-44,h:0},{x:0,z:44,h:Math.PI}];
   tanks.forEach((t,i)=>{Object.assign(t,{x:spawns[i].x,z:spawns[i].z,h:spawns[i].h,turret:spawns[i].h,vx:0,vz:0,speed:0,
-    hp:100,shield:0,boost:100,charge:0,charging:false,cool:0,missiles:3,mines:3,missileCool:0,mineCool:0,rapidT:0,overT:0,dead:false,recoil:0,locked:false});
+    hp:BAL.hp,shield:(scores[1-i]-scores[i]>=2?15:0),boost:100,charge:0,charging:false,cool:0,missiles:BAL.missileStart,mines:BAL.mineStart,missileCool:0,mineCool:0,rapidT:0,overT:0,dead:false,recoil:0,locked:false,
+    spawnT:BAL.spawnShield,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0});
     t.mesh.group.visible=true;syncTankMesh(t,0);});
   shells.forEach(s=>scene.remove(s.mesh));shells=[];
   missiles.forEach(s=>scene.remove(s.mesh));missiles=[];
   mines.forEach(s=>scene.remove(s.mesh));mines=[];
-  powers.forEach(s=>scene.remove(s.mesh));powers=[];powerTimer=3.5;
+  powers.forEach(s=>scene.remove(s.mesh));powers=[];powerTimer=6;
 }
 function syncTankMesh(t,dt){
   const m=t.mesh;m.group.position.set(t.x,Math.sin(time*2.2+t.idx*2)*.05,t.z);m.group.rotation.y=t.h;
@@ -337,7 +351,7 @@ function syncTankMesh(t,dt){
   m.barrel.position.z=.9-t.recoil*.55;
   m.flash.material.opacity=t.flashT>0?.95:0;const fs=1+Math.random()*.7;m.flash.scale.set(fs,fs,fs*1.7);
   m.flashLight.intensity=t.flashT>0?2.4:0;
-  m.shield.material.opacity=t.shield>0?.16+Math.sin(time*6)*.05:0;
+  m.shield.material.opacity=(t.shield>0||t.spawnT>0)?.16+Math.sin(time*6)*.05:0;
   m.eye.material.emissiveIntensity=2.4+Math.sin(time*5+t.idx)*.7;
 }
 function applyQuality(){
@@ -358,6 +372,13 @@ function buildQualityButtons(){
       if(q===quality)b.className="on";
       b.onclick=()=>{quality=q;try{localStorage.setItem("neonArmourQuality",q);}catch(e){}autoScale=1;buildQualityButtons();applyQuality();};
       el.appendChild(b);});});
+}
+function buildDifficultyButtons(){
+  const el=$("dBtns");if(!el)return;el.innerHTML="";
+  Object.keys(DIFFS).forEach(d=>{const b=document.createElement("button");b.textContent=d;
+    if(d===difficulty)b.className="on";
+    b.onclick=()=>{difficulty=d;try{localStorage.setItem("neonArmourDifficulty",d);}catch(e){}buildDifficultyButtons();};
+    el.appendChild(b);});
 }
 function resize(){if(!renderer)return;renderer.setSize(window.innerWidth,window.innerHeight);}
 function banner(html,secs){$("bannerTxt").innerHTML=html;$("banner").classList.remove("hidden");bannerT=secs||1.6;}
@@ -488,8 +509,9 @@ function updateEffects(dt){
 function setMsg(t,text){t.msg=text;t.msgT=2.2;}
 function damageTank(t,amt,srcIdx){
   if(t.dead||state!=="play")return;
+  if(t.spawnT>0){spawnParticles(t.x,2,t.z,8,0x37e6ff,6,.4,.4,2);setMsg(t,"SPAWN SHIELD");return;}
   const r=applyDamage(t.hp,t.shield,amt);t.hp=r.hp;t.shield=r.shield;
-  shake[t.idx]=Math.min(1,shake[t.idx]+amt/38);
+  shake[t.idx]=Math.min(1,shake[t.idx]+amt/45);
   spawnParticles(t.x,2,t.z,14,0xffb02e,8,.6,.45,3);
   if(t.hp<=0&&!t.dead){t.dead=true;t.hp=0;explosion(t.x,2,t.z,2.1,COL[t.idx].glow);
     t.mesh.group.visible=false;shake[0]=shake[1]=1;
@@ -501,7 +523,7 @@ function damageTank(t,amt,srcIdx){
 function muzzleWorld(t){const v=new THREE.Vector3();t.mesh.muzzle.getWorldPosition(v);return v;}
 function fireShell(t){
   const charge=t.charge,f=forwardVec(t.turret),m=muzzleWorld(t);
-  const speed=46+charge*44,dmg=(13+charge*27)*(t.overT>0?1.6:1);
+  const speed=46+charge*44,dmg=(BAL.tapDmg+charge*BAL.chargeDmg)*(t.overT>0?BAL.overMult:1);
   const mesh=new THREE.Group();
   const core=new THREE.Mesh(new THREE.SphereGeometry(.3+charge*.22,12,8),new THREE.MeshBasicMaterial({color:0xfff2c4}));
   mesh.add(core);
@@ -511,13 +533,13 @@ function fireShell(t){
   trail.rotation.x=Math.PI/2;trail.position.z=-1.9;mesh.add(trail);
   mesh.position.copy(m);mesh.rotation.y=t.turret;scene.add(mesh);
   shells.push({x:m.x,y:m.y,z:m.z,vx:f.x*speed,vz:f.z*speed,dmg,owner:t.idx,mesh,bounces:0,life:4,charge});
-  t.recoil=.55+charge*.65;t.flashT=.09;t.cool=t.rapidT>0?.34:.62;shake[t.idx]=Math.min(1,shake[t.idx]+.22+charge*.3);
+  t.recoil=.55+charge*.65;t.flashT=.09;t.cool=(BAL.coolBase+charge*BAL.coolCharge)*(t.rapidT>0?.7:1);if(t.ai)t.aiReact=DIFFS[difficulty].react;shake[t.idx]=Math.min(1,shake[t.idx]+.22+charge*.3);
   spawnParticles(m.x,m.y,m.z,10,0xffd23f,7,.35,.4,1);
   noiseBurst(.22,.14,1400);beep(120+charge*60,.22,"sawtooth",.07,-70);
 }
 function fireMissile(t){
   if(t.missiles<=0||t.missileCool>0){setMsg(t,"NO MISSILES — FIND A PINK POWERUP");beep(220,.12,"square",.04);return;}
-  t.missiles--;t.missileCool=1.1;
+  t.missiles--;t.missileCool=BAL.missileCool;
   const f=forwardVec(t.turret),m=muzzleWorld(t);
   const mesh=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,1.7,12),MATS.chrome);body.rotation.x=Math.PI/2;mesh.add(body);
@@ -526,13 +548,13 @@ function fireMissile(t){
   const flame=new THREE.Mesh(new THREE.ConeGeometry(.3,1.3,10),new THREE.MeshBasicMaterial({color:0xffb02e,transparent:true,opacity:.9}));
   flame.rotation.x=-Math.PI/2;flame.position.z=-1.5;mesh.add(flame);
   mesh.position.set(m.x,3.4,m.z);scene.add(mesh);
-  missiles.push({x:m.x,y:3.4,z:m.z,h:t.turret,speed:27,owner:t.idx,mesh,flame,life:9,lockBroken:false,smokeT:0});
+  missiles.push({x:m.x,y:3.4,z:m.z,h:t.turret,speed:24,owner:t.idx,mesh,flame,life:7.5,lockBroken:false,smokeT:0});
   beep(520,.5,"sawtooth",.05,700);noiseBurst(.3,.08,2000);
   setMsg(t,"MISSILE AWAY");
 }
 function dropMine(t){
   if(t.mines<=0||t.mineCool>0){if(t.mines<=0)setMsg(t,"NO MINES LEFT");return;}
-  t.mines--;t.mineCool=.8;
+  t.mines--;t.mineCool=BAL.mineCool;
   const f=forwardVec(t.h),x=t.x-f.x*4.2,z=t.z-f.z*4.2;
   const mesh=new THREE.Group();
   const disc=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.1,.42,14),MATS.darkMetal);disc.position.y=.24;disc.castShadow=true;mesh.add(disc);
@@ -540,14 +562,22 @@ function dropMine(t){
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.5,.05,6,28),new THREE.MeshBasicMaterial({color:0xff2a3c,transparent:true,opacity:.55}));
   ring.rotation.x=Math.PI/2;ring.position.y=.1;mesh.add(ring);
   mesh.position.set(x,0,z);scene.add(mesh);
-  mines.push({x,z,owner:t.idx,mesh,eye,arm:1.1});
+  mines.push({x,z,owner:t.idx,mesh,eye,arm:1.2});
   beep(880,.1,"square",.04);setMsg(t,"MINE DROPPED");
 }
 function spawnPowerup(){
-  const types=Object.keys(POWERUPS),type=types[Math.floor(Math.random()*types.length)];
-  let x=0,z=0,tries=0;
-  do{x=(Math.random()*2-1)*46;z=(Math.random()*2-1)*46;tries++;}
-  while(tries<24&&colliders.some(c=>Math.abs(x-c.x)<c.hx+3&&Math.abs(z-c.z)<c.hz+3));
+  // fair spots: on the z=0 midline, equidistant from both spawns, contestable, no camping
+  const spots=[[-30,0],[-24,0],[-18,0],[-12,0],[12,0],[18,0],[24,0],[30,0]]; // z=0 line: equidistant from spawns (0,±44)
+  const free=spots.filter(sp=>!powers.some(p=>Math.hypot(p.x-sp[0],p.z-sp[1])<6)
+    &&!colliders.some(c=>(!c.crate||c.hp>0)&&Math.abs(sp[0]-c.x)<c.hx+3&&Math.abs(sp[1]-c.z)<c.hz+3));
+  if(!free.length)return;
+  // mercy: if one tank is well behind on health, favour repair/shield and spawn nearer them
+  const hurt=tanks[0].hp+35<tanks[1].hp?0:(tanks[1].hp+35<tanks[0].hp?1:-1);
+  let pool=free;
+  if(hurt>=0){const near=free.filter(sp=>Math.hypot(sp[0]-tanks[hurt].x,sp[1]-tanks[hurt].z)<Math.hypot(sp[0]-tanks[1-hurt].x,sp[1]-tanks[1-hurt].z));if(near.length)pool=near;}
+  const sp=pool[Math.floor(Math.random()*pool.length)],x=sp[0],z=sp[1];
+  const bag=hurt>=0?["repair","repair","shield","shield","rapid","over","missiles"]:Object.keys(POWERUPS);
+  const type=bag[Math.floor(Math.random()*bag.length)];
   const col=POWERUPS[type].col,mesh=new THREE.Group();
   const gem=new THREE.Mesh(new THREE.OctahedronGeometry(1.05),glowMat(col,1.9));gem.position.y=2.1;gem.castShadow=true;mesh.add(gem);
   const ring=new THREE.Mesh(new THREE.TorusGeometry(1.7,.09,8,36),glowMat(col,1.6));ring.rotation.x=Math.PI/2;ring.position.y=.3;mesh.add(ring);
@@ -556,15 +586,15 @@ function spawnPowerup(){
   beam.position.y=8.5;mesh.add(beam);
   const light=new THREE.PointLight(col,.8,20);light.position.y=2.6;mesh.add(light);
   mesh.position.set(x,0,z);scene.add(mesh);
-  powers.push({x,z,type,mesh,gem,ring,t:Math.random()*6});
+  powers.push({x,z,type,mesh,gem,ring,t:Math.random()*6,life:15});
 }
 function collectPowerup(t,p){
   const label=POWERUPS[p.type].label;
-  if(p.type==="repair")t.hp=Math.min(100,t.hp+40);
-  else if(p.type==="shield")t.shield=Math.min(70,t.shield+55);
-  else if(p.type==="rapid")t.rapidT=11;
-  else if(p.type==="over")t.overT=11;
-  else if(p.type==="missiles"){t.missiles+=3;t.mines+=2;}
+  if(p.type==="repair"){const amt=t.repairs>=2?BAL.repair/2:BAL.repair;t.repairs++;t.hp=Math.min(BAL.hp,t.hp+amt);}
+  else if(p.type==="shield")t.shield=Math.min(BAL.shieldCap,t.shield+BAL.shieldGain);
+  else if(p.type==="rapid")t.rapidT=BAL.rapidDur;
+  else if(p.type==="over")t.overT=BAL.overDur;
+  else if(p.type==="missiles"){t.missiles+=2;t.mines+=1;}
   setMsg(t,label);spawnParticles(t.x,2.4,t.z,26,POWERUPS[p.type].col,8,.8,.45,4);
   beep(740,.16,"triangle",.07,520);
 }
@@ -578,34 +608,47 @@ function collideTank(t){
     if(d>0&&d<4.7){const push=(4.7-d)/2;t.x+=dx/d*push;t.z+=dz/d*push;o.x-=dx/d*push;o.z-=dz/d*push;}}
 }
 function aiInput(t,dt){
-  const o=tanks[0],inp={fwd:0,back:0,left:0,right:0,tL:0,tR:0,fire:false,fireRel:false,missile:false,mine:false,boost:false};
+  const o=tanks[1-t.idx],D=DIFFS[difficulty],
+    inp={fwd:0,back:0,left:0,right:0,tL:0,tR:0,fire:false,fireRel:false,missile:false,mine:false,boost:false};
   if(o.dead)return inp;
-  t.aiT-=dt;
+  t.aiT-=dt;t.aiReact-=dt;
   const distO=Math.hypot(o.x-t.x,o.z-t.z);
   let tx=o.x,tz=o.z;
-  if(t.hp<42&&powers.length){let best=null,bd=1e9;powers.forEach(p=>{const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<bd){bd=d;best=p;}});if(best){tx=best.x;tz=best.z;}}
+  if(t.hp<D.seekHp&&powers.length){let best=null,bd=1e9;powers.forEach(p=>{const d=Math.hypot(p.x-t.x,p.z-t.z);if(d<bd){bd=d;best=p;}});if(best){tx=best.x;tz=best.z;}}
   else if(distO<17){tx=t.x+(t.x-o.x);tz=t.z+(t.z-o.z);} // keep range, strafe out
-  else{tx=o.x+Math.sin(time*.7)*13;tz=o.z+Math.cos(time*.7)*13;}
-  // obstacle avoidance: probe ahead
+  else{tx=o.x+Math.sin(time*.7+t.idx*2.4)*13;tz=o.z+Math.cos(time*.7+t.idx*2.4)*13;}
+  // navigation: if cover blocks the way ahead, detour round it on a committed side
   const probeF=forwardVec(t.h),px=t.x+probeF.x*9,pz=t.z+probeF.z*9;
-  if(colliders.some(c=>(!c.crate||c.hp>0)&&Math.abs(px-c.x)<c.hx+2.6&&Math.abs(pz-c.z)<c.hz+2.6)){tx=t.x-probeF.z*22;tz=t.z+probeF.x*22;}
+  const blocked=colliders.some(c=>(!c.crate||c.hp>0)&&Math.abs(px-c.x)<c.hx+2.6&&Math.abs(pz-c.z)<c.hz+2.6);
+  if(blocked&&!t.aiDetour){
+    const side=(t.x-probeF.z*0)>=0?1:-1,perp=(Math.random()<.5?1:-1);
+    t.aiDetour={x:clamp(t.x-probeF.z*20*perp,-ARENA+6,ARENA-6),z:clamp(t.z+probeF.x*20*perp,-ARENA+6,ARENA-6),until:time+3};}
+  if(t.aiDetour){
+    if(time>t.aiDetour.until||Math.hypot(t.aiDetour.x-t.x,t.aiDetour.z-t.z)<4)t.aiDetour=null;
+    else{tx=t.aiDetour.x;tz=t.aiDetour.z;}}
+  // stuck recovery: wanting to move but barely moving -> reverse and turn out
+  if(t.speed<1.6&&distO>14)t.aiStuckT+=dt;else t.aiStuckT=0;
+  if(t.aiStuckT>1.1){t.aiReverseT=.8;t.aiStuckT=0;t.aiDetour=null;}
   const wantH=Math.atan2(tx-t.x,tz-t.z),dh=angDiff(wantH,t.h);
-  if(dh>.14)inp.left=1;else if(dh<-.14)inp.right=1;
-  if(Math.abs(dh)<1.15)inp.fwd=1;else if(distO<9)inp.back=1;
-  // turret aim with lead
-  const lead=distO/62,ax=o.x+o.vx*lead,az=o.z+o.vz*lead;
-  const wantT=Math.atan2(ax-t.x,az-t.z),dt2=angDiff(wantT,t.turret);
+  if(t.aiReverseT>0){t.aiReverseT-=dt;inp.back=1;if(dh>0)inp.right=1;else inp.left=1;}
+  else{
+    if(dh>.14)inp.left=1;else if(dh<-.14)inp.right=1;
+    if(Math.abs(dh)<1.15)inp.fwd=1;else if(distO<9)inp.back=1;}
+  // turret aim with imperfect lead + per-shot aim error (no aimbot)
+  const lead=distO/62*D.lead,ax=o.x+o.vx*lead,az=o.z+o.vz*lead;
+  const wantT=Math.atan2(ax-t.x,az-t.z)+t.aiAimErr,dt2=angDiff(wantT,t.turret);
   if(dt2>.03)inp.tL=1;else if(dt2<-.03)inp.tR=1;
-  const aligned=Math.abs(dt2)<.07;
-  if(aligned&&distO<78&&t.cool<=0){
-    if(!t.charging){t.aiCharge=.25+Math.random()*.65;}
+  const aligned=Math.abs(dt2)<D.align;
+  if(aligned&&distO<78&&t.cool<=0&&t.aiReact<=0){
+    if(!t.charging){t.aiCharge=D.chargeMin+Math.random()*(D.chargeMax-D.chargeMin);
+      t.aiAimErr=(Math.random()*2-1)*D.aimErr;}
     inp.fire=true;
     if(t.charge>=t.aiCharge){inp.fire=false;inp.fireRel=true;}
   }
-  if(t.aiT<=0){t.aiT=.8+Math.random()*1.4;
-    if(distO>24&&distO<80&&t.missiles>0&&Math.random()<.55)inp.missile=true;
-    if(distO<20&&t.mines>0&&Math.random()<.4)inp.mine=true;}
-  if(t.locked&&t.boost>25)inp.boost=true;
+  if(t.aiT<=0){t.aiT=1.1+Math.random()*1.6;
+    if(distO>24&&distO<80&&t.missiles>0&&Math.random()<D.missileP)inp.missile=true;
+    if(distO<20&&t.mines>0&&Math.random()<D.mineP)inp.mine=true;}
+  if(t.locked&&t.boost>25&&Math.random()<D.lockBreak)inp.boost=true;
   if(distO>52&&t.boost>55&&Math.random()<.02)inp.boost=true;
   return inp;
 }
@@ -618,8 +661,11 @@ function updateTank(t,dt){
   if(inp.tL)t.turret+=2.5*dt;
   if(inp.tR)t.turret-=2.5*dt;
   const boosting=inp.boost&&t.boost>1&&(inp.fwd||inp.back);
-  if(boosting)t.boost=Math.max(0,t.boost-34*dt);else t.boost=Math.min(100,t.boost+11*dt);
-  const maxSpeed=boosting?27:15.5,accel=boosting?46:30;
+  if(boosting){t.boost=Math.max(0,t.boost-BAL.boostDrain*dt);t.boostDelay=1.2;}
+  else{t.boostDelay-=dt;if(t.boostDelay<=0)t.boost=Math.min(100,t.boost+BAL.boostRegen*dt);}
+  // charging is a risk: the tank slows as the cannon charges
+  const chargeSlow=t.charging?1-.35*t.charge:1;
+  const maxSpeed=(boosting?BAL.boostSpeed:15.5)*chargeSlow,accel=boosting?46:30;
   const f=forwardVec(t.h);
   if(inp.fwd){t.vx+=f.x*accel*dt;t.vz+=f.z*accel*dt;}
   if(inp.back){t.vx-=f.x*accel*.72*dt;t.vz-=f.z*accel*.72*dt;}
@@ -630,17 +676,17 @@ function updateTank(t,dt){
   collideTank(t);
   if(boosting&&sp>8){const bf=forwardVec(t.h);spawnParticles(t.x-bf.x*3,.8,t.z-bf.z*3,2,COL[t.idx].glow,3,.45,.5,1);}
   // weapons
-  t.cool-=dt;t.missileCool-=dt;t.mineCool-=dt;t.rapidT-=dt;t.overT-=dt;t.flashT-=dt;
+  t.cool-=dt;t.missileCool-=dt;t.mineCool-=dt;t.rapidT-=dt;t.overT-=dt;t.flashT-=dt;t.spawnT-=dt;
   t.recoil=Math.max(0,t.recoil-dt*3.2);
-  if(inp.fire&&t.cool<=0){t.charging=true;t.charge=Math.min(1,t.charge+dt/(t.rapidT>0?.62:1.05));}
+  if(inp.fire&&t.cool<=0){t.charging=true;t.charge=Math.min(1,t.charge+dt/(BAL.chargeTime*(t.rapidT>0?.65:1)));}
   if(inp.fireRel&&t.charging){fireShell(t);t.charging=false;t.charge=0;}
   if(!inp.fire&&!inp.fireRel&&t.charging&&!t.ai){/* key released handled by fireRel */}
   if(inp.missile)fireMissile(t);
   if(inp.mine)dropMine(t);
   // damage smoke/fire
   t.smokeT-=dt;
-  if(t.hp<46&&t.smokeT<=0){t.smokeT=t.hp<24?.05:.13;
-    spawnParticles(t.x,3,t.z,2,t.hp<24?0xff7a2f:0x8a97ad,2.2,1.1,.62,4.5);}
+  if(t.hp<70&&t.smokeT<=0){t.smokeT=t.hp<36?.05:.13;
+    spawnParticles(t.x,3,t.z,2,t.hp<36?0xff7a2f:0x8a97ad,2.2,1.1,.62,4.5);}
   if(t.msgT>0)t.msgT-=dt;
   syncTankMesh(t,dt);
 }
@@ -682,19 +728,19 @@ function updateProjectiles(dt){
     const foeBoosting=!foe.dead&&foe.speed>19;
     if(foeBoosting&&!m.lockBroken){m.lockBroken=true;setMsg(foe,"LOCK BROKEN!");}
     if(!foe.dead&&!m.lockBroken)foe.locked=true;
-    m.speed=Math.min(40,m.speed+17*dt);
-    homingStep(m,foe,dt,1.85,m.lockBroken||foe.dead);
+    m.speed=Math.min(BAL.missileSpeed,m.speed+15*dt);
+    homingStep(m,foe,dt,BAL.missileTurn,m.lockBroken||foe.dead);
     m.y=lerp(m.y,2.1,dt*1.6);
     m.mesh.position.set(m.x,m.y,m.z);m.mesh.rotation.y=m.h;
     m.flame.scale.set(1,.8+Math.random()*.7,1);
     m.smokeT-=dt;if(m.smokeT<=0){m.smokeT=.03;spawnParticles(m.x,m.y,m.z,1,0xcfd8e8,1.2,.75,.5,.5);}
     let dead=m.life<=0;
-    if(!foe.dead&&Math.hypot(m.x-foe.x,m.z-foe.z)<3.1){explosion(m.x,m.y,m.z,1.35,0xff4747);damageTank(foe,30,m.owner);dead=true;}
+    if(!foe.dead&&Math.hypot(m.x-foe.x,m.z-foe.z)<3.1){explosion(m.x,m.y,m.z,1.35,0xff4747);damageTank(foe,BAL.missileDmg,m.owner);dead=true;}
     if(!dead&&(Math.abs(m.x)>ARENA||Math.abs(m.z)>ARENA)){explosion(m.x,m.y,m.z,1,0xff4747);dead=true;}
     if(!dead)for(const c of colliders){if(c.crate&&c.hp<=0)continue;
       if(Math.abs(m.x-c.x)<c.hx&&Math.abs(m.z-c.z)<c.hz&&m.y<c.h+1){
         explosion(m.x,m.y,m.z,1.15,0xff4747);
-        if(c.crate){c.hp-=46;if(c.hp<=0)scene.remove(c.mesh);}
+        if(c.crate){c.hp-=40;if(c.hp<=0)scene.remove(c.mesh);}
         dead=true;break;}}
     if(dead)scene.remove(m.mesh);
     return !dead;});
@@ -702,14 +748,14 @@ function updateProjectiles(dt){
   mines=mines.filter(mn=>{
     mn.arm-=dt;mn.eye.material.emissiveIntensity=mn.arm>0?2.4:(Math.sin(time*9)>0?3.2:.4);
     const foe=tanks[1-mn.owner];
-    if(mn.arm<=0&&!foe.dead&&Math.hypot(mn.x-foe.x,mn.z-foe.z)<3.6){
-      explosion(mn.x,1.2,mn.z,1.5,0xff2a3c);damageTank(foe,34,mn.owner);scene.remove(mn.mesh);return false;}
+    if(mn.arm<=0&&!foe.dead&&Math.hypot(mn.x-foe.x,mn.z-foe.z)<3.2){
+      explosion(mn.x,1.2,mn.z,1.5,0xff2a3c);damageTank(foe,BAL.mineDmg,mn.owner);scene.remove(mn.mesh);return false;}
     return true;});
   // powerups
   powerTimer-=dt;
-  if(powerTimer<=0&&powers.length<3){spawnPowerup();powerTimer=7+Math.random()*5;}
+  if(powerTimer<=0&&powers.length<2){spawnPowerup();powerTimer=9+Math.random()*4;}
   powers=powers.filter(p=>{
-    p.t+=dt;p.gem.rotation.y+=dt*2.4;p.gem.position.y=2.1+Math.sin(p.t*2.6)*.35;p.ring.rotation.z+=dt;
+    p.t+=dt;p.life-=dt;if(p.life<=0){scene.remove(p.mesh);return false;}p.gem.rotation.y+=dt*2.4;p.gem.position.y=2.1+Math.sin(p.t*2.6)*.35;p.ring.rotation.z+=dt;
     for(const t of tanks){if(!t.dead&&Math.hypot(p.x-t.x,p.z-t.z)<3.4){collectPowerup(t,p);scene.remove(p.mesh);return false;}}
     return true;});
 }
@@ -729,9 +775,9 @@ function drawMap(idx){
 function updateHUD(){
   tanks.forEach((t,i)=>{
     if(mode===1&&i===1)return;
-    $("hp"+i).style.width=clamp(t.hp,0,100)+"%";
+    $("hp"+i).style.width=clamp(t.hp/BAL.hp*100,0,100)+"%";
     $("hpNum"+i).textContent=Math.ceil(Math.max(0,t.hp));
-    $("sh"+i).style.width=clamp(t.shield/70*100,0,100)+"%";
+    $("sh"+i).style.width=clamp(t.shield/BAL.shieldCap*100,0,100)+"%";
     $("bo"+i).style.width=clamp(t.boost,0,100)+"%";
     $("ch"+i).style.width=(t.charge*100)+"%";
     $("score"+i).innerHTML=`<span style="color:${COL[0].css}">AZURE ${scores[0]}</span> · <span style="color:${COL[1].css}">${scores[1]} MAGENTA</span>`;
@@ -832,6 +878,6 @@ catch(err){
 window.__NA_TEST__={get state(){return state;},get tanks(){return tanks;},get scores(){return scores;},
   startMatch,step,fireShell,fireMissile,dropMine,damageTank,spawnPowerup,collectPowerup,
   get shells(){return shells;},get missiles(){return missiles;},get mines(){return mines;},get powers(){return powers;},
-  keys,setState:s=>{state=s;}};
+  keys,setState:s=>{state=s;},BAL,DIFFS,get difficulty(){return difficulty;},setDifficulty:d=>{if(DIFFS[d])difficulty=d;}};
 </script>
 </body></html>
