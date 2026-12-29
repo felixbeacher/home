@@ -67,7 +67,7 @@ kbd{background:#241a0c;border:1px solid #7a5a28;border-bottom-width:3px;border-r
 <div id="mousePrompt" class="hidden">🖱 CLICK TO AIM WITH MOUSE<small>Mouse already aims free-cursor · click locks it for unlimited traverse · hold left button to charge, release to fire</small></div>
 <div class="panel" id="menu"><div class="card">
 <h1>NEON ARMOUR</h1><div class="sub">AMBER CIRCUIT · VOID TANK DUEL</div>
-<p class="tag">You command from just above and behind your turret, hull and barrel in view below the crosshair. Split-screen duel on one keyboard, or solo against the AI. Near-black armour traced with amber circuit lines, light trails pooling on a dark arena floor. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Rounds last <b>2:30</b> — then sudden death: next hit wins. Fully charged shots hit hardest. You spawn with a brief shield. Beware: your own mines arm against you after 4 seconds (half damage, orange ring).</p>
+<p class="tag">You command from just above and behind your turret, hull and barrel in view below the crosshair. Split-screen duel on one keyboard, or solo against the AI. Sculpted near-black armour traced with amber circuit lines, duelling through a Tron cyberpunk district arena of server monoliths, gantries, ruins and neon towers. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Rounds last <b>2:30</b> — then sudden death: next hit wins. Fully charged shots hit hardest. You spawn with a brief shield. Beware: your own mines arm against you after 4 seconds (half damage, orange ring).</p>
 <div class="btnrow"><button id="btn1p">▶ 1 PLAYER vs AI</button><button id="btn2p" class="pink">▶▶ 2 PLAYERS — SPLIT SCREEN</button></div>
 <div class="ctrls">
 <div class="ctrl"><h3 class="azure">P1 · AMBER (left screen)</h3>
@@ -598,7 +598,7 @@ function buildArena(){
       const pl=new THREE.Mesh(new THREE.PlaneGeometry(q[4],q[5]),new THREE.MeshBasicMaterial({color:q[3]}));
       pl.position.set(q[0],q[1],q[2]);pl.lookAt(0,0,0);es.add(pl);});
     scene.environment=pm.fromScene(es,.04).texture;}}catch(e){}
-  buildArenaDetails();
+  buildArenaDetails();buildDistrictScenery();
   // destructible crates
   [[-18,-8],[18,8],[18,-8],[-18,8],[-8,20],[8,-20],[8,20],[-8,-20],[-46,14],[46,-14],[46,14],[-46,-14]].forEach(p=>spawnCrate(p[0],p[1]));
 }
@@ -699,6 +699,233 @@ function buildArenaDetails(){
       new THREE.MeshBasicMaterial({map:aoTex,transparent:true,depthWrite:false}));
     m.position.set(w[0],1.7,w[1]);m.rotation.y=w[2];scene.add(m);});
 }
+// ---- district scenery: varied, realistic, Tron cyberpunk amber ----
+// Rotationally symmetric dressing; in-arena props sit on/inside existing
+// collider footprints or flat on the floor, so cover fairness, spawns and AI
+// navigation are untouched. Outside-wall districts carry the variety.
+function buildDistrictScenery(){
+  const detail=new THREE.Group();scene.add(detail);
+  scene.userData.districtDetail=detail;
+  const glass=new THREE.MeshStandardMaterial({color:0x0d1a2a,roughness:.12,metalness:.92,
+    emissive:0x3a2408,emissiveIntensity:.9,envMapIntensity:1.4});
+  const concrete=new THREE.MeshStandardMaterial({color:0x232833,roughness:.82,metalness:.28,
+    normalMap:MATS.block.normalMap,normalScale:new THREE.Vector2(.7,.7),envMapIntensity:.3});
+  const ruin=new THREE.MeshStandardMaterial({color:0x2e2a24,roughness:.95,metalness:.12,
+    flatShading:true,envMapIntensity:.18});
+  const serverMat=new THREE.MeshStandardMaterial({color:0x0b0e14,roughness:.38,metalness:.85,
+    emissive:0x201204,emissiveIntensity:1.1,envMapIntensity:.8});
+  // instanced collectors: unit box / unit cylinder per material
+  const boxLists=new Map(),cylLists=new Map(),segAmber=[],segFrost=[],segWhite=[];
+  function put(map,mat,t){if(!map.has(mat))map.set(mat,[]);map.get(mat).push(t);}
+  const B=(mat,x,y,z,sx,sy,sz,rx,ry,rz)=>put(boxLists,mat,{x,y,z,sx,sy,sz,rx:rx||0,ry:ry||0,rz:rz||0});
+  const CY=(mat,x,y,z,r,h,rx,ry,rz)=>put(cylLists,mat,{x,y,z,sx:r,sy:h,sz:r,rx:rx||0,ry:ry||0,rz:rz||0});
+  const SA=(x0,y0,z0,x1,y1,z1)=>segAmber.push([x0,y0,z0,x1,y1,z1]);
+  const SF=(x0,y0,z0,x1,y1,z1)=>segFrost.push([x0,y0,z0,x1,y1,z1]);
+  const SW=(x0,y0,z0,x1,y1,z1)=>segWhite.push([x0,y0,z0,x1,y1,z1]);
+  const beaconMat=glowMat(0xff4747,3.4);scene.userData.beaconMat=beaconMat;
+  const beaconPts=[];
+  function beacon(x,y,z){beaconPts.push([x,y,z]);}
+  // deterministic rng so both halves of the arena match run to run
+  let seed=424242;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x7fffffff;};
+
+  // -- district floor tints (quadrants, rotationally paired) + cable trenches
+  [[-29,-29,0xff8c1a,.10],[29,29,0xff8c1a,.10],[29,-29,0x3a5a7a,.10],[-29,29,0x3a5a7a,.10]]
+  .forEach(q=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(58,58),
+      new THREE.MeshBasicMaterial({color:q[2],transparent:true,opacity:q[3],
+        depthWrite:false,blending:THREE.AdditiveBlending}));
+    m.rotation.x=-Math.PI/2;m.position.set(q[0],.012,q[1]);detail.add(m);});
+  // cable trenches: dark channels with a glowing amber core, symmetric routes
+  [[-46,-14,46,-14],[-46,14,46,14],[-14,-46,-14,46],[14,-46,14,46],
+   [-46,-46,46,46],[-46,46,46,-46]].forEach((r,i)=>{
+    if(i>3)return; // keep diagonals out: centre plaza stays clean
+    const dx=r[2]-r[0],dz=r[3]-r[1],len=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
+    B(MATS.rubber,(r[0]+r[2])/2,.03,(r[1]+r[3])/2,1.15,.06,len,0,a,0);
+    SA(r[0],.09,r[1],r[2],.09,r[3]);});
+  // drainage grates
+  for(let i=0;i<14;i++){const x=(rnd()*2-1)*50,z=(rnd()*2-1)*50;
+    if(Math.hypot(x,z)<15||Math.abs(x)<7&&Math.abs(z)>27)continue;
+    [[x,z],[-x,-z]].forEach(p=>{
+      B(MATS.darkMetal,p[0],.035,p[1],2.6,.07,1.7,0,p[0]*.13,0);
+      for(let sIdx=-2;sIdx<=2;sIdx++)
+        B(MATS.rubber,p[0]+sIdx*.44,.075,p[1],.2,.03,1.5,0,p[0]*.13,0);});}
+
+  // -- cover-block dressing: each block gets a district identity on top,
+  //    chosen by |x|,|z| hash so rotational pairs match exactly.
+  colliders.filter(c=>!c.crate).forEach(c=>{
+    if(c.x===0&&c.z===0)return; // centre plaza block keeps the spire
+    const kind=Math.abs(Math.round(c.x*3+c.z*7))%5,top=c.h+.72;
+    const sx=Math.min(c.hx*2-1.2,5.2),sz=Math.min(c.hz*2-1.2,5.2);
+    if(kind===0){ // tech: server monoliths with glowing slots
+      for(let i=-1;i<=1;i++){
+        B(serverMat,c.x+i*sx*.3,top+1.25,c.z,sx*.24,2.5,sz*.7,0,0,0);
+        SA(c.x+i*sx*.3-sx*.1,top+2.1,c.z+sz*.36,c.x+i*sx*.3+sx*.1,top+2.1,c.z+sz*.36);
+        SA(c.x+i*sx*.3-sx*.1,top+1.5,c.z+sz*.36,c.x+i*sx*.3+sx*.1,top+1.5,c.z+sz*.36);}
+      beacon(c.x,top+2.75,c.z);
+    }else if(kind===1){ // industrial: pipe run + vent stacks
+      CY(MATS.rust,c.x,top+.55,c.z-.8,.42,Math.max(sx,sz)+1.6,0,0,Math.PI/2);
+      CY(MATS.darkMetal,c.x,top+1.05,c.z+.9,.3,Math.max(sx,sz)+.8,0,0,Math.PI/2);
+      [-1,1].forEach(sd=>{CY(MATS.rust,c.x+sd*sx*.34,top+1.0,c.z+sz*.28,.34,2.0,0,0,0);
+        CY(MATS.darkMetal,c.x+sd*sx*.34,top+2.05,c.z+sz*.28,.44,.22,0,0,0);});
+      SA(c.x-sx*.5,top+.55,c.z-.34,c.x+sx*.5,top+.55,c.z-.34);
+    }else if(kind===2){ // ruined: broken angled slabs + rebar
+      B(ruin,c.x-sx*.18,top+.75,c.z,sz*.8,1.9,.5,.32,.4,.18);
+      B(ruin,c.x+sx*.24,top+.45,c.z+sz*.15,sz*.55,1.1,.45,-.22,-.5,-.3);
+      B(concrete,c.x,top+.22,c.z-sz*.3,sx*.7,.45,sz*.4,.1,.25,0);
+      for(let i=0;i<4;i++)CY(MATS.gunMetal,c.x-sx*.3+i*.5,top+1.55,c.z+.3,.035,1.5,.5,0,.3-i*.18);
+      SA(c.x-sx*.4,top+.12,c.z+sz*.42,c.x+sx*.4,top+.12,c.z+sz*.42);
+    }else if(kind===3){ // city: glass panel + antenna array
+      B(glass,c.x,top+1.35,c.z,sx*.85,2.7,.28,0,(c.x>0?1:-1)*.22,0);
+      B(MATS.darkMetal,c.x,top+2.78,c.z,sx*.9,.18,.4,0,(c.x>0?1:-1)*.22,0);
+      CY(MATS.chrome,c.x+sx*.32,top+2.4,c.z-sz*.3,.05,4.6,0,0,.06);
+      CY(MATS.chrome,c.x-sx*.32,top+1.9,c.z-sz*.3,.04,3.4,0,0,-.08);
+      beacon(c.x+sx*.32,top+4.75,c.z-sz*.3);
+      SW(c.x-sx*.42,top+2.62,c.z+.18,c.x+sx*.42,top+2.62,c.z+.18);
+    }else{ // gantry frame with hanging light bar
+      [-1,1].forEach(sd=>{
+        B(MATS.darkMetal,c.x+sd*sx*.44,top+1.5,c.z,.32,3.0,.32,0,0,0);
+        B(MATS.darkMetal,c.x+sd*sx*.44,top+1.5,c.z+sz*.34,.26,3.0,.26,0,0,0);});
+      B(MATS.darkMetal,c.x,top+3.05,c.z+sz*.17,sx*.95,.34,sz*.5,0,0,0);
+      SA(c.x-sx*.42,top+2.84,c.z+sz*.17,c.x+sx*.42,top+2.84,c.z+sz*.17);
+      beacon(c.x,top+3.35,c.z+sz*.17);
+    }
+    // varied side cladding (inside collider footprint, visual only)
+    const clad=[concrete,glass,MATS.rust,serverMat,ruin][kind];
+    B(clad,c.x,c.h*.55,c.z+c.hz+.03,Math.min(c.hx*2-.6,7),c.h*.72,.1,0,0,0);
+    B(clad,c.x,c.h*.55,c.z-c.hz-.03,Math.min(c.hx*2-.6,7),c.h*.72,.1,0,0,0);
+  });
+
+  // -- industrial district outside the walls: storage tanks, chimneys, gantries
+  [[-74,-30],[74,30],[74,-30],[-74,30]].forEach((p,i)=>{
+    CY(MATS.rust,p[0],5.5,p[1],5.2,11,0,0,0);
+    CY(MATS.darkMetal,p[0],11.3,p[1],5.5,.7,0,0,0);
+    CY(serverMat,p[0]+(p[0]<0?-9:9),3.6,p[1]+6,3.4,7.2,0,0,0);
+    CY(MATS.rust,p[0],8.6,p[1],5.35,.5,0,0,0);
+    SA(p[0]-5.3,8.6,p[1],p[0]+5.3,8.6,p[1]);
+    beacon(p[0],12.1,p[1]);
+    // chimney pair
+    CY(concrete,p[0]+(p[0]<0?10:-10),13,p[1]-8,1.7,26,0,0,0);
+    CY(MATS.rust,p[0]+(p[0]<0?10:-10),26.2,p[1]-8,1.95,.8,0,0,0);
+    beacon(p[0]+(p[0]<0?10:-10),27,p[1]-8);
+    // gantry bridge toward the arena wall
+    const gx=p[0]<0?-66:66;
+    B(MATS.darkMetal,gx,9.5,p[1],13,.7,2.2,0,0,0);
+    B(MATS.darkMetal,gx,8.2,p[1],13,.4,.4,0,0,0);
+    [-4.5,4.5].forEach(off=>B(MATS.darkMetal,gx+off,4.4,p[1],.6,8.8,.6,0,0,0));
+    SA(gx-6.5,9.05,p[1]+1.15,gx+6.5,9.05,p[1]+1.15);
+  });
+  // -- city edge: setback towers, spires, bridges, billboards (outside walls)
+  const billboardTex=(title,sub,col)=>canvasTex(512,160,(g,w,h)=>{
+    g.fillStyle="#07080f";g.fillRect(0,0,w,h);
+    g.shadowColor=col;g.shadowBlur=26;g.strokeStyle=col;g.lineWidth=6;
+    g.strokeRect(8,8,w-16,h-16);
+    g.fillStyle=col;g.font="900 58px Arial";g.textAlign="center";
+    g.fillText(title,w/2,76);
+    g.fillStyle="rgba(255,240,215,.9)";g.font="700 30px Arial";
+    g.fillText(sub,w/2,124);speckle(g,w,h,500,["#000","#5a6c8c"],.22,2);});
+  const billboards=[
+    {tex:billboardTex("VOID ARENA","SECTOR 07 · LIVE FIRE","#ffa018"),x:0,z:-86,ry:0},
+    {tex:billboardTex("AMBER CIRCUIT","TANK DUEL · TONIGHT","#ffb02e"),x:0,z:86,ry:Math.PI},
+    {tex:billboardTex("FROST BAY","NO STEP · KEEP CLEAR","#a8dcff"),x:-86,z:0,ry:Math.PI/2},
+    {tex:billboardTex("SECTOR 07","CHARGE · BANK · BOOST","#ffd9a0"),x:86,z:0,ry:-Math.PI/2}];
+  billboards.forEach(b=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(34,10.6),
+      new THREE.MeshStandardMaterial({map:b.tex,emissive:0xffffff,emissiveMap:b.tex,
+        emissiveIntensity:1.65,roughness:.5,metalness:.3}));
+    m.position.set(b.x,17,b.z);m.rotation.y=b.ry;detail.add(m);
+    B(MATS.darkMetal,b.x,5.5,b.z,b.x===0?1.2:30,11,b.z===0?1.2:30,0,0,0);});
+  for(let i=0;i<26;i++){
+    const a=i/26*Math.PI*2+.12,r=88+rnd()*42;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    if(Math.abs(x)<70&&Math.abs(z)<70)continue;
+    const w=10+rnd()*9,h=22+rnd()*46,ry=rnd()*Math.PI;
+    B(MATS.tower,x,h/2,z,w,h,w,0,ry,0);
+    B(MATS.tower,x,h+h*.16,z,w*.68,h*.32,w*.68,0,ry,0);      // setback tier
+    if(rnd()<.55)B(MATS.darkMetal,x,h*1.32+3,z,.7,7,.7,0,ry,0); // spire
+    if(rnd()<.6)beacon(x,h*1.32+6.8,z);
+    SA(x-w*.4,h*.92,z,x+w*.4,h*.92,z);
+  }
+  // sky bridges between outer towers
+  [[-78,-58,-40,-84],[78,58,40,84],[58,-78,84,-40],[-58,78,-84,40]].forEach(br=>{
+    const dx=br[2]-br[0],dz=br[3]-br[1],len=Math.hypot(dx,dz),a=Math.atan2(dx,dz);
+    B(glass,(br[0]+br[2])/2,26,(br[1]+br[3])/2,3.2,3.4,len,0,a,0);
+    B(MATS.darkMetal,(br[0]+br[2])/2,24.1,(br[1]+br[3])/2,3.8,.7,len,0,a,0);
+    SA(br[0],27.9,br[1],br[2],27.9,br[3]);});
+  // -- tech district: server monolith row + antenna farm outside east/west walls
+  [-1,1].forEach(sd=>{
+    for(let i=0;i<7;i++){const z=-36+i*12,h=9+((i*37)%5)*2.2;
+      B(serverMat,sd*68,h/2,z,4.6,h,7.5,0,0,0);
+      for(let sIdx=0;sIdx<4;sIdx++)
+        (sd<0?SA:SF)(sd*65.6,2+sIdx*h/4.4,z-3,sd*65.6,2+sIdx*h/4.4,z+3);}
+    for(let i=0;i<4;i++){const z=-30+i*20;
+      CY(MATS.chrome,sd*76,11,z,.14,22,0,0,sd*.05);
+      B(MATS.darkMetal,sd*76,17.5,z,3.6,.3,.3,0,0,0);
+      B(MATS.darkMetal,sd*76,20,z,2.6,.3,.3,0,Math.PI/2,0);
+      beacon(sd*76,22.4,z);}});
+  // -- ruined district: broken slabs + leaning pillars outside corners
+  [[-66,-66],[66,66],[66,-66],[-66,66]].forEach(p=>{
+    B(ruin,p[0],3.4,p[1],9,7.5,1.4,.24,p[0]*.01,.16);
+    B(ruin,p[0]+6,2.1,p[1]-4,7,4.6,1.2,-.3,-.5,-.22);
+    CY(concrete,p[0]-6,5.5,p[1]+5,1.15,11,.14,0,.1);
+    B(ruin,p[0]-6,11.4,p[1]+5.8,3.2,1.1,3.2,.2,.4,.12);
+    SA(p[0]-4.5,7.3,p[1],p[0]+4.5,6.2,p[1]);});
+
+  // build instanced collectors
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+  boxLists.forEach((list,mat)=>{
+    const inst=new THREE.InstancedMesh(boxGeo(1,1,1),mat,list.length);
+    list.forEach((t,i)=>{e.set(t.rx,t.ry,t.rz);q.setFromEuler(e);
+      m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(t.sx,t.sy,t.sz));
+      inst.setMatrixAt(i,m4);});
+    inst.castShadow=false;inst.receiveShadow=true;detail.add(inst);});
+  cylLists.forEach((list,mat)=>{
+    const inst=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,16),mat,list.length);
+    list.forEach((t,i)=>{e.set(t.rx,t.ry,t.rz);q.setFromEuler(e);
+      m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(t.sx,t.sy,t.sz));
+      inst.setMatrixAt(i,m4);});
+    inst.castShadow=false;inst.receiveShadow=true;detail.add(inst);});
+  glowSegs(segAmber,glowMat(0xffa018,3.6),.07,detail);
+  glowSegs(segFrost,glowMat(0xa8dcff,3.2),.07,detail);
+  glowSegs(segWhite,glowMat(0xffffff,3.0),.05,detail);
+  {const beacons=new THREE.InstancedMesh(new THREE.SphereGeometry(.34,10,8),
+     beaconMat,beaconPts.length);
+   beaconPts.forEach((p,i)=>{m4.makeTranslation(p[0],p[1],p[2]);
+     beacons.setMatrixAt(i,m4);});
+   detail.add(beacons);scene.userData.beaconCount=beaconPts.length;}
+
+  // -- flying drones + hover traffic (animated in step, quality-scaled)
+  const drones=[];
+  for(let i=0;i<8;i++){
+    const grp=new THREE.Group();
+    const body=box(1.5,.42,2.1,MATS.darkMetal,0,0,0,grp,false);
+    const eyeD=new THREE.Mesh(new THREE.SphereGeometry(.24,10,8),
+      glowMat(i%2?0xa8dcff:0xffa018,4.2));eyeD.position.set(0,-.18,1.05);grp.add(eyeD);
+    [-1,1].forEach(sd=>{
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.62,.07,6,18),
+        glowMat(i%2?0xa8dcff:0xffa018,2.8));
+      ring.rotation.x=Math.PI/2;ring.position.set(sd*1.25,.22,0);grp.add(ring);
+      box(1.1,.1,.3,MATS.gunMetal,sd*.75,.12,0,grp,false);});
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowSpriteTex(),
+      color:i%2?0xa8dcff:0xffa018,transparent:true,opacity:.5,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
+    glow.scale.set(5,3,1);grp.add(glow);
+    grp.userData={r:44+i*6.5,h:19+(i%4)*4.5,ph:i/8*Math.PI*2,sp:(i%2?-1:1)*(.05+(i%3)*.016)};
+    detail.add(grp);drones.push(grp);}
+  scene.userData.drones=drones;
+  const traffic=[];
+  for(let i=0;i<6;i++){
+    const m=new THREE.Mesh(boxGeo(7,.5,.9),
+      new THREE.MeshBasicMaterial({color:new THREE.Color(i%2?0xa8dcff:0xffb02e).multiplyScalar(1.9),
+        transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+    m.userData={r:105+i*13,h:34+i*6,ph:i/6*Math.PI*2,sp:(i%2?-1:1)*(.028+i*.005)};
+    detail.add(m);traffic.push(m);}
+  scene.userData.traffic=traffic;
+  scene.userData.districtProps=
+    [...boxLists.values()].reduce((n,l)=>n+l.length,0)+
+    [...cylLists.values()].reduce((n,l)=>n+l.length,0)+
+    segAmber.length+segFrost.length+segWhite.length+beaconPts.length;
+}
+
 function spawnCrate(x,z){
   const g=new THREE.Group();g.position.set(x,0,z);
   const body=box(3.2,3.2,3.2,MATS.crate,0,1.6,0,g);
@@ -712,191 +939,329 @@ function spawnCrate(x,z){
   const col={x,z,hx:1.6,hz:1.6,h:3.2,mesh:g,crate:true,hp:40,core};
   colliders.push(col);crates.push(col);return col;
 }
+// ---- sculpted geometry helpers (reference tank: faceted wedge hull/turret) ----
+// Prism from a convex side profile [[z,y,halfWidth],...]: tapered width per
+// profile point, non-indexed triangles so every facet shades flat and crisp.
+function prismGeo(profile){
+  const pos=[],uv=[],L=profile.map(p=>[-p[2],p[1],p[0]]),R=profile.map(p=>[p[2],p[1],p[0]]);
+  function tri(a,b,c){pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2]);
+    uv.push(a[0]*.28+a[2]*.12,a[1]*.28,b[0]*.28+b[2]*.12,b[1]*.28,c[0]*.28+c[2]*.12,c[1]*.28);}
+  const n=profile.length;
+  for(let i=0;i<n;i++){const j=(i+1)%n;
+    tri(L[i],R[i],R[j]);tri(L[i],R[j],L[j]);}            // skin around profile
+  for(let i=1;i<n-1;i++){tri(L[0],L[i+1],L[i]);tri(R[0],R[i],R[i+1]);} // end caps
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
+  geo.computeVertexNormals();return geo;
+}
+function prism(profile,mat,x,y,z,parent){
+  const m=new THREE.Mesh(prismGeo(profile),mat);
+  m.position.set(x||0,y||0,z||0);m.castShadow=true;m.receiveShadow=true;
+  (parent||scene).add(m);return m;
+}
+function plate(w,h,d,mat,x,y,z,parent,rx,ry,rz){
+  const m=box(w,h,d,mat,x,y,z,parent,false); // small plates receive, hull/turret prisms cast
+  m.receiveShadow=true;m.rotation.set(rx||0,ry||0,rz||0);return m;
+}
+// Glowing edge lines as instanced thin cylinders between 3D points: lines that
+// follow real armour edges, one draw call per colour per tank.
+function glowSegs(segs,mat,radius,parent){
+  if(!segs.length)return null;
+  const geo=new THREE.CylinderGeometry(1,1,1,6,1,true);
+  const inst=new THREE.InstancedMesh(geo,mat,segs.length);
+  const m4=new THREE.Matrix4(),up=new THREE.Vector3(0,1,0),
+    a=new THREE.Vector3(),b=new THREE.Vector3(),dir=new THREE.Vector3(),
+    mid=new THREE.Vector3(),q=new THREE.Quaternion();
+  segs.forEach((s,i)=>{a.set(s[0],s[1],s[2]);b.set(s[3],s[4],s[5]);
+    dir.subVectors(b,a);const len=dir.length()||.001;
+    q.setFromUnitVectors(up,dir.normalize());mid.addVectors(a,b).multiplyScalar(.5);
+    m4.compose(mid,q,new THREE.Vector3(radius,len,radius));inst.setMatrixAt(i,m4);});
+  inst.frustumCulled=false;(parent||scene).add(inst);return inst;
+}
 function buildTankMesh(idx){
   const c=COL[idx],g=new THREE.Group();
   const hullMat=new THREE.MeshStandardMaterial({map:ARMOUR_TEX[idx],
-    normalMap:ARMOUR_PBR.normal,normalScale:new THREE.Vector2(.85,.85),
-    roughnessMap:ARMOUR_PBR.rough,roughness:.85,metalness:.72,envMapIntensity:.75}); // glossy black, subtle blue reflections
+    normalMap:ARMOUR_PBR.normal,normalScale:new THREE.Vector2(.7,.7),
+    roughnessMap:ARMOUR_PBR.rough,roughness:.62,metalness:.82,envMapIntensity:1.05});
+  const plateMat=new THREE.MeshStandardMaterial({map:ARMOUR_TEX[idx],
+    normalMap:ARMOUR_PBR.normal,normalScale:new THREE.Vector2(.6,.6),
+    roughness:.42,metalness:.88,envMapIntensity:1.15}); // glossier layered plates
   const trackMap=MATS.trackTex.clone();trackMap.needsUpdate=true;
   const trackBump=MATS.trackP.normal.clone();trackBump.needsUpdate=true;
   const trackMat=new THREE.MeshStandardMaterial({map:trackMap,normalMap:trackBump,
-    normalScale:new THREE.Vector2(1,1),roughness:.88,metalness:.32,envMapIntensity:.24});
+    normalScale:new THREE.Vector2(1,1),roughness:.9,metalness:.3,envMapIntensity:.22});
   g.rotation.order="YXZ";
   const accent=glowMat(c.glow,4.6);
   const tronWhite=glowMat(0xffffff,3.8);
-  // tracks + wheels
-  const wheels=[],rimXforms=[];
-  const wheelGeo=new THREE.CylinderGeometry(.58,.58,.26,20); // chunky road wheelswheelGeo.rotateZ(Math.PI/2);
-  const hubGeo=new THREE.CylinderGeometry(.2,.2,.3,10);hubGeo.rotateZ(Math.PI/2);
-  const boltXforms=[];
-  [-1.55,1.55].forEach(x=>{
-    box(1.15,1.15,5.6,trackMat,x,.62,0,g);
-    box(1.3,.34,5.85,MATS.darkMetal,x,1.28,0,g);
-    for(let i=0;i<5;i++){const w=new THREE.Mesh(wheelGeo,MATS.gunMetal);
-      w.position.set(x+(x<0?-.62:.62),.55,-2.15+i*1.08);w.castShadow=true;g.add(w);wheels.push(w);
-      const hub=new THREE.Mesh(hubGeo,accent);hub.position.copy(w.position);g.add(hub);wheels.push(hub);
-      rimXforms.push({x:w.position.x+(x<0?-.14:.14),y:.55,z:w.position.z});
-      for(let bIdx=0;bIdx<6;bIdx++){const ba=bIdx/6*Math.PI*2;
-        boltXforms.push({x:w.position.x+(x<0?-.16:.16),y:.55+Math.sin(ba)*.33,z:w.position.z+Math.cos(ba)*.33});}}
-    for(let i=0;i<9;i++)box(1.3,.22,.46,MATS.rubber,x,.13,-2.45+i*.61,g,false); // chunky tread blocks
+  const segA=[],segW=[]; // accent / white glow-line segments, hull space
+  const S=(list,x0,y0,z0,x1,y1,z1)=>list.push([x0,y0,z0,x1,y1,z1]);
+
+  // ===== track units: sculpted inner body, tread blocks round the loop =====
+  const wheels=[],rimXforms=[],hubXforms=[],boltXforms=[],treadXforms=[];
+  const wheelGeo=new THREE.CylinderGeometry(.5,.5,.3,22);wheelGeo.rotateZ(Math.PI/2);
+  const idlerGeo=new THREE.CylinderGeometry(.6,.6,.32,22);idlerGeo.rotateZ(Math.PI/2);
+  [-1.58,1.58].forEach(x=>{
+    const side=x<0?-1:1;
+    prism([[-2.85,.32,.5],[-2.95,.95,.56],[-2.45,1.32,.58],[2.3,1.32,.58],[2.92,.92,.54],[2.8,.3,.48]],
+      trackMat,x,0,0,g);
+    // tread blocks following the rounded-rectangle track loop
+    const cz=2.28,cy=.72,rr=.56,per=[];
+    for(let i=0;i<=10;i++)per.push([-cz+ (2*cz)*i/10,cy-rr,0]);            // bottom run
+    for(let i=1;i<=7;i++){const a=-Math.PI/2+Math.PI*i/8;
+      per.push([cz+Math.cos(a)*rr,cy+Math.sin(a)*rr,a+Math.PI/2]);}        // front arc
+    for(let i=0;i<=10;i++)per.push([cz-(2*cz)*i/10,cy+rr,Math.PI]);      // top run
+    for(let i=1;i<=7;i++){const a=Math.PI/2+Math.PI*i/8;
+      per.push([-cz+Math.cos(a)*rr,cy+Math.sin(a)*rr,a+Math.PI/2]);}       // rear arc
+    per.forEach(p=>treadXforms.push({x,y:p[1],z:p[0],rx:p[2]}));
+    // road wheels + end idlers, hubs, glowing rims, bolts
+    const wheelZ=[-1.72,-.88,0,.88,1.72];
+    wheelZ.forEach(z=>{
+      const w=new THREE.Mesh(wheelGeo,MATS.gunMetal);
+      w.position.set(x+side*.58,.58,z);w.castShadow=true;g.add(w);wheels.push(w);
+      hubXforms.push({x:x+side*.72,y:.58,z});
+      rimXforms.push({x:x+side*.74,y:.58,z,r:.46});
+      for(let b=0;b<6;b++){const ba=b/6*Math.PI*2;
+        boltXforms.push({x:x+side*.76,y:.58+Math.sin(ba)*.3,z:z+Math.cos(ba)*.3});}});
+    [-2.28,2.28].forEach(z=>{
+      const w=new THREE.Mesh(idlerGeo,MATS.darkMetal);
+      w.position.set(x+side*.56,.72,z);w.castShadow=true;g.add(w);wheels.push(w);
+      hubXforms.push({x:x+side*.7,y:.72,z});
+      rimXforms.push({x:x+side*.72,y:.72,z,r:.55});});
+    // segmented armoured side skirt with angled plates + glowing lower edge
+    for(let i=0;i<5;i++){const z=-2.2+i*1.1;
+      plate(.13,.78,1.02,plateMat,x+side*.66,1.06,z,g,0,0,side*-.1);
+      plate(.16,.14,1.02,MATS.darkMetal,x+side*.7,1.48,z,g,0,0,side*-.1);}
+    S(segA,x+side*.74,.66,-2.72,x+side*.74,.66,2.72);
+    S(segA,x+side*.74,1.5,-2.72,x+side*.74,1.5,2.72);
+    S(segW,x+side*.75,1.56,-2.72,x+side*.75,1.56,2.72);
   });
-  {const rims=new THREE.InstancedMesh(new THREE.TorusGeometry(.56,.04,8,24),accent,rimXforms.length);
+  {const treadGeo=boxGeo(1.12,.2,.44);
+   const treads=new THREE.InstancedMesh(treadGeo,MATS.rubber,treadXforms.length);
+   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+   treadXforms.forEach((t,i)=>{e.set(t.rx,0,0);q.setFromEuler(e);
+     m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(1,1,1));
+     treads.setMatrixAt(i,m4);});
+   treads.castShadow=true;treads.receiveShadow=true;g.add(treads);
+   g.userData.treadCount=treadXforms.length;}
+  {const rims=new THREE.InstancedMesh(new THREE.TorusGeometry(1,.055,8,26),accent,rimXforms.length);
    const m4=new THREE.Matrix4(),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,Math.PI/2,0));
-   rimXforms.forEach((r,i)=>{m4.compose(new THREE.Vector3(r.x,r.y,r.z),q,new THREE.Vector3(1,1,1));rims.setMatrixAt(i,m4);});
+   rimXforms.forEach((r,i)=>{m4.compose(new THREE.Vector3(r.x,r.y,r.z),q,
+     new THREE.Vector3(r.r,r.r,r.r));rims.setMatrixAt(i,m4);});
    g.add(rims);}
-  {const boltGeo=new THREE.CylinderGeometry(.055,.055,.1,6);boltGeo.rotateZ(Math.PI/2);
+  {const hubGeo=new THREE.CylinderGeometry(.19,.19,.16,12);hubGeo.rotateZ(Math.PI/2);
+   const hubs=new THREE.InstancedMesh(hubGeo,accent,hubXforms.length);
+   const m4=new THREE.Matrix4();
+   hubXforms.forEach((h,i)=>{m4.makeTranslation(h.x,h.y,h.z);hubs.setMatrixAt(i,m4);});
+   g.add(hubs);}
+  {const boltGeo=new THREE.CylinderGeometry(.05,.05,.1,6);boltGeo.rotateZ(Math.PI/2);
    const bolts=new THREE.InstancedMesh(boltGeo,MATS.chrome,boltXforms.length);
    const m4=new THREE.Matrix4();
    boltXforms.forEach((b,i)=>{m4.makeTranslation(b.x,b.y,b.z);bolts.setMatrixAt(i,m4);});
    g.add(bolts);}
-  // hull: layered armoured wedge (front = +Z)
-  box(3.5,1.05,5.1,hullMat,0,1.35,-.1,g);
-  const nose=box(3.3,.85,1.9,hullMat,0,1.18,2.75,g);nose.rotation.x=.38;
-  box(3.7,.34,2.2,MATS.darkMetal,0,1.95,-1.55,g);
-  box(3.72,.2,4.6,accent,0,1.06,-.1,g,false);
-  // Tron edge lines: hull top rails, nose bar, rear bar, track side lines (white core + colour)
-  // batched into two InstancedMeshes (accent + white) to protect split-screen draw calls
-  {const stripA=[],stripW=[];
-   [-1.78,1.78].forEach(x=>{stripA.push([.09,.09,5.15,x,1.9,-.1]);
-     stripW.push([.05,.05,5.15,x,1.99,-.1]);
-     stripA.push([.08,.08,5.7,x<0?-2.22:2.22,.34,0]);
-     stripA.push([.08,.08,5.7,x<0?-2.22:2.22,1.24,0]);});
-   stripW.push([3.5,.1,.1,0,1.62,3.52]);
-   stripA.push([3.5,.12,.1,0,1.86,-2.68]);
-   stripW.push([3.5,.05,.05,0,1.95,-2.68]);
-   [[stripA,accent],[stripW,tronWhite]].forEach(([list,mat])=>{
-     const inst=new THREE.InstancedMesh(boxGeo(1,1,1),mat,list.length);
-     const m4=new THREE.Matrix4(),q=new THREE.Quaternion();
-     list.forEach((t,i)=>{m4.compose(new THREE.Vector3(t[3],t[4],t[5]),q,new THREE.Vector3(t[0],t[1],t[2]));
-       inst.setMatrixAt(i,m4);});
-     g.add(inst);});
-   // wider additive halo copies of the accent rails (fake bloom around the lines)
-   const haloMat=new THREE.MeshBasicMaterial({color:new THREE.Color(c.glow).multiplyScalar(1.4),
-     transparent:true,opacity:.30,depthWrite:false,blending:THREE.AdditiveBlending});
-   const haloInst=new THREE.InstancedMesh(boxGeo(1,1,1),haloMat,stripA.length);
-   {const m4=new THREE.Matrix4(),q=new THREE.Quaternion();
-    stripA.forEach((t,i)=>{const longZ=t[2]>t[0];
-      m4.compose(new THREE.Vector3(t[3],t[4],t[5]),q,
-        new THREE.Vector3(longZ?t[0]*4.2:t[0],t[1]*4.2,longZ?t[2]:t[2]*4.2));
-      haloInst.setMatrixAt(i,m4);});}
-   g.add(haloInst);g.userData.tronHaloStrips=haloInst;g.userData.tronHaloMat=haloMat;}
-  [-1.25,1.25].forEach(x=>{const lamp=new THREE.Mesh(new THREE.SphereGeometry(.21,12,8),glowMat(0xfff2c4,4.2));lamp.position.set(x,1.42,3.45);g.add(lamp);
-    const tail=new THREE.Mesh(new THREE.BoxGeometry(.55,.2,.12),glowMat(0xff2a3c,3.8));tail.position.set(x,1.5,-2.68);g.add(tail);});
-  // side skirts + glacis plate + stowage boxes
-  [-2.16,2.16].forEach(x=>{box(.14,.82,4.7,hullMat,x,1.02,-.1,g);box(.18,.16,4.7,accent,x,1.46,-.1,g,false);});
-  const glacis=box(3.15,.16,1.7,hullMat,0,1.62,2.55,g);glacis.rotation.x=.42;
-  // layered armour plates + rear deck grille (reference: stacked beveled plates)
-  const plate1=box(3.3,.18,2.6,hullMat,0,1.94,.55,g);plate1.rotation.x=.06;
-  const plate2=box(2.9,.16,1.7,hullMat,0,2.04,-.75,g);plate2.rotation.x=-.05;
-  for(let i=0;i<6;i++)box(2.5,.07,.16,MATS.rubber,0,2.16,-1.95+i*.24,g,false); // rear deck grille slats
-  tronStrip(3.32,.06,.06,accent,0,2.0,1.86,g);
-  [-1.35,1.35].forEach(x=>box(.8,.55,1.4,MATS.darkMetal,x,2.02,-1.9,g));
-  // headlight beams: fake cones + one real spotlight per tank (no shadow)
-  [-1.25,1.25].forEach(x=>{const beam=new THREE.Mesh(new THREE.ConeGeometry(1.7,9,18,1,true),
-    new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff0c0).multiplyScalar(1.5),transparent:true,opacity:.10,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
-    beam.rotation.x=-Math.PI/2;beam.position.set(x,1.32,7.95);g.add(beam);});
-  const headlight=new THREE.SpotLight(0xffe8bb,.85,44,.47,.7,1);headlight.position.set(0,2.3,2.4);g.add(headlight);
-  headlight.target.position.set(0,.4,32);g.add(headlight.target);
-  // exhausts + antenna + sensor mast
-  [-.9,.9].forEach(x=>{const ex=new THREE.Mesh(new THREE.CylinderGeometry(.17,.21,.9,10),MATS.chrome);ex.rotation.x=Math.PI/2.4;ex.position.set(x,2.05,-2.75);g.add(ex);});
-  const antGroup=new THREE.Group();antGroup.position.set(-1.45,2.05,-2.1);g.add(antGroup);
-  const ant=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,2.6,6),MATS.chrome);ant.position.y=1.3;antGroup.add(ant);
-  const antTip=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),accent);antTip.position.y=2.62;antGroup.add(antTip);
-  // turret group (rotates independently)
-  const turret=new THREE.Group();turret.position.set(0,1.95,-.55);g.add(turret); // turret set back, cannon prominent
-  const dome=new THREE.Mesh(new THREE.CylinderGeometry(1.32,1.62,1.0,10),hullMat);dome.position.y=.5;dome.castShadow=true;turret.add(dome);
-  box(2.1,.62,2.5,hullMat,0,.62,-.25,turret);
-  [-1,1].forEach(sd=>{const cheek=box(.55,.72,1.7,hullMat,sd*1.02,.58,.55,turret);cheek.rotation.y=sd*-.42;cheek.rotation.z=sd*.12; // sloped turret cheeks
-    const roof=box(.9,.14,1.9,hullMat,sd*.62,1.0,-.3,turret);roof.rotation.z=sd*-.16;}); // beveled roof plates
-  box(2.24,.18,2.64,accent,0,.16,-.25,turret,false);
-  const turRing=new THREE.Mesh(new THREE.TorusGeometry(1.66,.06,8,36),accent);
-  turRing.rotation.x=Math.PI/2;turRing.position.y=.1;turret.add(turRing);
-  [-1.08,1.08].forEach(x=>tronStrip(.08,.08,2.55,tronWhite,x,.98,-.25,turret));
-  tronStrip(2.2,.09,.09,accent,0,.98,1.02,turret);
-  const hatch=new THREE.Mesh(new THREE.CylinderGeometry(.55,.55,.2,14),MATS.darkMetal);hatch.position.set(-.45,1.12,-.7);turret.add(hatch);
-  const hatchRing=new THREE.Mesh(new THREE.TorusGeometry(.42,.05,8,20),MATS.chrome);hatchRing.rotation.x=Math.PI/2;hatchRing.position.set(-.45,1.24,-.7);turret.add(hatchRing);
-  const sensor=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),MATS.chrome);sensor.position.set(.72,1.18,-.55);sensor.castShadow=true;turret.add(sensor);
-  box(1.9,.7,.5,MATS.darkMetal,0,.62,-1.85,turret); // rear stowage basket
-  box(1.94,.12,.54,accent,0,1.0,-1.85,turret,false);
-  const eye=new THREE.Mesh(new THREE.SphereGeometry(.27,14,10),glowMat(0xffffff,4.6));eye.position.set(.62,.86,.95);turret.add(eye);
-  [-1.15,1.15].forEach(x=>{box(.5,.7,1.5,MATS.darkMetal,x,.55,-.9,turret);box(.54,.16,1.54,accent,x,.95,-.9,turret,false);});
-  // cannon barrel (visible in first person, recoils)
-  const barrel=new THREE.Group();barrel.position.set(0,.72,.9);turret.add(barrel);
-  const b1=new THREE.Mesh(new THREE.CylinderGeometry(.2,.27,3.5,14),MATS.darkMetal);b1.rotation.x=Math.PI/2;b1.position.z=1.75;b1.castShadow=true;barrel.add(b1);
-  const b2=new THREE.Mesh(new THREE.CylinderGeometry(.14,.18,2.3,14),MATS.gunMetal);b2.rotation.x=Math.PI/2;b2.position.z=4.45;barrel.add(b2);
-  const brake=new THREE.Mesh(new THREE.CylinderGeometry(.29,.29,.66,12),hullMat);brake.rotation.x=Math.PI/2;brake.position.z=5.35;barrel.add(brake);
-  const ring1=new THREE.Mesh(new THREE.TorusGeometry(.23,.055,8,18),accent);ring1.position.z=3.3;barrel.add(ring1);
-  [[.9,.3,accent],[1.8,.29,tronWhite],[2.7,.26,accent],[4.45,.2,accent],[5.72,.3,tronWhite]].forEach(r=>{
-    const br=new THREE.Mesh(new THREE.TorusGeometry(r[1],.045,8,18),r[2]);br.position.z=r[0];barrel.add(br);});
-  tronStrip(.06,.06,4.9,accent,0,.27,2.95,barrel); // thin glowing spine along the long barrel
-  const muzzle=new THREE.Object3D();muzzle.position.z=5.8;barrel.add(muzzle);
-  const flash=new THREE.Mesh(new THREE.SphereGeometry(.62,12,8),new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0}));
-  flash.position.copy(muzzle.position);barrel.add(flash);
-  const flashLight=new THREE.PointLight(0xffc46b,0,26);flashLight.position.copy(muzzle.position);barrel.add(flashLight);
-  // --- realism detail: reactive tiles, smoke launchers, periscopes, cables ---
-  {const tileXforms=[];
+
+  // ===== hull: sculpted wedge, layered angled armour (front = +Z) =====
+  prism([[-2.95,.78,1.58],[-3.02,1.5,1.74],[-2.35,1.94,1.66],[.7,2.0,1.6],
+         [2.25,1.74,1.46],[3.38,1.02,1.16],[3.48,.7,1.05]],hullMat,0,0,0,g);
+  prism([[-2.7,.42,1.5],[2.9,.42,1.34],[3.3,.72,1.05],[-2.95,.78,1.58]],
+    MATS.darkMetal,0,0,0,g); // dark lower hull / belly shadow line
+  // glacis: three angled plates forming the reference nose
+  plate(2.5,.15,1.55,plateMat,0,1.66,2.62,g,.5,0,0);
+  plate(2.05,.14,1.15,plateMat,0,1.94,2.06,g,.34,0,0);
+  [-1,1].forEach(sd=>{
+    plate(.95,.14,1.5,plateMat,sd*1.28,1.52,2.5,g,.46,sd*-.3,sd*.1);   // nose cheeks
+    plate(.16,.85,3.4,plateMat,sd*1.72,1.62,-.5,g,0,0,sd*-.22);        // sloped hull sides
+    plate(.14,.6,2.2,plateMat,sd*1.8,1.28,-1.5,g,0,0,sd*-.14);
+    plate(1.15,.13,5.5,plateMat,sd*1.58,1.56,0,g,0,0,sd*-.05);         // fenders over tracks
+    S(segA,sd*1.66,2.02,-2.32,sd*1.6,2.06,.7);                          // hull top edge lines
+    S(segA,sd*1.6,2.06,.7,sd*1.46,1.8,2.28);
+    S(segA,sd*1.46,1.8,2.28,sd*1.16,1.06,3.4);
+    S(segW,sd*1.67,2.09,-2.32,sd*1.61,2.13,.7);
+    S(segA,sd*.9,1.98,2.2,sd*.55,1.72,3.05);                            // glacis V lines
+  });
+  S(segA,-1.16,1.06,3.42,1.16,1.06,3.42);                               // nose bar
+  S(segW,-1.05,.86,3.48,1.05,.86,3.48);
+  S(segA,-1.74,1.56,-3.04,1.74,1.56,-3.04);                             // rear bar
+  S(segW,-1.66,1.98,-2.4,1.66,1.98,-2.4);
+  // upper deck plates + rear grille + stowage
+  plate(2.9,.15,2.3,plateMat,0,2.06,.35,g,.045,0,0);
+  plate(2.6,.14,1.6,plateMat,0,2.1,-1.15,g,-.04,0,0);
+  for(let i=0;i<7;i++)box(2.3,.07,.15,MATS.rubber,0,2.2,-2.5+i*.23,g,false);
+  S(segA,-1.45,2.16,1.5,1.45,2.16,1.5);
+  [-1.28,1.28].forEach(x=>{plate(.78,.5,1.35,MATS.darkMetal,x,2.08,-2.0,g,0,0,x<0?.06:-.06);
+    S(segA,x-.4,2.36,-2.0,x+.4,2.36,-2.0);});
+  [-1.22,1.22].forEach(x=>{
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.2,12,8),glowMat(0xfff2c4,4.2));
+    lamp.position.set(x,1.34,3.42);g.add(lamp);
+    plate(.62,.24,.14,MATS.darkMetal,x,1.34,3.34,g,.4,0,0);
+    const tail=box(.58,.2,.12,glowMat(0xff2a3c,3.8),x,1.42,-3.06,g,false);});
+  // reactive armour tiles on hull sides (instanced, slight angle variation)
+  {const tiles=[];
    [-1,1].forEach(sd=>{for(let r=0;r<2;r++)for(let i=0;i<6;i++)
-     tileXforms.push({x:sd*1.83,y:1.18+r*.52,z:-2.05+i*.82,sx:.14,sy:.46,sz:.74,parent:g});
-     for(let i=0;i<4;i++)tileXforms.push({x:sd*1.14,y:.55,z:-1.25+i*.72,sx:.13,sy:.62,sz:.64,parent:turret});});
-   const byParent={};
-   tileXforms.forEach(t=>{(t.parent===g?byParent.g=byParent.g||[]:byParent.t=byParent.t||[]).push(t);});
-   [[byParent.g,g],[byParent.t,turret]].forEach(([list,parent])=>{
-     if(!list)return;
-     const inst=new THREE.InstancedMesh(boxGeo(1,1,1),hullMat,list.length);
-     const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
-     list.forEach((t,i)=>{e.set(0,0,(i%3-1)*.02);q.setFromEuler(e);
-       m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(t.sx,t.sy,t.sz));
-       inst.setMatrixAt(i,m4);});
-     inst.castShadow=true;inst.receiveShadow=true;parent.add(inst);});}
-  [-1,1].forEach(sd=>{for(let i=0;i<4;i++){ // smoke-grenade launchers
-    const tube=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.62,8),MATS.gunMetal);
-    tube.position.set(sd*1.28,.78+i*.02,.55+i*.17);tube.rotation.x=1.05;tube.rotation.z=sd*-.28;
-    tube.castShadow=true;turret.add(tube);}});
-  [-.55,0,.55].forEach(x=>{box(.34,.16,.3,MATS.darkMetal,x,1.06,.62,turret,false); // periscopes
-    box(.28,.09,.05,glowMat(0xffe9c4,2.6),x,1.08,.78,turret,false);});
-  {const hinge=box(.5,.1,.16,MATS.gunMetal,-.45,1.16,-1.28,turret,false); // hatch hinge
-   const weld=new THREE.Mesh(new THREE.TorusGeometry(1.52,.045,6,28),MATS.gunMetal);
-   weld.rotation.x=Math.PI/2;weld.position.y=.08;turret.add(weld);}
-  [-1,1].forEach(sd=>{ // tow cable along each hull side
+     tiles.push({x:sd*1.86,y:1.34+r*.5,z:-2.0+i*.8,rz:sd*-.18});});
+   const inst=new THREE.InstancedMesh(boxGeo(.13,.44,.7),plateMat,tiles.length);
+   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+   tiles.forEach((t,i)=>{e.set(0,0,t.rz);q.setFromEuler(e);
+     m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(1,1,1));
+     inst.setMatrixAt(i,m4);});
+   inst.castShadow=true;inst.receiveShadow=true;g.add(inst);}
+  // tow cables, spare track links, fuel drums, exhausts, antenna
+  [-1,1].forEach(sd=>{
     const curve=new THREE.CatmullRomCurve3([
-      new THREE.Vector3(sd*1.86,1.72,2.3),new THREE.Vector3(sd*1.94,1.5,.6),
-      new THREE.Vector3(sd*1.94,1.58,-1.2),new THREE.Vector3(sd*1.86,1.8,-2.45)]);
+      new THREE.Vector3(sd*1.9,1.86,2.25),new THREE.Vector3(sd*2.0,1.62,.5),
+      new THREE.Vector3(sd*2.0,1.7,-1.3),new THREE.Vector3(sd*1.9,1.92,-2.5)]);
     const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,20,.045,6),MATS.gunMetal);
     cable.castShadow=true;g.add(cable);});
-  for(let i=0;i<5;i++)box(.56,.72,.14,trackMat,-1.24+i*.62,1.32,-2.72,g,false); // spare track links
-  [-1.05,1.05].forEach(x=>{const drum=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,1.15,14),MATS.rust);
-    drum.rotation.z=Math.PI/2;drum.position.set(x,2.28,-2.35);drum.castShadow=true;g.add(drum);});
-  // barrel thermal-sleeve segments + muzzle-brake ports
-  [0.75,1.6,2.45,3.25].forEach(z=>{const seg=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.66,14),hullMat);
-    seg.rotation.x=Math.PI/2;seg.position.z=z;seg.castShadow=true;barrel.add(seg);});
-  [3.95,4.6].forEach(z=>{const seg=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.44,12),MATS.gunMetal);
-    seg.rotation.x=Math.PI/2;seg.position.z=z;barrel.add(seg);});
-  for(let i=0;i<6;i++){const a=i/6*Math.PI*2;
-    const port=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.2,8),MATS.rubber);
-    port.position.set(Math.cos(a)*.29,Math.sin(a)*.29,5.35);
+  for(let i=0;i<5;i++)plate(.56,.72,.14,trackMat,-1.24+i*.62,1.28,-3.08,g,.12,0,0);
+  [-1.02,1.02].forEach(x=>{const drum=new THREE.Mesh(new THREE.CylinderGeometry(.33,.33,1.12,16),MATS.rust);
+    drum.rotation.z=Math.PI/2;drum.position.set(x,2.34,-2.42);drum.castShadow=true;g.add(drum);
+    const band=new THREE.Mesh(new THREE.TorusGeometry(.34,.035,6,18),accent);
+    band.rotation.y=Math.PI/2;band.position.copy(drum.position);g.add(band);});
+  [-.85,.85].forEach(x=>{const ex=new THREE.Mesh(new THREE.CylinderGeometry(.16,.2,.95,12),MATS.chrome);
+    ex.rotation.x=Math.PI/2.35;ex.position.set(x,2.12,-2.95);g.add(ex);});
+  const antGroup=new THREE.Group();antGroup.position.set(-1.42,2.1,-2.15);g.add(antGroup);
+  const ant=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,2.6,6),MATS.chrome);
+  ant.position.y=1.3;antGroup.add(ant);
+  const antTip=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),accent);
+  antTip.position.y=2.62;antGroup.add(antTip);
+  // headlight beams + spotlight
+  [-1.22,1.22].forEach(x=>{const beam=new THREE.Mesh(new THREE.ConeGeometry(1.7,9,18,1,true),
+    new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff0c0).multiplyScalar(1.5),
+      transparent:true,opacity:.09,side:THREE.DoubleSide,depthWrite:false,
+      blending:THREE.AdditiveBlending}));
+    beam.rotation.x=-Math.PI/2;beam.position.set(x,1.26,7.9);g.add(beam);});
+  const headlight=new THREE.SpotLight(0xffe8bb,.85,44,.47,.7,1);
+  headlight.position.set(0,2.3,2.4);g.add(headlight);
+  headlight.target.position.set(0,.4,32);g.add(headlight.target);
+
+  // ===== turret: faceted wedge, set back, layered roof/cheeks/bustle =====
+  const turret=new THREE.Group();turret.position.set(0,1.98,-.55);g.add(turret);
+  const segTA=[],segTW=[];
+  prism([[-1.95,.12,.92],[-2.05,.72,1.1],[-1.4,1.16,1.0],[.5,1.2,.9],
+         [1.32,.84,.7],[1.68,.36,.56],[1.5,.1,.64]],plateMat,0,0,0,turret);
+  prism([[-1.7,-.16,1.28],[1.3,-.16,1.05],[1.62,.14,.66],[-1.95,.12,.92]],
+    MATS.darkMetal,0,0,0,turret); // turret ring skirt
+  [-1,1].forEach(sd=>{
+    plate(.5,.66,1.65,plateMat,sd*1.0,.62,.5,turret,0,sd*-.44,sd*.14);  // sloped cheeks
+    plate(.85,.13,1.95,plateMat,sd*.58,1.24,-.35,turret,0,0,sd*-.17);   // beveled roof
+    plate(.42,.55,1.3,MATS.darkMetal,sd*1.16,.52,-1.05,turret,0,sd*.1,0); // side bins
+    S(segTA,sd*1.0,1.2,-1.42,sd*.9,1.24,.5);
+    S(segTA,sd*.9,1.24,.5,sd*.7,.88,1.34);
+    S(segTA,sd*1.12,.76,-2.02,sd*1.0,1.18,-1.42);
+    S(segTW,sd*.58,1.34,-1.3,sd*.58,1.34,.62);
+    S(segTA,sd*1.38,.62,-1.68,sd*1.38,.62,-.42);
+  });
+  S(segTA,-.7,.88,1.36,.7,.88,1.36);
+  S(segTW,-.92,1.22,-1.44,.92,1.22,-1.44);
+  plate(1.75,.14,1.5,plateMat,0,1.3,-.55,turret,.03,0,0);               // roof plate
+  // rear bustle with grille + glowing rim
+  prism([[-2.62,.28,.78],[-2.66,.92,.84],[-2.05,.98,1.02],[-1.95,.3,.92]],
+    hullMat,0,0,0,turret);
+  for(let i=0;i<5;i++)box(1.35,.07,.12,MATS.rubber,0,.42+i*.13,-2.68,turret,false);
+  S(segTA,-.84,.96,-2.68,.84,.96,-2.68);
+  // hatch, sensor cluster, periscopes, smoke launchers, eye
+  const hatch=new THREE.Mesh(new THREE.CylinderGeometry(.54,.58,.2,18),MATS.darkMetal);
+  hatch.position.set(-.44,1.4,-.72);hatch.castShadow=true;turret.add(hatch);
+  const hatchRing=new THREE.Mesh(new THREE.TorusGeometry(.42,.045,8,22),accent);
+  hatchRing.rotation.x=Math.PI/2;hatchRing.position.set(-.44,1.52,-.72);turret.add(hatchRing);
+  plate(.5,.1,.16,MATS.gunMetal,-.44,1.42,-1.3,turret,0,0,0);
+  const sensor=new THREE.Mesh(new THREE.SphereGeometry(.33,18,14),MATS.chrome);
+  sensor.position.set(.7,1.44,-.58);sensor.castShadow=true;turret.add(sensor);
+  const sensorBase=new THREE.Mesh(new THREE.CylinderGeometry(.3,.38,.26,12),MATS.darkMetal);
+  sensorBase.position.set(.7,1.24,-.58);turret.add(sensorBase);
+  const eye=new THREE.Mesh(new THREE.SphereGeometry(.26,16,12),glowMat(0xffffff,4.6));
+  eye.position.set(.6,.9,1.02);turret.add(eye);
+  [-.55,0,.55].forEach(x=>{plate(.34,.17,.3,MATS.darkMetal,x,1.3,.58,turret,-.18,0,0);
+    box(.28,.09,.05,glowMat(0xffe9c4,2.8),x,1.33,.74,turret,false);});
+  [-1,1].forEach(sd=>{for(let i=0;i<4;i++){
+    const tube=new THREE.Mesh(new THREE.CylinderGeometry(.09,.105,.66,10),MATS.gunMetal);
+    tube.position.set(sd*1.3,.82+i*.02,.42+i*.18);
+    tube.rotation.x=1.05;tube.rotation.z=sd*-.3;tube.castShadow=true;turret.add(tube);
+    const lip=new THREE.Mesh(new THREE.TorusGeometry(.095,.025,6,12),accent);
+    lip.position.set(sd*1.4,1.08+i*.02,.62+i*.18);lip.rotation.x=.5;turret.add(lip);}});
+  {const tiles=[];
+   [-1,1].forEach(sd=>{for(let i=0;i<4;i++)
+     tiles.push({x:sd*1.16,y:.6,z:-1.3+i*.72,ry:sd*.08});});
+   const inst=new THREE.InstancedMesh(boxGeo(.13,.6,.62),plateMat,tiles.length);
+   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler();
+   tiles.forEach((t,i)=>{e.set(0,t.ry,0);q.setFromEuler(e);
+     m4.compose(new THREE.Vector3(t.x,t.y,t.z),q,new THREE.Vector3(1,1,1));
+     inst.setMatrixAt(i,m4);});
+   inst.castShadow=true;turret.add(inst);}
+  const weld=new THREE.Mesh(new THREE.TorusGeometry(1.5,.05,6,30),MATS.gunMetal);
+  weld.rotation.x=Math.PI/2;weld.position.y=.02;turret.add(weld);
+
+  // ===== cannon: faceted mantlet, rectangular thermal sleeves, long barrel =====
+  const barrel=new THREE.Group();barrel.position.set(0,.72,.9);turret.add(barrel);
+  const mantlet=new THREE.Mesh(new THREE.CylinderGeometry(.52,.66,.85,8),plateMat);
+  mantlet.rotation.x=Math.PI/2;mantlet.position.z=.18;mantlet.castShadow=true;barrel.add(mantlet);
+  const mantRing=new THREE.Mesh(new THREE.TorusGeometry(.54,.05,8,8),accent);
+  mantRing.position.z=.58;barrel.add(mantRing);
+  const core=new THREE.Mesh(new THREE.CylinderGeometry(.17,.24,5.1,18),MATS.gunMetal);
+  core.rotation.x=Math.PI/2;core.position.z=3.05;core.castShadow=true;barrel.add(core);
+  // rectangular segmented thermal sleeve like the reference cannon
+  [[1.05,.56,.5],[1.95,.52,.46],[2.85,.48,.42],[3.7,.44,.38]].forEach((s,i)=>{
+    plate(s[1],s[2],.82,i%2?plateMat:hullMat,0,0,s[0],barrel,0,0,0);
+    const r=new THREE.Mesh(new THREE.TorusGeometry(s[1]*.62,.04,6,4),accent);
+    r.position.z=s[0]+.43;r.rotation.z=Math.PI/4;barrel.add(r);});
+  const tip=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,1.5,16),MATS.gunMetal);
+  tip.rotation.x=Math.PI/2;tip.position.z=4.85;barrel.add(tip);
+  const brake=plate(.52,.46,.78,plateMat,0,0,5.42,barrel,0,0,0); // boxy muzzle brake
+  for(let i=0;i<4;i++){const a=i/4*Math.PI*2+Math.PI/4;
+    const port=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.24,8),MATS.rubber);
+    port.position.set(Math.cos(a)*.27,Math.sin(a)*.24,5.42);
     port.rotation.z=a+Math.PI/2;barrel.add(port);}
-  // shield bubble + hover glow + damage smoke emitter anchor
+  const brakeRing=new THREE.Mesh(new THREE.TorusGeometry(.34,.045,6,4),tronWhite);
+  brakeRing.position.z=5.82;brakeRing.rotation.z=Math.PI/4;barrel.add(brakeRing);
+  const segBA=[],segBW=[];
+  S(segBA,0,.3,.55,0,.26,4.15);                                          // glowing spine
+  S(segBW,0,.34,.55,0,.3,2.4);
+  S(segBA,-.29,0,1.05,-.25,0,3.7);S(segBA,.29,0,1.05,.25,0,3.7);         // sleeve side lines
+  glowSegs(segBA,accent,.038,barrel);glowSegs(segBW,tronWhite,.026,barrel);
+  const muzzle=new THREE.Object3D();muzzle.position.z=5.95;barrel.add(muzzle);
+  const flash=new THREE.Mesh(new THREE.SphereGeometry(.62,12,8),
+    new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0}));
+  flash.position.copy(muzzle.position);barrel.add(flash);
+  const flashLight=new THREE.PointLight(0xffc46b,0,26);
+  flashLight.position.copy(muzzle.position);barrel.add(flashLight);
+
+  glowSegs(segA,accent,.042,g);glowSegs(segW,tronWhite,.028,g);
+  glowSegs(segTA,accent,.04,turret);glowSegs(segTW,tronWhite,.027,turret);
+  // halo strips along hull rails (fake bloom, quality-scaled)
+  const haloMat=new THREE.MeshBasicMaterial({color:new THREE.Color(c.glow).multiplyScalar(1.4),
+    transparent:true,opacity:.26,depthWrite:false,blending:THREE.AdditiveBlending});
+  const haloInst=glowSegs(segA,haloMat,.17,g);
+
+  // shield bubble + warm underlight pool + base ring + halo sprite
   let shieldMat;
   try{shieldMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
     uniforms:{uColor:{value:new THREE.Color(c.glow)},uOpacity:{value:0},uTime:{value:0}},
     vertexShader:"varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);vN=normalMatrix*normal;vV=-mv.xyz;gl_Position=projectionMatrix*mv;}",
     fragmentShader:"uniform vec3 uColor;uniform float uOpacity;uniform float uTime;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),2.2);float scan=.85+.15*sin(uTime*7.0+vN.y*9.0);gl_FragColor=vec4(uColor*2.1,f*uOpacity*scan);}"});}
   catch(e){shieldMat=new THREE.MeshStandardMaterial({color:c.glow,transparent:true,opacity:0,emissive:c.glow,emissiveIntensity:2.2,roughness:.1,metalness:0,side:THREE.DoubleSide,depthWrite:false});}
-  const shield=new THREE.Mesh(new THREE.SphereGeometry(3.6,24,16),shieldMat);
+  const shield=new THREE.Mesh(new THREE.SphereGeometry(3.7,24,16),shieldMat);
   shield.position.y=1.7;shield.scale.y=.72;g.add(shield);
-  const glowDisc=new THREE.Mesh(new THREE.CircleGeometry(4.8,28),new THREE.MeshBasicMaterial({map:glowSpriteTex(),color:new THREE.Color(c.glow).multiplyScalar(1.55),transparent:true,opacity:.62,depthWrite:false,blending:THREE.AdditiveBlending})); // warm pool of light under the tank
+  const glowDisc=new THREE.Mesh(new THREE.CircleGeometry(5.1,30),
+    new THREE.MeshBasicMaterial({map:glowSpriteTex(),
+      color:new THREE.Color(c.glow).multiplyScalar(1.55),transparent:true,opacity:.62,
+      depthWrite:false,blending:THREE.AdditiveBlending}));
   glowDisc.rotation.x=-Math.PI/2;glowDisc.position.y=.07;g.add(glowDisc);
-  const baseRingMat=new THREE.MeshBasicMaterial({color:new THREE.Color(c.glow).multiplyScalar(1.9),transparent:true,opacity:.97,depthWrite:false,blending:THREE.AdditiveBlending});
-  const baseRing=new THREE.Mesh(new THREE.TorusGeometry(3.05,.13,8,44),baseRingMat);
+  const baseRingMat=new THREE.MeshBasicMaterial({color:new THREE.Color(c.glow).multiplyScalar(1.9),
+    transparent:true,opacity:.97,depthWrite:false,blending:THREE.AdditiveBlending});
+  const baseRing=new THREE.Mesh(new THREE.TorusGeometry(3.15,.13,8,46),baseRingMat);
   baseRing.rotation.x=Math.PI/2;baseRing.position.y=.12;g.add(baseRing);
   const haloSprite=new THREE.Sprite(new THREE.SpriteMaterial({map:glowSpriteTex(),color:c.glow,
-    transparent:true,opacity:.34,depthWrite:false,blending:THREE.AdditiveBlending}));
+    transparent:true,opacity:.3,depthWrite:false,blending:THREE.AdditiveBlending}));
   haloSprite.scale.set(11,7.5,1);haloSprite.position.y=1.9;g.add(haloSprite);
   scene.add(g);
-  return{group:g,turret,barrel,muzzle,flash,flashLight,shield,antTip,antGroup,eye,hullMat,headlight,wheels,trackTexs:[trackMap,trackBump],
+  g.userData.tankDesign="sculpted-prism-v2";
+  g.userData.glowSegCount=segA.length+segW.length+segTA.length+segTW.length+segBA.length+segBW.length;
+  return{group:g,turret,barrel,muzzle,flash,flashLight,shield,antTip,antGroup,eye,
+    hullMat,headlight,wheels,trackTexs:[trackMap,trackBump],
     tron:{accent,white:tronWhite,glowDisc,baseRing,baseRingMat,haloSprite,
-      haloStrips:g.userData.tronHaloStrips,haloMat:g.userData.tronHaloMat}};
+      haloStrips:haloInst,haloMat}};
 }
+
 
 function hudHTML(idx){
   const c=COL[idx],hint=idx===0?"WASD drive · Q/E turret · hold F cannon · G missile · R mine · Shift boost":"Arrows drive · ;/' turret · hold , cannon · . missile · L mine · / boost";
@@ -1014,6 +1379,7 @@ function applyQuality(){
   if(scene.userData.clouds)scene.userData.clouds.visible=quality!=="Performance";
   DETAIL_MESHES.forEach(m=>m.visible=quality!=="Performance");
   if(scene.userData.searchlights)scene.userData.searchlights.forEach(g=>g.visible=quality!=="Performance");
+  if(scene.userData.districtDetail)scene.userData.districtDetail.visible=quality!=="Performance";
   TRON.detail.forEach(m=>m.visible=(quality==="High"||quality==="Auto"));
   TRON.halos.forEach(m=>{m.visible=quality!=="Performance";
     if(m.material&&m.userData.baseOpacity!==undefined)
@@ -1863,6 +2229,14 @@ function step(dt){
   if(scene.userData.searchlights)scene.userData.searchlights.forEach(g=>{
     g.rotation.y=Math.sin(time*.22+g.userData.phase)*1.15+(g.userData.phase?2.4:.6);});
   if(scene.userData.clouds)scene.userData.clouds.rotation.y+=dt*.0035;
+  if(scene.userData.drones)scene.userData.drones.forEach(d=>{const u=d.userData;
+    const a=u.ph+time*u.sp;d.position.set(Math.cos(a)*u.r,u.h+Math.sin(time*1.3+u.ph)*1.1,Math.sin(a)*u.r);
+    d.rotation.y=-a+(u.sp>0?0:Math.PI);d.rotation.z=Math.sin(time*2+u.ph)*.08;});
+  if(scene.userData.traffic)scene.userData.traffic.forEach(m=>{const u=m.userData;
+    const a=u.ph+time*u.sp;m.position.set(Math.cos(a)*u.r,u.h,Math.sin(a)*u.r);
+    m.rotation.y=-a+(u.sp>0?Math.PI/2:-Math.PI/2);});
+  if(scene.userData.beaconMat)scene.userData.beaconMat.emissiveIntensity=
+    2.2+2.4*Math.max(0,Math.sin(time*2.6));
   if(state!=="menu"&&state!=="over")updateHUD();
   prevKeys.clear();keys.forEach(k=>prevKeys.add(k));mouse.prevFire=mouse.fire;refreshMousePrompt();
 }
