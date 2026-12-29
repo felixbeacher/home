@@ -55,6 +55,8 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 #banner small{display:block;font-size:clamp(14px,2.4vw,22px);letter-spacing:.3em;color:#cfe9ff;margin-top:8px}
 #topbtns{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:25;display:flex;gap:8px}
 #topbtns button{padding:6px 13px;font-size:12px;border-radius:8px;opacity:.88}
+#mousePrompt{position:fixed;left:50%;bottom:17%;transform:translateX(-50%);z-index:24;cursor:pointer;background:rgba(4,14,34,.88);border:1px solid #37e6ff;border-radius:12px;padding:12px 22px;font-weight:900;letter-spacing:.1em;color:#dff7ff;box-shadow:0 0 34px #00c8ff99,inset 0 0 18px #00c8ff33;text-align:center}
+#mousePrompt small{display:block;font-weight:700;letter-spacing:.04em;color:#9fd8ff;margin-top:3px}
 @media(max-width:1100px){.map{width:80px;height:80px;top:48px}.plate{font-size:13px;padding:6px 9px}.score{font-size:13px;padding:6px 9px}.bars{width:min(220px,46%)}.ammo{font-size:11.5px;padding:6px 9px}.hint{font-size:10px}}
 @media(max-width:700px){.ctrls{grid-template-columns:1fr}.map{width:60px;height:60px;top:44px}.hint{display:none}.ammo{font-size:10.5px}.plate{font-size:11px}.score{font-size:11px}.lock{font-size:12px}}
 </style></head><body>
@@ -62,6 +64,7 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 <div id="topbtns" class="hidden"><button id="fsBtn">⛶ FULLSCREEN</button><button id="pauseBtn">❚❚ PAUSE</button><button id="muteBtn">🔊 SOUND</button></div>
 <div class="hud hidden" id="hud1"></div><div class="hud hidden" id="hud2"></div>
 <div id="banner" class="hidden"><div id="bannerTxt"></div></div>
+<div id="mousePrompt" class="hidden">🖱 CLICK TO AIM WITH MOUSE<small>Mouse already aims free-cursor · click locks it for unlimited traverse · hold left button to charge, release to fire</small></div>
 <div class="panel" id="menu"><div class="card">
 <h1>NEON ARMOUR</h1><div class="sub">TRON-LIT CYBERPUNK · VOID TANK DUEL</div>
 <p class="tag">You command from just above and behind your turret, hull and barrel in view below the crosshair. Split-screen duel on one keyboard, or solo against the AI. Glowing circuit-lined tanks leave light trails across a neon grid. Charge your cannon, bank shells round cover, dodge homing missiles, drop mines, grab powerups — first to win <b>3 rounds</b>. Rounds last <b>2:30</b> — then sudden death: next hit wins. Fully charged shots hit hardest. You spawn with a brief shield. Beware: your own mines arm against you after 4 seconds (half damage, orange ring).</p>
@@ -70,22 +73,25 @@ kbd{background:#16263f;border:1px solid #3d5a7d;border-bottom-width:3px;border-r
 <div class="ctrl"><h3 class="azure">P1 · AZURE (left screen)</h3>
 <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive &nbsp;<kbd>Q</kbd>/<kbd>E</kbd> turret left/right<br>
 Hold+release <kbd>F</kbd> charged cannon &nbsp;<kbd>G</kbd> homing missile<br>
-<kbd>R</kbd> drop mine &nbsp;<kbd>Left Shift</kbd> boost (breaks missile lock)</div>
+<kbd>R</kbd> drop mine &nbsp;<kbd>Left Shift</kbd> boost (breaks missile lock)<br>
+<b>Solo vs AI:</b> 🖱 mouse aims the gun — hold+release <b>left button</b> cannon, <b>right button</b> missile, <b>middle button</b> mine</div>
 <div class="ctrl"><h3 class="magenta">P2 · MAGENTA (right screen)</h3>
 <kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive &nbsp;<kbd>;</kbd>/<kbd>'</kbd> turret left/right<br>
 Hold+release <kbd>,</kbd> charged cannon &nbsp;<kbd>.</kbd> homing missile<br>
 <kbd>L</kbd> drop mine &nbsp;<kbd>/</kbd> boost (breaks missile lock)</div>
 </div>
 <div class="qrow">AI DIFFICULTY (solo) <span id="dBtns"></span></div>
+<div class="qrow">MOUSE AIM (solo) <span id="mBtns"></span></div>
 <div class="qrow">GRAPHICS <span id="qBtns"></span></div>
-<p class="foot"><kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Esc</kbd> pause. The arrow at the top of your view points to your opponent; the minimap shows both tanks. Boost or hide behind cover when you hear the lock-on warning.</p>
+<p class="foot"><kbd>P</kbd> pause · <kbd>M</kbd> mute · <kbd>Esc</kbd> releases the mouse and pauses (solo). The arrow at the top of your view points to your opponent; the minimap shows both tanks. Boost or hide behind cover when you hear the lock-on warning.</p>
 </div></div>
 <div class="panel hidden" id="pause"><div class="card">
 <h1 style="font-size:38px">PAUSED</h1>
 <div class="ctrls">
-<div class="ctrl"><h3 class="azure">P1 · AZURE (left screen)</h3><kbd>WASD</kbd> drive · <kbd>Q</kbd>/<kbd>E</kbd> turret · hold <kbd>F</kbd> cannon · <kbd>G</kbd> missile · <kbd>R</kbd> mine · <kbd>Left Shift</kbd> boost</div>
+<div class="ctrl"><h3 class="azure">P1 · AZURE (left screen)</h3><kbd>WASD</kbd> drive · <kbd>Q</kbd>/<kbd>E</kbd> turret · hold <kbd>F</kbd> cannon · <kbd>G</kbd> missile · <kbd>R</kbd> mine · <kbd>Left Shift</kbd> boost<br><b>Solo:</b> 🖱 mouse aim · hold left button cannon · right button missile · middle button mine</div>
 <div class="ctrl"><h3 class="magenta">P2 · MAGENTA (right screen)</h3><kbd>Arrows</kbd> drive · <kbd>;</kbd>/<kbd>'</kbd> turret · hold <kbd>,</kbd> cannon · <kbd>.</kbd> missile · <kbd>L</kbd> mine · <kbd>/</kbd> boost</div>
 </div>
+<div class="qrow">MOUSE AIM (solo) <span id="mBtns2"></span></div>
 <div class="qrow">GRAPHICS <span id="qBtns2"></span></div>
 <div class="btnrow"><button id="resumeBtn">▶ RESUME</button><button id="restartBtn" class="small">↻ RESTART MATCH</button><button id="quitBtn" class="small pink">✕ EXIT TO MENU</button></div>
 </div></div>
@@ -138,6 +144,18 @@ const DIFFS={
 let difficulty="VETERAN";try{difficulty=localStorage.getItem("neonArmourDifficulty")||"VETERAN";}catch(e){}
 if(!DIFFS[difficulty])difficulty="VETERAN";
 let quality="Auto";try{quality=localStorage.getItem("neonArmourQuality")||"Auto";}catch(e){}
+// ---- solo mouse gun control (pointer lock; free-cursor fallback) ----
+const MOUSE_SENS={Low:.0016,Medium:.0024,High:.0036};
+let mouseAim=true,mouseSens="Medium",mouseInvertY=false;
+try{mouseAim=localStorage.getItem("neonArmourMouseAim")!=="off";
+  mouseSens=localStorage.getItem("neonArmourMouseSens")||"Medium";
+  mouseInvertY=localStorage.getItem("neonArmourMouseInvertY")==="on";}catch(e){}
+if(!MOUSE_SENS[mouseSens])mouseSens="Medium";
+const mouse={locked:false,fallback:false,fire:false,prevFire:false,missileQ:false,mineQ:false,intentionalRelease:false,lockPending:false,lockFailures:0,lastLockFail:0};
+function mouseActive(){return mode===1&&mouseAim;}
+function saveMouseSettings(){try{localStorage.setItem("neonArmourMouseAim",mouseAim?"on":"off");
+  localStorage.setItem("neonArmourMouseSens",mouseSens);
+  localStorage.setItem("neonArmourMouseInvertY",mouseInvertY?"on":"off");}catch(e){}}
 let renderer,scene,cams=[],clock,raf=0,menuAngle=0;
 let state="menu",mode=2,scores=[0,0],roundNum=1,countT=0,bannerT=0,shake=[0,0],time=0,fpsAcc=0,fpsN=0,autoScale=1;
 let roundTime=BAL.roundTime,suddenDeath=false,warned30=false;
@@ -890,7 +908,7 @@ function hudHTML(idx){
     <div class="barlab"><span>BOOST</span><span></span></div><div class="bar bo"><i id="bo${idx}"></i></div>
     <div class="barlab"><span>CANNON CHARGE</span><span></span></div><div class="bar ch"><i id="ch${idx}"></i></div>
   </div>
-  <div class="ammo" id="ammo${idx}"></div><div class="hint">${hint}</div>`;
+  <div class="ammo" id="ammo${idx}"></div><div class="hint" id="hint${idx}">${hint}</div>`;
 }
 function init(){
   renderer=new THREE.WebGLRenderer({canvas:$("c"),antialias:true,powerPreference:"high-performance"});
@@ -902,7 +920,7 @@ function init(){
   tanks=[makeTank(0),makeTank(1)];buildTrail(0);buildTrail(1);
   resetPositions();
   $("hud1").innerHTML=hudHTML(0);$("hud2").innerHTML=hudHTML(1);
-  buildQualityButtons();buildDifficultyButtons();applyQuality();resize();
+  buildQualityButtons();buildDifficultyButtons();buildMouseButtons();applyQuality();resize();
   window.addEventListener("resize",resize);
   clock=new THREE.Clock();
   loop();
@@ -912,7 +930,7 @@ function makeTank(idx){
   return{idx,x:0,z:idx?BAL.spawnDist:-BAL.spawnDist,h:idx?Math.PI:0,turret:idx?Math.PI:0,vx:0,vz:0,speed:0,
     hp:BAL.hp,shield:0,boost:100,charge:0,charging:false,cool:0,missiles:BAL.missileStart,mines:BAL.mineStart,missileCool:0,mineCool:0,
     rapidT:0,overT:0,dead:false,recoil:0,flashT:0,smokeT:0,ai:idx===1,aiT:0,aiTx:0,aiTz:0,msg:"",msgT:0,mesh,locked:false,
-    spawnT:0,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0,aiOpenT:0};
+    spawnT:0,boostDelay:0,repairs:0,aiAimErr:0,aiReact:0,aiDetour:null,aiStuckT:0,aiReverseT:0,aiOpenT:0,aimPitch:0,mouseYaw:null,mousePitch:0};
 }
 function resetPositions(){
   const spawns=[{x:0,z:-BAL.spawnDist,h:0},{x:0,z:BAL.spawnDist,h:Math.PI}]; // 68m apart, mirrored
@@ -926,8 +944,9 @@ function resetPositions(){
   powers.forEach(s=>scene.remove(s.mesh));powers=[];powerTimer=6;
   scorches.forEach(sc=>scene.remove(sc.mesh));scorches=[];
   debris.forEach(d=>scene.remove(d.mesh));debris=[];smoke=[];
-  tanks.forEach(t=>{t.camSnap=true;t.camPos=null;t.barrelPitch=0.015;t.prevFwd=0;t.prevH=t.h;t.pitchVis=0;t.rollVis=0;if(t.mesh)t.mesh.turretVis=undefined;});
+  tanks.forEach(t=>{t.camSnap=true;t.camPos=null;t.barrelPitch=0.015;t.aimPitch=0;t.mouseYaw=t.turret;t.mousePitch=0;t.prevFwd=0;t.prevH=t.h;t.pitchVis=0;t.rollVis=0;if(t.mesh)t.mesh.turretVis=undefined;});
   trackMarks.forEach(mk=>scene.remove(mk.mesh));trackMarks=[];clearTrails();
+  mouse.fire=false;mouse.prevFire=false;mouse.missileQ=false;mouse.mineQ=false;
 }
 function syncTankMesh(t,dt){
   const m=t.mesh;
@@ -1017,6 +1036,68 @@ function buildDifficultyButtons(){
     b.onclick=()=>{difficulty=d;try{localStorage.setItem("neonArmourDifficulty",d);}catch(e){}buildDifficultyButtons();};
     el.appendChild(b);});
 }
+function buildMouseButtons(){
+  ["mBtns","mBtns2"].forEach(id=>{const el=$(id);if(!el)return;el.innerHTML="";
+    const mk=(label,on,fn)=>{const b=document.createElement("button");b.textContent=label;
+      if(on)b.className="on";b.onclick=()=>{fn();saveMouseSettings();buildMouseButtons();refreshMousePrompt();updateSoloHint();};el.appendChild(b);};
+    mk(mouseAim?"Mouse: ON":"Mouse: OFF",mouseAim,()=>{mouseAim=!mouseAim;if(!mouseAim)releaseMouseLock();});
+    Object.keys(MOUSE_SENS).forEach(k=>mk(k,k===mouseSens,()=>{mouseSens=k;}));
+    mk(mouseInvertY?"Invert Y: ON":"Invert Y: OFF",mouseInvertY,()=>{mouseInvertY=!mouseInvertY;});});
+}
+function updateSoloHint(){const h=$("hint0");if(!h)return;
+  h.textContent=(mode===1&&mouseAim)
+    ?"WASD drive · 🖱 mouse aim · hold LMB cannon · RMB missile · MMB/R mine · Shift boost · Q/E/F/G fallback"
+    :"WASD drive · Q/E turret · hold F cannon · G missile · R mine · Shift boost";}
+function refreshMousePrompt(){const el=$("mousePrompt");if(!el)return;
+  const show=mouseActive()&&!mouse.locked&&!mouse.fallback&&(state==="count"||state==="play");
+  el.classList.toggle("hidden",!show);}
+function lockFailed(){
+  // Browsers enforce a re-lock cooldown after Esc; don't give up on pointer
+  // lock for one rejection (free-cursor aim works meanwhile, prompt retries).
+  // Only after repeated failures fall back to free-cursor permanently.
+  const now=Date.now();if(now-mouse.lastLockFail<500)return;mouse.lastLockFail=now;
+  mouse.lockPending=false;
+  if(++mouse.lockFailures>=2){mouse.fallback=true;
+    if(tanks[0])setMsg(tanks[0],"MOUSE AIM: FREE-CURSOR MODE");}
+  refreshMousePrompt();
+}
+function requestMouseLock(){
+  if(!mouseActive()||mouse.locked||mouse.fallback||mouse.lockPending)return;
+  mouse.lockPending=true;setTimeout(()=>{mouse.lockPending=false;},600);
+  const el=$("c");
+  if(!el||!el.requestPointerLock){mouse.fallback=true;refreshMousePrompt();return;}
+  try{const r=el.requestPointerLock({unadjustedMovement:true});
+    if(r&&r.catch)r.catch(()=>{try{const r2=el.requestPointerLock();
+      if(r2&&r2.catch)r2.catch(lockFailed);}
+      catch(e){lockFailed();}});}
+  catch(e){try{el.requestPointerLock();}catch(e2){lockFailed();}}
+}
+function releaseMouseLock(){
+  mouse.fire=false;mouse.prevFire=false;mouse.missileQ=false;mouse.mineQ=false;
+  if(document.pointerLockElement){mouse.intentionalRelease=true;
+    try{document.exitPointerLock();}catch(e){}
+    setTimeout(()=>{mouse.intentionalRelease=false;},350);}
+  mouse.locked=false;refreshMousePrompt();
+}
+function handleMouseMove(dx,dy){
+  if(!mouseActive()||(state!=="play"&&state!=="count"))return false;
+  // locked = unlimited traverse; unlocked = free-cursor fallback aim
+  const t=tanks[0];if(!t)return false;
+  if(t.mouseYaw===null||t.mouseYaw===undefined)t.mouseYaw=t.turret;
+  const sens=MOUSE_SENS[mouseSens]||MOUSE_SENS.Medium;
+  t.mouseYaw-=dx*sens; // mouse right = turret right (heading decreases)
+  const pitchDelta=-dy*sens*.85*(mouseInvertY?-1:1); // mouse up = barrel up
+  t.mousePitch=clamp((t.mousePitch||0)+pitchDelta,-.14,.20);
+  return true;
+}
+function applyMouseAim(t,dt){
+  if(!mouseActive()||t.idx!==0||t.ai)return;
+  if(t.mouseYaw===null||t.mouseYaw===undefined)t.mouseYaw=t.turret;
+  // traverse cap 3.75 rad/s = 1.5x the Q/E keyboard rate: mouse feel without aimbot snap
+  t.turret=turnToward(t.turret,t.mouseYaw,3.75*dt);
+  const dp=clamp((t.mousePitch||0)-(t.aimPitch||0),-2.4*dt,2.4*dt);
+  t.aimPitch=clamp((t.aimPitch||0)+dp,-.14,.20);
+}
 function resize(){if(!renderer)return;renderer.setSize(window.innerWidth,window.innerHeight);}
 function banner(html,secs){$("bannerTxt").innerHTML=html;$("banner").classList.remove("hidden");bannerT=secs||1.6;}
 function showHUD(on){
@@ -1028,7 +1109,7 @@ function showHUD(on){
 function startMatch(m){
   mode=m;scores=[0,0];roundNum=1;tanks[1].ai=(m===1);
   $("menu").classList.add("hidden");$("over").classList.add("hidden");$("pause").classList.add("hidden");
-  showHUD(true);startRound();
+  showHUD(true);updateSoloHint();startRound();refreshMousePrompt();
   try{const el=document.documentElement;if(el.requestFullscreen&&!document.fullscreenElement)el.requestFullscreen().catch(()=>{});}catch(e){}
   beep(440,.12,"square",.05,220);
 }
@@ -1041,13 +1122,15 @@ function startRound(){
   banner(`ROUND ${roundNum}<small>AZURE ${scores[0]} — ${scores[1]} MAGENTA · FIRST TO 3</small>`,1.5);
 }
 function endRound(winner){
+  releaseMouseLock();
   scores[winner]++;state="roundend";bannerT=2.6;
   const name=mode===1?(winner===0?"YOU WIN THE ROUND":"AI WINS THE ROUND"):`P${winner+1} ${COL[winner].name} WINS`;
   banner(`${name}<small>AZURE ${scores[0]} — ${scores[1]} MAGENTA</small>`,2.6);
   beep(winner===0?660:330,.35,"triangle",.09,330);noiseBurst(.5,.12,500);
 }
 function endMatch(){
-  state="over";showHUD(false);
+  releaseMouseLock();
+  state="over";showHUD(false);refreshMousePrompt();
   const w=scores[0]>scores[1]?0:1;
   $("overTitle").textContent=mode===1?(w===0?"🏆 VICTORY":"💀 DEFEAT"):`🏆 P${w+1} ${COL[w].name} WINS`;
   $("overTitle").style.background=`linear-gradient(90deg,${COL[w].css},#ffffff)`;
@@ -1055,10 +1138,14 @@ function endMatch(){
   $("overSub").textContent=`Final score — Azure ${scores[0]} · Magenta ${scores[1]}. ${mode===2?"Loser makes the tea.":"The AI is already recalibrating."}`;
   $("over").classList.remove("hidden");$("banner").classList.add("hidden");
 }
-function toMenu(){state="menu";showHUD(false);$("pause").classList.add("hidden");$("over").classList.add("hidden");$("menu").classList.remove("hidden");$("banner").classList.add("hidden");resetPositions();}
+function toMenu(){releaseMouseLock();state="menu";showHUD(false);refreshMousePrompt();$("pause").classList.add("hidden");$("over").classList.add("hidden");$("menu").classList.remove("hidden");$("banner").classList.add("hidden");resetPositions();}
+let pausedFrom="play";
 function togglePause(force){
-  if(state==="play"||force===true&&state==="play"){state="pause";$("pause").classList.remove("hidden");}
-  else if(state==="pause"){state="play";$("pause").classList.add("hidden");clock.getDelta();}
+  if(state==="play"||state==="count"){pausedFrom=state;state="pause";$("pause").classList.remove("hidden");
+    if(tanks[0]&&!tanks[0].ai){tanks[0].charging=false;tanks[0].charge=0;}
+    releaseMouseLock();refreshMousePrompt();}
+  else if(state==="pause"){state=pausedFrom;$("pause").classList.add("hidden");clock.getDelta();
+    refreshMousePrompt();if(mouseActive())requestMouseLock();}
 }
 const CONTROLS=[
  {fwd:"KeyW",back:"KeyS",left:"KeyA",right:"KeyD",tL:"KeyQ",tR:"KeyE",fire:"KeyF",missile:"KeyG",mine:"KeyR",boost:"ShiftLeft"},
@@ -1066,20 +1153,58 @@ const CONTROLS=[
 const prevKeys=new Set();
 function readInput(t){
   const c=CONTROLS[t.idx];
-  return{fwd:keys.has(c.fwd)?1:0,back:keys.has(c.back)?1:0,left:keys.has(c.left)?1:0,right:keys.has(c.right)?1:0,
+  const useMouse=mouseActive()&&t.idx===0&&!t.ai;
+  const inp={fwd:keys.has(c.fwd)?1:0,back:keys.has(c.back)?1:0,left:keys.has(c.left)?1:0,right:keys.has(c.right)?1:0,
     tL:keys.has(c.tL)?1:0,tR:keys.has(c.tR)?1:0,fire:keys.has(c.fire),fireRel:prevKeys.has(c.fire)&&!keys.has(c.fire),
     missile:keys.has(c.missile)&&!prevKeys.has(c.missile),mine:keys.has(c.mine)&&!prevKeys.has(c.mine),boost:keys.has(c.boost)};
+  if(useMouse){
+    if(mouse.fire)inp.fire=true;
+    if(mouse.prevFire&&!mouse.fire)inp.fireRel=true;
+    if(mouse.missileQ){inp.missile=true;mouse.missileQ=false;}
+    if(mouse.mineQ){inp.mine=true;mouse.mineQ=false;}
+  }
+  return inp;
 }
 window.addEventListener("keydown",e=>{
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","Comma","Period","Slash","Semicolon","Quote"].includes(e.code))e.preventDefault();
   if(e.repeat)return;keys.add(e.code);
   if(e.code==="KeyM"){muted=!muted;$("muteBtn").textContent=muted?"🔇 MUTED":"🔊 SOUND";}
-  if(e.code==="KeyP"||e.code==="Escape"){if(state==="play"||state==="pause")togglePause();}
+  if(e.code==="KeyP"||(e.code==="Escape"&&!mouse.locked)){if(state==="play"||state==="count"||state==="pause")togglePause();}
   if(e.code==="Enter"&&state==="over")startMatch(mode);
   if(e.code==="Enter"&&state==="menu")startMatch(2);
 });
 window.addEventListener("keyup",e=>keys.delete(e.code));
-window.addEventListener("blur",()=>keys.clear());
+window.addEventListener("blur",()=>{keys.clear();mouse.fire=false;
+  if(mouseActive()&&state==="play")togglePause();});
+// ---- mouse events (solo only; 2P split-screen is keyboard-only) ----
+document.addEventListener("pointerlockchange",()=>{
+  const wasLocked=mouse.locked;
+  mouse.locked=!!document.pointerLockElement;
+  if(mouse.locked){mouse.lockPending=false;mouse.lockFailures=0;mouse.intentionalRelease=false;}
+  if(wasLocked&&!mouse.locked){
+    mouse.fire=false;
+    // Esc / lock loss during solo play pauses exactly once
+    if(!mouse.intentionalRelease&&mouseActive()&&(state==="play"||state==="count"))togglePause();
+  }
+  refreshMousePrompt();
+});
+document.addEventListener("pointerlockerror",lockFailed);
+window.addEventListener("mousemove",e=>{
+  if(e.target&&e.target.closest&&e.target.closest("#topbtns,.panel"))return;
+  handleMouseMove(e.movementX||0,e.movementY||0);
+});
+window.addEventListener("mousedown",e=>{
+  if(!mouseActive()||(state!=="play"&&state!=="count"))return;
+  if(e.target&&e.target.closest&&e.target.closest("#topbtns,.panel,button"))return;
+  if(!mouse.locked&&!mouse.fallback){requestMouseLock();return;} // engaging click never fires
+  if(state!=="play")return;
+  if(e.button===0)mouse.fire=true;
+  else if(e.button===2)mouse.missileQ=true;
+  else if(e.button===1){mouse.mineQ=true;e.preventDefault();}
+});
+window.addEventListener("mouseup",e=>{if(e.button===0)mouse.fire=false;});
+window.addEventListener("contextmenu",e=>{if(mouseActive()&&(state==="play"||state==="count"||state==="pause"))e.preventDefault();});
+$("mousePrompt").addEventListener("click",()=>requestMouseLock());
 $("btn1p").onclick=()=>startMatch(1);
 $("btn2p").onclick=()=>startMatch(2);
 $("resumeBtn").onclick=()=>togglePause();
@@ -1243,7 +1368,7 @@ function damageTank(t,amt,srcIdx){
   if(t.spawnT>0){spawnParticles(t.x,2,t.z,8,0x37e6ff,6,.4,.4,2);setMsg(t,"SPAWN SHIELD");return;}
   if(suddenDeath&&amt>0){t.hp=0;t.shield=0;t.dead=true;explosion(t.x,2,t.z,2.1,COL[t.idx].glow);
     t.mesh.group.visible=false;shake[0]=shake[1]=1;
-    setTimeout(()=>{if(state==="dying")endRound(1-t.idx);},900);state="dying";bannerT=1.0;return;}
+    setTimeout(()=>{if(state==="dying")endRound(1-t.idx);},900);state="dying";bannerT=1.0;releaseMouseLock();return;}
   const r=applyDamage(t.hp,t.shield,amt);t.hp=r.hp;t.shield=r.shield;
   shake[t.idx]=Math.min(1,shake[t.idx]+amt/45);
   spawnParticles(t.x,2,t.z,24,COL[t.idx].glow,10,.65,.5,3);spawnParticles(t.x,2,t.z,12,0xffffff,12,.45,.4,3);
@@ -1251,7 +1376,7 @@ function damageTank(t,amt,srcIdx){
   spawnSmoke(t.x,2.6,t.z,3,0x3c4454,1.2,2.6);
   if(t.hp<=0&&!t.dead){t.dead=true;t.hp=0;explosion(t.x,2,t.z,2.1,COL[t.idx].glow);
     t.mesh.group.visible=false;shake[0]=shake[1]=1;
-    setTimeout(()=>{if(state==="dying")endRound(1-t.idx);},900);state="dying";bannerT=1.0;}
+    setTimeout(()=>{if(state==="dying")endRound(1-t.idx);},900);state="dying";bannerT=1.0;releaseMouseLock();}
   else beep(180,.14,"sawtooth",.05,-70);
 }
 
@@ -1265,9 +1390,9 @@ function fireShell(t){
   if(!t.ai&&t.camPos){const aim=computeAim(t);t.lastAim=aim;
     let dx=aim.point.x-m.x,dy=aim.point.y-m.y,dz=aim.point.z-m.z;const dl=Math.hypot(dx,dy,dz);
     dir={x:dx/dl,y:dy/dl,z:dz/dl};
-    if(dir.y<-0.045){dir.y=-0.045;const hl=Math.hypot(dir.x,dir.z),sc=Math.sqrt(1-dir.y*dir.y)/hl;dir.x*=sc;dir.z*=sc;}
+    if(dir.y<-0.16){dir.y=-0.16;const hl=Math.hypot(dir.x,dir.z),sc=Math.sqrt(1-dir.y*dir.y)/hl;dir.x*=sc;dir.z*=sc;}
   }else{const f=forwardVec(t.turret),dl=Math.hypot(f.x,.02,f.z);dir={x:f.x/dl,y:-.02/dl,z:f.z/dl};}
-  t.barrelPitch=clamp(-Math.asin(clamp(dir.y,-1,1)),-.04,.14);
+  t.barrelPitch=clamp(-Math.asin(clamp(dir.y,-1,1)),-.34,.20);
   const speed=46+charge*44,dmg=(BAL.tapDmg+charge*BAL.chargeDmg)*(t.overT>0?BAL.overMult:1);
   const mesh=new THREE.Group();
   const core=new THREE.Mesh(new THREE.SphereGeometry(.3+charge*.22,12,8),new THREE.MeshBasicMaterial({color:0xfff2c4}));
@@ -1427,6 +1552,10 @@ function updateTank(t,dt){
   if(inp.right)t.h-=turnRate*dt;
   if(inp.tL)t.turret+=2.5*dt;
   if(inp.tR)t.turret-=2.5*dt;
+  if(mouseActive()&&t.idx===0&&!t.ai){
+    if(inp.tL||inp.tR)t.mouseYaw=t.turret; // keyboard fallback stays in sync with mouse target
+    applyMouseAim(t,dt);
+  }
   const boosting=inp.boost&&t.boost>1&&(inp.fwd||inp.back);t.boosting=boosting;
   if(boosting){t.boost=Math.max(0,t.boost-BAL.boostDrain*dt);t.boostDelay=1.2;}
   else{t.boostDelay-=dt;if(t.boostDelay<=0)t.boost=Math.min(100,t.boost+BAL.boostRegen*dt);}
@@ -1650,7 +1779,7 @@ function placeCamera(cam,t,dt){
   t.camFrac=frac;t.camBack=back*frac;
   cam.position.set(t.camPos.x,t.camPos.y,t.camPos.z);
   const f=forwardVec(t.camYaw);
-  const look={x:t.x+f.x*CAM.lookAhead,y:CAM.lookY,z:t.z+f.z*CAM.lookAhead};
+  const look={x:t.x+f.x*CAM.lookAhead,y:CAM.lookY+Math.tan(t.aimPitch||0)*CAM.lookAhead,z:t.z+f.z*CAM.lookAhead};
   const lx=look.x-t.camPos.x,ly=look.y-t.camPos.y,lz=look.z-t.camPos.z,ll=Math.hypot(lx,ly,lz);
   t.camDir={x:lx/ll,y:ly/ll,z:lz/ll};
   t.camPitch=Math.asin(clamp(-t.camDir.y,-1,1));
@@ -1661,7 +1790,7 @@ function placeCamera(cam,t,dt){
   const aim=computeAim(t);t.lastAim=aim;
   const tf=forwardVec(t.turret),mx=t.x+tf.x*5.1,mz=t.z+tf.z*5.1;
   const hd=Math.hypot(aim.point.x-mx,aim.point.z-mz);
-  t.barrelPitch=clamp(Math.atan2(2.67-aim.point.y,Math.max(4,hd)),-.04,.14);
+  t.barrelPitch=clamp(Math.atan2(2.67-aim.point.y,Math.max(4,hd)),-.34,.20);
   const baseFov=clamp(74+Math.max(0,1.35-cam.aspect)*28,74,94); // widen vertical FOV in narrow left/right half so view isn't tunnel-like
   const targetFov=baseFov+(t.speed>19?7:0);                    // boost FOV kick
   if(Math.abs(cam.fov-targetFov)>.1){cam.fov=lerp(cam.fov,targetFov,dt*5);cam.updateProjectionMatrix();}
@@ -1702,7 +1831,7 @@ function step(dt){
   crates.forEach(c=>{if(c.hp>0&&c.core){c.core.rotation.y+=dt*2;const cs=1+Math.sin(time*3.4+c.x)*.14;c.core.scale.set(cs,cs,cs);}});
   if(bannerT>0){bannerT-=dt;if(bannerT<=0)$("banner").classList.add("hidden");}
   if(state==="count"){
-    countT-=dt;tanks.forEach(t=>syncTankMesh(t,dt));
+    countT-=dt;if(tanks[0])applyMouseAim(tanks[0],dt);tanks.forEach(t=>syncTankMesh(t,dt));
     const n=Math.ceil(countT-.2);
     if(countT>.2)banner(`<span style="font-size:1.2em">${n}</span><small>ROUND ${roundNum} — GET READY</small>`,.3);
     else if(state==="count"){state="play";banner("⚔ FIGHT ⚔",.8);beep(880,.25,"square",.07,440);}
@@ -1728,7 +1857,7 @@ function step(dt){
     g.rotation.y=Math.sin(time*.22+g.userData.phase)*1.15+(g.userData.phase?2.4:.6);});
   if(scene.userData.clouds)scene.userData.clouds.rotation.y+=dt*.0035;
   if(state!=="menu"&&state!=="over")updateHUD();
-  prevKeys.clear();keys.forEach(k=>prevKeys.add(k));
+  prevKeys.clear();keys.forEach(k=>prevKeys.add(k));mouse.prevFire=mouse.fire;refreshMousePrompt();
 }
 function loop(){
   raf=requestAnimationFrame(loop);
@@ -1763,6 +1892,11 @@ window.__NA_TEST__={get state(){return state;},get tanks(){return tanks;},get sc
   get scorches(){return scorches;},get debris(){return debris;},explosion,
   get trackMarks(){return trackMarks;},get MATS(){return MATS;},get TEXS(){return TEXS;},get fxLights(){return fxLights;},
   get roundTime(){return roundTime;},setRoundTime:v=>{roundTime=v;},TRON,updateTrails,clearTrails,
-  get suddenDeath(){return suddenDeath;},get roundNum(){return roundNum;},startRound,updateProjectiles,updateTank};
+  get suddenDeath(){return suddenDeath;},get roundNum(){return roundNum;},startRound,updateProjectiles,updateTank,
+  mouse,handleMouseMove,applyMouseAim,requestMouseLock,releaseMouseLock,refreshMousePrompt,togglePause,
+  get mouseAim(){return mouseAim;},setMouseAim:v=>{mouseAim=!!v;saveMouseSettings();buildMouseButtons();updateSoloHint();refreshMousePrompt();},
+  get mouseSens(){return mouseSens;},setMouseSens:v=>{if(MOUSE_SENS[v])mouseSens=v;saveMouseSettings();buildMouseButtons();},
+  get mouseInvertY(){return mouseInvertY;},setMouseInvertY:v=>{mouseInvertY=!!v;saveMouseSettings();buildMouseButtons();},
+  get mode(){return mode;}};
 </script>
 </body></html>
