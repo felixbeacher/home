@@ -376,7 +376,7 @@ class SkiParkGame {
     const laneNames = {
       '-165': 'OFF-PISTE POWDER BOWL',
       '-82': 'BLUE CRUISING PISTE',
-      '-36': 'UNRAILISTIC JIB & RAIL LINE',
+      '-36': 'PRO JIB & RAIL LINE',
       '8': 'PARK KICKER LINE',
       '26': 'XL PRO / BIG AIR LINE',
       '64': 'SUPERPIPE DROP-IN',

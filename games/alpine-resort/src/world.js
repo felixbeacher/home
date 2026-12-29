@@ -1107,7 +1107,7 @@ export class ParkWorld {
 
       if (rDef.arch) {
         const midPt = curve.getPoint(0.45);
-        this._addGantryArch(midPt.x, midPt.z, 11, 'UNRAILISTIC', rDef.name.toUpperCase(), '#0c1b47', '#e11d48', true);
+        this._addGantryArch(midPt.x, midPt.z, 11, 'PRO RAIL LINE', rDef.name.toUpperCase(), '#0c1b47', '#e11d48', true);
       }
     });
   }
@@ -1482,7 +1482,7 @@ export class ParkWorld {
     const laneSigns = [
       { x: -165, title: 'OFF-PISTE', sub: 'POWDER & CLIFFS', col: '#facc15' },
       { x: -82, title: 'BLUE PISTE', sub: 'GROOMED CRUISER', col: '#2563eb' },
-      { x: -34, title: 'JIB & RAILS', sub: 'UNRAILISTIC PARK', col: '#e11d48' },
+      { x: -34, title: 'JIB & RAILS', sub: 'FREESTYLE PARK', col: '#e11d48' },
       { x: 10, title: 'KICKER LINES', sub: 'S / M / L / XL PRO', col: '#22c55e' },
       { x: 64, title: 'SUPERPIPE', sub: '22FT HALFPIPE', col: '#38bdf8' },
       { x: 135, title: 'SLALOM RACE', sub: 'FIS TIMED GATES', col: '#ef4444' }
