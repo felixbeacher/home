@@ -1,8 +1,16 @@
-// Timberline Drive - Three.js r168 Real 3D PBR Models Renderer
+// Timberline Drive - Three.js r168 Real 3D PBR Models & Photorealistic Forest Renderer
 // Loads real CC0 GLB vehicles (split into spinning/steering wheels + live-paintable clearcoat chassis)
-// and real CC0 GLB instanced forest trees (pine, redwood, maple) with shadows, PMREM reflections & PBR accessories.
+// and renders multi-layer PBR splat terrain, botanical multi-species 3D trees, swaying understory & flowing creek.
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
+import { createEnvironmentTextures } from './env_textures.js';
+import {
+  buildTerrainMesh,
+  buildMountainRing,
+  buildForestTrees,
+  buildUnderstory,
+  buildWorldStructures
+} from './forest_builder.js';
 
 const T = (window.Timberline = window.Timberline || {});
 const M = T.Math;
@@ -74,74 +82,6 @@ const SKY_FS = `
     gl_FragColor = vec4(col, 1.0);
   }
 `;
-
-// Convert interleaved Float32Array [px,py,pz, nx,ny,nz, r,g,b, sp,em,fl] into a Three.js BufferGeometry
-function interleavedToThreeGeometry(verts, tileUvScale) {
-  const count = verts.length / 12;
-  const pos = new Float32Array(count * 3);
-  const norm = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
-  const uv = new Float32Array(count * 2);
-
-  for (let i = 0; i < count; i++) {
-    const o = i * 12;
-    const j = i * 3;
-    pos[j] = verts[o];
-    pos[j + 1] = verts[o + 1];
-    pos[j + 2] = verts[o + 2];
-    norm[j] = verts[o + 3];
-    norm[j + 1] = verts[o + 4];
-    norm[j + 2] = verts[o + 5];
-    col[j] = verts[o + 6];
-    col[j + 1] = verts[o + 7];
-    col[j + 2] = verts[o + 8];
-    if (tileUvScale) {
-      uv[i * 2] = verts[o] * tileUvScale;
-      uv[i * 2 + 1] = verts[o + 2] * tileUvScale;
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  if (tileUvScale) {
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  }
-  return geo;
-}
-
-// Create procedural organic forest-ground / gravel micro-detail texture + bump map
-function createTerrainDetailTextures() {
-  const sz = 256;
-  const c = document.createElement('canvas');
-  c.width = sz; c.height = sz;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(sz, sz);
-  const d = img.data;
-  const rng = M.createRNG(4242);
-
-  // Seamless tileable organic grain
-  for (let y = 0; y < sz; y++) {
-    for (let x = 0; x < sz; x++) {
-      const idx = (y * sz + x) * 4;
-      const g1 = Math.sin((x / sz) * Math.PI * 8) * Math.cos((y / sz) * Math.PI * 8) * 10;
-      const n = (rng() - 0.5) * 34 + g1;
-      const v = M.clamp(228 + n, 175, 255);
-      d[idx] = v; d[idx + 1] = v; d[idx + 2] = v; d[idx + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-
-  const map = new THREE.CanvasTexture(c);
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-
-  const bump = new THREE.CanvasTexture(c);
-  bump.wrapS = bump.wrapT = THREE.RepeatWrapping;
-  return { map, bump };
-}
 
 // Helper: RGB (0..255) -> HSV (h in 0..360, s in 0..1, v in 0..1)
 function rgbToHsv(r, g, b) {
@@ -314,13 +254,13 @@ class ThreeRenderer {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 140;
-    const sc = 36;
+    this.sunLight.shadow.camera.far = 165;
+    const sc = 46;
     this.sunLight.shadow.camera.left = -sc;
     this.sunLight.shadow.camera.right = sc;
     this.sunLight.shadow.camera.top = sc;
     this.sunLight.shadow.camera.bottom = -sc;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00045;
     this.sunLight.shadow.normalBias = 0.04;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
@@ -357,16 +297,16 @@ class ThreeRenderer {
     this.lastRepaintKey = '';
     this.lastAccKey = '';
 
-    // Tree InstancedMesh system (Real PBR Pine, Redwood & Maple GLBs!)
-    this.treeDataByType = { pine: [], redwood: [], maple: [] };
-    this.treeInstanced = { pine: null, redwood: null, maple: null };
-    this.treePlaceholderMesh = null;
-    this.treeLoadStarted = false;
+    // Realistic Forest, Terrain & Animated Wind/Water handles
+    this.windUniforms = { uTime: { value: 0.0 } };
+    this.terrainUniforms = null;
+    this.forestTrees = null;
+    this.understory = null;
+    this.waterNormalTex = null;
+    this.envTextures = null;
+
     this._dummy = new THREE.Object3D();
     this._tmpColor = new THREE.Color();
-    this._frustum = new THREE.Frustum();
-    this._projScreen = new THREE.Matrix4();
-    this._tmpVec3 = new THREE.Vector3();
     this._tmpMat4 = new THREE.Matrix4();
     this._tmpQuat = new THREE.Quaternion();
     this._tmpEuler = new THREE.Euler();
@@ -521,60 +461,43 @@ class ThreeRenderer {
   }
 
   // =========================================================================
-  // WORLD SETUP (TEXTURED TERRAIN, ANIMATED WATER, CABIN/BRIDGES & REAL GLB TREES!)
+  // WORLD SETUP (MULTI-LAYER PBR TERRAIN, BOTANICAL 3D FOREST, UNDERSTORY & CREEK)
   // =========================================================================
   setWorld(world) {
     this.world = world;
+    this.envTextures = createEnvironmentTextures();
 
-    // 1. Textured PBR Terrain
-    const tDetail = createTerrainDetailTextures();
-    const tGeo = interleavedToThreeGeometry(world.terrainVertices, 0.085);
-    const tMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      map: tDetail.map,
-      bumpMap: tDetail.bump,
-      bumpScale: 0.14,
-      roughness: 0.92,
-      metalness: 0.02
-    });
-    const terrainMesh = new THREE.Mesh(tGeo, tMat);
-    terrainMesh.receiveShadow = true;
-    this.scene.add(terrainMesh);
+    // 1. Smooth Multi-Layer Splat PBR Terrain (moss & needles, gravel road w/ ruts, granite cliffs, wet pebbles)
+    const terrain = buildTerrainMesh(world, this.envTextures);
+    this.terrainUniforms = terrain.uniforms;
+    this.scene.add(terrain.mesh);
 
-    // 2. Static forest props (Bridges, Ramps, Ranger Lodge, Welcome Arch, Campfire, Logs, Boulders)
-    const pGeo = interleavedToThreeGeometry(world.forestVertices, 0.25);
-    const pMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.82,
-      metalness: 0.06
-    });
-    const propsMesh = new THREE.Mesh(pGeo, pMat);
-    propsMesh.castShadow = true;
-    propsMesh.receiveShadow = true;
-    this.scene.add(propsMesh);
+    // 2. Panoramic Snow-Dusted Alpine Mountain Ring
+    this.scene.add(buildMountainRing(this.envTextures));
 
-    // 3. Shimmering Redwood Creek Water
-    const wGeo = interleavedToThreeGeometry(world.waterVertices, 0.12);
-    const wMat = new THREE.MeshPhysicalMaterial({
-      color: 0x24899e,
-      roughness: 0.12,
-      metalness: 0.15,
-      transmission: 0.25,
-      transparent: true,
-      opacity: 0.82,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.08
-    });
-    this.waterMesh = new THREE.Mesh(wGeo, wMat);
-    this.waterMesh.receiveShadow = true;
-    this.scene.add(this.waterMesh);
+    // 3. Multi-Species Botanical 3D Forest (Pine, Giant Redwood, Maple, Silver Birch with wind & dappled shadows)
+    this.forestTrees = buildForestTrees(world, this.envTextures, this.windUniforms);
+    this.scene.add(this.forestTrees.group);
 
-    // 4. Smashable Wooden Crates
+    // 4. Lush Understory (3D Arching Sword-Ferns, Swaying Meadow Grass/Wildflowers & Moss-Capped Granite Boulders)
+    this.understory = buildUnderstory(world, this.envTextures, this.windUniforms);
+    this.scene.add(this.understory.group);
+
+    // 5. Textured Timber Structures (Bridges, Stunt Ramps, Notched-Log Ranger Lodge, Arch, Campfire, Logs & Creek)
+    const structures = buildWorldStructures(world, this.envTextures);
+    this.waterMesh = structures.waterMesh;
+    this.waterNormalTex = structures.waterNormalTex;
+    this.scene.add(structures.group);
+
+    // 6. Smashable Weathered-Timber Wooden Crates
     const crateGeo = new THREE.BoxGeometry(1.25, 1.25, 1.25);
     const crateMat = new THREE.MeshStandardMaterial({
-      color: 0xa6703c,
+      map: this.envTextures.woodPlank.map,
+      bumpMap: this.envTextures.woodPlank.bump,
+      bumpScale: 0.16,
+      color: 0xd9b382,
       roughness: 0.85,
-      metalness: 0.05
+      metalness: 0.04
     });
     this.crateMeshes = world.crates.map((cr) => {
       const m = new THREE.Mesh(crateGeo, crateMat);
@@ -585,126 +508,8 @@ class ThreeRenderer {
       return m;
     });
 
-    // 5. Organize Real PBR 3D Tree Placements & Load Real CC0 GLB Trees!
-    this.treeDataByType = { pine: [], redwood: [], maple: [] };
-    for (const ti of world.treeInstances) {
-      if (this.treeDataByType[ti.type]) {
-        this.treeDataByType[ti.type].push(ti);
-      }
-    }
-    this._loadRealTreeModels();
-  }
-
-  _loadRealTreeModels() {
-    if (this.treeLoadStarted) return;
-    this.treeLoadStarted = true;
-
-    const specs = [
-      { key: 'pine',    url: 'assets/models/pine_tree.glb',    maxVis: 160 },
-      { key: 'redwood', url: 'assets/models/redwood_tree.glb', maxVis: 80  },
-      { key: 'maple',   url: 'assets/models/maple_tree.glb',   maxVis: 110 }
-    ];
-
-    specs.forEach((sp) => {
-      this.loader.load(sp.url, (gltf) => {
-        let srcMesh = null;
-        gltf.scene.traverse((obj) => {
-          if (obj.isMesh && !srcMesh) srcMesh = obj;
-        });
-        if (!srcMesh) return;
-
-        const mat = srcMesh.material.clone();
-        mat.roughness = Math.max(0.75, mat.roughness || 0.85);
-        mat.metalness = 0.0;
-
-        const inst = new THREE.InstancedMesh(srcMesh.geometry, mat, sp.maxVis);
-        inst.castShadow = true;
-        inst.receiveShadow = true;
-        inst.frustumCulled = false;
-        inst.count = 0;
-        // Initialize instance color buffer so seasonal tinting works smoothly
-        const white = new THREE.Color(1, 1, 1);
-        for (let i = 0; i < sp.maxVis; i++) inst.setColorAt(i, white);
-        inst.instanceColor.needsUpdate = true;
-
-        this.treeInstanced[sp.key] = { mesh: inst, maxVis: sp.maxVis };
-        this.scene.add(inst);
-      }, undefined, (err) => {
-        console.warn('Tree GLB load failed:', sp.url, err);
-      });
-    });
-  }
-
-  _updateVisibleTrees(camPos, biome) {
-    this._projScreen.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
-    this._frustum.setFromProjectionMatrix(this._projScreen);
-
-    const cx = camPos[0], cz = camPos[2];
-    const maxDistSq = 185 * 185;
-    const isAutumn = biome.autumnMix > 0.5;
-    const isMisty = biome.id === 'misty';
-    const isNight = biome.nightMix > 0.5;
-
-    for (const key of ['pine', 'redwood', 'maple']) {
-      const slot = this.treeInstanced[key];
-      if (!slot) continue;
-      const list = this.treeDataByType[key];
-      const inst = slot.mesh;
-      const maxVis = slot.maxVis;
-
-      // Gather visible trees inside view frustum + fog range, sorted closest-first
-      const visible = [];
-      for (let i = 0; i < list.length; i++) {
-        const t = list[i];
-        const dx = t.x - cx, dz = t.z - cz;
-        const dSq = dx * dx + dz * dz;
-        if (dSq > maxDistSq) continue;
-        // Frustum check with generous bounding sphere around tree center
-        this._tmpVec3.set(t.x, t.y + 6.5 * t.scale, t.z);
-        if (dSq > 400 && !this._frustum.containsPoint(this._tmpVec3)) {
-          // Also check top & base for tall trees near screen edge
-          this._tmpVec3.set(t.x, t.y + 1.5, t.z);
-          if (!this._frustum.containsPoint(this._tmpVec3)) continue;
-        }
-        visible.push({ t, dSq });
-      }
-
-      if (visible.length > maxVis) {
-        visible.sort((a, b) => a.dSq - b.dSq);
-        visible.length = maxVis;
-      }
-
-      const col = this._tmpColor;
-      for (let i = 0; i < visible.length; i++) {
-        const t = visible[i].t;
-        this._dummy.position.set(t.x, t.y, t.z);
-        this._dummy.rotation.set(0, t.yaw, 0);
-        this._dummy.scale.setScalar(t.scale);
-        this._dummy.updateMatrix();
-        inst.setMatrixAt(i, this._dummy.matrix);
-
-        // Seasonal biome color variation!
-        if (isAutumn && key === 'maple') {
-          if (t.tint < 0.36) col.setRGB(1.38, 0.42, 0.24);      // Fiery maple crimson
-          else if (t.tint < 0.72) col.setRGB(1.42, 0.84, 0.26); // Golden amber
-          else col.setRGB(1.32, 0.56, 0.22);                    // Burnt orange
-        } else if (isAutumn && key === 'pine') {
-          col.setRGB(0.95, 0.90, 0.74);
-        } else if (isMisty) {
-          col.setRGB(0.84, 1.00, 0.98);
-        } else if (isNight) {
-          col.setRGB(0.76, 0.84, 1.0);
-        } else {
-          const v = 0.90 + t.tint * 0.22;
-          col.setRGB(v, v * 1.03, v * 0.96);
-        }
-        inst.setColorAt(i, col);
-      }
-
-      inst.count = visible.length;
-      inst.instanceMatrix.needsUpdate = true;
-      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-    }
+    // Ensure initial biome tints apply cleanly on first frame
+    this.lastBiomeId = null;
   }
 
   // =========================================================================
@@ -1461,8 +1266,13 @@ class ThreeRenderer {
       this.skyUniforms.uSkyTop.value.set(...biome.skyTop);
       this.skyUniforms.uSkyHorizon.value.set(...biome.skyHorizon);
       this.skyUniforms.uNightMix.value = biome.nightMix;
+      if (this.terrainUniforms) this.terrainUniforms.uAutumnMix.value = biome.autumnMix;
+      if (this.forestTrees) this.forestTrees.applyBiomeFoliageColors(biome);
+      if (this.understory) this.understory.applyBiomeUnderstoryColors(biome);
     }
-    this.skyUniforms.uTime.value = time % 628.3185;
+    const animTime = time % 628.3185;
+    this.skyUniforms.uTime.value = animTime;
+    this.windUniforms.uTime.value = animTime;
 
     // Move shadow-casting directional sun frustum smoothly with the player's car!
     const sx = biome.sunDir[0] * 55, sy = biome.sunDir[1] * 55, sz = biome.sunDir[2] * 55;
@@ -1543,13 +1353,13 @@ class ThreeRenderer {
       }
     }
 
-    // Gentle animated water shimmer
-    if (this.waterMesh) {
-      this.waterMesh.position.y = Math.sin(time * 2.1) * 0.035;
+    // Flowing animated ripples along Redwood Creek
+    if (this.waterNormalTex) {
+      this.waterNormalTex.offset.y = (time * 0.14) % 1.0;
+      this.waterNormalTex.offset.x = Math.sin(time * 0.25) * 0.04;
     }
 
-    // Update frustum-culled Real PBR 3D Forest Trees + Particles + Skidmarks
-    this._updateVisibleTrees(camPos, biome);
+    // Update Particles + Skidmarks
     this._syncParticlesAndSkids(carState.pos, biome, time);
 
     this.renderer.render(this.scene, this.camera);

@@ -125,7 +125,8 @@ window.Timberline = window.Timberline || {};
       this.logs = [];
       this.crates = [];
       this.colliders = []; // { x, z, r, type }
-      this.treeInstances = []; // Real PBR 3D GLB tree placements: { type, x, y, z, scale, yaw, tint }
+      this.treeInstances = []; // Botanical 3D trees: { type: 'pine'|'redwood'|'maple'|'birch', x, y, z, scale, yaw, tint }
+      this.boulderList = [];   // Moss-capped granite boulders
       this.checkpoints = [];
       this.campfirePos = [-17.5, 0, 12.5];
 
@@ -383,310 +384,23 @@ window.Timberline = window.Timberline || {};
     }
 
     // =========================================================================
-    // PROCEDURAL 3D MESH GENERATION FOR TERRAIN, WATER & FOREST SCENERY
+    // WORLD PROP PLACEMENT & COLLIDER GENERATION (Rendered via Three.js PBR forest_builder.js)
     // =========================================================================
     _buildStaticPropsAndMeshes() {
-      const terrainMB = new T.MeshBuilder();
-      const waterMB = new T.MeshBuilder();
-      const forestMB = new T.MeshBuilder();
-
-      // 1. TERRAIN MESH (120 x 120 grid with road/grass/rock/sand vertex coloring)
-      const grid = 120;
-      const extent = WORLD_HALF + 25;
-      const step = (extent * 2) / grid;
-      const hGrid = new Float32Array((grid + 1) * (grid + 1));
-      const cGrid = new Array((grid + 1) * (grid + 1));
-
-      for (let gz = 0; gz <= grid; gz++) {
-        const z = -extent + gz * step;
-        for (let gx = 0; gx <= grid; gx++) {
-          const x = -extent + gx * step;
-          const idx = gz * (grid + 1) + gx;
-          const h = this.getRawTerrainHeight(x, z);
-          hGrid[idx] = h;
-
-          // Vertex color based on road, river sand, elevation & subtle organic noise
-          const road = this.queryRoad(x, z);
-          const nVar = M.noise2D(x * 0.045, z * 0.045);
-          const rx = riverCenterX(z);
-          const distRiv = Math.abs(x - rx);
-          const rw = riverHalfWidth(z);
-
-          let col;
-          if (h < WATER_Y + 0.35 && distRiv < rw * 1.65) {
-            // Wet sandy/pebbly creek bank & bed
-            col = M.rgbMix([0.46, 0.42, 0.33], [0.62, 0.56, 0.42], M.clamp((h + 1.5) / 2.0, 0, 1));
-          } else if (road.dist < road.halfW * 0.88) {
-            // Main forest road (warm packed earth / alpine tarmac-gravel) or dirt rally trail
-            if (road.kind === 'main') {
-              col = M.rgbMix([0.33, 0.32, 0.30], [0.40, 0.37, 0.33], nVar);
-            } else {
-              col = M.rgbMix([0.52, 0.38, 0.25], [0.60, 0.45, 0.30], nVar);
-            }
-          } else if (road.dist < road.halfW + 3.0) {
-            // Dusty forest road shoulder blending into moss/grass
-            const t = M.smoothstep(road.halfW * 0.88, road.halfW + 3.0, road.dist);
-            const roadCol = road.kind === 'main' ? [0.44, 0.39, 0.31] : [0.54, 0.40, 0.27];
-            const grassCol = [0.22 + nVar * 0.08, 0.40 + nVar * 0.11, 0.17 + nVar * 0.05];
-            col = M.rgbMix(roadCol, grassCol, t);
-          } else if (h > 14.5) {
-            // Rocky highland alpine ridges
-            const t = M.smoothstep(14.5, 28, h);
-            const grassCol = [0.23, 0.38, 0.18];
-            const rockCol = [0.46 + nVar * 0.08, 0.47 + nVar * 0.07, 0.48 + nVar * 0.07];
-            col = M.rgbMix(grassCol, rockCol, t);
-          } else {
-            // Lush forest floor (mossy emerald + pine needle ochre pockets)
-            const meadow = M.noise2D(x * 0.015 + 3.1, z * 0.015 - 2.4);
-            const deepMoss = [0.17, 0.34, 0.15];
-            const brightGrass = [0.30, 0.49, 0.20];
-            const pineFloor = [0.34, 0.33, 0.18];
-            col = M.rgbMix(deepMoss, brightGrass, nVar);
-            if (meadow > 0.65) {
-              col = M.rgbMix(col, pineFloor, (meadow - 0.65) * 1.4);
-            }
-          }
-          // Subtle basecamp gravel plaza tint
-          const dBase = Math.hypot(x, z);
-          if (dBase < 16) {
-            const bt = 1 - M.smoothstep(10, 16, dBase);
-            col = M.rgbMix(col, [0.45, 0.41, 0.35], bt * 0.72);
-          }
-          cGrid[idx] = col;
-        }
-      }
-
-      const terrainMat = [0.08, 0.0, 0.0];
-      for (let gz = 0; gz < grid; gz++) {
-        const z0 = -extent + gz * step;
-        const z1 = z0 + step;
-        for (let gx = 0; gx < grid; gx++) {
-          const x0 = -extent + gx * step;
-          const x1 = x0 + step;
-          const i00 = gz * (grid + 1) + gx;
-          const i10 = i00 + 1;
-          const i01 = i00 + (grid + 1);
-          const i11 = i01 + 1;
-
-          const p00 = [x0, hGrid[i00], z0];
-          const p10 = [x1, hGrid[i10], z0];
-          const p01 = [x0, hGrid[i01], z1];
-          const p11 = [x1, hGrid[i11], z1];
-
-          const colA = M.rgbMix(M.rgbMix(cGrid[i00], cGrid[i01], 0.5), cGrid[i11], 0.33);
-          const colB = M.rgbMix(M.rgbMix(cGrid[i00], cGrid[i11], 0.5), cGrid[i10], 0.33);
-
-          // Outward upward CCW triangles: p00 -> p01 -> p11 and p00 -> p11 -> p10
-          terrainMB.pushTri(p00, p01, p11, colA, terrainMat);
-          terrainMB.pushTri(p00, p11, p10, colB, terrainMat);
-        }
-      }
-
-      // 2. SHIMMERING RIVER WATER RIBBON (flag = 2.0 enables animated water shimmer in shader!)
-      const waterSegs = 90;
-      const waterCol = [0.16, 0.54, 0.64];
-      const waterMat = [0.85, 0.04, 2.0];
-      for (let i = 0; i < waterSegs; i++) {
-        const z0 = -extent + (i / waterSegs) * (extent * 2);
-        const z1 = -extent + ((i + 1) / waterSegs) * (extent * 2);
-        const cx0 = riverCenterX(z0), w0 = riverHalfWidth(z0) * 1.45;
-        const cx1 = riverCenterX(z1), w1 = riverHalfWidth(z1) * 1.45;
-
-        const a = [cx0 - w0, WATER_Y, z0];
-        const b = [cx0 + w0, WATER_Y, z0];
-        const c = [cx1 + w1, WATER_Y, z1];
-        const d = [cx1 - w1, WATER_Y, z1];
-        // Upward CCW: a -> d -> c -> b
-        waterMB.pushQuad(a, d, c, b, waterCol, waterMat);
-      }
-
-      // 3. TIMBER BRIDGES
-      const woodDark = [0.40, 0.27, 0.16];
-      const woodPlank = [0.54, 0.38, 0.23];
-      for (const br of this.bridges) {
-        this._addBridgeGeometry(forestMB, br, woodPlank, woodDark);
-      }
-
-      // 4. WOODEN STUNT JUMP RAMPS (with bright painted chevron launch stripe!)
-      for (const rm of this.ramps) {
-        this._addRampGeometry(forestMB, rm);
-      }
-
-      // 5. TIMBERLINE BASECAMP: Ranger Lodge, Campfire & Welcome Arch!
-      this._addBasecampGeometry(forestMB);
-
-      // 6. FALLEN FOREST LOGS (Crushable by Monster Truck / Lifted Builds!)
-      const rng = M.createRNG(20261230);
-      this._placeFallenLogs(forestMB, rng);
-
-      // 7. SMASHABLE WOODEN CRATES (Dynamic physics objects!)
-      this._placeSmashableCrates(rng);
-
-      // 8. DENSE PROCEDURAL FOREST TREES, BOULDERS, BUSHES & WILDFLOWERS
-      this._populateForestScenery(forestMB, rng);
-
-      this.terrainVertices = terrainMB.toFloat32Array();
-      this.waterVertices = waterMB.toFloat32Array();
-      this.forestVertices = forestMB.toFloat32Array();
-    }
-
-    _addBridgeGeometry(mb, br, plankCol, postCol) {
-      const c = Math.cos(br.yaw), s = Math.sin(br.yaw);
-      const toWorld = (lx, y, lz) => [
-        br.x + lx * c + lz * s,
-        y,
-        br.z - lx * s + lz * c
-      ];
-      const halfL = br.length * 0.5 + 3.0;
-      const halfW = br.width * 0.5;
-      const planks = 18;
-
-      for (let i = 0; i < planks; i++) {
-        const t0 = -1 + (i / planks) * 2;
-        const t1 = -1 + ((i + 1) / planks) * 2;
-        const tm = (t0 + t1) * 0.5;
-        const z0 = t0 * halfL, z1 = t1 * halfL;
-        const y0 = br.deckY + Math.cos(Math.abs(t0) * M.PI * 0.5) * 0.65;
-        const y1 = br.deckY + Math.cos(Math.abs(t1) * M.PI * 0.5) * 0.65;
-        const shade = (i % 2 === 0) ? plankCol : M.rgbScale(plankCol, 0.92);
-
-        const p00 = toWorld(-halfW, y0, z0);
-        const p10 = toWorld(halfW, y0, z0);
-        const p11 = toWorld(halfW, y1, z1);
-        const p01 = toWorld(-halfW, y1, z1);
-        const b00 = toWorld(-halfW, y0 - 0.35, z0);
-        const b10 = toWorld(halfW, y0 - 0.35, z0);
-        const b11 = toWorld(halfW, y1 - 0.35, z1);
-        const b01 = toWorld(-halfW, y1 - 0.35, z1);
-
-        // Top deck
-        mb.pushQuad(p00, p01, p11, p10, shade, [0.12, 0, 0]);
-        // Sides
-        mb.pushQuad(b00, b01, p01, p00, postCol, [0.1, 0, 0]);
-        mb.pushQuad(b11, b10, p10, p11, postCol, [0.1, 0, 0]);
-
-        // Timber railing posts & beams every 3 planks
-        if (i % 3 === 0) {
-          const ym = br.deckY + Math.cos(Math.abs(tm) * M.PI * 0.5) * 0.65;
-          for (const side of [-1, 1]) {
-            const px = side * (halfW - 0.22);
-            const pz = tm * halfL;
-            mb.addTube(toWorld(px, ym - 2.2, pz), toWorld(px, ym + 1.05, pz), 0.16, 0.15, 5, postCol, [0.1, 0, 0]);
-          }
-        }
-      }
-      // Side guardrails
-      for (const side of [-1, 1]) {
-        const px = side * (halfW - 0.22);
-        const pStart = toWorld(px, br.deckY + 0.92, -halfL * 0.85);
-        const pMid = toWorld(px, br.deckY + 1.56, 0);
-        const pEnd = toWorld(px, br.deckY + 0.92, halfL * 0.85);
-        mb.addTube(pStart, pMid, 0.11, 0.11, 5, plankCol, [0.12, 0, 0]);
-        mb.addTube(pMid, pEnd, 0.11, 0.11, 5, plankCol, [0.12, 0, 0]);
-      }
-    }
-
-    _addRampGeometry(mb, rm) {
-      const c = Math.cos(rm.yaw), s = Math.sin(rm.yaw);
-      const toW = (lx, y, lz) => [rm.x + lx * c + lz * s, y, rm.z - lx * s + lz * c];
-      const hw = rm.width * 0.5;
-      const hl = rm.length * 0.5;
-      const y0 = rm.baseY - 0.18;
-      const yTop = rm.baseY + rm.height;
-
-      const wood = [0.62, 0.44, 0.24];
-      const sideWood = [0.42, 0.29, 0.16];
-      const stripe = [0.96, 0.68, 0.12];
-
-      const segs = 5;
-      for (let i = 0; i < segs; i++) {
-        const t0 = i / segs;
-        const t1 = (i + 1) / segs;
-        const z0 = -hl + t0 * rm.length;
-        const z1 = -hl + t1 * rm.length;
-        const h0 = rm.baseY + (t0 * t0 * 0.35 + t0 * 0.65) * rm.height;
-        const h1 = rm.baseY + (t1 * t1 * 0.35 + t1 * 0.65) * rm.height;
-        const deckCol = i === segs - 1 ? stripe : wood;
-
-        const a = toW(-hw, h0, z0), b = toW(hw, h0, z0);
-        const cc = toW(hw, h1, z1), d = toW(-hw, h1, z1);
-        mb.pushQuad(a, d, cc, b, deckCol, [0.18, i === segs - 1 ? 0.15 : 0, 0]);
-
-        // Side timber walls
-        const ba = toW(-hw, y0, z0), bd = toW(-hw, y0, z1);
-        const bb = toW(hw, y0, z0), bc = toW(hw, y0, z1);
-        mb.pushQuad(ba, bd, d, a, sideWood, [0.1, 0, 0]);
-        mb.pushQuad(bc, bb, b, cc, sideWood, [0.1, 0, 0]);
-      }
-      // Back wall of ramp
-      mb.pushQuad(toW(-hw, y0, hl), toW(hw, y0, hl), toW(hw, yTop, hl), toW(-hw, yTop, hl), sideWood, [0.1, 0, 0]);
-    }
-
-    _addBasecampGeometry(mb) {
-      // 1. Timberline Welcome Arch over the north start road at (0, 20)
-      const archY = this.getRawTerrainHeight(0, 20);
-      const timber = [0.44, 0.28, 0.16];
-      const signBoard = [0.22, 0.34, 0.22];
-      const goldTrim = [0.95, 0.72, 0.24];
-      mb.addCylinder(-8.6, archY + 3.4, 20, 0.48, 0.40, 7.2, 8, 'y', timber, [0.1, 0, 0]);
-      mb.addCylinder(8.6, archY + 3.4, 20, 0.48, 0.40, 7.2, 8, 'y', timber, [0.1, 0, 0]);
-      mb.addCylinder(0, archY + 6.7, 20, 0.42, 0.42, 18.8, 8, 'x', timber, [0.1, 0, 0]);
-      mb.addBox(0, archY + 6.1, 20, 10.6, 1.35, 0.34, signBoard, [0.18, 0, 0]);
-      mb.addBox(0, archY + 6.1, 20, 10.8, 0.16, 0.40, goldTrim, [0.5, 0.18, 0]);
+      // Basecamp Welcome Arch & Ranger Lodge colliders + Campfire position
       this.colliders.push({ x: -8.6, z: 20, r: 0.75, type: 'post' });
       this.colliders.push({ x: 8.6, z: 20, r: 0.75, type: 'post' });
-
-      // 2. Cozy Wooden Ranger Lodge / Forest Garage Cabin at (-24, 4)
-      const cx = -24, cz = 4;
-      const cy = this.getRawTerrainHeight(cx, cz);
-      const logWall = [0.52, 0.34, 0.20];
-      const roofCol = [0.22, 0.30, 0.25];
-      const warmWin = [1.0, 0.80, 0.38];
-      const stone = [0.46, 0.47, 0.49];
-
-      // Cabin main log walls
-      mb.addBox(cx, cy + 2.1, cz, 9.2, 4.2, 12.2, logWall, [0.12, 0, 0]);
-      // Pitched A-frame alpine roof
-      mb.addFrustumBox(cx - 5.6, cx + 5.6, cz - 7.1, cz + 7.1, cy + 4.1,
-        cx - 0.15, cx + 0.15, cz - 7.1, cz + 7.1, cy + 7.6, roofCol, [0.16, 0, 0]);
-      // Stone chimney
-      mb.addBox(cx - 2.6, cy + 5.8, cz - 2.8, 1.5, 4.8, 1.5, stone, [0.1, 0, 0]);
-      // Front porch deck & posts facing the clearing (+X)
-      mb.addBox(cx + 5.6, cy + 0.35, cz, 2.4, 0.55, 11.4, timber, [0.1, 0, 0]);
-      for (const pz of [-4.8, -1.6, 1.6, 4.8]) {
-        mb.addCylinder(cx + 6.4, cy + 2.2, cz + pz, 0.16, 0.16, 3.8, 6, 'y', timber, [0.1, 0, 0]);
-      }
-      // Glowing warm lodge windows (especially cozy at Midnight!)
-      mb.addBox(cx + 4.65, cy + 2.4, cz - 2.8, 0.16, 1.5, 2.2, warmWin, [0.3, 0.95, 0]);
-      mb.addBox(cx + 4.65, cy + 2.4, cz + 2.8, 0.16, 1.5, 2.2, warmWin, [0.3, 0.95, 0]);
-      mb.addBox(cx, cy + 2.4, cz + 6.15, 2.4, 1.5, 0.16, warmWin, [0.3, 0.95, 0]);
-      mb.addBox(cx + 4.65, cy + 1.5, cz, 0.18, 2.6, 1.5, [0.30, 0.18, 0.10], [0.15, 0, 0]);
-      // Garage canopy overhang
-      mb.addBox(cx + 5.6, cy + 4.1, cz, 2.8, 0.25, 12.6, roofCol, [0.15, 0, 0]);
-      this.colliders.push({ x: cx, z: cz, r: 6.4, type: 'cabin' });
-
-      // 3. Crackling Campfire Ring at (-14.5, 13.5)
+      this.colliders.push({ x: -24, z: 4, r: 6.4, type: 'cabin' });
       const fx = -14.5, fz = 13.5;
-      const fy = this.getRawTerrainHeight(fx, fz);
-      this.campfirePos = [fx, fy + 0.65, fz];
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * M.TWO_PI;
-        mb.addRock(fx + Math.cos(a) * 1.15, fy + 0.18, fz + Math.sin(a) * 1.15, 0.35, 0.24, 0.32, 900 + i, stone, [0.1, 0, 0]);
-      }
-      // Crossed firewood logs + glowing embers
-      mb.addTube([fx - 0.65, fy + 0.12, fz - 0.3], [fx + 0.65, fy + 0.48, fz + 0.3], 0.12, 0.10, 6, timber, [0.1, 0, 0]);
-      mb.addTube([fx + 0.65, fy + 0.12, fz - 0.35], [fx - 0.65, fy + 0.48, fz + 0.35], 0.12, 0.10, 6, timber, [0.1, 0, 0]);
-      mb.addRock(fx, fy + 0.32, fz, 0.42, 0.48, 0.42, 777, [1.0, 0.48, 0.10], [0.2, 1.4, 0]);
-      // Wooden sitting log bench beside campfire
-      mb.addCylinder(fx + 2.8, fy + 0.35, fz + 1.4, 0.34, 0.32, 3.2, 7, 'z', timber, [0.1, 0, 0]);
+      this.campfirePos = [fx, this.getRawTerrainHeight(fx, fz) + 0.65, fz];
+
+      const rng = M.createRNG(20261230);
+      this._placeFallenLogs(rng);
+      this._placeSmashableCrates(rng);
+      this._populateForestScenery(rng);
     }
 
-    _placeFallenLogs(mb, rng) {
-      const bark = [0.38, 0.26, 0.16];
-      const cutEnd = [0.68, 0.54, 0.36];
-      const moss = [0.22, 0.44, 0.18];
-
-      // Dedicated Monster Truck Log-Crawl Pit in Stunt Timber Yard + forest trails!
+    _placeFallenLogs(rng) {
       const logSpots = [
         { x: -78, z: -48, yaw: 0.2, len: 7.5, r: 0.50 },
         { x: -80, z: -53, yaw: 0.15, len: 7.5, r: 0.54 },
@@ -696,8 +410,7 @@ window.Timberline = window.Timberline || {};
         { x: 26, z: -42, yaw: 1.4, len: 6.4, r: 0.48 }
       ];
 
-      // Additional fallen logs scattered naturally in the off-road woods
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 20; i++) {
         const x = (rng() * 2 - 1) * 210;
         const z = (rng() * 2 - 1) * 210;
         if (Math.hypot(x, z) < 35) continue;
@@ -710,15 +423,6 @@ window.Timberline = window.Timberline || {};
 
       for (const lg of logSpots) {
         const y = this.getRawTerrainHeight(lg.x, lg.z) + lg.r * 0.72;
-        const dx = Math.sin(lg.yaw) * lg.len * 0.5;
-        const dz = Math.cos(lg.yaw) * lg.len * 0.5;
-        const p0 = [lg.x - dx, y, lg.z - dz];
-        const p1 = [lg.x + dx, y, lg.z + dz];
-        mb.addTube(p0, p1, lg.r, lg.r * 0.92, 8, bark, [0.1, 0, 0]);
-        // Light wood end caps
-        mb.addTube(p0, [p0[0] + dx * 0.04, y, p0[2] + dz * 0.04], lg.r * 0.86, lg.r * 0.86, 8, cutEnd, [0.1, 0, 0]);
-        // Small moss tuft on log
-        mb.addRock(lg.x, y + lg.r * 0.8, lg.z, 0.42, 0.20, 0.42, Math.floor((lg.x + 500) * 13), moss, [0.1, 0, 3.0]);
         this.logs.push({
           x: lg.x, y, z: lg.z,
           yaw: lg.yaw,
@@ -730,7 +434,6 @@ window.Timberline = window.Timberline || {};
     }
 
     _placeSmashableCrates(rng) {
-      // Clusters of wooden crates near stunt yard, road shoulders & clearings
       const clusters = [
         { x: 14, z: 26, count: 4 },
         { x: -64, z: -72, count: 6 },
@@ -759,40 +462,41 @@ window.Timberline = window.Timberline || {};
       }
     }
 
-    _populateForestScenery(mb, rng) {
-      const trunkPine = [0.36, 0.24, 0.15];
-      const trunkBirch = [0.84, 0.83, 0.78];
-      const trunkRedwood = [0.46, 0.22, 0.14];
-
-      // Foliage vertices use material flag = 3.0 -> enables live wind sway + Autumn/Misty biome color tint!
-      const foliageMat = [0.14, 0.0, 3.0];
-
-      // Record realistic 3D GLB tree instances (rendered via Three.js InstancedMesh!)
+    _populateForestScenery(rng) {
+      // Multi-species Pacific Northwest / Alpine forest distribution (Pine, Giant Redwood, Maple/Oak, Silver Birch)
       const addStyledTree = (x, z, speciesRoll, scale, seedId) => {
         const y = this.getRawTerrainHeight(x, z);
         if (y < WATER_Y + 0.45) return false;
 
         let type = 'pine';
-        let colR = 0.55 * scale;
+        let colR = 0.50 * scale;
         let finalScale = scale;
-        if (x > 45 && speciesRoll < 0.34) {
+        if (x > 42 && speciesRoll < 0.36) {
           type = 'redwood';
-          finalScale = scale * 1.12;
+          finalScale = scale * 1.06;
           colR = 0.85 * finalScale;
-        } else if ((x < -35 && z > 15 && speciesRoll < 0.62) || speciesRoll >= 0.72) {
-          type = 'maple';
-          finalScale = scale * 1.05;
-          colR = 0.55 * finalScale;
-        } else {
+        } else if (x < -30 && z > 10 && speciesRoll < 0.58) {
+          type = 'birch';
+          finalScale = scale * 0.96;
+          colR = 0.35 * finalScale;
+        } else if (speciesRoll < 0.62) {
           type = 'pine';
-          finalScale = scale * 1.08;
+          finalScale = scale * 1.05;
+          colR = 0.48 * finalScale;
+        } else if (speciesRoll < 0.84) {
+          type = 'maple';
+          finalScale = scale * 1.02;
           colR = 0.52 * finalScale;
+        } else {
+          type = 'birch';
+          finalScale = scale * 0.94;
+          colR = 0.35 * finalScale;
         }
 
         this.treeInstances.push({
           type,
           x,
-          y: y - 0.18,
+          y: y - 0.22,
           z,
           scale: finalScale,
           yaw: rng() * M.TWO_PI,
@@ -804,7 +508,7 @@ window.Timberline = window.Timberline || {};
 
       const canPlaceTree = (x, z, roadMargin) => {
         if (Math.abs(x) > WORLD_HALF - 8 || Math.abs(z) > WORLD_HALF - 8) return false;
-        if (Math.hypot(x, z + 4) < 19) return false; // keep Garage showcase clearing open
+        if (Math.hypot(x, z + 4) < 18.5) return false; // keep Garage showcase clearing open
         if (Math.hypot(x + 24, z - 4) < 10.5) return false; // keep Ranger cabin clear
         if (Math.hypot(x + 82, z + 74) < 25) return false; // keep Stunt Yard open
         if (Math.abs(x - riverCenterX(z)) < riverHalfWidth(z) + 2.8) return false;
@@ -817,19 +521,19 @@ window.Timberline = window.Timberline || {};
 
       let placedTrees = 0;
 
-      // 1A. Lush scenic forest amphitheater framing Timberline Basecamp & mid-ground ridges!
-      for (let i = 0; i < 240; i++) {
+      // 1A. Lush scenic multi-species forest amphitheater framing Timberline Basecamp!
+      for (let i = 0; i < 290; i++) {
         const ang = rng() * M.TWO_PI;
-        const rad = 20 + rng() * 88;
+        const rad = 19 + rng() * 92;
         const x = Math.cos(ang) * rad;
         const z = Math.sin(ang) * rad - 4;
-        if (!canPlaceTree(x, z, 2.5)) continue;
-        if (addStyledTree(x, z, rng(), 0.92 + rng() * 0.85, placedTrees + 1)) {
+        if (!canPlaceTree(x, z, 2.4)) continue;
+        if (addStyledTree(x, z, rng(), 0.85 + rng() * 0.65, placedTrees + 1)) {
           placedTrees++;
         }
       }
 
-      // 1B. Cathedral roadside pine & maple groves lining both sides of the forest loop road!
+      // 1B. Cathedral roadside pine, birch & maple groves hugging both sides of the main forest road!
       const roadPts = this.mainRoadPoints;
       for (let i = 0; i < roadPts.length; i += 2) {
         const p = roadPts[i];
@@ -838,89 +542,57 @@ window.Timberline = window.Timberline || {};
         const l = Math.hypot(dx, dz) || 1;
         const sx = -dz / l, sz = dx / l;
         for (const side of [-1, 1]) {
-          const offset = 10.6 + rng() * 14.0;
+          const offset = 10.2 + rng() * 14.5;
           const x = p[0] + sx * side * offset + (rng() - 0.5) * 4.0;
           const z = p[1] + sz * side * offset + (rng() - 0.5) * 4.0;
-          if (!canPlaceTree(x, z, 2.8)) continue;
-          if (addStyledTree(x, z, rng(), 0.88 + rng() * 0.82, placedTrees + 1)) {
+          if (!canPlaceTree(x, z, 2.6)) continue;
+          if (addStyledTree(x, z, rng(), 0.82 + rng() * 0.68, placedTrees + 1)) {
             placedTrees++;
           }
         }
       }
 
-      // 1C. Dense forest valley & mountain ridge fill (~820 real PBR trees!)
+      // 1C. Dense forest valley & alpine hillside fill (~1,080 trees!)
       let attempts = 0;
-      while (placedTrees < 820 && attempts < 5500) {
+      while (placedTrees < 1080 && attempts < 6800) {
         attempts++;
         const x = (rng() * 2 - 1) * (WORLD_HALF - 10);
         const z = (rng() * 2 - 1) * (WORLD_HALF - 10);
-        if (!canPlaceTree(x, z, 3.2)) continue;
-        if (addStyledTree(x, z, rng(), 0.84 + rng() * 0.78, placedTrees + 1)) {
+        if (!canPlaceTree(x, z, 3.0)) continue;
+        if (addStyledTree(x, z, rng(), 0.78 + rng() * 0.72, placedTrees + 1)) {
           placedTrees++;
         }
       }
 
-      // 2. MOSSY FOREST BOULDERS (~105 boulders, especially scenic along riverbanks & ridges)
-      for (let i = 0; i < 105; i++) {
-        const x = (rng() * 2 - 1) * (WORLD_HALF - 20);
-        const z = (rng() * 2 - 1) * (WORLD_HALF - 20);
-        if (Math.hypot(x, z) < 26) continue;
+      // 2. MOSS-CAPPED GRANITE BOULDERS (~135 sculpted boulders, including scenic riverbank rocks!)
+      for (let i = 0; i < 135; i++) {
+        let x, z;
+        if (i < 40) {
+          // Place boulders naturally along Redwood Creek banks!
+          z = (rng() * 2 - 1) * (WORLD_HALF - 30);
+          const side = rng() < 0.5 ? -1 : 1;
+          x = riverCenterX(z) + side * (riverHalfWidth(z) * (0.92 + rng() * 0.55));
+        } else {
+          x = (rng() * 2 - 1) * (WORLD_HALF - 18);
+          z = (rng() * 2 - 1) * (WORLD_HALF - 18);
+        }
+        if (Math.hypot(x, z + 2) < 22) continue;
         const road = this.queryRoad(x, z);
-        if (road.dist < road.halfW + 3.2) continue;
+        if (road.dist < road.halfW + 3.0) continue;
+        if (this.bridges.some((br) => Math.hypot(x - br.x, z - br.z) < 16)) continue;
         const y = this.getRawTerrainHeight(x, z);
-        const rx = 1.0 + rng() * 1.9;
-        const ry = 0.75 + rng() * 1.3;
-        const rz = 1.0 + rng() * 1.9;
-        const rockCol = [0.42 + rng() * 0.10, 0.44 + rng() * 0.09, 0.43 + rng() * 0.08];
-        mb.addRock(x, y + ry * 0.35, z, rx, ry, rz, 5000 + i, rockCol, [0.16, 0, 0]);
+        const rx = 0.95 + rng() * 2.1;
+        const ry = 0.75 + rng() * 1.45;
+        const rz = 0.95 + rng() * 2.1;
+        this.boulderList.push({
+          x, y: y + ry * 0.22, z,
+          rx, ry, rz,
+          rxRot: (rng() - 0.5) * 0.35,
+          yaw: rng() * M.TWO_PI,
+          rzRot: (rng() - 0.5) * 0.35
+        });
         if (rx > 1.35 || rz > 1.35) {
-          this.colliders.push({ x, z, r: Math.max(rx, rz) * 0.78, type: 'rock' });
-        }
-      }
-
-      // 3. FOREST SHRUBS, FERNS & WILDFLOWERS (non-colliding lush ground cover!)
-      const flowerColors = [
-        [0.98, 0.84, 0.24], // buttercup
-        [0.95, 0.42, 0.48], // wild rose
-        [0.74, 0.56, 0.98], // lupine
-        [0.96, 0.96, 0.94]  // daisy
-      ];
-      for (let i = 0; i < 240; i++) {
-        const x = (rng() * 2 - 1) * (WORLD_HALF - 25);
-        const z = (rng() * 2 - 1) * (WORLD_HALF - 25);
-        const road = this.queryRoad(x, z);
-        if (road.dist < road.halfW + 1.2) continue;
-        const y = this.getRawTerrainHeight(x, z);
-        if (y < WATER_Y + 0.35) continue;
-        const s = 0.65 + rng() * 0.95;
-        const bushCol = [0.19 + rng() * 0.09, 0.43 + rng() * 0.12, 0.15 + rng() * 0.06];
-        mb.addRock(x, y + 0.35 * s, z, 0.95 * s, 0.62 * s, 0.95 * s, 8000 + i, bushCol, foliageMat);
-        // Occasional bright wildflower cluster right beside the bush
-        if (rng() < 0.42) {
-          const fc = flowerColors[Math.floor(rng() * flowerColors.length)];
-          mb.addBox(x + 0.65 * s, y + 0.28, z + 0.3, 0.24, 0.24, 0.24, fc, [0.2, 0.12, 0]);
-          mb.addBox(x + 0.95 * s, y + 0.24, z - 0.15, 0.20, 0.20, 0.20, fc, [0.2, 0.12, 0]);
-        }
-      }
-
-      // 4. WOODEN ROADSIDE GUIDE POSTS along outer bends of the forest road!
-      const pts = this.mainRoadPoints;
-      const postWood = [0.56, 0.40, 0.25];
-      const reflector = [1.0, 0.72, 0.16];
-      for (let i = 0; i < pts.length; i += 5) {
-        const p = pts[i];
-        const pNext = pts[(i + 1) % pts.length];
-        const dx = pNext[0] - p[0], dz = pNext[1] - p[1];
-        const len = Math.hypot(dx, dz) || 1;
-        const sideX = -dz / len, sideZ = dx / len;
-        for (const sgn of [-1, 1]) {
-          const px = p[0] + sideX * sgn * 8.6;
-          const pz = p[1] + sideZ * sgn * 8.6;
-          const py = this.getRawTerrainHeight(px, pz);
-          if (py < WATER_Y + 0.4) continue;
-          if (Math.hypot(px, pz) < 22) continue;
-          mb.addBox(px, py + 0.55, pz, 0.18, 1.15, 0.18, postWood, [0.1, 0, 0]);
-          mb.addBox(px, py + 0.96, pz, 0.21, 0.20, 0.21, reflector, [0.5, 0.85, 0]);
+          this.colliders.push({ x, z, r: Math.max(rx, rz) * 0.75, type: 'rock' });
         }
       }
     }
