@@ -3,7 +3,7 @@
 <title>Olympus Mons Ski — Mars Descent</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1a0d08;font-family:Georgia,'Times New Roman',serif;color:#ffe9d2}
-#game{position:fixed;inset:0}canvas{display:block}
+#game{position:fixed;inset:0}#game canvas{display:block;width:100%;height:100%}canvas{display:block}
 .panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(90,40,18,.55),rgba(10,4,2,.88));z-index:10;padding:18px}
 .card{max-width:880px;width:100%;max-height:94vh;overflow:auto;background:linear-gradient(160deg,rgba(43,20,10,.96),rgba(18,8,5,.97));border:1px solid #c97b3f;border-radius:16px;padding:26px 32px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
 h1{margin:0;font-size:44px;letter-spacing:.06em;color:#ffb26b;text-shadow:0 0 24px rgba(255,120,40,.45)}
@@ -18,7 +18,7 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 .box{position:absolute;background:rgba(20,9,4,.66);border:1px solid rgba(255,178,107,.5);border-radius:10px;padding:8px 12px;backdrop-filter:blur(3px)}
 #stats{top:14px;left:14px;font-size:15px;line-height:1.5;min-width:230px}
 #stats b{color:#ffb26b;font-size:21px}
-#profileBox{top:14px;right:14px;text-align:center}
+#profileBox{top:14px;right:14px;text-align:center;max-width:min(340px,42vw)}#profile{width:100%;height:auto}
 #msg{top:16%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:700;color:#ffd9ae;text-shadow:0 2px 14px #000;text-align:center;background:none;border:none}
 #keys{bottom:26px;left:50%;transform:translateX(-50%);text-align:center;font-size:14px;line-height:1.9;white-space:nowrap}
 #keys .grp{display:inline;margin:0 6px 0 14px}#keys .grp:first-child{margin-left:0}
@@ -91,7 +91,8 @@ function terrainY(x,z){
 }
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
-let quality=localStorage.getItem('omsQuality')||'Auto';
+const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+let quality=store.get('omsQuality')||'Auto';
 let renderer,scene,camera,skier,skiParts={},gates=[],beacons=[],rocks=[],dust,dustPos,finishZ=COURSE_LEN-140;
 let mode='descent',state='menu',keys={},mouseSteer=0;
 let P=null; // player state
@@ -109,13 +110,14 @@ function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.
 function init(){
   renderer=new THREE.WebGLRenderer({antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-  renderer.setSize(innerWidth,innerHeight);
+  renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0xc98a5a,1);
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   $('game').appendChild(renderer.domElement);
   scene=new THREE.Scene();
   scene.fog=new THREE.Fog(0xc98a5a,260,2400);
   camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,6000);
+  camera.position.set(0,terrainY(0,0)+17,-52);camera.lookAt(0,terrainY(0,60)+2,80);
   // Butterscotch sky dome
   const sky=new THREE.Mesh(new THREE.SphereGeometry(4200,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
     vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -175,7 +177,7 @@ function buildSkier(){
   const dark=new THREE.MeshStandardMaterial({color:0x22262c,roughness:0.4,metalness:0.4});
   const add=(geo,mat,x,y,z,parent)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(parent||skier).add(m);return m;};
   skiParts.hips=add(new THREE.BoxGeometry(0.42,0.3,0.3),accent,0,0.98,0);
-  skiParts.torso=add(new THREE.CapsuleGeometry?new THREE.CapsuleGeometry(0.27,0.5,4,10):new THREE.CylinderGeometry(0.27,0.3,0.78,10),suit,0,1.42,0);
+  skiParts.torso=add(typeof THREE.CapsuleGeometry==='function'?new THREE.CapsuleGeometry(0.27,0.5,4,10):new THREE.CylinderGeometry(0.27,0.3,0.78,10),suit,0,1.42,0);
   add(new THREE.BoxGeometry(0.46,0.62,0.24),accent,0,1.46,-0.34); // life-support backpack
   add(new THREE.SphereGeometry(0.24,18,14),suit,0,2.02,0); // helmet
   const visor=add(new THREE.SphereGeometry(0.205,18,12, -0.7,1.4,1.0,0.9),new THREE.MeshStandardMaterial({color:0xffb84d,roughness:0.15,metalness:0.8,emissive:0x552200}),0,2.03,0.045);
@@ -278,12 +280,12 @@ const KEYS_HTML={
 $('menuKeys').innerHTML=KEYS_HTML.menu;
 $('keys').innerHTML=KEYS_HTML.p1;
 function bestKey(){return 'omsBest_'+mode;}
-function showBest(){const b=localStorage.getItem('omsBest_descent');
+function showBest(){const b=store.get('omsBest_descent');
   $('bestLine').textContent=b?('Best Descent time: '+fmtTime(+b)+' — represented 266 km, caldera rim to plains.'):'No Descent time yet. First run sets the record.';}
 function fmtTime(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return m+':'+(ss<10?'0':'')+ss;}
 const GFX=['Auto','High','Balanced','Performance'];
 function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt';b.style.padding='4px 10px';b.style.fontSize='13px';
-  b.textContent=(q===quality?'● ':'')+q;b.onclick=()=>{quality=q;localStorage.setItem('omsQuality',q);applyQuality();buildGfx();};$('gfxBtns').appendChild(b);});}
+  b.textContent=(q===quality?'● ':'')+q;b.onclick=()=>{quality=q;store.set('omsQuality',q);applyQuality();buildGfx();};$('gfxBtns').appendChild(b);});}
 function applyQuality(){if(!renderer)return;
   const pr=quality==='Performance'?1:quality==='Balanced'?1.25:Math.min(devicePixelRatio,2);
   renderer.setPixelRatio(pr);renderer.shadowMap.enabled=quality!=='Performance';
@@ -311,7 +313,9 @@ function togglePause(){if(state==='play'){state='pause';msg('PAUSED — P to res
 document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
 $('againBtn').onclick=()=>startRun(mode);
 $('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');$('hud').style.display='none';showBest();};
+let bootError='';
 function startRun(m){
+  if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
   mode=m;resetPlayer();audio();if(AC&&AC.state==='suspended')AC.resume();
   gates.forEach(g=>g.visible=true);beacons.forEach(b=>b.visible=true);
   $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
@@ -375,8 +379,8 @@ function step(dt){
 function finish(){
   P.finished=true;state='end';
   let extra='';
-  if(mode==='descent'){const prev=localStorage.getItem(bestKey());
-    if(!prev||P.time<+prev){localStorage.setItem(bestKey(),P.time);extra=' New best time!';}
+  if(mode==='descent'){const prev=store.get(bestKey());
+    if(!prev||P.time<+prev){store.set(bestKey(),P.time);extra=' New best time!';}
     else extra=' Best: '+fmtTime(+prev)+'.';}
   if(mode==='challenge')extra=' Beacons: '+P.beacon+' / '+BEACON_Z.length+'.';
   $('endTitle').textContent='BASE STATION REACHED';
@@ -449,7 +453,21 @@ function loop(now){
     renderer.setPixelRatio(fps<38?1:fps<52?1.25:Math.min(devicePixelRatio,2));}}
   renderer.render(scene,camera);
 }
-try{init();}catch(e){document.querySelector('.card p').textContent='WebGL could not start: '+e.message;}
+function showBootError(detail){
+  bootError=detail;
+  const card=document.querySelector('#menu .card');
+  let box=document.getElementById('bootError');
+  if(!box){box=document.createElement('p');box.id='bootError';
+    box.style.cssText='background:#5c1408;border:1px solid #ff8c5a;border-radius:10px;padding:12px 14px;color:#ffe9d2';
+    card.insertBefore(box,card.children[2]);}
+  box.innerHTML='<b>The game could not start.</b> '+detail+'<br>Check your connection and reload the page. If it persists, try another browser with WebGL enabled.';
+  $('menu').classList.remove('hidden');$('hud').style.display='none';state='menu';
+}
+addEventListener('blur',()=>{keys={};});
+try{
+  if(typeof THREE==='undefined')throw new Error('Three.js did not load from the CDN.');
+  init();
+}catch(e){showBootError(e.message);}
 /* Test hooks */
 window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusAt,terrainY,profileGameY,COURSE_LEN,finishZ:()=>finishZ,
   get P(){return P;},get state(){return state;},startRun,step,keys,
