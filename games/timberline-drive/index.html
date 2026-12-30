@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timberline Drive — The Curiosity Cabinet</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app-root">
+    <canvas id="game-canvas" tabindex="0"></canvas>
+    <div id="webgl-fallback" class="hidden"></div>
+
+    <!-- ================= GARAGE SHOWCASE UI ================= -->
+    <div id="garage-ui">
+      <div class="garage-left">
+        <div>
+          <div class="brand-bar">
+            <a class="top-pill cabinet-link" href="../../index.html#games" title="Return to the Curiosity Cabinet">← Cabinet</a>
+            <div class="brand-badge">
+              <div class="brand-title">TIMBERLINE DRIVE</div>
+              <div class="brand-sub">CURIOSITY CABINET · GAM—013</div>
+            </div>
+            <button id="btn-garage-biome" type="button" class="top-pill">
+              Forest: <span id="biome-label-garage">Golden Pine</span>
+            </button>
+            <button id="btn-garage-mute" type="button" class="top-pill">Sound On</button>
+          </div>
+          <div class="orbit-hint">Drag 3D view to spin · Scroll to zoom</div>
+        </div>
+
+        <div class="hero-footer">
+          <div class="hero-meta">
+            <span id="garage-car-cat" class="cat-chip">Monster Truck</span>
+            <span id="garage-plate-badge" class="plate-chip">TIMBER-1</span>
+            <span id="badge-log-crusher" class="crush-chip">Log Crusher</span>
+          </div>
+          <h1 id="garage-car-name">Titan Crusher</h1>
+          <p id="garage-car-tagline">Towering suspension &amp; giant lugs — crushes logs and hills effortlessly.</p>
+          <div class="cta-row">
+            <button id="btn-drive-roam" type="button" class="cta-primary">DRIVE FOREST</button>
+            <button id="btn-drive-race" type="button" class="cta-secondary">TRAIL RALLY</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="garage-drawer">
+        <div class="drawer-header">
+          <div class="drawer-title-row">
+            <span class="drawer-title">Customize Build</span>
+            <div class="drawer-quick-btns">
+              <button id="btn-randomize" type="button" class="mini-btn primary">Randomize</button>
+              <button id="btn-reset-build" type="button" class="mini-btn">Stock</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-item">
+              <div class="stat-head"><span>Top Speed</span><strong id="stat-val-speed">70</strong></div>
+              <div class="stat-track"><div id="stat-bar-speed" class="stat-fill speed" style="width:70%"></div></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-head"><span>Acceleration</span><strong id="stat-val-accel">72</strong></div>
+              <div class="stat-track"><div id="stat-bar-accel" class="stat-fill accel" style="width:72%"></div></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-head"><span>Off-Road</span><strong id="stat-val-offroad">95</strong></div>
+              <div class="stat-track"><div id="stat-bar-offroad" class="stat-fill offroad" style="width:95%"></div></div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-head"><span>Handling</span><strong id="stat-val-handling">68</strong></div>
+              <div class="stat-track"><div id="stat-bar-handling" class="stat-fill handling" style="width:68%"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <nav class="garage-tabs">
+          <button type="button" class="garage-tab-btn active" data-tab="vehicles">Cars</button>
+          <button type="button" class="garage-tab-btn" data-tab="paint">Paint</button>
+          <button type="button" class="garage-tab-btn" data-tab="wheels">Wheels</button>
+          <button type="button" class="garage-tab-btn" data-tab="body">Body</button>
+          <button type="button" class="garage-tab-btn" data-tab="tune">Tune</button>
+        </nav>
+
+        <div id="garage-tab-body"></div>
+      </aside>
+    </div>
+
+    <!-- ================= DRIVING HUD ================= -->
+    <div id="drive-hud" class="hidden">
+      <div class="hud-top">
+        <div class="hud-left-stack">
+          <div class="hud-card">
+            <div id="hud-car-label">Titan Crusher · TIMBER-1</div>
+            <div class="score-row">
+              <span class="score-tag">STUNT SCORE</span>
+              <span id="hud-score">0</span>
+            </div>
+          </div>
+
+          <div id="race-panel" class="hud-card hidden">
+            <div class="compass-ring">
+              <div id="race-compass-arrow"></div>
+            </div>
+            <div class="race-meta">
+              <div id="race-cp">Gate 1 / 12</div>
+              <div id="race-time">00:00.0</div>
+              <div id="race-best">Best --:--</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <a class="top-pill cabinet-link" href="../../index.html#games" title="Return to the Curiosity Cabinet">← Cabinet</a>
+          <button id="btn-open-garage" type="button" class="top-pill garage-btn-highlight">Garage (G)</button>
+          <button id="btn-cycle-biome" type="button" class="top-pill"><span id="biome-label-hud">Golden Pine</span> (T)</button>
+          <button id="btn-cycle-cam" type="button" class="top-pill"><span id="cam-label-hud">Chase</span> (C)</button>
+          <button id="btn-toggle-mode" type="button" class="top-pill"><span id="mode-label-hud">Free Roam</span> (M)</button>
+          <button id="btn-toggle-lights" type="button" class="top-pill">Lights (L)</button>
+          <button id="btn-horn" type="button" class="top-pill">Horn (H)</button>
+          <button id="btn-reset-car" type="button" class="top-pill">Reset (R)</button>
+          <button id="btn-mute" type="button" class="top-pill">Audio</button>
+        </div>
+      </div>
+
+      <div id="stunt-feed"></div>
+
+      <div class="touch-controls">
+        <div class="touch-group">
+          <button id="touch-left" type="button" class="touch-btn">◀</button>
+          <button id="touch-right" type="button" class="touch-btn">▶</button>
+        </div>
+        <div class="touch-group">
+          <button id="touch-drift" type="button" class="touch-btn">DRIFT</button>
+          <button id="touch-nitro" type="button" class="touch-btn">NITRO</button>
+          <button id="touch-brake" type="button" class="touch-btn">BRK</button>
+          <button id="touch-gas" type="button" class="touch-btn">GAS</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="146" height="146"></canvas>
+        </div>
+
+        <div class="controls-bar">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Drive</span>
+          <span><kbd>Space</kbd> Drift</span>
+          <span><kbd>Shift</kbd> Nitro</span>
+          <span><kbd>G</kbd> Garage</span>
+          <span><kbd>T</kbd> Season</span>
+          <span><kbd>C</kbd> Camera</span>
+        </div>
+
+        <div class="hud-card speedo-card">
+          <div id="hud-drift-live" class="hidden">DRIFT +0</div>
+          <div class="speed-row">
+            <span id="hud-speed">0</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+          <div id="hud-surface" data-surf="road">FOREST ROAD</div>
+          <div class="gauge-block">
+            <div class="gauge-label"><span>RPM</span></div>
+            <div class="gauge-track"><div id="hud-rpm-fill" style="width:12%"></div></div>
+          </div>
+          <div class="gauge-block">
+            <div class="gauge-label"><span>NITRO (SHIFT)</span></div>
+            <div class="gauge-track"><div id="hud-nitro-fill" style="width:100%"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/math.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/vehicles.js"></script>
+  <script src="js/mesh_builder.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/physics.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
