@@ -14,27 +14,22 @@ export class Act2Climb3D {
     this.y = 5.5;
     this.targetY = 5.5;
     this.summitY = 85.5;
-    this.zBase = 2.45;
+    this.zBase = 2.42;
     this.armor = 100;
     this.time = 0;
 
     this.yaw = 0;
-    this.pitch = 0.24;
+    this.pitch = 0.22;
 
-    // Alternating 3D Ice Axe swing states (supports BOTH upward AND realistic side-to-side lateral swings!)
     this.nextSide = 'left';
     this.swingCooldown = 0;
-    this.leftSwing = 0;
-    this.rightSwing = 0;
-    this.leftDirX = 0;
-    this.leftDirY = 1;
-    this.rightDirX = 0;
-    this.rightDirY = 1;
 
-    this.leftLift = 0.14;
-    this.rightLift = -0.08;
-    this.leftShiftX = 0;
-    this.rightShiftX = 0;
+    // Realistic 3-stage physical swing state per arm:
+    // phase: 0 (idle/anchored) -> climbs from 0..1 during swing; impactFired triggers exact sound+shards+heave at t=0.40!
+    this.arms = {
+      left:  { active: false, t: 0, dur: 0.34, dirX: 0, dirY: 1, impactFired: false, hitRock: false, candX: 0, candY: 5.5, restLift: 0.14, restShiftX: 0 },
+      right: { active: false, t: 0, dur: 0.34, dirX: 0, dirY: 1, impactFired: false, hitRock: false, candX: 0, candY: 5.5, restLift: -0.08, restShiftX: 0 }
+    };
 
     this.camPunchY = 0;
     this.camPunchX = 0;
@@ -43,7 +38,10 @@ export class Act2Climb3D {
     this.mantleT = 0;
     this.mantleStart = new THREE.Vector3();
 
-    this.icicleTimer = 4.2;
+    this.midRadioPlayed = false;
+    this.commsLost = false;
+
+    this.icicleTimer = 4.6;
     this._clearIcicles();
   }
 
@@ -63,29 +61,32 @@ export class Act2Climb3D {
     this.game.showCrosshair(true);
     this.game.setScopeOverlay(false);
     this.game.showInteractPrompt(false);
-    audio.setWind(0.36, 440);
+    this.game.setCommsStatus('online');
+    this.game.setWhiteout(0);
+    audio.setWind(0.38, 430);
     audio.setSkiCarve(0, 0);
+    audio.setAvalancheRoar(0);
 
     this.game.setHUD({
       actBadge: 'ACT II',
       actName: '3D ICE WALL ASCENT',
-      objective: 'Scale the 85m glacier cliff — swing your ice axes up & side-to-side around granite crags',
+      objective: 'Scale the 85m glacier cliff — swing picks upward & sideways around granite crags',
       progressLabel: 'CLIMB HEIGHT',
-      vitalLabel: 'ARMOR',
+      vitalLabel: 'HEALTH',
       panel: 'climb',
       controls: [
-        ['LMB / RMB or W', 'Swing Ice Axes Up'],
-        ['A / D', 'Swing Pick Left / Right'],
-        ['MOUSE', 'Look Around in 3D']
+        ['LMB / RMB / W', 'Swing Pick Up'],
+        ['A / D', 'Swing Pick Sideways'],
+        ['MOUSE', 'Look Around']
       ]
     });
-    this.game.updateClimbTip('LMB/RMB or W to climb up · A/D swings pick side-to-side!');
-    if (!opts.seamless) {
-      this.game.showBanner('ACT II', '3D ICE WALL ASCENT', 'Drive your twin 3D ice axes upward & sideways up the 85m glacier face.');
-    } else {
-      this.game.showBanner('ACT II', '3D ICE WALL ASCENT', '85 meters to the snowy summit ridge. Swing your picks!');
-    }
-    this.game.showRadio('ARMY HQ // OVERWATCH', 'Ice tools locked in. Alternate LMB/RMB or hold W to climb up, and tap or hold A/D to chop sideways around granite outcrops and falling icicles.');
+    this.game.updateClimbTip('LMB/RMB or W to chop up · A/D swings pick laterally around granite crags');
+    this.game.showBanner(
+      'ACT II',
+      '3D ICE WALL ASCENT',
+      opts.seamless ? '85 meters of sheer glacial ice. Drive your picks deep.' : 'Scale the 85m glacial wall using twin 3D ice tools.'
+    );
+    this.game.showRadio('OVERWATCH-ACTUAL', 'Tools locked into blue ice. Alternate LMB/RMB or hold W to climb, and chop sideways with A/D around dark granite outcrops. Watch for calving serac icicles above.');
   }
 
   onMouseMove(dx, dy) {
@@ -101,86 +102,84 @@ export class Act2Climb3D {
     let dx = 0;
     if (keys['KeyA'] || keys['ArrowLeft']) dx -= 1;
     if (keys['KeyD'] || keys['ArrowRight']) dx += 1;
-    if (btn === 0) this._swingAxe('left', dx, 1);
-    else if (btn === 2) this._swingAxe('right', dx, 1);
+    if (btn === 0) this._beginSwing('left', dx, 1);
+    else if (btn === 2) this._beginSwing('right', dx, 1);
   }
 
   onKeyDown(code) {
     if (this.mantling) return;
-    if (code === 'KeyQ') this._swingAxe('left', 0, 1);
-    else if (code === 'KeyE') this._swingAxe('right', 0, 1);
-    else if (code === 'Space') this._swingAxe(this.nextSide, 0, 1);
+    if (code === 'KeyQ') this._beginSwing('left', 0, 1);
+    else if (code === 'KeyE') this._beginSwing('right', 0, 1);
+    else if (code === 'Space') this._beginSwing(this.nextSide, 0, 1);
   }
 
-  _swingAxe(side, dirX = 0, dirY = 1) {
+  // Starts realistic 3-stage physical swing (wind-up -> synchronized steel-into-ice strike -> anchored body heave!)
+  _beginSwing(side, dirX = 0, dirY = 1) {
     if (this.swingCooldown > 0 || this.mantling) return;
 
-    // Normalize swing direction vector
     const len = Math.hypot(dirX, dirY) || 1;
     const nx = dirX / len;
     const ny = dirY / len;
 
-    // Next candidate target position on the 3D glacier wall
     const stepUp = ny * 2.85;
     const stepSide = nx * 2.65;
     const candX = Math.max(-17.5, Math.min(17.5, this.targetX + stepSide));
     const candY = Math.max(5.5, Math.min(this.summitY, this.targetY + stepUp));
 
-    // Check if swinging straight into a dark granite boulder
-    const hitRock = this.game.world.climbRocks.find(r =>
+    const hitRock = this.game.world.climbRocks.some(r =>
       Math.hypot(r.x - candX, r.y - (candY + 0.6)) < r.r + 0.55
     );
 
-    this.swingCooldown = 0.25;
-    if (side === 'left') {
-      this.leftSwing = 1.0;
-      this.leftDirX = nx;
-      this.leftDirY = ny;
-      this.nextSide = 'right';
-    } else {
-      this.rightSwing = 1.0;
-      this.rightDirX = nx;
-      this.rightDirY = ny;
-      this.nextSide = 'left';
-    }
+    this.swingCooldown = 0.28;
+    const arm = this.arms[side];
+    arm.active = true;
+    arm.t = 0;
+    arm.dur = 0.34;
+    arm.dirX = nx;
+    arm.dirY = ny;
+    arm.impactFired = false;
+    arm.hitRock = hitRock;
+    arm.candX = candX;
+    arm.candY = candY;
+    this.nextSide = side === 'left' ? 'right' : 'left';
+  }
 
+  _executeSwingImpact(side, arm) {
+    arm.impactFired = true;
+    const nx = arm.dirX;
+    const ny = arm.dirY;
     const impactX = this.x + nx * 1.15 + (side === 'left' ? -0.32 : 0.32);
-    const impactY = this.y + ny * 1.05 + 0.3;
+    const impactY = this.y + ny * 1.05 + 0.32;
     const impactZ = this.game.world.getWallSurfaceZ(impactX, impactY) + 0.35;
     const impactPos = new THREE.Vector3(impactX, impactY, impactZ);
 
-    if (hitRock) {
+    if (arm.hitRock) {
       audio.playIceAxeHit('rock');
-      this.game.addShake(0.15);
-      this.game.particles.burst(impactPos, 12, 'spark', 6, 1.3);
-      this.game.showCallout('GRANITE ROCK — CHOP SIDEWAYS (A / D)', '#ff7b86');
+      this.game.addShake(0.14);
+      this.game.particles.burst(impactPos, 11, 'spark', 5.8, 1.3);
+      this.game.showCallout('SOLID GRANITE — CHOP SIDEWAYS (A / D)', '#ff8c8c');
       return;
     }
 
-    // Crisp glacial pick strike + physical pull in swing direction!
+    // Authentic steel pick driving into solid glacier ice (zero synthetic beep!)
     audio.playIceAxeHit('ice');
     this.camPunchY = ny;
     this.camPunchX = nx;
-    this.camRoll = -nx * 0.085;
-    this.game.addShake(0.085);
-    this.game.particles.burst(impactPos, 15, 'ice', 5.6, 1.3);
+    this.camRoll = -nx * 0.075;
+    this.game.addShake(0.075);
+    this.game.particles.burst(impactPos, 15, 'ice', 5.2, 1.25);
 
-    this.targetX = candX;
-    this.targetY = candY;
+    const stepUp = arm.candY - this.targetY;
+    this.targetX = arm.candX;
+    this.targetY = arm.candY;
     if (stepUp > 0.5) this.game.addScore(15);
 
-    // Hand-over-hand & side-to-side resting reach offsets!
-    if (side === 'left') {
-      this.leftLift = ny >= 0 ? 0.22 : -0.1;
-      this.rightLift = -0.12;
-      this.leftShiftX = nx * 0.14;
-      this.rightShiftX = -nx * 0.06;
-    } else {
-      this.rightLift = ny >= 0 ? 0.22 : -0.1;
-      this.leftLift = -0.12;
-      this.rightShiftX = nx * 0.14;
-      this.leftShiftX = -nx * 0.06;
-    }
+    // Planted pick stays elevated while opposite hand drops slightly as body heaves up
+    const other = side === 'left' ? this.arms.right : this.arms.left;
+    arm.restLift = ny >= 0 ? 0.20 : -0.10;
+    other.restLift = -0.12;
+    arm.restShiftX = nx * 0.14;
+    other.restShiftX = -nx * 0.06;
 
     if (this.targetY >= this.summitY - 0.6) {
       this._startSummitMantle();
@@ -195,9 +194,9 @@ export class Act2Climb3D {
     this._clearIcicles();
     this.game.stats.climbTime = this.time;
     this.game.addScore(500);
-    audio.playTrickLand(2);
-    this.game.showCallout('SUMMIT PLATEAU REACHED! +500', '#f5b942');
-    this.game.showRadio('SNIPER // WHITE PEAK', 'Over the top! Stepping onto the summit snow plateau—M24 Arctic Sniper is straight ahead overlooking Outpost K-7.');
+    audio.playTrickLand();
+    this.game.showCallout('SUMMIT RIDGE REACHED +500', '#f5b942');
+    // NO team radio here — comms were jammed mid-climb! Dead alpine wind only.
   }
 
   _spawnIcicle() {
@@ -205,44 +204,58 @@ export class Act2Climb3D {
     const iy = this.y + 24;
     const iz = this.game.world.getWallSurfaceZ(ix, this.y) + 1.5;
 
-    const icicleGeo = new THREE.ConeGeometry(0.3, 2.5, 6);
+    const icicleGeo = new THREE.ConeGeometry(0.28, 2.4, 6);
     icicleGeo.rotateX(Math.PI);
     const icicleMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd0f5ff, roughness: 0.12, metalness: 0.1, clearcoat: 0.9, emissive: 0x1b526e
+      color: 0xd4f4ff, roughness: 0.12, metalness: 0.08, clearcoat: 0.9
     });
     const mesh = new THREE.Mesh(icicleGeo, icicleMat);
     mesh.position.set(ix, iy, iz);
     this.game.scene.add(mesh);
 
     audio.playIcicleBreak();
-    this.icicles.push({ mesh, x: ix, y: iy, z: iz, vy: -3.0 });
+    this.icicles.push({ mesh, x: ix, y: iy, z: iz, vy: -3.2 });
+  }
+
+  _triggerRadioCutout() {
+    if (this.commsLost) return;
+    this.commsLost = true;
+    this.game.setCommsStatus('lost');
+    this.game.setObjective('NO COMMS — REACH THE SUMMIT AND COMPLETE THE MISSION ON YOUR OWN');
+    this.game.updateClimbTip('SIGNAL LOST — Climb to the summit ridge alone');
+    this.game.showRadio(
+      'OVERWATCH-ACTUAL // [INTERFERENCE]',
+      'Alpha-1, urgent—enemy patrol seized our sniper drop and hauled it inside their c—[KZZZT]—heavy EW jamming from Outpost K-7—signal dropping—you are on your o—[STATIC]',
+      { lost: true }
+    );
+    audio.playRadioStaticCutout();
   }
 
   update(dt) {
     this.time += dt;
     this.game.world.updateAmbient(dt, this.time, false);
     if (this.swingCooldown > 0) this.swingCooldown = Math.max(0, this.swingCooldown - dt);
-    this.camPunchY *= Math.exp(-8 * dt);
-    this.camPunchX *= Math.exp(-8 * dt);
-    this.camRoll *= Math.exp(-7 * dt);
+    this.camPunchY *= Math.exp(-8.5 * dt);
+    this.camPunchX *= Math.exp(-8.5 * dt);
+    this.camRoll *= Math.exp(-6.5 * dt);
 
     const cam = this.game.camera;
     const keys = this.game.keys;
 
-    // Seamless first-person mantle over snowy summit lip onto Summit Snow Plateau!
+    // Seamless first-person mantle over the snowy summit crest
     if (this.mantling) {
-      this.mantleT += dt / 1.35;
+      this.mantleT += dt / 1.45;
       const t = Math.min(1, this.mantleT);
       const ease = t * t * (3 - 2 * t);
-      const endPos = new THREE.Vector3(0, this.game.world.getSummitHeight(0, -3.2) + 1.85, -3.2);
+      const endPos = new THREE.Vector3(0, this.game.world.getAct3TerrainHeight(0, -4.2) + 1.82, -4.2);
       cam.position.lerpVectors(this.mantleStart, endPos, ease);
       cam.position.y += Math.sin(t * Math.PI) * 1.25;
 
-      this.yaw *= (1 - dt * 4.5);
-      this.pitch += (-0.12 - this.pitch) * Math.min(1, dt * 4.5);
+      this.yaw *= (1 - dt * 4.2);
+      this.pitch += (-0.18 - this.pitch) * Math.min(1, dt * 4.2);
       cam.rotation.order = 'YXZ';
       cam.rotation.set(this.pitch, this.yaw, 0);
-      this.game.vm.axesGroup.position.y = -ease * 0.65;
+      this.game.vm.axesGroup.position.y = -ease * 0.68;
 
       if (t >= 1) {
         this.game.vm.axesGroup.position.y = 0;
@@ -251,7 +264,16 @@ export class Act2Climb3D {
       return;
     }
 
-    // REALISTIC PHYSICAL PICK SWINGS FOR EVERY DIRECTION (Up, Down, Left, Right, Diagonal!)
+    // Contextual Overwatch radio early on -> DRAMATIC RADIO JAMMING CUTOUT at 42m!
+    if (!this.midRadioPlayed && this.y > 22) {
+      this.midRadioPlayed = true;
+      this.game.showRadio('OVERWATCH-ACTUAL', 'Good pace, 25 meters up. Keep weaving around the dark granite ledges—wait, we are losing telemetry on your sniper cache...');
+    }
+    if (!this.commsLost && this.y > 42) {
+      this._triggerRadioCutout();
+    }
+
+    // Directional physical pick swings (Up, Down, Left, Right, Diagonal)
     let moveX = 0, moveY = 0;
     if (keys['KeyW'] || keys['ArrowUp']) moveY += 1;
     if (keys['KeyS'] || keys['ArrowDown']) moveY -= 1;
@@ -259,66 +281,115 @@ export class Act2Climb3D {
     if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
 
     if ((moveX !== 0 || moveY !== 0) && this.swingCooldown <= 0) {
-      // Pick leading hand naturally when traversing purely sideways, alternating smoothly!
       let side = this.nextSide;
-      if (moveY === 0 && moveX < 0 && this.leftSwing <= 0.1 && this.rightSwing <= 0.1 && this.x === this.targetX) {
+      if (moveY === 0 && moveX < 0 && !this.arms.left.active && !this.arms.right.active && Math.abs(this.x - this.targetX) < 0.1) {
         side = 'left';
-      } else if (moveY === 0 && moveX > 0 && this.leftSwing <= 0.1 && this.rightSwing <= 0.1 && this.x === this.targetX) {
+      } else if (moveY === 0 && moveX > 0 && !this.arms.left.active && !this.arms.right.active && Math.abs(this.x - this.targetX) < 0.1) {
         side = 'right';
       }
-      this._swingAxe(side, moveX, moveY);
+      this._beginSwing(side, moveX, moveY);
     }
 
-    // Smoothly heave climber's body horizontally & vertically toward anchored ice-axe hold!
-    this.x += (this.targetX - this.x) * (1 - Math.exp(-8.2 * dt));
-    this.y += (this.targetY - this.y) * (1 - Math.exp(-8.2 * dt));
+    // Advance realistic 3-stage swing arcs & trigger synchronized steel-in-ice impact at t = 0.40!
+    ['left', 'right'].forEach(side => {
+      const arm = this.arms[side];
+      if (!arm.active) return;
+      arm.t += dt / arm.dur;
+      if (!arm.impactFired && arm.t >= 0.40) {
+        this._executeSwingImpact(side, arm);
+      }
+      if (arm.t >= 1) {
+        arm.active = false;
+        arm.t = 0;
+      }
+    });
+
+    // Smoothly heave climber's body weight toward planted axe holds
+    this.x += (this.targetX - this.x) * (1 - Math.exp(-7.4 * dt));
+    this.y += (this.targetY - this.y) * (1 - Math.exp(-7.4 * dt));
 
     const surfZ = this.game.world.getWallSurfaceZ(this.x, this.y);
-    const heaveZ = -(Math.abs(this.camPunchY) + Math.abs(this.camPunchX)) * 0.14;
+    const heaveZ = -(Math.abs(this.camPunchY) + Math.abs(this.camPunchX)) * 0.13;
+    const breath = Math.sin(this.time * 2.1) * 0.008;
     cam.position.set(
-      this.x + this.camPunchX * 0.12,
-      this.y + this.camPunchY * 0.12,
+      this.x + this.camPunchX * 0.11,
+      this.y + this.camPunchY * 0.11,
       surfZ + this.zBase + heaveZ
     );
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(
-      this.pitch + Math.sin(this.time * 1.8) * 0.006,
-      this.yaw,
-      this.camRoll
-    );
+    cam.rotation.set(this.pitch + breath, this.yaw, this.camRoll);
 
-    // Animate Twin 3D Ice Axes with REAL directional swing arcs (vertical AND lateral chops!)
+    // Animate Articulated Twin 3D Ice Tools with distinct Wind-up -> Wrist Snap -> Planted Hold!
     const vm = this.game.vm;
-    const animAxe = (axeMesh, side, swingVal, dirX, dirY, liftVal, shiftX) => {
+    const animAxe = (axeMesh, side, arm) => {
       const s = side === 'left' ? -1 : 1;
-      const swingArc = Math.sin(swingVal * Math.PI);
-      const windup = swingVal > 0.55 ? (swingVal - 0.55) * 2.2 : 0;
+      let offX = 0, offY = 0, offZ = 0;
+      let rotX = 0.16, rotY = -s * 0.14, rotZ = s * 0.12;
+      let wristSnap = 0;
 
-      // Lateral reach swings the arm wide out to the side, then chops hard into the glacier!
-      const targetX = s * 0.34 + shiftX + dirX * swingArc * 0.28 - dirX * windup * 0.14;
-      const targetY = -0.32 + liftVal + dirY * swingArc * 0.26 + Math.abs(dirX) * swingArc * 0.1;
-      const targetZ = -0.52 - swingArc * 0.36 + windup * 0.16;
+      if (arm.active) {
+        const t = arm.t;
+        if (t < 0.30) {
+          // Stage 1: Heavy shoulder wind-up / draw back
+          const u = t / 0.30;
+          const e = u * u * (3 - 2 * u);
+          offX = -arm.dirX * 0.12 * e + s * 0.06 * e;
+          offY = 0.10 * e;
+          offZ = 0.22 * e;
+          rotX = 0.16 - 0.85 * e;
+          rotY = -s * 0.14 - arm.dirX * 0.22 * e;
+          rotZ = s * 0.12 + s * 0.22 * e;
+          wristSnap = -0.35 * e;
+        } else if (t < 0.45) {
+          // Stage 2: Explosive downward/lateral wrist snap driving serrated pick into glacier!
+          const u = (t - 0.30) / 0.15;
+          const e = 1 - Math.pow(1 - u, 3);
+          offX = (-arm.dirX * 0.12 + s * 0.06) * (1 - e) + arm.dirX * 0.28 * e;
+          offY = 0.10 * (1 - e) + (arm.dirY * 0.25 + Math.abs(arm.dirX) * 0.08) * e;
+          offZ = 0.22 * (1 - e) - 0.38 * e;
+          rotX = -0.69 + 1.32 * e;
+          rotY = -s * 0.14 - arm.dirX * 0.46 * e;
+          rotZ = s * 0.12 - arm.dirX * 0.50 * e;
+          wristSnap = -0.35 + 0.82 * e;
+        } else {
+          // Stage 3: Pick planted firm; bounces off slightly if granite, or holds & pulls down as body heaves up!
+          const u = (t - 0.45) / 0.55;
+          const e = u * u * (3 - 2 * u);
+          const recoil = arm.hitRock ? Math.sin(u * Math.PI) * 0.24 : 0;
+          offX = arm.dirX * 0.28 * (1 - e);
+          offY = (arm.dirY * 0.25 + Math.abs(arm.dirX) * 0.08) * (1 - e);
+          offZ = -0.38 * (1 - e) + recoil;
+          rotX = 0.63 * (1 - e) + 0.16 * e - recoil * 1.4;
+          rotY = -s * 0.14 - arm.dirX * 0.46 * (1 - e);
+          rotZ = s * 0.12 - arm.dirX * 0.50 * (1 - e);
+          wristSnap = 0.47 * (1 - e);
+        }
+      }
 
-      axeMesh.position.x += (targetX - axeMesh.position.x) * Math.min(1, dt * 18);
-      axeMesh.position.y += (targetY - axeMesh.position.y) * Math.min(1, dt * 18);
-      axeMesh.position.z += (targetZ - axeMesh.position.z) * Math.min(1, dt * 18);
+      const targetX = s * 0.34 + arm.restShiftX + offX;
+      const targetY = -0.33 + arm.restLift + offY + Math.sin(this.time * 2.1) * 0.006;
+      const targetZ = -0.52 + offZ;
 
-      // Pitch & roll the axe head into lateral or vertical chopping angles!
-      axeMesh.rotation.x = 0.16 - windup * 0.72 + swingArc * 0.62;
-      axeMesh.rotation.y = -s * 0.12 - dirX * swingArc * 0.42;
-      axeMesh.rotation.z = s * 0.12 - dirX * swingArc * 0.52;
+      axeMesh.position.x += (targetX - axeMesh.position.x) * Math.min(1, dt * 22);
+      axeMesh.position.y += (targetY - axeMesh.position.y) * Math.min(1, dt * 22);
+      axeMesh.position.z += (targetZ - axeMesh.position.z) * Math.min(1, dt * 22);
+
+      axeMesh.rotation.x += (rotX - axeMesh.rotation.x) * Math.min(1, dt * 22);
+      axeMesh.rotation.y += (rotY - axeMesh.rotation.y) * Math.min(1, dt * 22);
+      axeMesh.rotation.z += (rotZ - axeMesh.rotation.z) * Math.min(1, dt * 22);
+      if (axeMesh.userData.wrist) {
+        axeMesh.userData.wrist.rotation.x += (wristSnap - axeMesh.userData.wrist.rotation.x) * Math.min(1, dt * 26);
+      }
     };
 
-    if (this.leftSwing > 0) this.leftSwing = Math.max(0, this.leftSwing - dt * 4.2);
-    if (this.rightSwing > 0) this.rightSwing = Math.max(0, this.rightSwing - dt * 4.2);
-    animAxe(vm.leftAxe, 'left', this.leftSwing, this.leftDirX, this.leftDirY, this.leftLift, this.leftShiftX);
-    animAxe(vm.rightAxe, 'right', this.rightSwing, this.rightDirX, this.rightDirY, this.rightLift, this.rightShiftX);
+    animAxe(vm.leftAxe, 'left', this.arms.left);
+    animAxe(vm.rightAxe, 'right', this.arms.right);
 
-    // Overhead falling 3D icicles
+    // Falling overhead glacial serac icicles
     if (this.y > 14 && this.y < this.summitY - 8) {
       this.icicleTimer -= dt;
       if (this.icicleTimer <= 0) {
-        this.icicleTimer = 3.2 + Math.random() * 2.1;
+        this.icicleTimer = 3.4 + Math.random() * 2.2;
         this._spawnIcicle();
       }
     }
@@ -327,7 +398,7 @@ export class Act2Climb3D {
       ic.vy -= 14.5 * dt;
       ic.y += ic.vy * dt;
       ic.mesh.position.y = ic.y;
-      ic.mesh.rotation.y += dt * 4;
+      ic.mesh.rotation.y += dt * 3.5;
 
       if (Math.abs(ic.y - this.y) < 1.35 && Math.abs(ic.x - this.x) < 1.3) {
         this.game.scene.remove(ic.mesh);
@@ -335,12 +406,12 @@ export class Act2Climb3D {
         this.armor = Math.max(0, this.armor - 20);
         this.targetY = Math.max(5.5, this.targetY - 3.5);
         audio.playPlayerHit();
-        this.game.addShake(0.35);
+        this.game.addShake(0.32);
         this.game.flashDamage();
-        this.game.particles.burst(new THREE.Vector3(this.x, this.y, surfZ + 1.5), 16, 'ice', 6);
-        this.game.showCallout('HIT BY ICICLE! CHOP SIDEWAYS (A/D)', '#ff5964');
+        this.game.particles.burst(new THREE.Vector3(this.x, this.y, surfZ + 1.5), 16, 'ice', 5.8);
+        this.game.showCallout('SERAC ICE IMPACT! CHOP SIDEWAYS (A/D)', '#ff5964');
         if (this.armor <= 0) {
-          this.game.failMission('KNOCKED FROM THE GLACIER', 'Falling icicles forced you off the ice face. Swing sideways with A / D to dodge overhead ice.');
+          this.game.failMission('KNOCKED FROM THE GLACIER', 'Falling serac ice forced you off the cliff face. Chop sideways with A/D to clear overhead falls.');
           return;
         }
         continue;

@@ -67,6 +67,11 @@ html, body {
   background: radial-gradient(circle at center, rgba(108, 227, 255, 0) 56%, rgba(108, 227, 255, 0.28) 100%);
 }
 
+#fx-whiteout {
+  background: radial-gradient(circle at center, rgba(232, 245, 255, 0.18) 25%, rgba(236, 247, 255, 0.92) 96%);
+  transition: opacity 0.08s linear;
+}
+
 /* ===========================
    SNIPER SCOPE OVERLAY
    =========================== */
@@ -354,12 +359,46 @@ html, body {
   border-radius: 8px;
 }
 
+.mission-act-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .mission-act-name {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--ice-cyan);
+}
+
+.comms-pill {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.comms-pill.online {
+  background: rgba(67, 214, 125, 0.18);
+  color: #8ef5b3;
+  border: 1px solid rgba(67, 214, 125, 0.48);
+}
+
+.comms-pill.lost {
+  background: rgba(255, 79, 94, 0.22);
+  color: #ff9ba3;
+  border: 1px solid rgba(255, 79, 94, 0.65);
+  animation: commsBlink 1.4s ease-in-out infinite;
+}
+
+@keyframes commsBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.52; }
 }
 
 .mission-objective {
@@ -679,6 +718,21 @@ html, body {
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   pointer-events: none;
   animation: slideInLeft 0.3s ease-out;
+}
+
+#radio-toast.lost {
+  border-color: rgba(255, 79, 94, 0.55);
+  border-left-color: var(--danger-red);
+  background: rgba(24, 10, 16, 0.92);
+}
+
+#radio-toast.lost .radio-avatar {
+  background: rgba(255, 79, 94, 0.24);
+  color: #ff8a94;
+}
+
+#radio-toast.lost .radio-sender {
+  color: #ff8a94;
 }
 
 @keyframes slideInLeft {

@@ -22,6 +22,7 @@ class WhitePeak3DGame {
     this.lastMouseY = null;
 
     this.shakeAmt = 0;
+    this.whiteoutAmt = 0;
     this.bannerTimer = 0;
     this.radioTimer = 0;
     this.hitMarkerTimer = 0;
@@ -42,11 +43,11 @@ class WhitePeak3DGame {
   _freshStats() {
     return {
       climbTime: null,
+      infiltrationNote: 'DIRECT DEPLOY',
       snipeNote: 'SKIPPED',
-      kills: 0,
+      avalancheMargin: '--',
       backflips: 0,
-      spins360: 0,
-      trickshots: 0
+      spins360: 0
     };
   }
 
@@ -56,6 +57,7 @@ class WhitePeak3DGame {
       hudSecondary: document.getElementById('hud-secondary'),
       actBadge: document.getElementById('hud-act-badge'),
       actName: document.getElementById('hud-act-name'),
+      commsPill: document.getElementById('hud-comms-pill'),
       objective: document.getElementById('hud-objective'),
       progressLabel: document.getElementById('hud-progress-label'),
       progressValue: document.getElementById('hud-progress-value'),
@@ -77,9 +79,9 @@ class WhitePeak3DGame {
       snipeBreath: document.getElementById('snipe-breath-fill'),
       snipeTarget: document.getElementById('snipe-target-status'),
 
-      skiAmmoDots: document.getElementById('ski-ammo-dots'),
+      skiAvalanche: document.getElementById('ski-avalanche-val'),
       skiSpeed: document.getElementById('ski-speed-val'),
-      skiPursuers: document.getElementById('ski-pursuers-val'),
+      skiElev: document.getElementById('ski-elev-val'),
 
       crosshair: document.getElementById('fps-crosshair'),
       hitMarker: document.getElementById('hit-marker'),
@@ -100,6 +102,7 @@ class WhitePeak3DGame {
 
       fxDamage: document.getElementById('fx-damage'),
       fxBoost: document.getElementById('fx-boost'),
+      fxWhiteout: document.getElementById('fx-whiteout'),
 
       radioToast: document.getElementById('radio-toast'),
       radioSender: document.getElementById('radio-sender'),
@@ -122,11 +125,11 @@ class WhitePeak3DGame {
       debriefRankTitle: document.getElementById('debrief-rank-title'),
       debriefTotalScore: document.getElementById('debrief-total-score'),
       debriefClimbTime: document.getElementById('debrief-climb-time'),
+      debriefInfilNote: document.getElementById('debrief-infil-note'),
       debriefSnipeNote: document.getElementById('debrief-snipe-note'),
-      debriefKills: document.getElementById('debrief-kills'),
+      debriefAvalancheMargin: document.getElementById('debrief-avalanche-margin'),
       debriefBackflips: document.getElementById('debrief-backflips'),
       debrief360s: document.getElementById('debrief-360s'),
-      debriefTrickshots: document.getElementById('debrief-trickshots'),
 
       btnMute: document.getElementById('btn-mute'),
       btnPause: document.getElementById('btn-pause')
@@ -137,20 +140,20 @@ class WhitePeak3DGame {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.14;
+    this.renderer.toneMappingExposure = 1.12;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xc3ddf0, 0.00105); // Soft crisp alpine aerial perspective!
+    this.scene.fog = new THREE.FogExp2(0xc4ddf0, 0.00095);
 
-    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 2800);
+    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 3000);
     this.scene.add(this.camera);
 
-    const hemi = new THREE.HemisphereLight(0xd2edff, 0x3b5875, 0.96);
+    const hemi = new THREE.HemisphereLight(0xd4eeff, 0x3b5875, 0.94);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4e0, 2.35);
+    this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.3);
     this.sunLight.position.set(-100, 155, 80);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
@@ -164,7 +167,7 @@ class WhitePeak3DGame {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight, this.sunLight.target);
 
-    const rim = new THREE.DirectionalLight(0x7cc8f8, 0.56);
+    const rim = new THREE.DirectionalLight(0x7cc8f8, 0.52);
     rim.position.set(95, 55, -130);
     this.scene.add(rim);
   }
@@ -172,7 +175,7 @@ class WhitePeak3DGame {
   _initWorld() {
     this.world = new AlpineWorld(this.scene);
     this.particles = new WorldParticles(this.scene);
-    this.snowfall = new Snowfall3D(this.scene, 2100);
+    this.snowfall = new Snowfall3D(this.scene, 2300);
     this.vm = new FirstPersonViewmodels(this.camera);
 
     this.acts = {
@@ -341,7 +344,10 @@ class WhitePeak3DGame {
     this.el.pursuerRadar.classList.add('hidden');
     this.el.interactPrompt.classList.add('hidden');
     this.el.scopeOverlay.classList.add('hidden');
+    this.el.radioToast.classList.add('hidden');
+    this.radioTimer = 0;
     this.el.fxBoost.style.opacity = '0';
+    this.setWhiteout(0);
 
     this.acts[actNum].enter(opts);
     this._requestLock();
@@ -362,12 +368,14 @@ class WhitePeak3DGame {
     this.el.pursuerRadar.classList.add('hidden');
     this.el.lockHint.classList.add('hidden');
     this.el.screenTitle.classList.remove('hidden');
+    this.setWhiteout(0);
     this.world.setActiveRegion(3);
     this.vm.setMode('none');
-    this.camera.fov = 68;
+    this.camera.fov = 66;
     this.camera.updateProjectionMatrix();
-    audio.setWind(0.18, 300);
+    audio.setWind(0.18, 290);
     audio.setSkiCarve(0, 0);
+    audio.setAvalancheRoar(0);
   }
 
   pauseGame() {
@@ -376,6 +384,7 @@ class WhitePeak3DGame {
     this.el.lockHint.classList.add('hidden');
     this.el.screenPause.classList.remove('hidden');
     audio.setSkiCarve(0, 0);
+    audio.setAvalancheRoar(0);
   }
 
   resumeGame() {
@@ -407,11 +416,12 @@ class WhitePeak3DGame {
     this.el.airTrickHint.classList.add('hidden');
     this.el.pursuerRadar.classList.add('hidden');
     this.el.lockHint.classList.add('hidden');
+    this.setWhiteout(0);
 
     let rank = 'B', title = 'ALPINE RECON OPERATOR';
-    if (this.score >= 5500) { rank = 'S'; title = 'GHOST OF WHITE PEAK'; }
-    else if (this.score >= 3600) { rank = 'A'; title = 'ELITE ARCTIC SNIPER'; }
-    else if (this.score >= 1900) { rank = 'B'; title = 'MOUNTAIN COMMANDO'; }
+    if (this.score >= 4800) { rank = 'S'; title = 'GHOST OF WHITE PEAK'; }
+    else if (this.score >= 3200) { rank = 'A'; title = 'ELITE ARCTIC SNIPER'; }
+    else if (this.score >= 1800) { rank = 'B'; title = 'MOUNTAIN COMMANDO'; }
     else { rank = 'C'; title = 'SURVIVOR OF OUTPOST K-7'; }
 
     this.el.debriefRank.textContent = rank;
@@ -420,11 +430,11 @@ class WhitePeak3DGame {
     this.el.debriefClimbTime.textContent = this.stats.climbTime !== null
       ? `${this.stats.climbTime.toFixed(1)}s`
       : 'DIRECT DEPLOY';
+    this.el.debriefInfilNote.textContent = this.stats.infiltrationNote;
     this.el.debriefSnipeNote.textContent = this.stats.snipeNote;
-    this.el.debriefKills.textContent = String(this.stats.kills);
+    this.el.debriefAvalancheMargin.textContent = this.stats.avalancheMargin;
     this.el.debriefBackflips.textContent = String(this.stats.backflips);
     this.el.debrief360s.textContent = String(this.stats.spins360);
-    this.el.debriefTrickshots.textContent = String(this.stats.trickshots);
 
     this.el.screenVictory.classList.remove('hidden');
   }
@@ -452,6 +462,24 @@ class WhitePeak3DGame {
 
   setBoostFX(active) {
     this.el.fxBoost.style.opacity = active ? '1' : '0';
+  }
+
+  setWhiteout(amount) {
+    this.whiteoutAmt = Math.max(0, Math.min(1, amount));
+    if (this.el.fxWhiteout) {
+      this.el.fxWhiteout.style.opacity = String(this.whiteoutAmt);
+    }
+  }
+
+  setCommsStatus(status) {
+    if (!this.el.commsPill) return;
+    if (status === 'lost') {
+      this.el.commsPill.textContent = 'COMMS: SIGNAL LOST';
+      this.el.commsPill.className = 'comms-pill lost';
+    } else {
+      this.el.commsPill.textContent = 'COMMS: ONLINE';
+      this.el.commsPill.className = 'comms-pill online';
+    }
   }
 
   flashHitMarker() {
@@ -495,7 +523,7 @@ class WhitePeak3DGame {
     div.style.color = color;
     div.textContent = text;
     this.el.calloutStack.appendChild(div);
-    setTimeout(() => div.remove(), 1400);
+    setTimeout(() => div.remove(), 1450);
   }
 
   setHUD(cfg) {
@@ -539,45 +567,23 @@ class WhitePeak3DGame {
     this.el.snipeTarget.className = 'snipe-target-box' + (statusMode ? ` ${statusMode}` : '');
   }
 
-  updateScopeHUD({ rng, mag, steady, bolting, scanTarget, scanProgress }) {
+  updateScopeHUD({ rng, mag, steady, bolting }) {
     this.el.scopeRng.textContent = rng;
     this.el.scopeMag.textContent = mag;
-    this.el.scopeBreathTag.textContent = steady ? 'AIM STEADY' : 'HOLD [SHIFT] / [C] PRONE';
+    this.el.scopeBreathTag.textContent = steady ? 'AIM STEADY' : 'HOLD [SHIFT] / [C] CROUCH';
     this.el.scopeBreathTag.style.color = steady ? '#6ce3ff' : '#f5b942';
     this.el.scopeCenterDot.setAttribute('fill', steady ? '#6ce3ff' : '#ff4757');
     this.el.scopeBoltTag.classList.toggle('hidden', !bolting);
-
-    if (scanTarget) {
-      this.el.scopeScanPill.classList.remove('hidden');
-      const done = scanProgress >= 1 || scanTarget.scanned;
-      if (!done) {
-        this.el.scopeScanPill.className = 'scope-scan-pill';
-        this.el.scopeScanPill.textContent = `SCANNING TARGET... ${Math.round(scanProgress * 100)}%`;
-      } else if (scanTarget.isSpy) {
-        this.el.scopeScanPill.className = 'scope-scan-pill spy';
-        this.el.scopeScanPill.textContent = '★ TARGET CONFIRMED: ENEMY SPY "VIPER"';
-      } else {
-        this.el.scopeScanPill.className = 'scope-scan-pill guard';
-        this.el.scopeScanPill.textContent = `${scanTarget.name} — NON-TARGET`;
-      }
-    } else {
-      this.el.scopeScanPill.classList.add('hidden');
-    }
+    this.el.scopeScanPill.classList.add('hidden');
   }
 
-  updateSkiUI(ammo, maxAmmo, reloading, speedKmh, pursuerCount) {
-    if (reloading) {
-      this.el.skiAmmoDots.innerHTML = '<span class="ammo-reloading">RELOADING PISTOL...</span>';
-    } else {
-      let html = '';
-      for (let i = 0; i < maxAmmo; i++) {
-        html += `<span class="ammo-pip${i >= ammo ? ' spent' : ''}"></span>`;
-      }
-      this.el.skiAmmoDots.innerHTML = html;
+  updateSkiUI(speedKmh, avGapM, elevM) {
+    if (this.el.skiAvalanche) {
+      this.el.skiAvalanche.textContent = `${avGapM}m BEHIND`;
+      this.el.skiAvalanche.classList.toggle('accent-red', avGapM < 38);
     }
     this.el.skiSpeed.textContent = `${speedKmh} KM/H`;
-    this.el.skiPursuers.textContent = pursuerCount > 0 ? `${pursuerCount} CHASING` : 'CLEAR — CARVE DOWN!';
-    this.el.skiPursuers.classList.toggle('accent-red', pursuerCount > 0);
+    if (this.el.skiElev) this.el.skiElev.textContent = `${elevM}m`;
   }
 
   showBanner(kicker, title, subtitle) {
@@ -585,15 +591,16 @@ class WhitePeak3DGame {
     this.el.bannerTitle.textContent = title;
     this.el.bannerSubtitle.textContent = subtitle;
     this.el.actBanner.classList.remove('hidden');
-    this.bannerTimer = 2.4;
+    this.bannerTimer = 2.6;
   }
 
-  showRadio(sender, text) {
+  showRadio(sender, text, opts = {}) {
     this.el.radioSender.textContent = sender;
     this.el.radioText.textContent = text;
+    this.el.radioToast.classList.toggle('lost', !!opts.lost);
     this.el.radioToast.classList.remove('hidden');
-    this.radioTimer = 6.5;
-    audio.playRadioBeep();
+    this.radioTimer = opts.lost ? 8.2 : 6.8;
+    if (!opts.lost) audio.playRadioSquelch();
   }
 
   _loop(now) {
@@ -619,12 +626,11 @@ class WhitePeak3DGame {
 
     if (this.state === 'title') {
       this.titleTime += dt;
-      // Sweeping scenic flyover across realistic ridged snow peaks & Outpost K-7!
-      const ang = Math.sin(this.titleTime * 0.14) * 0.34;
-      this.camera.position.set(Math.sin(ang) * 24, 94 + Math.sin(this.titleTime * 0.4) * 1.5, -14);
-      this.camera.lookAt(0, 59, -112);
+      const ang = Math.sin(this.titleTime * 0.13) * 0.36;
+      this.camera.position.set(Math.sin(ang) * 26, 93 + Math.sin(this.titleTime * 0.35) * 1.4, -12);
+      this.camera.lookAt(0, 68, -88);
       this.world.updateAmbient(dt, this.titleTime, false);
-      this.snowfall.update(dt, this.camera.position, 2.5, 1.0);
+      this.snowfall.update(dt, this.camera.position, 2.5, 1.0, 0);
     } else if (this.state === 'playing') {
       const act = this.acts[this.currentActNum];
       act.update(dt);
@@ -636,8 +642,8 @@ class WhitePeak3DGame {
         this.shakeAmt *= Math.exp(-12 * dt);
       }
 
-      const windZ = this.currentActNum === 4 ? 16 : 1.5;
-      this.snowfall.update(dt, this.camera.position, 2.4, windZ);
+      const windZ = this.currentActNum === 4 ? 18 : 1.6;
+      this.snowfall.update(dt, this.camera.position, 2.4, windZ, this.whiteoutAmt);
     }
 
     this.world.skyDome.position.copy(this.camera.position);

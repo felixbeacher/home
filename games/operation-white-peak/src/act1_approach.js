@@ -10,15 +10,18 @@ export class Act1Approach3D {
   reset() {
     this.startZ = 136;
     this.goalZ = 7.2;
-    this.pos = new THREE.Vector3(0, this.game.world.getApproachHeight(0, this.startZ) + 1.85, this.startZ);
+    this.pos = new THREE.Vector3(0, this.game.world.getApproachHeight(0, this.startZ) + 1.82, this.startZ);
     this.vy = 0;
     this.grounded = true;
     this.yaw = 0;
-    this.pitch = 0.04; // Looking right up toward the massive 85m glacier wall & snow peaks!
+    this.pitch = 0.05;
     this.time = 0;
     this.stepAccum = 0;
     this.bobPhase = 0;
+    this.camRoll = 0;
     this.startedClimb = false;
+    this.bridgeRadioPlayed = false;
+    this.wallRadioPlayed = false;
   }
 
   enter() {
@@ -26,34 +29,37 @@ export class Act1Approach3D {
     this.game.world.setActiveRegion(1);
     this.game.world.pickupSniper.visible = true;
     this.game.world.climbStartBeacon.visible = true;
-    this.game.vm.setMode('none'); // Trekking hands-free across mountain ridge (ice axes drawn at glacier base!)
+    this.game.vm.setMode('none');
     this.game.camera.fov = 74;
     this.game.camera.updateProjectionMatrix();
     this.game.showCrosshair(true);
     this.game.setScopeOverlay(false);
     this.game.showInteractPrompt(false);
-    audio.setWind(0.28, 360);
+    this.game.setCommsStatus('online');
+    this.game.setWhiteout(0);
+    audio.setWind(0.28, 340);
     audio.setSkiCarve(0, 0);
+    audio.setAvalancheRoar(0);
 
     this.game.setHUD({
       actBadge: 'ACT I',
       actName: 'ALPINE APPROACH',
-      objective: 'Trek across the snowy mountain ridge & crevasse bridge to the base of the Glacier Wall',
+      objective: 'Follow Overwatch guidance across the South Pass & crevasse bridge to the North Glacier Wall',
       progressLabel: 'TO GLACIER WALL',
-      vitalLabel: 'ARMOR',
+      vitalLabel: 'HEALTH',
       panel: 'climb',
       controls: [
-        ['WASD', 'Walk in Snow'],
+        ['WASD', 'Trek Snow'],
         ['SHIFT', 'Sprint'],
         ['SPACE', 'Jump'],
-        ['MOUSE', 'Look Around in 3D'],
-        ['E (at flare)', 'Begin Ice Climb']
+        ['MOUSE', 'Look Around'],
+        ['E (at flare)', 'Begin Ascent']
       ]
     });
-    this.game.updateClimbTip('Follow the golden Army flags across the crevasse bridge to the green flare');
+    this.game.updateClimbTip('Comms active — follow the expedition markers to the green flare at the glacier face');
     this.game.updateHealth(100);
-    this.game.showBanner('ACT I', 'ALPINE APPROACH', 'Trek across the snow-swept mountain pass to reach the base of the 85m Glacier Wall.');
-    this.game.showRadio('ARMY HQ // OVERWATCH', 'Insertion complete at the South Pass. Follow the yellow recon markers across the glacial crevasse bridge to the base of White Peak Wall.');
+    this.game.showBanner('ACT I', 'ALPINE APPROACH', 'Cross the wind-swept snow pass and glacial crevasse bridge to reach White Peak Wall.');
+    this.game.showRadio('OVERWATCH-ACTUAL', 'Alpha-1, you are boots on ground at South Pass. Follow the expedition stakes north across the rope bridge to the North Face glacier wall. We have eyes on Outpost K-7 beyond the ridge—stay on comms.');
   }
 
   onMouseMove(dx, dy) {
@@ -71,15 +77,15 @@ export class Act1Approach3D {
   onKeyDown(code) {
     if (code === 'Space' && this.grounded) {
       this.grounded = false;
-      this.vy = 6.8;
-      audio.playSnowStep();
+      this.vy = 6.6;
+      audio.playSnowStep(true);
     } else if (code === 'KeyE' && this._nearAnchor()) {
       this._beginClimb();
     }
   }
 
   _nearAnchor() {
-    return this.pos.z < 12.5 && Math.abs(this.pos.x) < 6.5;
+    return this.pos.z < 12.2 && Math.abs(this.pos.x) < 6.0;
   }
 
   _beginClimb() {
@@ -88,7 +94,7 @@ export class Act1Approach3D {
     audio.playPickup();
     this.game.addScore(250);
     this.game.showInteractPrompt(false);
-    this.game.showCallout('GLACIER BASE REACHED! +250', '#6ce3ff');
+    this.game.showCallout('GLACIER BASE REACHED +250', '#9ee6ff');
     this.game.startAct(2, { seamless: true });
   }
 
@@ -105,7 +111,8 @@ export class Act1Approach3D {
 
     const moving = fwd !== 0 || right !== 0;
     const sprinting = moving && (keys['ShiftLeft'] || keys['ShiftRight']);
-    const spd = sprinting ? 10.2 : 6.4;
+    const spd = sprinting ? 9.6 : 6.0;
+    const onBridge = this.game.world.isOnApproachBridge(this.pos.x, this.pos.z);
 
     if (moving) {
       const len = Math.hypot(fwd, right);
@@ -115,27 +122,35 @@ export class Act1Approach3D {
       const nextX = this.pos.x + (-sinY * fwd + cosY * right) * spd * dt;
       const nextZ = Math.max(4.8, Math.min(142, this.pos.z + (-cosY * fwd - sinY * right) * spd * dt));
 
-      // Keep safely on the mountain ridge / bridge rails (don't fall into crevasse unless walking wildly off!)
       const cx = this.game.world.getApproachCenterX(nextZ);
       const maxLateral = (nextZ > 54.5 && nextZ < 81.5) ? 1.85 : 14.5;
       this.pos.x = Math.max(cx - maxLateral, Math.min(cx + maxLateral, nextX));
       this.pos.z = nextZ;
 
-      this.bobPhase += dt * (sprinting ? 12.5 : 8.5);
+      this.bobPhase += dt * (sprinting ? 11.4 : 7.8);
       this.stepAccum += dt * spd;
-      if (this.grounded && this.stepAccum > 2.35) {
+      if (this.grounded && this.stepAccum > (sprinting ? 2.45 : 2.1)) {
         this.stepAccum = 0;
-        if (this.game.world.isOnApproachBridge(this.pos.x, this.pos.z)) {
+        if (onBridge) {
           audio.playWoodStep();
         } else {
-          audio.playSnowStep();
-          this.game.particles.burst(new THREE.Vector3(this.pos.x, this.pos.y - 1.75, this.pos.z), 3, 'snow', 2.2, 0.7, -10);
+          audio.playSnowStep(sprinting);
+          this.game.particles.burst(new THREE.Vector3(this.pos.x, this.pos.y - 1.72, this.pos.z), 3, 'snow', 2.0, 0.7, -11);
         }
       }
     }
 
-    // Terrain follow + jump gravity
-    const groundY = this.game.world.getApproachHeight(this.pos.x, this.pos.z) + 1.85;
+    // Team radio contextual callouts along approach!
+    if (!this.bridgeRadioPlayed && this.pos.z < 84) {
+      this.bridgeRadioPlayed = true;
+      this.game.showRadio('OVERWATCH-ACTUAL', 'Watch your footing across the suspension bridge—deep glacial crevasse directly beneath those planks. Keep moving toward the ice wall.');
+    }
+    if (!this.wallRadioPlayed && this.pos.z < 34) {
+      this.wallRadioPlayed = true;
+      this.game.showRadio('OVERWATCH-ACTUAL', 'We are picking up heavy signal interference from Outpost K-7 on the far side of the peak. Reach the green flare and draw your climbing tools.');
+    }
+
+    const groundY = this.game.world.getApproachHeight(this.pos.x, this.pos.z) + 1.82;
     if (this.grounded) {
       this.pos.y += (groundY - this.pos.y) * Math.min(1, dt * 16);
     } else {
@@ -145,21 +160,24 @@ export class Act1Approach3D {
         this.pos.y = groundY;
         this.vy = 0;
         this.grounded = true;
-        audio.playSnowStep();
+        audio.playSnowStep(true);
       }
     }
 
-    // First-person camera with natural alpine snow trekking bob
-    const bobY = (moving && this.grounded) ? Math.sin(this.bobPhase) * 0.075 : Math.sin(this.time * 1.5) * 0.012;
-    const bobX = (moving && this.grounded) ? Math.cos(this.bobPhase * 0.5) * 0.035 : 0;
+    // Natural weighted figure-8 gait bob + subtle bridge sway + strafe roll
+    const bobAmp = sprinting ? 0.088 : 0.056;
+    const bobY = (moving && this.grounded) ? Math.sin(this.bobPhase) * bobAmp : Math.sin(this.time * 1.45) * 0.011;
+    const bobX = (moving && this.grounded) ? Math.cos(this.bobPhase * 0.5) * 0.036 : 0;
+    const targetRoll = (moving ? -right * 0.018 + Math.cos(this.bobPhase * 0.5) * 0.008 : 0) + (onBridge ? Math.sin(this.time * 2.2) * 0.014 : 0);
+    this.camRoll += (targetRoll - this.camRoll) * Math.min(1, dt * 10);
+
     const cam = this.game.camera;
     cam.position.set(this.pos.x + bobX, this.pos.y + bobY, this.pos.z);
     cam.rotation.order = 'YXZ';
-    cam.rotation.set(this.pitch, this.yaw, 0);
+    cam.rotation.set(this.pitch, this.yaw, this.camRoll);
 
-    // Trigger climb smoothly at the green flare anchor!
     const near = this._nearAnchor();
-    this.game.showInteractPrompt(near, 'DRAW ICE AXES & CLIMB GLACIER WALL (E or CLICK)');
+    this.game.showInteractPrompt(near, 'DRAW ICE TOOLS & START CLIMB (E or CLICK)');
     if (this.pos.z < 7.2 && Math.abs(this.pos.x) < 4.5) {
       this._beginClimb();
       return;
