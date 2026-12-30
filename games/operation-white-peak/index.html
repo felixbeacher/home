@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Operation: White Peak — The Curiosity Cabinet</title>
+  <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Persistent Top Bar (hidden on title) -->
+    <header id="hud-top" class="hud-layer hidden">
+      <div class="hud-group hud-left">
+        <div class="act-badge" id="hud-act-badge">ACT I</div>
+        <div class="mission-title-wrap">
+          <div class="mission-act-name" id="hud-act-name">ICE WALL ASCENT</div>
+          <div class="mission-objective" id="hud-objective">Climb to the summit snow ridge</div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="progress-card" id="hud-progress-card">
+          <div class="progress-labels">
+            <span id="hud-progress-label">ALTITUDE</span>
+            <span id="hud-progress-value">2,800m / 3,200m</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="hud-progress-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="stat-pill">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat-pill health-pill" id="hud-health-pill">
+          <span class="stat-label" id="hud-vital-label">ARMOR</span>
+          <div class="health-bar-track">
+            <div class="health-bar-fill" id="hud-health-fill"></div>
+          </div>
+        </div>
+        <button id="btn-mute" class="icon-btn" title="Toggle Audio (M)">🔊</button>
+        <button id="btn-pause" class="icon-btn" title="Pause / Menu (Esc)">☰</button>
+      </div>
+    </header>
+
+    <!-- Act-specific Secondary HUD (Ammo, Stamina, Wind, Trick Counter) -->
+    <div id="hud-secondary" class="hud-layer hidden">
+      <!-- Left bottom status widget -->
+      <div class="secondary-panel hidden" id="panel-climb">
+        <div class="mini-header">GRIP STAMINA</div>
+        <div class="stamina-track"><div class="stamina-fill" id="climb-stamina-fill"></div></div>
+        <div class="axe-indicator">
+          <span class="axe-tag active" id="axe-left-tag">L-AXE</span>
+          <span class="axe-tag" id="axe-right-tag">R-AXE</span>
+        </div>
+      </div>
+
+      <div class="secondary-panel hidden" id="panel-snipe">
+        <div class="mini-header">BALLISTICS &amp; RECON</div>
+        <div class="snipe-readout-row">
+          <span>WIND</span>
+          <strong id="snipe-wind-val">0 KT</strong>
+        </div>
+        <div class="snipe-readout-row">
+          <span>OPTIC</span>
+          <strong id="snipe-zoom-val">1× RIDGE</strong>
+        </div>
+        <div class="snipe-readout-row">
+          <span>BREATH</span>
+          <div class="mini-bar"><div class="mini-bar-fill" id="snipe-breath-fill"></div></div>
+        </div>
+        <div class="snipe-target-box" id="snipe-target-status">SCAN BASE FOR ENEMY SPY</div>
+      </div>
+
+      <div class="secondary-panel hidden" id="panel-ski">
+        <div class="mini-header">M17 TACTICAL PISTOL</div>
+        <div class="ammo-dots" id="ski-ammo-dots"></div>
+        <div class="snipe-readout-row" style="margin-top: 6px;">
+          <span>SPEED</span>
+          <strong id="ski-speed-val">68 KM/H</strong>
+        </div>
+        <div class="snipe-readout-row">
+          <span>PURSUERS</span>
+          <strong id="ski-pursuers-val" class="accent-red">1 ON TAIL</strong>
+        </div>
+      </div>
+
+      <!-- Right bottom controls hint -->
+      <div class="controls-strip" id="hud-controls"></div>
+    </div>
+
+    <!-- Radio Comms Toast -->
+    <div id="radio-toast" class="hidden">
+      <div class="radio-avatar">★</div>
+      <div class="radio-body">
+        <div class="radio-sender" id="radio-sender">ARMY HQ // OVERWATCH</div>
+        <div class="radio-text" id="radio-text"></div>
+      </div>
+    </div>
+
+    <!-- Act Transition Banner -->
+    <div id="act-banner" class="overlay-banner hidden">
+      <div class="banner-kicker" id="banner-kicker">ACT I</div>
+      <h2 class="banner-title" id="banner-title">ICE WALL ASCENT</h2>
+      <p class="banner-subtitle" id="banner-subtitle">Grip the glacier face and reach the summit overlook.</p>
+    </div>
+
+    <!-- TITLE SCREEN -->
+    <section id="screen-title" class="modal-screen">
+      <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
+      <div class="title-card">
+        <div class="title-emblem">CURIOSITY CABINET · GAM—013 // 10TH MOUNTAIN RECON</div>
+        <h1 class="game-title">OPERATION:<br /><span>WHITE PEAK</span></h1>
+        <p class="title-lead">
+          You are an Army Arctic Sniper sent behind enemy lines. Scale the vertical glacier with twin ice axes,
+          settle prone in the summit snow to eliminate an enemy spy at Outpost K-7, then tear down the mountain
+          on skis—pulling <strong>Backflips</strong> &amp; <strong>360s</strong> while gunning down ski troopers on your tail.
+        </p>
+
+        <div class="act-preview-grid">
+          <div class="act-card">
+            <div class="act-num">01</div>
+            <div class="act-info">
+              <h3>ICE ASCENT</h3>
+              <p>Swing dual ice axes into solid glacial ice, dodge icicles, and crest the peak.</p>
+            </div>
+          </div>
+          <div class="act-card">
+            <div class="act-num">02</div>
+            <div class="act-info">
+              <h3>SNOW OVERWATCH</h3>
+              <p>Go prone in the summit snow, scan the base to spot the Spy, and take the shot.</p>
+            </div>
+          </div>
+          <div class="act-card">
+            <div class="act-num">03</div>
+            <div class="act-info">
+              <h3>SKI ESCAPE</h3>
+              <p>Race downhill, nail Backflips &amp; 360s off jumps, and shoot pursuers with your pistol.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="title-actions">
+          <button id="btn-start-mission" class="btn-primary">DEPLOY ON MISSION</button>
+          <div class="stage-select-row">
+            <span class="stage-label">JUMP TO ACT:</span>
+            <button class="btn-secondary stage-btn" data-act="1">I. Climb</button>
+            <button class="btn-secondary stage-btn" data-act="2">II. Snipe</button>
+            <button class="btn-secondary stage-btn" data-act="3">III. Ski Escape</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAUSE MENU -->
+    <section id="screen-pause" class="modal-screen hidden">
+      <div class="dialog-card">
+        <div class="dialog-kicker">MISSION PAUSED</div>
+        <h2 class="dialog-title">TACTICAL STANDBY</h2>
+        <div class="dialog-actions vertical">
+          <button id="btn-resume" class="btn-primary">RESUME MISSION</button>
+          <button id="btn-restart-act" class="btn-secondary">RESTART CURRENT ACT</button>
+          <button id="btn-back-title" class="btn-ghost">RETURN TO BRIEFING</button>
+          <a class="btn-ghost cabinet-link-btn" href="../../index.html#games">← CURIOSITY CABINET</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- MISSION FAILED / RETRY -->
+    <section id="screen-fail" class="modal-screen hidden">
+      <div class="dialog-card fail-card">
+        <div class="dialog-kicker accent-red">MISSION COMPROMISED</div>
+        <h2 class="dialog-title" id="fail-title">EXTRACTION FAILED</h2>
+        <p class="dialog-desc" id="fail-desc">Enemy forces neutralized your position.</p>
+        <div class="dialog-actions">
+          <button id="btn-retry-act" class="btn-primary">RETRY THIS ACT</button>
+          <button id="btn-fail-title" class="btn-ghost">MAIN BRIEFING</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- MISSION COMPLETE / DEBRIEF -->
+    <section id="screen-victory" class="modal-screen hidden">
+      <div class="dialog-card victory-card">
+        <div class="dialog-kicker accent-gold">ARMY EXTRACTION CONFIRMED</div>
+        <h2 class="dialog-title">MISSION ACCOMPLISHED</h2>
+        <p class="dialog-desc">Enemy Spy "Viper" eliminated. You broke pursuit and reached the Army heli-pad.</p>
+
+        <div class="rank-banner">
+          <div class="rank-grade" id="debrief-rank">S</div>
+          <div class="rank-info">
+            <div class="rank-title" id="debrief-rank-title">GHOST OF WHITE PEAK</div>
+            <div class="rank-score">TOTAL SCORE: <strong id="debrief-total-score">0</strong></div>
+          </div>
+        </div>
+
+        <div class="debrief-grid">
+          <div class="debrief-stat">
+            <span>CLIMB TIME</span>
+            <strong id="debrief-climb-time">--</strong>
+          </div>
+          <div class="debrief-stat">
+            <span>SNIPER SHOT</span>
+            <strong id="debrief-snipe-note">--</strong>
+          </div>
+          <div class="debrief-stat">
+            <span>PURSUERS DOWN</span>
+            <strong id="debrief-kills">0</strong>
+          </div>
+          <div class="debrief-stat">
+            <span>BACKFLIPS</span>
+            <strong id="debrief-backflips">0</strong>
+          </div>
+          <div class="debrief-stat">
+            <span>360 SPINS</span>
+            <strong id="debrief-360s">0</strong>
+          </div>
+          <div class="debrief-stat">
+            <span>TRICKSHOTS</span>
+            <strong id="debrief-trickshots">0</strong>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button id="btn-play-again" class="btn-primary">PLAY FULL MISSION</button>
+          <button id="btn-replay-ski" class="btn-secondary">REPLAY SKI ESCAPE</button>
+          <button id="btn-victory-title" class="btn-ghost">BRIEFING</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="js/audio.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/act1_climb.js"></script>
+  <script src="js/act2_snipe.js"></script>
+  <script src="js/act3_ski.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
