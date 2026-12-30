@@ -190,42 +190,49 @@ export class SkiPhysics {
     if (comp.id === 'freeride') {
       this.compActive = false;
       this.compCountdown = 0;
-      this.resetToSummit(0);
+      this.resetToSummit(0, 0, 0);
       this.cb.onCompetitionUpdate?.(this.getCompTelemetry());
       return;
     }
 
-    let startX = comp.laneX;
-    let startZ = 6;
+    let startX = 6;
+    let startZ = 52;
+    let startHeading = 0;
     if (comp.id === 'slalom') {
       startX = this.world.resort.slalom.cx;
-      startZ = this.world.resort.slalom.zStart - 16;
+      startZ = this.world.resort.slalom.zStart + 12; // South Face Slalom Start!
+      startHeading = Math.PI;
     } else if (comp.id === 'superpipe') {
-      startX = this.world.resort.halfpipes[0]?.cx || 66;
-      startZ = (this.world.resort.halfpipes[0]?.zStart || 130) - 38;
+      startX = this.world.resort.halfpipes[0]?.cx || 78;
+      startZ = (this.world.resort.halfpipes[0]?.zStart || 135) - 34;
+      startHeading = 0;
     } else if (comp.id === 'bigair') {
       startX = 26;
-      startZ = 18;
+      startZ = 54;
+      startHeading = 0;
     } else if (comp.id === 'freeride_tour') {
-      startX = -268;
-      startZ = 42;
+      startX = -78;
+      startZ = -48;
+      startHeading = -Math.PI * 0.5; // West Face Powder Bowl!
     }
 
-    this.resetToSummit(startX, startZ);
+    this.resetToSummit(startX, startZ, startHeading);
     this.compActive = true;
     this.compCountdown = 2.6; // Crisp 3-2-1-GO start!
     this.vel.set(0, 0, 0);
     this.cb.onCompetitionUpdate?.(this.getCompTelemetry());
   }
 
-  resetToSummit(laneX = 0, startZ = 4) {
+  resetToSummit(laneX = 0, startZ = 0, heading = 0) {
     const r = this.world.resort;
     if (!r) return;
     if (this.inRestaurant) this.exitRestaurant(true);
     const s = this.world.sampleSurface(laneX, startZ);
     this.pos.set(laneX, s.y, startZ);
-    this.vel.set(0, 0, 9.0);
-    this.heading = 0;
+    this.heading = normalizeAngle(heading);
+    const atPeakHub = Math.hypot(laneX, startZ) < 18;
+    const initSpeed = atPeakHub ? 0.0 : 9.5;
+    this.vel.set(Math.sin(this.heading) * initSpeed, 0, Math.cos(this.heading) * initSpeed);
     this.visualYawOffset = 0;
     this.isSwitch = false;
     this.manualSwitch = false;
@@ -285,7 +292,7 @@ export class SkiPhysics {
     this.perfectPop = false;
   }
 
-  // Board ANY of the 4 Working Lifts (chair, button, gondola, east) going to DIFFERENT mountain elevations!
+  // Board ANY of the 5 Working Lifts serving ALL 4 Sides of the Mountain back to the 360° Summit Peak!
   boardLift(requestedType = null) {
     if (this.onLift) return;
     if (this.inRestaurant) this.exitRestaurant(true);
@@ -297,7 +304,8 @@ export class SkiPhysics {
     let type = requestedType || this.world.getNearbyLiftZone(this.pos.x, this.pos.z);
     if (!type || !lifts[type]) {
       let bestDist = Infinity;
-      for (const k of ['chair', 'button', 'gondola', 'east']) {
+      for (const k of ['chair', 'button', 'gondola', 'westgondola', 'east']) {
+        if (!lifts[k]) continue;
         const d = Math.hypot(this.pos.x - lifts[k].botX, this.pos.z - lifts[k].botZ);
         if (d < bestDist) { bestDist = d; type = k; }
       }
@@ -312,7 +320,10 @@ export class SkiPhysics {
     this.tracks?.breakTrack();
 
     const def = lifts[type];
-    const curT = (this.pos.z - def.botZ) / (def.topZ - def.botZ);
+    const dx = def.topX - def.botX;
+    const dz = def.topZ - def.botZ;
+    const lenSq = Math.max(1, dx * dx + dz * dz);
+    const curT = ((this.pos.x - def.botX) * dx + (this.pos.z - def.botZ) * dz) / lenSq;
     this.liftProgress = Math.max(0.0, Math.min(0.75, curT));
     this.liftFastForward = false;
     this.cb.onLiftChange?.(true, type);
@@ -327,9 +338,14 @@ export class SkiPhysics {
     this.world.setPlayerLiftVisual(null, null);
     this.cb.onLiftChange?.(false, null);
 
-    // Drop off at THIS lift's real mountain summit/mid-mountain station!
-    this.resetToSummit(def.dropX, def.dropZ);
-    this.cb.onBanner?.(def.name.toUpperCase(), 'Unloaded at top station — drop in!', '#38bdf8');
+    // Drop off at the 360° Summit Peak (or mid-park top station) — choose ANY side of the mountain!
+    this.resetToSummit(def.dropX, def.dropZ, def.dropHeading || 0);
+    if (def.toSummit !== false) {
+      this.cb.onSummitArrived?.(def);
+      this.cb.onBanner?.('360° SUMMIT PEAK', 'Choose North, South, East or West — or ski off any side!', '#38bdf8');
+    } else {
+      this.cb.onBanner?.(def.name.toUpperCase(), 'Unloaded at Park Top Station — drop in!', '#38bdf8');
+    }
   }
 
   // Step inside the Alpine Restaurant or Summit Café (parks skis on outdoor rack, switches to indoor walking!)
@@ -688,7 +704,7 @@ export class SkiPhysics {
       }
       if (this.compCountdown <= 0) {
         this.compCountdown = 0;
-        this.vel.set(0, 0, 12.0);
+        this.vel.set(Math.sin(this.heading) * 12.0, 0, Math.cos(this.heading) * 12.0);
         this.audio.playPop(true);
         this.cb.onBanner?.('GO!!', this.compMode === 'slalom' ? 'Carve cleanly through every Red & Blue gate!' : 'Drop in & impress the judges!', '#22c55e');
       }
@@ -732,6 +748,7 @@ export class SkiPhysics {
       return;
     }
 
+    const prevX = this.pos.x;
     const prevZ = this.pos.z;
 
     // 4. GROUNDED SKIING / SNOWBOARDING vs AIRBORNE
@@ -770,10 +787,10 @@ export class SkiPhysics {
       }
     }
 
-    // Check Slalom Gate Crossings when skiing the Slalom Piste or Slalom Race!
-    this._checkSlalomGates(prevZ, this.pos.z);
+    // Check Slalom Gate Crossings on the South Face Slalom Course!
+    this._checkSlalomGates(prevX, prevZ, this.pos.x, this.pos.z);
 
-    // Check proximity & automatic walk/ski-in through Open Restaurant Double Doors!
+    // Check proximity & automatic walk/ski-in through Open Restaurant Double Doors (Summit, North Base & South Base)!
     const restState = this.world.getRestaurantState(this.pos.x, this.pos.z);
     this.nearRestaurantDoor = restState.nearDoor ? restState.restaurant : null;
     this.nearOrderCounter = false;
@@ -791,21 +808,26 @@ export class SkiPhysics {
       }
     }
 
-    // Keep rider cleanly inside full-mountain 700m alpine resort borders (both West & Far-East flanks!)
-    const maxX = 345;
-    if (this.pos.x > maxX) {
-      this.pos.x = maxX;
-      this.vel.x = Math.min(0, this.vel.x);
-      this.heading = Math.min(0, this.heading);
-    } else if (this.pos.x < -maxX) {
-      this.pos.x = -maxX;
-      this.vel.x = Math.max(0, this.vel.x);
-      this.heading = Math.max(0, this.heading);
+    // 360° Full-Mountain Circular Resort Boundary & 4-Side Base Village Detection!
+    const R_run = this.world.resort.mountainRadius || 760;
+    const distFromPeak = Math.hypot(this.pos.x, this.pos.z);
+    if (distFromPeak < 140) this.runFinishedShown = false;
+
+    const maxR = R_run + 54;
+    if (distFromPeak > maxR) {
+      const invR = 1 / distFromPeak;
+      const nx = this.pos.x * invR;
+      const nz = this.pos.z * invR;
+      this.pos.x = nx * maxR;
+      this.pos.z = nz * maxR;
+      const vr = this.vel.x * nx + this.vel.z * nz;
+      if (vr > 0) {
+        this.vel.x -= nx * vr;
+        this.vel.z -= nz * vr;
+      }
     }
 
-    // End of Run / Competition Finish / Auto-Board Lift Zone / Walkable Base Restaurant Plaza!
-    const runLen = this.world.resort.runLength;
-    if (this.pos.z > runLen - 64) {
+    if (distFromPeak > R_run - 55) {
       this.bankCombo();
       if (this.compActive && !this.compFinished) {
         this._finishCompetition();
@@ -815,7 +837,8 @@ export class SkiPhysics {
           runScore: this.runScore,
           bestTrickName: this.bestTrickName,
           bestTrickScore: this.bestTrickScore,
-          tricksLanded: this.tricksLanded
+          tricksLanded: this.tricksLanded,
+          face: this.world.getMountainFace(this.pos.x, this.pos.z)
         });
       }
 
@@ -823,14 +846,6 @@ export class SkiPhysics {
       if (nearLift && this.grounded && !this.compActive) {
         this.boardLift(nearLift);
         return;
-      }
-
-      // Allow skiing cleanly across Base Village Plaza right up to the open Alpine Restaurant doorway (z = runLen + 8)!
-      const nearBaseDoor = Math.abs(this.pos.x - 12) < 4.8;
-      const maxBaseZ = nearBaseDoor ? runLen + 14 : runLen + 9;
-      if (this.pos.z > maxBaseZ) {
-        this.pos.z = maxBaseZ;
-        this.vel.z = Math.min(0, this.vel.z);
       }
     }
 
@@ -984,16 +999,24 @@ export class SkiPhysics {
     this.cb.onLiftProgress?.(this.liftProgress, this.liftFastForward, this.liftType);
   }
 
-  _checkSlalomGates(prevZ, curZ) {
+  _checkSlalomGates(prevX, prevZ, curX, curZ) {
     const gates = this.world.slalomGates;
-    if (!gates || gates.length === 0) return;
-    if (Math.abs(this.pos.x - this.world.resort.slalom.cx) > 36) return;
+    const sl = this.world.resort?.slalom;
+    if (!gates || gates.length === 0 || !sl) return;
+    const fx = sl.fx !== undefined ? sl.fx : 0;
+    const fz = sl.fz !== undefined ? sl.fz : -1;
+    const latFromCenter = Math.abs((curX - sl.cx) * fz - curZ * fx);
+    if (latFromCenter > 38) return;
 
-    while (this.slalomNextGate < gates.length && gates[this.slalomNextGate].z <= curZ) {
+    const prevDot = prevX * fx + prevZ * fz;
+    const curDot = curX * fx + curZ * fz;
+
+    while (this.slalomNextGate < gates.length && (gates[this.slalomNextGate].x * fx + gates[this.slalomNextGate].z * fz) <= curDot) {
       const g = gates[this.slalomNextGate];
-      if (prevZ <= g.z) {
-        const dx = Math.abs(this.pos.x - g.x);
-        if (dx <= g.width * 0.72) {
+      const gDot = g.x * fx + g.z * fz;
+      if (prevDot <= gDot) {
+        const latErr = Math.abs((curX - g.x) * fz - (curZ - g.z) * fx);
+        if (latErr <= g.width * 0.72) {
           this.slalomPassed++;
           this.audio.playTick();
           if (this.compMode === 'slalom') {
@@ -1012,9 +1035,9 @@ export class SkiPhysics {
       this.slalomNextGate++;
     }
 
-    // Finish slalom race right after crossing finish gantry!
     const lastG = gates[gates.length - 1];
-    if (this.compMode === 'slalom' && this.compActive && !this.compFinished && curZ >= lastG.z + 36) {
+    const lastDot = lastG.x * fx + lastG.z * fz;
+    if (this.compMode === 'slalom' && this.compActive && !this.compFinished && curDot >= lastDot + 32) {
       this._finishCompetition();
     }
   }
@@ -1122,9 +1145,14 @@ export class SkiPhysics {
         const sizeMinVy = { S: 11.6, M: 14.8, L: 18.4, XL: 21.8, QP: 21.0, POW: 14.0, CLIFF: 16.8 };
         const minVy = sizeMinVy[j.size] || 13.8;
         const curHoriz = Math.hypot(this.vel.x, this.vel.z);
-        const geomVy = Math.min(minVy + 4.2, curHoriz * Math.max(0.36, s.dydz + 0.16));
+        const rampSlope = s.dydx * j.fx + s.dydz * j.fz;
+        const geomVy = Math.min(minVy + 4.2, curHoriz * Math.max(0.36, rampSlope + 0.16));
         launchVy = Math.max(minVy, geomVy + 1.8) * popTotal + this.crouchCharge * 3.2;
-        if (j.type === 'hip') this.vel.x += Math.sign(this.steer || 1) * 4.5;
+        if (j.type === 'hip') {
+          const hSign = Math.sign(this.steer || 1);
+          this.vel.x += j.lx * hSign * 4.5;
+          this.vel.z += j.lz * hSign * 4.5;
+        }
       }
       this._launchIntoAir(launchVy, isLipPop);
       this.onJumpTakeoff = false;
@@ -1140,32 +1168,35 @@ export class SkiPhysics {
     const dirZ = Math.cos(this.heading);
     const slopeAlongDir = -(s.dydx * dirX + s.dydz * dirZ);
 
-    // Realistic carving, tuck & Off-Piste Powder Specialty Physics!
-    // Powder skis (Atomic Bent 110, Armada JJ, Lib Tech Orca) + Tartiflette/Rivella slice drag dramatically!
-    const basePush = this.pos.z < 26 ? 10.5 : 0;
-    const tuckAccel = (this.tucking ? 12.2 : 3.2) * speedBoost;
-    const brakeDecel = braking ? 19.5 : 0;
-    const powderDrag = isPowder ? (4.8 / Math.max(0.85, powderFloat)) : 0;
-    const carveDrag = Math.abs(this.steer) * (isPowder ? (2.8 / powderFloat) : (1.9 / carveGrip));
+    // True 360° Free-Mountain Physics (ski down NORTH, SOUTH, EAST, WEST or skate around the 360° Summit Peak!)
+    const R_run = this.world.resort.mountainRadius || 760;
+    const distFromPeak = Math.hypot(this.pos.x, this.pos.z);
+    const onSummitHub = distFromPeak < 58;
+    const inBasePlaza = distFromPeak > R_run - 58;
+    const onFlatHub = onSummitHub || inBasePlaza;
+    const goingDownhill = slopeAlongDir > 0.03;
 
-    horizSpeed += (slopeAlongDir * GRAVITY * 1.38 + basePush + tuckAccel - brakeDecel - carveDrag - powderDrag) * dt;
+    const tuckAccel = (this.tucking ? (onFlatHub ? 14.5 : 12.2) : (goingDownhill ? 3.2 : 0)) * speedBoost;
+    const brakeDecel = braking ? 20.5 : (onFlatHub && !this.tucking ? 5.8 : 0);
+    const powderDrag = isPowder ? (4.6 / Math.max(0.85, powderFloat)) : 0;
+    const carveDrag = Math.abs(this.steer) * (isPowder ? (2.6 / powderFloat) : (1.8 / carveGrip));
+    const uphillDrag = slopeAlongDir < -0.02 ? Math.abs(slopeAlongDir) * GRAVITY * 0.95 : 0;
 
-    if (this.pos.z > this.world.resort.runLength - 66 && !this.tucking) {
-      horizSpeed -= 7.5 * dt;
-    }
+    horizSpeed += (slopeAlongDir * GRAVITY * 1.38 + tuckAccel - brakeDecel - carveDrag - powderDrag - uphillDrag) * dt;
 
     const powMax = (this.tucking ? 26.5 : 22.0) * Math.min(1.28, powderFloat * 0.92);
     const maxSpeed = isPowder ? powMax : (this.tucking ? 34.5 : 27.8) * speedBoost;
-    const inBasePlaza = this.pos.z > this.world.resort.runLength - 68;
-    const minSpeed = braking ? (inBasePlaza ? 0.0 : 2.2) : (inBasePlaza ? 1.6 : 11.5);
+    const minSpeed = braking
+      ? (onFlatHub || !goingDownhill ? 0.0 : 2.0)
+      : (onFlatHub ? (this.tucking ? 7.5 : 0.0) : (goingDownhill ? 10.5 : (this.tucking ? 5.5 : 0.0)));
     horizSpeed = Math.max(minSpeed, Math.min(maxSpeed, horizSpeed));
 
     const inPipe = s.feature === 'halfpipe';
-    const turnRate = inPipe ? 2.65 : (this.buttering ? 2.2 : (isPowder ? 1.55 * Math.min(1.3, powderFloat) : 1.85 * carveGrip));
-    this.heading += this.steer * turnRate * dt;
-
-    const maxHeading = inPipe ? 1.32 : 1.08;
-    this.heading = Math.max(-maxHeading, Math.min(maxHeading, this.heading));
+    const turnRate = horizSpeed < 3.0
+      ? 2.65
+      : (inPipe ? 2.65 : (this.buttering ? 2.2 : (isPowder ? 1.65 * Math.min(1.3, powderFloat) : 1.95 * carveGrip)));
+    // FULL 360° UNLOCKED HEADING — turn freely anywhere around the entire 3D alpine mountain!
+    this.heading = normalizeAngle(this.heading + this.steer * turnRate * dt);
 
     // Halfpipe curved-wall pumping & vertical air launch!
     if (inPipe && s.featureObj) {
@@ -1211,6 +1242,7 @@ export class SkiPhysics {
     this.vel.z = Math.cos(this.heading) * horizSpeed;
     this.vel.y = (this.vel.x * s.dydx + this.vel.z * s.dydz);
 
+    const prevX = this.pos.x;
     const prevZ = this.pos.z;
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;
@@ -1229,21 +1261,27 @@ export class SkiPhysics {
 
     const nextS = this.world.sampleSurfaceWithNormal(this.pos.x, this.pos.z);
 
-    if (this.onJumpTakeoff && this.lastJump && prevZ <= this.lastJump.zLip && this.pos.z >= this.lastJump.zLip - 0.5) {
+    if (this.onJumpTakeoff && this.lastJump) {
       const j = this.lastJump;
-      const sizeMinVy = { S: 11.6, M: 14.8, L: 18.4, XL: 21.8, QP: 21.0, POW: 14.0, CLIFF: 16.8 };
-      const minVy = sizeMinVy[j.size] || 13.8;
-      // Monumental Olympic / X Games parabolic ramp trajectory matching huge landing hills!
-      const geomVy = Math.min(minVy + 4.2, horizSpeed * Math.max(0.36, s.dydz + 0.16));
-      const popBonus = this.crouchCharge * 3.2;
-      const launchVy = Math.max(minVy, geomVy + 1.8) * popTotal + popBonus;
+      const prevAlong = (prevX - j.cx) * j.fx + (prevZ - j.cz) * j.fz;
+      const curAlong = (this.pos.x - j.cx) * j.fx + (this.pos.z - j.cz) * j.fz;
+      if (prevAlong <= j.length && curAlong >= j.length - 0.5) {
+        const sizeMinVy = { S: 11.6, M: 14.8, L: 18.4, XL: 21.8, QP: 21.0, POW: 14.0, CLIFF: 16.8 };
+        const minVy = sizeMinVy[j.size] || 13.8;
+        const rampSlope = s.dydx * j.fx + s.dydz * j.fz;
+        const geomVy = Math.min(minVy + 4.2, horizSpeed * Math.max(0.36, rampSlope + 0.16));
+        const popBonus = this.crouchCharge * 3.2;
+        const launchVy = Math.max(minVy, geomVy + 1.8) * popTotal + popBonus;
 
-      if (j.type === 'hip') {
-        this.vel.x += Math.sign(this.steer || 1) * 4.5;
+        if (j.type === 'hip') {
+          const hSign = Math.sign(this.steer || 1);
+          this.vel.x += j.lx * hSign * 4.5;
+          this.vel.z += j.lz * hSign * 4.5;
+        }
+        this._launchIntoAir(launchVy, this.crouchCharge > 0.35);
+        this.onJumpTakeoff = false;
+        return;
       }
-      this._launchIntoAir(launchVy, this.crouchCharge > 0.35);
-      this.onJumpTakeoff = false;
-      return;
     }
 
     if (nextS.feature !== 'jump_takeoff') this.onJumpTakeoff = false;
@@ -1375,7 +1413,10 @@ export class SkiPhysics {
     }
 
     const driftIn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
-    this.vel.x += driftIn * 2.6 * dt;
+    const leftX = Math.cos(this.heading);
+    const leftZ = -Math.sin(this.heading);
+    this.vel.x += leftX * driftIn * 2.6 * dt;
+    this.vel.z += leftZ * driftIn * 2.6 * dt;
 
     const s = this.world.sampleSurfaceWithNormal(this.pos.x, this.pos.z);
     if (this.pos.y <= s.y) {
@@ -1513,8 +1554,9 @@ export class SkiPhysics {
       this.heading = Math.atan2(this.vel.x, this.vel.z);
       this.pipeCooldown = 0.25;
     } else {
-      const hSpeed = Math.max(14, Math.hypot(this.vel.x, this.vel.z));
-      this.heading = Math.max(-1.05, Math.min(1.05, Math.atan2(this.vel.x, Math.max(4, this.vel.z))));
+      const rawSpeed = Math.hypot(this.vel.x, this.vel.z);
+      const hSpeed = Math.max(11, rawSpeed);
+      if (rawSpeed > 1.5) this.heading = Math.atan2(this.vel.x, this.vel.z);
       this.vel.set(Math.sin(this.heading) * hSpeed, 0, Math.cos(this.heading) * hSpeed);
     }
 
@@ -1806,7 +1848,10 @@ export class SkiPhysics {
   }
 
   getTelemetry() {
-    const piste = this.world.getPisteAtX(this.pos.x, this.pos.z);
+    const piste = this.world.getPisteAt(this.pos.x, this.pos.z);
+    const mountainFace = this.world.getMountainFace(this.pos.x, this.pos.z);
+    const R = this.world.resort.mountainRadius || 760;
+    const distFromPeak = Math.hypot(this.pos.x, this.pos.z);
     return {
       speedKmh: Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6),
       runScore: this.runScore,
@@ -1829,10 +1874,12 @@ export class SkiPhysics {
       nearOrderCounter: this.nearOrderCounter,
       activeRestaurantName: this.activeRestaurant ? this.activeRestaurant.name : null,
       activeBuffs: this.activeBuffs,
+      mountainFace,
+      headingDeg: Math.round(((this.heading * 180 / Math.PI) % 360 + 360) % 360),
       pisteName: this.inRestaurant ? (this.activeRestaurant?.name || 'Alpine Restaurant') : (piste ? piste.name : 'Mountain'),
       pisteBadge: this.inRestaurant ? 'INDOORS' : (piste ? piste.badge : 'PISTE'),
       pisteColor: this.inRestaurant ? '#facc15' : (piste ? piste.color : '#38bdf8'),
-      progressPct: Math.max(0, Math.min(100, Math.round((this.pos.z / this.world.resort.runLength) * 100))),
+      progressPct: Math.max(0, Math.min(100, Math.round((distFromPeak / R) * 100))),
       airHeightM: this.grounded ? 0 : Math.max(0, (this.pos.y - this.world.sampleSurface(this.pos.x, this.pos.z).y)).toFixed(1)
     };
   }

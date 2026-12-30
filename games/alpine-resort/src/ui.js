@@ -95,6 +95,7 @@ export class UIController {
       btnLiftSkip: document.getElementById('btnLiftSkip'),
 
       runEndCard: document.getElementById('runEndCard'),
+      runEndEyebrow: document.getElementById('runEndEyebrow'),
       runEndScore: document.getElementById('runEndScore'),
       runEndBestTrick: document.getElementById('runEndBestTrick'),
       runEndCount: document.getElementById('runEndCount'),
@@ -102,10 +103,17 @@ export class UIController {
       btnEndChair: document.getElementById('btnEndChair'),
       btnEndButtonLift: document.getElementById('btnEndButtonLift'),
       btnEndGondola: document.getElementById('btnEndGondola'),
+      btnEndWestGondola: document.getElementById('btnEndWestGondola'),
       btnEndEastLift: document.getElementById('btnEndEastLift'),
       btnEndRestaurant: document.getElementById('btnEndRestaurant'),
       btnEndCafe: document.getElementById('btnEndCafe'),
       btnEndLocker: document.getElementById('btnEndLocker'),
+
+      summitChooser: document.getElementById('summitChooser'),
+      summitChooserEyebrow: document.getElementById('summitChooserEyebrow'),
+      btnCloseSummitChooser: document.getElementById('btnCloseSummitChooser'),
+      btnSummitWalkRest: document.getElementById('btnSummitWalkRest'),
+      btnSummitFreeExplore: document.getElementById('btnSummitFreeExplore'),
 
       compResultCard: document.getElementById('compResultCard'),
       compResultTitle: document.getElementById('compResultTitle'),
@@ -186,11 +194,21 @@ export class UIController {
     this.el.btnEndChair.addEventListener('click', () => this.h.onTakeLift('chair'));
     this.el.btnEndButtonLift.addEventListener('click', () => this.h.onTakeLift('button'));
     this.el.btnEndGondola.addEventListener('click', () => this.h.onTakeLift('gondola'));
+    if (this.el.btnEndWestGondola) this.el.btnEndWestGondola.addEventListener('click', () => this.h.onTakeLift('westgondola'));
     this.el.btnEndEastLift.addEventListener('click', () => this.h.onTakeLift('east'));
     if (this.el.btnEndRestaurant) this.el.btnEndRestaurant.addEventListener('click', () => this.h.onEnterRestaurant?.());
     this.el.btnEndCafe.addEventListener('click', () => this.h.onOpenShop());
     this.el.btnEndLocker.addEventListener('click', () => this.h.onOpenLocker());
     if (this.el.cafePrompt) this.el.cafePrompt.addEventListener('click', () => this.h.onCafePromptAction?.());
+    if (this.el.btnCloseSummitChooser) this.el.btnCloseSummitChooser.addEventListener('click', () => this.h.onDismissSummitChooser?.());
+    if (this.el.btnSummitFreeExplore) this.el.btnSummitFreeExplore.addEventListener('click', () => this.h.onDismissSummitChooser?.());
+    if (this.el.btnSummitWalkRest) this.el.btnSummitWalkRest.addEventListener('click', () => {
+      this.hideSummitChooser();
+      this.h.onEnterRestaurant?.();
+    });
+    document.querySelectorAll('.face-go-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.h.onDropInTarget?.(btn.dataset.target));
+    });
 
     this.el.btnExitComp.addEventListener('click', () => this.h.onStartComp('freeride'));
     this.el.btnCompRetry.addEventListener('click', () => this.h.onRetryComp());
@@ -223,7 +241,7 @@ export class UIController {
     });
 
     document.querySelectorAll('.lane-btn').forEach((btn) => {
-      btn.addEventListener('click', () => this.h.onDropInLane(Number(btn.dataset.x)));
+      btn.addEventListener('click', () => this.h.onDropInTarget?.(btn.dataset.target || 'summit'));
     });
   }
 
@@ -380,7 +398,9 @@ export class UIController {
       ? 'WALKING INDOORS'
       : (t.isSwitch ? 'SWITCH (+35%)' : (t.isSnowboard ? 'SNOWBOARD' : 'REGULAR'));
     this.el.hudStance.classList.toggle('switch-active', t.isSwitch || t.inRestaurant);
-    this.el.hudPistePill.innerHTML = `<span class="piste-dot" style="background:${t.pisteColor}"></span><strong>${t.pisteBadge}</strong> · ${t.pisteName}`;
+    const faceIcons = { summit: '🏔️ SUMMIT', north: '⬆️ NORTH', south: '⬇️ SOUTH', east: '➡️ EAST', west: '⬅️ WEST' };
+    const faceTag = faceIcons[t.mountainFace] || '🧭';
+    this.el.hudPistePill.innerHTML = `<span class="piste-dot" style="background:${t.pisteColor}"></span><strong>${t.inRestaurant ? '🏠 INDOORS' : faceTag}</strong> · ${t.pisteName}`;
 
     if (t.activeBuffs && t.activeBuffs.length > 0) {
       this.updateActiveBuffs(t.activeBuffs);
@@ -414,7 +434,13 @@ export class UIController {
     }
 
     if (t.nearbyLift && !t.onLift && !t.inRestaurant) {
-      const names = { chair: 'SUMMIT CHAIRLIFT', button: 'MID-MOUNTAIN PARK BUTTON LIFT', gondola: 'WEST RIDGE GONDOLA', east: 'EAST PANORAMA QUAD' };
+      const names = {
+        chair: 'NORTH PARK CHAIRLIFT → 360° SUMMIT',
+        button: 'MID-MOUNTAIN PARK BUTTON LIFT',
+        gondola: 'SOUTH SUMMIT GONDOLA → 360° SUMMIT',
+        westgondola: 'WEST FREERIDE GONDOLA → 360° SUMMIT',
+        east: 'EAST PANORAMA QUAD → 360° SUMMIT'
+      };
       this.el.liftPrompt.innerHTML = `🚠 ${names[t.nearbyLift] || 'SKI LIFT'} — PRESS <kbd>L</kbd> TO RIDE UP!`;
       this.el.liftPrompt.classList.remove('hidden');
     } else {
@@ -450,23 +476,40 @@ export class UIController {
       const def = resort.lifts[liftType] || resort.lifts.chair;
       const eyes = {
         button: 'GLIDING ON SNOW • MID-MOUNTAIN PARK BUTTON LIFT',
-        gondola: 'SOARING DIAGONALLY • FREERIDE RIDGE GONDOLA',
-        east: 'ASCENDING TO SLALOM START • RACE QUAD',
-        chair: 'RIDING TO HIGH SUMMIT • EXPRESS QUAD'
+        gondola: 'SOARING UP SOUTH FACE → 360° SUMMIT PEAK GONDOLA',
+        westgondola: 'SOARING UP WEST POWDER FACE → 360° SUMMIT PEAK GONDOLA',
+        east: 'ASCENDING EAST GLACIER FACE → 360° SUMMIT PEAK QUAD',
+        chair: 'RIDING NORTH FACE → 360° SUMMIT PEAK CHAIRLIFT'
       };
       this.el.liftOverlayEyebrow.textContent = eyes[liftType] || eyes.chair;
       this.el.liftOverlayName.textContent = def.name;
     }
   }
 
+  showSummitChooser(resort, arrivedFromLift = null) {
+    if (!this.el.summitChooser) return;
+    if (this.el.summitChooserEyebrow) {
+      const prefix = arrivedFromLift ? `🚡 ARRIVED VIA ${arrivedFromLift.name.toUpperCase()} — ` : `🏔️ ${resort?.name?.toUpperCase() || 'ALPINE RESORT'} — `;
+      this.el.summitChooserEyebrow.textContent = `${prefix}CHOOSE WHICH SIDE OF THE MOUNTAIN TO SKI!`;
+    }
+    this.el.summitChooser.classList.remove('hidden');
+  }
+
+  hideSummitChooser() {
+    if (this.el.summitChooser) this.el.summitChooser.classList.add('hidden');
+  }
+
   updateLiftProgress(pct01, fastForward) {
     const pct = Math.round(pct01 * 100);
     this.el.liftOverlayBar.style.width = `${pct}%`;
-    this.el.liftOverlayPct.textContent = `${pct}% TO TOP STATION`;
+    this.el.liftOverlayPct.textContent = `${pct}% TO 360° SUMMIT STATION`;
     this.el.liftFastBadge.classList.toggle('active', fastForward);
   }
 
   showRunEndCard(stats, isNewRecord) {
+    if (this.el.runEndEyebrow && stats.face) {
+      this.el.runEndEyebrow.textContent = `${stats.face.toUpperCase()} FACE BASE VILLAGE • RIDE ANY GONDOLA TO 360° SUMMIT`;
+    }
     this.el.runEndScore.textContent = stats.runScore.toLocaleString();
     this.el.runEndBestTrick.textContent = stats.bestTrickName !== '—'
       ? `${stats.bestTrickName} (${stats.bestTrickScore.toLocaleString()})`

@@ -593,63 +593,193 @@ export const RESORTS = [
 
 export function getResortById(id) {
   const r = RESORTS.find(x => x.id === id) || RESORTS[0];
-  if (!r._fullMountainReady) {
-    r._fullMountainReady = true;
-    const rl = r.runLength;
+  if (!r._mountain360Ready) {
+    r._mountain360Ready = true;
+    const origRunLen = r.runLength;
+    const R_RUN = 760; // Full 360° radial mountain run length from Summit Peak (0,0) to all 4 Base Villages!
+    r.mountainRadius = R_RUN;
+    r.runLength = R_RUN;
 
-    // 1. Monumental Olympic / X Games scale kickers, hips & quarterpipes across the whole mountain!
-    r.jumps = r.jumps.map((j) => {
-      // Off-piste & side-hits already generated at monumental scale; scale park kickers up dramatically!
-      if (j.size === 'POW' || j.size === 'CLIFF' || j.name.includes('Side-Hit') || j.name.includes('Alpine Roller')) {
-        // Shift West Off-Piste bowl hits further out into the expanded West Freeride Bowl (-265)
-        if (j.cx < -130) return { ...j, cx: j.cx - 105 };
-        if (j.cx < -65 && j.cx > -105) return { ...j, cx: j.cx - 22 };
-        return j;
-      }
-      const hMult = j.size === 'XL' ? 1.72 : (j.size === 'QP' ? 1.68 : (j.size === 'L' ? 1.68 : 1.62));
-      const lMult = j.size === 'XL' ? 1.38 : 1.32;
-      const wMult = 1.26;
-      return {
-        ...j,
-        width: +(j.width * wMult).toFixed(1),
-        length: +(j.length * lMult).toFixed(1),
-        height: +(j.height * hMult).toFixed(1),
-        deckLength: +(j.deckLength * lMult).toFixed(1),
-        landingLength: +(j.landingLength * 1.36).toFixed(1)
-      };
+    const zScale = 640 / Math.max(820, origRunLen - 80);
+
+    // 1. NORTH FACE (+Z, dirAngle = 0): Keep each resort's iconic Park Kickers scaled to monumental Olympic size!
+    const northParkJumps = r.jumps
+      .filter(j => j.size !== 'POW' && j.size !== 'CLIFF' && !j.name.includes('Side-Hit') && !j.name.includes('Alpine Roller'))
+      .map((j) => {
+        const hMult = j.size === 'XL' ? 1.72 : (j.size === 'QP' ? 1.66 : (j.size === 'L' ? 1.66 : 1.60));
+        const lMult = j.size === 'XL' ? 1.24 : 1.18;
+        const wMult = 1.26;
+        const cz = Math.round(92 + (j.zStart - 80) * zScale);
+        return {
+          ...j,
+          face: 'north',
+          dirAngle: 0,
+          cx: j.cx,
+          cz,
+          zStart: cz,
+          width: +(j.width * wMult).toFixed(1),
+          length: +(j.length * lMult).toFixed(1),
+          height: +(j.height * hMult).toFixed(1),
+          deckLength: +(j.deckLength * lMult).toFixed(1),
+          landingLength: +(j.landingLength * 1.24).toFixed(1)
+        };
+      });
+
+    // North Face Blue Piste rollers (left side of North valley)
+    const northBlueJumps = [
+      { name: 'North Cruiser Roller', size: 'S', face: 'north', dirAngle: 0, cx: -112, cz: 190, zStart: 190, width: 15, length: 14, height: 3.8, deckLength: 10, landingLength: 26, type: 'kicker' },
+      { name: 'North Scenic Table', size: 'M', face: 'north', dirAngle: 0, cx: -118, cz: 420, zStart: 420, width: 16, length: 18, height: 5.4, deckLength: 14, landingLength: 32, type: 'kicker' }
+    ];
+
+    // 2. SOUTH FACE (-Z, dirAngle = Math.PI): Sunny Blue Boulevard + South Red Carve Piste hits!
+    const southJumps = [
+      { name: 'South Sun Roller', size: 'S', face: 'south', dirAngle: Math.PI, cx: 78, cz: -175, zStart: -175, width: 16, length: 15, height: 4.0, deckLength: 11, landingLength: 26, type: 'kicker' },
+      { name: 'Sunny Boulevard Table', size: 'M', face: 'south', dirAngle: Math.PI, cx: 88, cz: -385, zStart: -385, width: 18, length: 19, height: 5.8, deckLength: 15, landingLength: 34, type: 'kicker' },
+      { name: 'South Valley Step-Down', size: 'M', face: 'south', dirAngle: Math.PI, cx: 72, cz: -575, zStart: -575, width: 17, length: 18, height: 5.2, deckLength: 14, landingLength: 32, type: 'kicker' },
+      { name: 'South Red Carving Hip', size: 'L', face: 'south', dirAngle: Math.PI, cx: -84, cz: -255, zStart: -255, width: 20, length: 22, height: 8.2, deckLength: 20, landingLength: 42, type: 'hip' },
+      { name: 'South Panorama Booter', size: 'XL', face: 'south', dirAngle: Math.PI, cx: -80, cz: -490, zStart: -490, width: 21, length: 26, height: 11.4, deckLength: 28, landingLength: 48, type: 'kicker' }
+    ];
+
+    // 3. EAST FACE (+X, dirAngle = +Math.PI/2): Steep Glacier Red Piste + Rocky Cliff Drops!
+    const eastJumps = [
+      { name: 'East Glacier Roll', size: 'M', face: 'east', dirAngle: Math.PI * 0.5, cx: 170, cz: -54, zStart: 170, width: 17, length: 19, height: 5.8, deckLength: 14, landingLength: 32, type: 'kicker' },
+      { name: 'East Ridge Natural Hip', size: 'L', face: 'east', dirAngle: Math.PI * 0.5, cx: 365, cz: -66, zStart: 365, width: 20, length: 23, height: 8.6, deckLength: 20, landingLength: 42, type: 'hip' },
+      { name: 'Glacier Peak XL Booter', size: 'XL', face: 'east', dirAngle: Math.PI * 0.5, cx: 545, cz: -48, zStart: 545, width: 22, length: 27, height: 11.8, deckLength: 30, landingLength: 50, type: 'kicker' },
+      { name: 'East Couloir Cliff Drop', size: 'CLIFF', face: 'east', dirAngle: Math.PI * 0.5, cx: 235, cz: 64, zStart: 235, width: 22, length: 18, height: 9.0, deckLength: 10, landingLength: 44, type: 'cliff' },
+      { name: 'East Wall Big Sender', size: 'CLIFF', face: 'east', dirAngle: Math.PI * 0.5, cx: 475, cz: 58, zStart: 475, width: 23, length: 20, height: 9.8, deckLength: 12, landingLength: 46, type: 'cliff' }
+    ];
+
+    // 4. WEST FACE (-X, dirAngle = -Math.PI/2): Deep Off-Piste Powder Bowl + Forest Red Piste!
+    const westJumps = [
+      { name: 'West Powder Wind Lip', size: 'POW', face: 'west', dirAngle: -Math.PI * 0.5, cx: -165, cz: -52, zStart: -165, width: 19, length: 16, height: 5.6, deckLength: 10, landingLength: 34, type: 'kicker' },
+      { name: 'West Backcountry Cliff', size: 'CLIFF', face: 'west', dirAngle: -Math.PI * 0.5, cx: -335, cz: -66, zStart: -335, width: 22, length: 18, height: 9.2, deckLength: 10, landingLength: 44, type: 'cliff' },
+      { name: 'Pillow Line Mega Hip', size: 'POW', face: 'west', dirAngle: -Math.PI * 0.5, cx: -515, cz: -46, zStart: -515, width: 21, length: 20, height: 7.4, deckLength: 14, landingLength: 40, type: 'hip' },
+      { name: 'West Forest Roller', size: 'M', face: 'west', dirAngle: -Math.PI * 0.5, cx: -225, cz: 62, zStart: -225, width: 17, length: 19, height: 5.6, deckLength: 14, landingLength: 32, type: 'kicker' },
+      { name: 'West Glades Natural Hit', size: 'L', face: 'west', dirAngle: -Math.PI * 0.5, cx: -465, cz: 56, zStart: -465, width: 20, length: 22, height: 8.4, deckLength: 18, landingLength: 40, type: 'hip' }
+    ];
+
+    r.jumps = [...northParkJumps, ...northBlueJumps, ...southJumps, ...eastJumps, ...westJumps];
+
+    // Rescale North Face Rails & Halfpipe cleanly inside North Valley [85..670]
+    r.rails = r.rails.map((rl) => {
+      const scaledStart = Math.round(86 + (rl.zStart - 70) * zScale);
+      const scaledLen = rl.style === 'unrailistic_mega' ? 155 : Math.min(rl.length, 52);
+      return { ...rl, cx: rl.cx - 8, zStart: Math.min(scaledStart, 655 - scaledLen), length: scaledLen };
     });
 
-    // Add winding West Red Piste rollers, Far-East Panorama Piste booters & Far-East Powder Cliffs!
-    r.jumps.push(
-      ...generateEastPanoramaHits(232),
-      { name: 'West Red Carving Roller', size: 'M', cx: -175, zStart: 255, width: 17, length: 20, height: 5.8, deckLength: 14, landingLength: 32, type: 'kicker' },
-      { name: 'West Ridge Natural Hip', size: 'L', cx: -182, zStart: 535, width: 20, length: 24, height: 8.4, deckLength: 20, landingLength: 42, type: 'hip' },
-      { name: 'East Glades Cliff Drop', size: 'CLIFF', cx: 302, zStart: 220, width: 20, length: 18, height: 8.6, deckLength: 10, landingLength: 44, type: 'cliff' },
-      { name: 'East Backcountry Sender', size: 'CLIFF', cx: 294, zStart: 560, width: 22, length: 20, height: 9.4, deckLength: 12, landingLength: 46, type: 'cliff' }
-    );
+    r.halfpipes = r.halfpipes.map((hp) => ({
+      ...hp,
+      cx: 78,
+      zStart: 135,
+      zEnd: 635
+    }));
 
-    // 2. Full 360°-mountain winding pistes spanning BOTH flanks of the 700m-wide mountain (X ∈ [-345, +345])!
+    // FIS Giant Slalom Race Course on the SUNNY SOUTH FACE (-Z, dirAngle = Math.PI)!
+    const slalomGates = [];
+    for (let i = 0; i < 14; i++) {
+      const side = i % 2 === 0 ? 1 : -1;
+      slalomGates.push({
+        index: i + 1,
+        x: side * 12.5,
+        z: -125 - i * 38,
+        width: 12.0,
+        color: side > 0 ? '#ef4444' : '#2563eb'
+      });
+    }
+    r.slalom = {
+      face: 'south',
+      dirAngle: Math.PI,
+      fx: 0,
+      fz: -1,
+      cx: 0,
+      zStart: -102,
+      gates: slalomGates
+    };
+
+    // Rescale park arches onto North Face
+    r.arches = (r.arches || []).map((a) => ({
+      ...a,
+      z: Math.round(78 + (a.z - 20) * zScale)
+    }));
+
+    // 4 Mountain Faces metadata (for 360° Summit Compass & Gondola Unload Chooser!)
+    const baseName = r.name.split('—')[0].trim();
+    r.faces = [
+      {
+        id: 'north',
+        dir: 'NORTH',
+        arrow: '⬆️',
+        heading: 0,
+        dropX: 6,
+        dropZ: 54,
+        title: 'North Face — Snowpark & Superpipe',
+        subtitle: 'Giant Kickers (S–XL), Pro Rails, 22ft Superpipe & North Blue',
+        color: '#e11d48',
+        liftKey: 'chair'
+      },
+      {
+        id: 'south',
+        dir: 'SOUTH',
+        arrow: '⬇️',
+        heading: Math.PI,
+        dropX: 0,
+        dropZ: -54,
+        title: 'South Face — Sunny Pistes & Slalom',
+        subtitle: 'Sunny Blue Boulevard, South Carving Red & FIS Giant Slalom',
+        color: '#2563eb',
+        liftKey: 'gondola'
+      },
+      {
+        id: 'east',
+        dir: 'EAST',
+        arrow: '➡️',
+        heading: Math.PI * 0.5,
+        dropX: 54,
+        dropZ: 0,
+        title: 'East Face — Glacier Red & Cliffs',
+        subtitle: 'Steep Glacier Panorama Red Piste, Natural Hips & Cliff Drops',
+        color: '#f97316',
+        liftKey: 'east'
+      },
+      {
+        id: 'west',
+        dir: 'WEST',
+        arrow: '⬅️',
+        heading: -Math.PI * 0.5,
+        dropX: -54,
+        dropZ: 0,
+        title: 'West Face — Off-Piste Powder Bowl',
+        subtitle: 'Deep Backcountry Powder, Pillow Lines & Alpine Spruce Glades',
+        color: '#facc15',
+        liftKey: 'westgondola'
+      }
+    ];
+
+    // 9 Distinct Pistes spanning ALL 4 SIDES of the 360° Mountain Peak!
     const pWestPow = r.pistes[0];
     const pBlue = r.pistes[1];
     const pPark = r.pistes[2];
     const pSlalom = r.pistes[3];
-    const pEastPow = r.pistes[4];
     r.pistes = [
-      { id: 'offpiste',  name: pWestPow.name,          color: '#facc15', badge: pWestPow.badge, xMin: -348, xMax: -215, dropX: -268, groomed: false },
-      { id: 'westred',   name: '3 • West Ridge Red',   color: '#ef4444', badge: 'RED PISTE',    xMin: -215, xMax: -142, dropX: -178, groomed: true, curveBase: -176, curveAmp: 24, curveFreq: 0.0082, curvePhase: 0.3, halfW: 25 },
-      { id: 'blue',      name: pBlue.name,             color: '#2563eb', badge: 'BLUE PISTE',   xMin: -142, xMax: -64,  dropX: -102, groomed: true, curveBase: -102, curveAmp: 18, curveFreq: 0.0072, curvePhase: 1.4, halfW: 26 },
-      { id: 'park',      name: pPark.name,             color: pPark.color, badge: pPark.badge,  xMin: -64,  xMax: 98,   dropX: 8,    groomed: true },
-      { id: 'slalom',    name: pSlalom.name,           color: '#dc2626', badge: pSlalom.badge,  xMin: 98,   xMax: 188,  dropX: 135,  groomed: true },
-      { id: 'eastred',   name: '5 • Panorama Alpine',  color: '#ef4444', badge: 'RED PISTE',    xMin: 188,  xMax: 274,  dropX: 232,  groomed: true, curveBase: 232, curveAmp: 24, curveFreq: 0.0078, curvePhase: -0.7, halfW: 26 },
-      { id: 'eastpow',   name: pEastPow.name,          color: '#facc15', badge: 'OFF-PISTE',    xMin: 274,  xMax: 348,  dropX: 302,  groomed: false }
+      { id: 'summit',       face: 'summit', name: `${baseName} 360° Summit`,     color: '#38bdf8', badge: 'SUMMIT PEAK', groomed: true },
+      { id: 'north_park',   face: 'north',  name: pPark.name,                    color: '#e11d48', badge: 'NORTH PARK',  groomed: true },
+      { id: 'north_blue',   face: 'north',  name: `North • ${pBlue.name}`,       color: '#2563eb', badge: 'NORTH BLUE',  groomed: true, curveBase: -114, curveAmp: 18, curveFreq: 0.0085, curvePhase: 0.6, halfW: 26 },
+      { id: 'south_slalom', face: 'south',  name: `South • ${pSlalom.name}`,     color: '#dc2626', badge: 'SOUTH SLALOM', groomed: true },
+      { id: 'south_blue',   face: 'south',  name: 'South • Sunny Boulevard',     color: '#2563eb', badge: 'SOUTH BLUE',  groomed: true, curveBase: 82,   curveAmp: 22, curveFreq: 0.0080, curvePhase: 0.9, halfW: 28 },
+      { id: 'south_red',    face: 'south',  name: 'South • Alpine Red Carve',    color: '#ef4444', badge: 'SOUTH RED',   groomed: true, curveBase: -84,  curveAmp: 22, curveFreq: 0.0084, curvePhase: -0.5, halfW: 26 },
+      { id: 'east_red',     face: 'east',   name: 'East • Glacier Ridge Red',    color: '#ef4444', badge: 'EAST RED',    groomed: true, curveBase: -56,  curveAmp: 22, curveFreq: 0.0082, curvePhase: 0.4, halfW: 28 },
+      { id: 'east_bowl',    face: 'east',   name: 'East • Glacier Cliff Chute',  color: '#f97316', badge: 'EAST CLIFFS', groomed: false },
+      { id: 'west_pow',     face: 'west',   name: `West • ${pWestPow.name}`,     color: '#facc15', badge: 'WEST POWDER', groomed: false },
+      { id: 'west_red',     face: 'west',   name: 'West • Spruce Forest Red',    color: '#ef4444', badge: 'WEST RED',    groomed: true, curveBase: 60,   curveAmp: 22, curveFreq: 0.0080, curvePhase: 1.1, halfW: 26 }
     ];
 
-    // 3. 4 Full-Mountain Lifts serving BOTH the far-west & far-east flanks + central summit & park!
+    // 5 WORKING LIFTS — One returning from EVERY side of the mountain straight to the 360° Summit Peak + Mid-Park Button Lift!
     r.lifts = {
-      chair:   { name: r.liftName,       botX: -58,  botZ: rl - 32,  topX: -42,  topZ: -12, dropX: -10,  dropZ: 6 },
-      button:  { name: r.buttonLiftName, botX: 98,   botZ: rl - 165, topX: 88,   topZ: 95,  dropX: 64,   dropZ: 108 },
-      gondola: { name: r.gondolaName,    botX: -124, botZ: rl - 28,  topX: -272, topZ: 24,  dropX: -255, dropZ: 42 },
-      east:    { name: r.eastLiftName || `${r.name.split(' ')[0]} Panorama Quad`, botX: 192, botZ: rl - 60, topX: 252, topZ: 34, dropX: 232, dropZ: 52 }
+      chair:       { name: r.liftName,                        kind: 'chair',   face: 'north', botX: -66,  botZ: 745,  topX: -24,  topZ: 38,   dropX: 0,  dropZ: 0,   dropHeading: 0,             toSummit: true },
+      button:      { name: r.buttonLiftName,                  kind: 'button',  face: 'north', botX: 114,  botZ: 625,  topX: 106,  topZ: 122,  dropX: 78, dropZ: 132, dropHeading: 0,             toSummit: false },
+      gondola:     { name: `${baseName} South Summit Gondola`,kind: 'gondola', face: 'south', botX: 66,   botZ: -745, topX: 22,   topZ: -38,  dropX: 0,  dropZ: 0,   dropHeading: Math.PI,       toSummit: true },
+      westgondola: { name: r.gondolaName,                     kind: 'gondola', face: 'west',  botX: -745, botZ: 66,   topX: -38,  topZ: 22,   dropX: 0,  dropZ: 0,   dropHeading: -Math.PI * 0.5,toSummit: true },
+      east:        { name: r.eastLiftName || `${baseName} East Panorama Quad`, kind: 'chair', face: 'east', botX: 745, botZ: -66, topX: 38, topZ: -22, dropX: 0, dropZ: 0, dropHeading: Math.PI * 0.5, toSummit: true }
     };
   }
   return r;

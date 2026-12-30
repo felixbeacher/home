@@ -21,6 +21,12 @@ const STORAGE_KEY_RIDER = 'unrailistic_rider_v3';
 const STORAGE_KEY_SCORES = 'unrailistic_scores_v3';
 const STORAGE_KEY_CAREER = 'unrailistic_career_v3';
 
+function normalizeAngle(a) {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
 const DEFAULT_CAREER = {
   cash: 450, // Starter coins so you can immediately grab Coca-Cola / Fondue or save for pro skis!
   xp: 0,
@@ -49,6 +55,7 @@ class SkiParkGame {
     };
 
     this.orbitAngle = 0.55;
+    this.camHeading = 0;
     this.isDragging = false;
     this.lastPointerX = 0;
     this.camPos = new THREE.Vector3(0, 5, -10);
@@ -88,8 +95,9 @@ class SkiParkGame {
       onTakeLift: (liftType) => this.takeLift(liftType),
       onSkipLift: () => this.physics.disembarkLiftAtSummit(),
       onGetUp: () => this.physics.triggerGetUp(),
-      onResetSummit: () => this.resetRun(0),
-      onDropInLane: (laneX) => this.resetRun(laneX),
+      onResetSummit: () => this.dropToTarget('summit'),
+      onDropInTarget: (targetKey) => this.dropToTarget(targetKey),
+      onDismissSummitChooser: () => this.ui.hideSummitChooser(),
       onTriggerTrick: (id) => {
         this.audio.init();
         this.physics.triggerNamedTrick(id, this.input.right ? -1 : 1);
@@ -111,8 +119,15 @@ class SkiParkGame {
       onToast: (t, c) => this.ui.showToast(t, c),
       onFallChange: (phase) => this.ui.setFallPrompt(phase),
       onRestaurantChange: (inside, rest) => {
-        if (inside) this.ui.hideRunEndCard();
+        if (inside) {
+          this.ui.hideRunEndCard();
+          this.ui.hideSummitChooser();
+        }
         this.ui.setRestaurantBadge(inside, rest);
+      },
+      onSummitArrived: (liftDef) => {
+        this.camHeading = this.physics.heading;
+        this.ui.showSummitChooser(this.world.resort, liftDef);
       },
       onBuffsChange: (buffs) => this.ui.updateActiveBuffs(buffs),
       onComboUpdate: (data) => this.ui.updateCombo(data),
@@ -174,7 +189,7 @@ class SkiParkGame {
     this.renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.55, 2900);
+    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.55, 3800);
 
     // Lightweight procedural Alpine Sky & Snow Reflection Environment for gleaming mirror goggles, Red Bull helmets, gondola glass & rails!
     try {
@@ -330,11 +345,13 @@ class SkiParkGame {
     this.npcs.populate(resort, this.world);
     this.physics.compMode = 'freeride';
     this.physics.compActive = false;
-    this.physics.resetToSummit(0);
+    this.physics.resetToSummit(0, 0, 0);
+    this.camHeading = 0;
 
     this.ui.setResortHeader(resort, this.highScores[resort.id] || 0);
     this.ui.hideRunEndCard();
     this.ui.hideCompResults();
+    this.ui.hideSummitChooser();
     this.ui.setLiftOverlay(false);
     this.ui.clearCombo();
     this.ui.setLiveTrick('');
@@ -345,7 +362,8 @@ class SkiParkGame {
       this.mode = 'playing';
       this.ui.setTitleVisible(false);
       this.audio.init();
-      this.ui.showBanner(resort.name.toUpperCase(), `${resort.elevation} • 7 Full-Mountain Pistes • 4 Lifts`, resort.theme.bannerAccent);
+      this.ui.showSummitChooser(resort, null);
+      this.ui.showBanner(resort.name.toUpperCase(), `${resort.elevation} • 360° 4-Side Mountain • 5 Lifts`, resort.theme.bannerAccent);
     }
   }
 
@@ -354,9 +372,11 @@ class SkiParkGame {
     this._hideAllModals();
     this.mode = 'playing';
     this.ui.setTitleVisible(false);
-    this.physics.resetToSummit(0);
+    this.physics.resetToSummit(0, 0, 0);
+    this.camHeading = 0;
     const r = this.world.resort;
-    this.ui.showBanner(r.name.toUpperCase(), 'Full-Mountain Pistes, Massive Jumps, Superpipe & Walkable Restaurant!', '#38bdf8');
+    this.ui.showSummitChooser(r, null);
+    this.ui.showBanner(r.name.toUpperCase(), '360° Summit Peak — Pick North, South, East or West, or ski off any side!', '#38bdf8');
   }
 
   toggleRestaurant() {
@@ -392,15 +412,17 @@ class SkiParkGame {
     this._hideAllModals();
     this.ui.hideCompResults();
     this.ui.hideRunEndCard();
+    this.ui.hideSummitChooser();
     this.ui.setLiftOverlay(false);
     this.ui.clearCombo();
     this.mode = 'playing';
     this.ui.setTitleVisible(false);
     this.tracks.clear();
     this.physics.startCompetition(compId);
+    this.camHeading = this.physics.heading;
   }
 
-  resetRun(laneX = 0) {
+  dropToTarget(targetKey = 'summit') {
     this.audio.init();
     this.ui.hideRunEndCard();
     this.ui.hideCompResults();
@@ -410,22 +432,38 @@ class SkiParkGame {
     this.physics.compMode = 'freeride';
     this.physics.compActive = false;
     this.ui.updateCompHud(this.physics.getCompTelemetry());
-    this.physics.resetToSummit(laneX);
 
-    const laneNames = {
-      '-268': 'WEST OFF-PISTE POWDER BOWL',
-      '-178': 'WEST RIDGE RED PISTE',
-      '-102': 'BLUE CRUISING PISTE',
-      '-36': 'PRO JIB & RAIL LINE',
-      '8': 'MONUMENTAL KICKER LINE',
-      '26': 'XL PRO / BIG AIR LINE',
-      '64': 'SUPERPIPE DROP-IN',
-      '135': 'FIS SLALOM PISTE',
-      '232': 'EAST PANORAMA RED PISTE',
-      '302': 'EAST BACKCOUNTRY GLADES',
-      '0': 'SUMMIT DROP-IN'
+    const targets = {
+      summit:       { x: 0,    z: 0,   h: 0,              label: '🏔️ 360° SUMMIT PEAK — PICK ANY SIDE!', openChooser: true },
+      north:        { x: 6,    z: 58,  h: 0,              label: '⬆️ NORTH FACE — SNOWPARK & BIG AIR' },
+      north_park:   { x: 6,    z: 58,  h: 0,              label: '⬆️ NORTH FACE — GIANT KICKER LINE' },
+      north_rails:  { x: -38,  z: 68,  h: 0,              label: '⬆️ NORTH FACE — PRO JIB & RAILS' },
+      north_pipe:   { x: 78,   z: 105, h: 0,              label: '⬆️ NORTH FACE — 22FT SUPERPIPE' },
+      north_blue:   { x: -40,  z: 78,  h: 0,              label: '⬆️ NORTH FACE — BLUE CRUISER' },
+      south:        { x: 0,    z: -58, h: Math.PI,        label: '⬇️ SOUTH FACE — SUNNY PISTES & SLALOM' },
+      south_blue:   { x: 34,   z: -78, h: Math.PI,        label: '⬇️ SOUTH FACE — SUNNY BLUE BOULEVARD' },
+      south_red:    { x: -34,  z: -78, h: Math.PI,        label: '⬇️ SOUTH FACE — CARVING RED PISTE' },
+      south_slalom: { x: 0,    z: -76, h: Math.PI,        label: '⬇️ SOUTH FACE — FIS GIANT SLALOM' },
+      east:         { x: 78,   z: -24, h: Math.PI * 0.5,  label: '➡️ EAST FACE — GLACIER RED RIDGE' },
+      east_red:     { x: 78,   z: -24, h: Math.PI * 0.5,  label: '➡️ EAST FACE — GLACIER RED RIDGE' },
+      east_bowl:    { x: 78,   z: 32,  h: Math.PI * 0.5,  label: '➡️ EAST FACE — STEEP CLIFF CHUTE' },
+      west:         { x: -78,  z: -28, h: -Math.PI * 0.5, label: '⬅️ WEST FACE — OFF-PISTE POWDER BOWL' },
+      west_pow:     { x: -78,  z: -28, h: -Math.PI * 0.5, label: '⬅️ WEST FACE — DEEP POWDER BOWL' },
+      west_red:     { x: -78,  z: 26,  h: -Math.PI * 0.5, label: '⬅️ WEST FACE — SPRUCE FOREST RED' }
     };
-    this.ui.showToast(laneNames[String(laneX)] || 'SUMMIT DROP-IN', '#38bdf8');
+    const t = targets[targetKey] || targets.summit;
+    this.physics.resetToSummit(t.x, t.z, t.h);
+    this.camHeading = t.h;
+    if (t.openChooser) {
+      this.ui.showSummitChooser(this.world.resort, null);
+    } else {
+      this.ui.hideSummitChooser();
+    }
+    this.ui.showToast(t.label, '#38bdf8');
+  }
+
+  resetRun() {
+    this.dropToTarget('summit');
   }
 
   takeLift(liftType = null) {
@@ -437,6 +475,7 @@ class SkiParkGame {
     }
     this.ui.hideRunEndCard();
     this.ui.hideCompResults();
+    this.ui.hideSummitChooser();
     this.physics.boardLift(liftType);
   }
 
@@ -603,8 +642,9 @@ class SkiParkGame {
 
     if (this.mode !== 'playing') {
       this.orbitAngle += dt * 0.14;
-      const targetPos = new THREE.Vector3(p.x + Math.sin(this.orbitAngle) * 9.0, p.y + 4.4, p.z - 9.5 + Math.cos(this.orbitAngle) * 2.5);
-      const targetLook = new THREE.Vector3(p.x + 8, p.y - 6.0, p.z + 70);
+      const rad = 22.0;
+      const targetPos = new THREE.Vector3(Math.sin(this.orbitAngle) * rad, 11.5, Math.cos(this.orbitAngle) * rad);
+      const targetLook = new THREE.Vector3(-Math.sin(this.orbitAngle) * 35, -14.0, -Math.cos(this.orbitAngle) * 35);
       this.camPos.lerp(targetPos, Math.min(1, dt * 4));
       this.camLook.lerp(targetLook, Math.min(1, dt * 4));
       this.camera.fov += (60 - this.camera.fov) * Math.min(1, dt * 5);
@@ -616,13 +656,18 @@ class SkiParkGame {
 
     if (this.physics.onLift) {
       const isBtn = this.physics.liftType === 'button';
-      const dist = isBtn ? 7.8 : 12.2;
+      const dist = isBtn ? 8.2 : 13.0;
+      const liftYaw = this.physics.heading + this.orbitAngle;
       const targetPos = new THREE.Vector3(
-        p.x + Math.sin(this.orbitAngle) * dist + (isBtn ? 3 : -4),
-        p.y + (isBtn ? 3.2 : 4.2),
-        p.z + Math.cos(this.orbitAngle) * dist
+        p.x - Math.sin(liftYaw) * dist,
+        p.y + (isBtn ? 3.2 : 4.5),
+        p.z - Math.cos(liftYaw) * dist
       );
-      const targetLook = new THREE.Vector3(p.x + (isBtn ? -16 : 24), p.y - (isBtn ? 0.2 : 3.2), p.z - 12);
+      const targetLook = new THREE.Vector3(
+        p.x + Math.sin(this.physics.heading) * 28,
+        p.y + (isBtn ? 0.5 : 1.5),
+        p.z + Math.cos(this.physics.heading) * 28
+      );
       this.camPos.lerp(targetPos, Math.min(1, dt * 5));
       this.camLook.lerp(targetLook, Math.min(1, dt * 5));
       this.camera.fov += (65 - this.camera.fov) * Math.min(1, dt * 5);
@@ -661,13 +706,16 @@ class SkiParkGame {
       return;
     }
 
-    // Gameplay Chase Camera — frames FULL visible skis/board on snow AND crisp view of tricks in air!
+    // 360° Smooth Spring-Follow Chase Camera — works identically going NORTH, SOUTH, EAST, WEST or spinning 360° at the Summit!
     const speed = Math.hypot(this.physics.vel.x, this.physics.vel.z);
     const inAir = !this.physics.grounded && !this.physics.grinding && !this.physics.fallPhase;
     const isFalling = !!this.physics.fallPhase;
     const airPull = inAir ? 2.4 : (isFalling ? -1.4 : 0);
 
-    const camHeading = this.physics.heading * 0.44;
+    const followRate = speed < 3.5 ? 7.5 : 5.6;
+    const hDiff = normalizeAngle(this.physics.heading - this.camHeading);
+    this.camHeading = normalizeAngle(this.camHeading + hDiff * Math.min(1, dt * followRate));
+    const camHeading = this.camHeading;
     const followDist = 6.9 + airPull + Math.min(2.1, speed * 0.055);
     const followHeight = isFalling ? 2.3 : (3.15 + (inAir ? 0.8 : 0));
 
@@ -709,7 +757,12 @@ class SkiParkGame {
 
     if (this.mode === 'playing') {
       this.physics.update(dt, this.input);
-      this.ui.updateTelemetry(this.physics.getTelemetry());
+      const tel = this.physics.getTelemetry();
+      this.ui.updateTelemetry(tel);
+      // Automatically dismiss the Summit Face Chooser the moment the player skis away from the Summit Plateau!
+      if (Math.hypot(this.physics.pos.x, this.physics.pos.z) > 64) {
+        this.ui.hideSummitChooser();
+      }
     } else {
       this.skier.updatePose({
         grounded: true,

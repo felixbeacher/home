@@ -287,8 +287,8 @@ export class ParkWorld {
     this.slalomGates = [];
     this.colliders = []; // REAL SOLID OBJECT COLLIDERS (trees, rocks, towers, buildings, pillars!)
 
-    // 4 Independent Working Lifts going to DIFFERENT mountain places!
-    this.liftUnits = { chair: [], east: [], button: [], gondola: [] };
+    // 5 Independent Working Lifts serving ALL 4 sides of the 360° mountain back to the Summit Peak!
+    this.liftUnits = { chair: [], east: [], button: [], gondola: [], westgondola: [] };
     this.bullwheels = [];
     this.playerChair = null;
     this.playerButtonPole = null;
@@ -325,7 +325,7 @@ export class ParkWorld {
     this.halfpipes = [];
     this.slalomGates = [];
     this.colliders = [];
-    this.liftUnits = { chair: [], east: [], button: [], gondola: [] };
+    this.liftUnits = { chair: [], east: [], button: [], gondola: [], westgondola: [] };
     this.bullwheels = [];
     this.auroraMeshes = [];
     this.cloudMeshes = [];
@@ -436,12 +436,31 @@ export class ParkWorld {
   build(resort) {
     this.clear();
     this.resort = resort;
-    this.jumps = resort.jumps.map(j => ({
-      ...j,
-      zLip: j.zStart + j.length,
-      zKnuckle: j.zStart + j.length + j.deckLength,
-      zEnd: j.zStart + j.length + j.deckLength + j.landingLength
-    }));
+    this.jumps = resort.jumps.map((j) => {
+      const dirAngle = j.dirAngle || 0;
+      const fx = Math.sin(dirAngle);
+      const fz = Math.cos(dirAngle);
+      const lx = Math.cos(dirAngle);
+      const lz = -Math.sin(dirAngle);
+      const cx = j.cx;
+      const cz = j.cz !== undefined ? j.cz : j.zStart;
+      const totalLen = j.length + j.deckLength + j.landingLength;
+      return {
+        ...j,
+        dirAngle,
+        fx,
+        fz,
+        lx,
+        lz,
+        cx,
+        cz,
+        totalLen,
+        boundR: totalLen + j.width + 12,
+        zLip: j.zStart + j.length,
+        zKnuckle: j.zStart + j.length + j.deckLength,
+        zEnd: j.zStart + totalLen
+      };
+    });
     this.halfpipes = resort.halfpipes.map(p => ({ ...p }));
     this.slalomGates = (resort.slalom?.gates || []).map(g => ({ ...g }));
 
@@ -452,15 +471,18 @@ export class ParkWorld {
     this._buildSlalomCourse(resort);
     this._buildPisteMarkersAndRocks(resort);
 
-    // 4 Realistic Working Lifts going to DIFFERENT mountain locations & elevations!
+    // 5 Realistic Working Lifts serving ALL 4 sides of the mountain back to the 360° Summit Peak!
     this._buildChairliftSystem(resort, 'chair', resort.lifts.chair, '#dc2626');
-    this._buildChairliftSystem(resort, 'east', resort.lifts.east, '#2563eb');
+    this._buildChairliftSystem(resort, 'east', resort.lifts.east, '#f97316');
     this._buildButtonLift(resort, resort.lifts.button);
-    this._buildGondolaLift(resort, resort.lifts.gondola);
+    this._buildGondolaLift(resort, 'gondola', resort.lifts.gondola, '#2563eb');
+    if (resort.lifts.westgondola) {
+      this._buildGondolaLift(resort, 'westgondola', resort.lifts.westgondola, resort.theme.bannerAccent);
+    }
 
     this._buildPlayerLiftVisuals(resort);
 
-    // Alpine Base Village (with Café & Shop!), Summit Chalet, Realistic Mountain Range, Clouds & Forest!
+    // 360° Summit Hub + 4 Base Villages + 3 Walkable Restaurants + Seamless 360° Alpine Panorama + Grounded Spruce Forest!
     this._buildArchesAndVillage(resort);
     this._buildRealisticMountainRange(resort);
     this._buildClouds(resort);
@@ -470,104 +492,164 @@ export class ParkWorld {
     this._buildParticles(resort);
   }
 
+  getMountainFace(x, z) {
+    const r = Math.hypot(x, z);
+    if (r < 58) return 'summit';
+    if (Math.abs(z) >= Math.abs(x)) return z >= 0 ? 'north' : 'south';
+    return x >= 0 ? 'east' : 'west';
+  }
+
+  getCurvedPisteOffset(piste, distAlong) {
+    if (!piste || piste.curveBase === undefined) return 0;
+    const R = this.resort ? (this.resort.mountainRadius || 760) : 760;
+    // Fan smoothly outward from the upper summit ridge into the wide mid-mountain valley (just like real alpine pistes!)
+    const fan = smoothstep(42, 200, distAlong);
+    const base = piste.curveBase * (0.28 + 0.72 * fan);
+    const env = smoothstep(65, 145, distAlong) * (1 - smoothstep(R - 115, R - 35, distAlong));
+    return base + Math.sin(distAlong * piste.curveFreq + piste.curvePhase) * piste.curveAmp * env;
+  }
+
+  // Backward-compatible alias
   getCurvedPisteCenterX(piste, z) {
-    if (!piste || piste.curveBase === undefined) return piste ? (piste.xMin + piste.xMax) * 0.5 : 0;
-    const rl = this.resort ? this.resort.runLength : 960;
-    const env = smoothstep(25, 110, z) * (1 - smoothstep(rl - 120, rl - 40, z));
-    return piste.curveBase + Math.sin(z * piste.curveFreq + piste.curvePhase) * piste.curveAmp * env;
+    return this.getCurvedPisteOffset(piste, Math.abs(z));
   }
 
-  getPisteAtX(x, z = 400) {
+  getPisteAt(x, z = 0) {
     if (!this.resort) return null;
-    // Check curved winding pistes first so piste HUD tracks curves accurately!
-    for (let i = 0; i < this.resort.pistes.length; i++) {
-      const p = this.resort.pistes[i];
-      if (p.curveBase !== undefined) {
-        const cx = this.getCurvedPisteCenterX(p, z);
-        if (Math.abs(x - cx) <= (p.halfW || 26)) return p;
-      }
+    const r = Math.hypot(x, z);
+    const findP = (id) => this.resort.pistes.find(p => p.id === id) || this.resort.pistes[0];
+    if (r < 58) return findP('summit');
+
+    const face = this.getMountainFace(x, z);
+    if (face === 'north') {
+      const pBlue = findP('north_blue');
+      if (Math.abs(x - this.getCurvedPisteOffset(pBlue, z)) <= (pBlue.halfW || 26) + 6) return pBlue;
+      return findP('north_park');
     }
-    for (let i = 0; i < this.resort.pistes.length; i++) {
-      const p = this.resort.pistes[i];
-      if (x >= p.xMin && x <= p.xMax) return p;
+    if (face === 'south') {
+      const d = -z;
+      if (Math.abs(x) <= 34) return findP('south_slalom');
+      const pSBlue = findP('south_blue');
+      if (Math.abs(x - this.getCurvedPisteOffset(pSBlue, d)) <= (pSBlue.halfW || 28) + 8) return pSBlue;
+      const pSRed = findP('south_red');
+      if (Math.abs(x - this.getCurvedPisteOffset(pSRed, d)) <= (pSRed.halfW || 26) + 8) return pSRed;
+      return x >= 0 ? pSBlue : pSRed;
     }
-    return this.resort.pistes[3] || this.resort.pistes[0];
+    if (face === 'east') {
+      const pERed = findP('east_red');
+      if (Math.abs(z - this.getCurvedPisteOffset(pERed, x)) <= (pERed.halfW || 28) + 6) return pERed;
+      return findP('east_bowl');
+    }
+    // West Face
+    const pWRed = findP('west_red');
+    if (Math.abs(z - this.getCurvedPisteOffset(pWRed, -x)) <= (pWRed.halfW || 26) + 6) return pWRed;
+    return findP('west_pow');
   }
 
-  isOnGroomedPiste(x, z = 400) {
+  getPisteAtX(x, z = 0) {
+    return this.getPisteAt(x, z);
+  }
+
+  isOnGroomedPiste(x, z = 0) {
     if (!this.resort) return true;
-    const rl = this.resort.runLength;
-    // Open groomed Summit Drop-In, Base Village Plaza & Cross-Mountain Ski Traverses connecting ALL pistes!
-    if (z < 72 || z > rl - 84) return Math.abs(x) < 330;
-    if (Math.abs(z - 340) < 18 || Math.abs(z - 670) < 18) return Math.abs(x) < 315;
-    // Central Terrain Park, Superpipe & FIS Slalom
-    if (x >= -64 && x <= 188) return true;
-    // Curved winding pistes spanning BOTH West & Far-East flanks of the mountain!
-    for (let i = 0; i < this.resort.pistes.length; i++) {
-      const p = this.resort.pistes[i];
-      if (p.curveBase !== undefined) {
-        const cx = this.getCurvedPisteCenterX(p, z);
-        if (Math.abs(x - cx) <= (p.halfW || 26)) return true;
-      }
+    const R = this.resort.mountainRadius || 760;
+    const r = Math.hypot(x, z);
+    // 360° Summit Peak Plateau, Base Village Ring, and Scenic Mid-Mountain 360° Panorama Traverse!
+    if (r < 64) return true;
+    if (r > R - 68 && r < R + 54) return true;
+    if (Math.abs(r - 385) < 16) return true;
+
+    const findP = (id) => this.resort.pistes.find(p => p.id === id);
+
+    // NORTH FACE (+Z): Snowpark, Superpipe, Rails + North Blue Cruiser
+    if (z > 42 && Math.abs(x) < z + 55) {
+      if (x >= -78 && x <= 122 && z < R - 20) return true;
+      const nb = findP('north_blue');
+      if (nb && Math.abs(x - this.getCurvedPisteOffset(nb, z)) <= (nb.halfW || 26)) return true;
+    }
+    // SOUTH FACE (-Z): FIS Giant Slalom + South Sunny Blue + South Carving Red
+    if (z < -42 && Math.abs(x) < -z + 55) {
+      const d = -z;
+      if (Math.abs(x) <= 36 && d < R - 20) return true;
+      const sb = findP('south_blue');
+      if (sb && Math.abs(x - this.getCurvedPisteOffset(sb, d)) <= (sb.halfW || 28)) return true;
+      const sr = findP('south_red');
+      if (sr && Math.abs(x - this.getCurvedPisteOffset(sr, d)) <= (sr.halfW || 26)) return true;
+    }
+    // EAST FACE (+X): Winding East Glacier Panorama Red Piste
+    if (x > 42 && Math.abs(z) < x + 55) {
+      const er = findP('east_red');
+      if (er && Math.abs(z - this.getCurvedPisteOffset(er, x)) <= (er.halfW || 28)) return true;
+    }
+    // WEST FACE (-X): Winding West Spruce Forest Red Piste
+    if (x < -42 && Math.abs(z) < -x + 55) {
+      const wr = findP('west_red');
+      if (wr && Math.abs(z - this.getCurvedPisteOffset(wr, -x)) <= (wr.halfW || 26)) return true;
     }
     return false;
   }
 
-  isOffPiste(x, z = 400) {
+  isOffPiste(x, z = 0) {
     return !this.isOnGroomedPiste(x, z);
   }
 
-  // Organic Full-Mountain Alpine Topography across the entire 760m wide ski resort!
+  // TRUE 360° 4-SIDE ALPINE MOUNTAIN PEAK TOPOGRAPHY!
+  // Summit Peak at (0, 0, y=0) slopes downward in ALL 360° directions into North, South, East & West Valleys!
   baseSlopeY(x, z) {
     const r = this.resort;
     const grade = r.slopeGrade;
-    const runLen = r.runLength;
+    const R_run = r.mountainRadius || 760;
+
+    const dist = Math.hypot(x, z);
+    const crownR = 46;
+    const baseR = R_run - 36; // 724m
 
     let y = 0;
-    const slopeStart = 18;
-    const slopeEnd = runLen - 68;
-
-    if (z <= slopeStart) {
-      y = 0;
-    } else if (z >= slopeEnd) {
-      y = -(slopeEnd - slopeStart - 10) * grade;
+    if (dist <= crownR) {
+      // Gentle crowned 360° Summit Peak plateau!
+      y = -(dist * dist) / (crownR * 10.0);
+    } else if (dist >= baseR) {
+      // Level 360° Alpine Base Valley floor around the whole base of the mountain!
+      const drop = (baseR - crownR - 14) * grade + (crownR * crownR) / (crownR * 10.0);
+      const outerRise = Math.pow(Math.max(0, dist - (R_run + 48)) / 75, 1.8) * 18.0;
+      y = -drop + outerRise;
     } else {
-      const d = z - slopeStart;
-      const total = slopeEnd - slopeStart;
-      let eff = d < 20 ? (d * d) / 40 : d - 10;
-      if (z > slopeEnd - 30) {
-        const rem = slopeEnd - z;
-        const maxEff = total - 10;
-        const endDrop = 30 - rem;
-        eff = (slopeEnd - 30 - slopeStart - 10) + endDrop - (endDrop * endDrop) / 60;
+      const d = dist - crownR;
+      const total = baseR - crownR;
+      let eff = d < 28 ? (d * d) / 56 : d - 14;
+      if (dist > baseR - 36) {
+        const rem = baseR - dist;
+        const maxEff = total - 14;
+        const endDrop = 36 - rem;
+        eff = (baseR - 36 - crownR - 14) + endDrop - (endDrop * endDrop) / 72;
         eff = Math.min(maxEff, eff);
       }
-      const pitchWave = Math.sin((d / total) * Math.PI * 2) * 4.2;
-      y = -eff * grade + pitchWave;
+      const pitchWave = Math.sin((d / total) * Math.PI * 2) * 3.6;
+      const crownDrop = (crownR * crownR) / (crownR * 10.0);
+      y = -crownDrop - eff * grade + pitchWave;
     }
 
-    // Broad natural alpine mountain bowl curvature across the entire 760m-wide face!
-    const ax = Math.abs(x);
-    const valleyBowl = Math.pow(Math.max(0, ax - 155) / 195, 2.0) * 16.5;
-    // Outer mountain shoulder rises gently into the surrounding alpine peaks (zero harsh cliff seam!)
-    const outerShoulder = Math.pow(Math.max(0, ax - 335) / 55, 1.8) * 18.0;
+    // 4 Dramatic Alpine Ridge Spurs (NE, SE, SW, NW at ±45°, ±135°) separating the 4 Mountain Faces!
+    const ang = Math.atan2(x, z);
+    const ridgeSpur = Math.pow(Math.abs(Math.sin(2 * ang)), 2.2);
+    const midMask = smoothstep(105, 205, dist) * (1 - smoothstep(R_run - 125, R_run - 45, dist));
+    // Carve the scenic 360° Mid-Mountain Panorama Traverse smoothly around the ridge shoulders at r = 385!
+    const travDip = 1 - 0.72 * Math.exp(-Math.pow((dist - 385) / 22, 2));
+    const ridgeH = ridgeSpur * midMask * travDip * 36.0;
 
-    // Gentle alpine terrain rollers & powder pillows in Off-Piste zones (flattened smoothly on groomed pistes!)
+    // Natural alpine snow rollers & deep off-piste powder pillows (silky smooth on groomed pistes!)
     const groomed = this.isOnGroomedPiste(x, z);
-    const offBlend = groomed ? 0.15 : 1.0;
-    const groomedRoll = Math.sin(z * 0.015) * Math.cos(x * 0.016) * 0.72 + Math.cos(z * 0.008 + x * 0.010) * 0.95;
-    const powderTerrain = (Math.sin(z * 0.038 + x * 0.045) * 1.5 + Math.cos(z * 0.024 - x * 0.040) * 1.15) * offBlend;
-    // Subtle natural alpine ribs separating mountain zones (skiable right over!)
-    const midMask = smoothstep(55, 110, z) * (1 - smoothstep(runLen - 125, runLen - 75, z));
-    const westRib = Math.exp(-Math.pow((x + 140) / 14, 2)) * 2.1 * midMask;
-    const eastRib = Math.exp(-Math.pow((x - 190) / 14, 2)) * 2.2 * midMask;
+    const offBlend = groomed ? 0.14 : 1.0;
+    const groomedRoll = (Math.sin(x * 0.015) * Math.cos(z * 0.015) * 0.70 + Math.cos(dist * 0.011) * 0.75) * midMask;
+    const powderPillows = (Math.sin(z * 0.036 + x * 0.042) * 1.45 + Math.cos(z * 0.024 - x * 0.038) * 1.15) * offBlend * midMask;
 
-    // Keep Base Restaurant & Summit Café pads completely level!
-    const flatBase = 1 - smoothstep(14, 26, Math.hypot(x - 12, z - (runLen + 18)));
-    const flatSum = 1 - smoothstep(10, 20, Math.hypot(x + 32, z + 18));
-    const padFlatten = Math.max(flatBase, flatSum);
+    // Keep ALL 3 Walkable Alpine Restaurant pads 100% flat & level!
+    const flatSummit = 1 - smoothstep(10, 22, Math.hypot(x - 28, z + 24));
+    const flatNorthBase = 1 - smoothstep(15, 28, Math.hypot(x - 0, z - (R_run + 28)));
+    const flatSouthBase = 1 - smoothstep(15, 28, Math.hypot(x - 0, z + (R_run + 28)));
+    const padFlatten = Math.max(flatSummit, flatNorthBase, flatSouthBase);
 
-    return y + (valleyBowl + outerShoulder + groomedRoll + powderTerrain + westRib + eastRib) * (1 - padFlatten);
+    return y + (ridgeH + groomedRoll + powderPillows) * (1 - padFlatten);
   }
 
   sampleSurface(x, z) {
@@ -577,7 +659,7 @@ export class ParkWorld {
     let jumpProgress = 0;
     let pipeWallRatio = 0;
 
-    // 1. Halfpipes — EXACT C1-smooth quarter-circle cross-section meeting deck at 0.0m (ZERO floating coping!)
+    // 1. North Face Olympic Halfpipe — EXACT C1-smooth quarter-circle cross-section meeting deck at 0.0m!
     for (let i = 0; i < this.halfpipes.length; i++) {
       const p = this.halfpipes[i];
       if (z >= p.zStart - 18 && z <= p.zEnd + 18) {
@@ -593,7 +675,6 @@ export class ParkWorld {
             pipeWallRatio = 0;
           } else if (adx < outerHalf) {
             const t = (adx - p.flatHalf) / p.wallRadius;
-            // Exact quarter-circle curve reaching 0.0 cleanly right at adx == outerHalf!
             offset = -p.wallRadius * Math.sqrt(Math.max(0, 1 - t * t));
             pipeWallRatio = Math.sign(dx) * t;
           } else {
@@ -609,37 +690,42 @@ export class ParkWorld {
       }
     }
 
-    // 2. Jumps / Kickers / Hips / Quarterpipes / Off-Piste Cliffs
+    // 2. 360° Oriented Jumps, Kickers, Hips, Quarterpipes & Cliffs across ALL 4 Mountain Faces!
     for (let i = 0; i < this.jumps.length; i++) {
       const j = this.jumps[i];
-      if (z >= j.zStart - 4 && z <= j.zEnd + 4) {
-        const dx = x - j.cx;
-        const adx = Math.abs(dx);
-        const halfW = j.width * 0.5;
-        const skirt = 3.6;
+      const rx = x - j.cx;
+      const rz = z - j.cz;
+      if (rx * rx + rz * rz > j.boundR * j.boundR) continue;
 
-        if (adx < halfW + skirt) {
-          const latEnv = adx <= halfW ? 1.0 : 1.0 - smoothstep(halfW, halfW + skirt, adx);
-          let h = 0;
-          if (z < j.zStart) h = 0;
-          else if (z <= j.zLip) {
-            const u = (z - j.zStart) / j.length;
-            const exp = j.type === 'quarterpipe' ? 1.85 : (j.type === 'cliff' ? 1.25 : 1.55);
-            h = j.height * Math.pow(u, exp);
-            if (adx <= halfW + 0.4) { feature = 'jump_takeoff'; featureObj = j; jumpProgress = u; }
-          } else if (z <= j.zKnuckle) {
-            const u = (z - j.zLip) / Math.max(0.1, j.deckLength);
-            h = (j.type === 'quarterpipe' || j.type === 'cliff') ? j.height * (1 - smoothstep(0, 1, u)) : j.height * (0.97 - u * 0.08);
-            if (adx <= halfW + 0.4) { feature = 'jump_deck'; featureObj = j; jumpProgress = u; }
-          } else if (z <= j.zEnd) {
-            const u = (z - j.zKnuckle) / j.landingLength;
-            const startH = (j.type === 'quarterpipe' || j.type === 'cliff') ? 0 : j.height * 0.89;
-            h = startH * 0.5 * (1 + Math.cos(Math.PI * u));
-            if (adx <= halfW + 1.0) { feature = 'jump_landing'; featureObj = j; jumpProgress = u; }
-          }
-          if (j.type === 'hip' && z > j.zStart && z <= j.zLip) h *= (1 + 0.12 * (dx / halfW));
-          y += h * latEnv;
+      const along = rx * j.fx + rz * j.fz;
+      if (along < -4 || along > j.totalLen + 4) continue;
+
+      const across = rx * j.lx + rz * j.lz;
+      const adx = Math.abs(across);
+      const halfW = j.width * 0.5;
+      const skirt = 3.6;
+
+      if (adx < halfW + skirt) {
+        const latEnv = adx <= halfW ? 1.0 : 1.0 - smoothstep(halfW, halfW + skirt, adx);
+        let h = 0;
+        if (along < 0) h = 0;
+        else if (along <= j.length) {
+          const u = along / j.length;
+          const exp = j.type === 'quarterpipe' ? 1.85 : (j.type === 'cliff' ? 1.25 : 1.55);
+          h = j.height * Math.pow(u, exp);
+          if (adx <= halfW + 0.4) { feature = 'jump_takeoff'; featureObj = j; jumpProgress = u; }
+        } else if (along <= j.length + j.deckLength) {
+          const u = (along - j.length) / Math.max(0.1, j.deckLength);
+          h = (j.type === 'quarterpipe' || j.type === 'cliff') ? j.height * (1 - smoothstep(0, 1, u)) : j.height * (0.97 - u * 0.08);
+          if (adx <= halfW + 0.4) { feature = 'jump_deck'; featureObj = j; jumpProgress = u; }
+        } else if (along <= j.totalLen) {
+          const u = (along - j.length - j.deckLength) / j.landingLength;
+          const startH = (j.type === 'quarterpipe' || j.type === 'cliff') ? 0 : j.height * 0.89;
+          h = startH * 0.5 * (1 + Math.cos(Math.PI * u));
+          if (adx <= halfW + 1.0) { feature = 'jump_landing'; featureObj = j; jumpProgress = u; }
         }
+        if (j.type === 'hip' && along > 0 && along <= j.length) h *= (1 + 0.12 * (across / halfW));
+        y += h * latEnv;
       }
     }
 
@@ -660,30 +746,31 @@ export class ParkWorld {
     return { ...c, nx: -dydx * inv, ny: inv, nz: -dydz * inv, dydx, dydz };
   }
 
-  // Generic exact trajectory for ANY of the 4 lifts (each connects its own unique bottom & top station!)
+  // Exact trajectory for ANY of the 5 working lifts across all 4 mountain faces!
   getLiftPoint(liftKey, t, sideSign = 1) {
     const def = this.resort.lifts[liftKey] || this.resort.lifts.chair;
     const lx = def.botX + (def.topX - def.botX) * t;
     const lz = def.botZ + (def.topZ - def.botZ) * t;
-    // Perpendicular offset for uphill (+1) vs downhill (-1) cable!
     const dx = def.topX - def.botX;
     const dz = def.topZ - def.botZ;
     const len = Math.max(1, Math.hypot(dx, dz));
     const px = -dz / len;
     const pz = dx / len;
 
-    const lateralOffset = liftKey === 'gondola' ? 3.2 : (liftKey === 'button' ? 1.5 : 2.4);
+    const isGondola = def.kind === 'gondola' || liftKey === 'gondola' || liftKey === 'westgondola';
+    const isButton = def.kind === 'button' || liftKey === 'button';
+    const lateralOffset = isGondola ? 3.2 : (isButton ? 1.5 : 2.4);
     const x = lx + px * lateralOffset * sideSign;
     const z = lz + pz * lateralOffset * sideSign;
 
-    if (liftKey === 'button') {
+    if (isButton) {
       const gy = this.sampleSurface(x, z).y;
       return { pos: new THREE.Vector3(x, gy, z), heading: Math.atan2(dx, dz) };
     }
 
     const gy = this.baseSlopeY(x, z);
-    const maxClear = liftKey === 'gondola' ? 17.5 : 8.8;
-    const baseClear = liftKey === 'gondola' ? 3.8 : 2.2;
+    const maxClear = isGondola ? 18.5 : 9.4;
+    const baseClear = isGondola ? 4.0 : 2.4;
     const clearance = baseClear + Math.sin(t * Math.PI) * maxClear;
     const sag = Math.abs(Math.sin(t * Math.PI * 10)) * 0.42;
     return { pos: new THREE.Vector3(x, gy + clearance - sag, z), heading: Math.atan2(dx, dz) };
@@ -691,9 +778,9 @@ export class ParkWorld {
 
   getNearbyLiftZone(x, z) {
     if (!this.resort?.lifts) return null;
-    for (const key of ['chair', 'button', 'gondola', 'east']) {
+    for (const key of ['chair', 'button', 'gondola', 'westgondola', 'east']) {
       const def = this.resort.lifts[key];
-      if (Math.hypot(x - def.botX, z - def.botZ) < 17) return key;
+      if (def && Math.hypot(x - def.botX, z - def.botZ) < 19) return key;
     }
     return null;
   }
@@ -725,7 +812,7 @@ export class ParkWorld {
     this.scene.fog = new THREE.FogExp2(th.fogColor, th.fogDensity);
 
     const sunDir = new THREE.Vector3(...th.sunPos).normalize();
-    const skyGeo = new THREE.SphereGeometry(2600, 40, 26);
+    const skyGeo = new THREE.SphereGeometry(3400, 40, 26);
     const skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
@@ -791,25 +878,24 @@ export class ParkWorld {
   }
 
   _buildTerrainMesh(resort) {
-    const widthX = 780;
-    const minZ = -55;
-    const maxZ = resort.runLength + 75;
-    const lengthZ = maxZ - minZ;
+    // Full 360° 4-Side Alpine Mountain Peak centered at Summit (0, 0), spanning [-920..+920] in BOTH X and Z!
+    const size = 1840;
+    const segs = 288;
 
-    const segsX = 276;
-    const segsZ = 340;
-
-    const geo = new THREE.PlaneGeometry(widthX, lengthZ, segsX, segsZ);
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
     geo.rotateX(-Math.PI / 2);
 
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
+    const snowTypes = new Float32Array(pos.count);     // 0.0 = deep powder, 1.0 = groomed corduroy, 2.0 = steep granite ridge crag
+    const groomDirs = new Float32Array(pos.count * 2); // unit radial downhill vector for corduroy alignment on all 4 faces!
 
     const pureSnow = new THREE.Color('#ffffff');
-    const warmSunSnow = new THREE.Color('#fffdf9');
-    const coolAlpineShade = new THREE.Color('#d8ecff');
+    const warmSunSnow = new THREE.Color('#fffef9');
+    const coolAlpineShade = new THREE.Color('#c8e2fc');
     const powderTint = new THREE.Color(resort.theme.powderTint || '#eef7ff');
-    const groomedSnow = new THREE.Color('#fbfdff');
+    const groomedSnow = new THREE.Color('#fdfeff');
+    const rockCol = new THREE.Color(resort.theme.mountainColor || '#586675');
     const pipeWallCol = new THREE.Color(resort.theme.pipeIce).lerp(pureSnow, 0.78);
     const lipLineCol = new THREE.Color('#0284c7');
     const knuckleCol = new THREE.Color('#ef4444');
@@ -821,14 +907,13 @@ export class ParkWorld {
     const samples = new Array(pos.count);
     for (let i = 0; i < pos.count; i++) {
       const wx = pos.getX(i);
-      const wz = pos.getZ(i) + (minZ + lengthZ * 0.5);
-      pos.setZ(i, wz);
+      const wz = pos.getZ(i);
       const s = this.sampleSurface(wx, wz);
       pos.setY(i, s.y);
       samples[i] = s;
     }
 
-    // Compute true terrain normals first so vertex shading adds luminous sunlit-white vs airy sky-blue snow relief!
+    // Compute exact terrain vertex normals for snow-vs-rock slope blending & alpine sun relief!
     geo.computeVertexNormals();
     const normAttr = geo.attributes.normal;
 
@@ -836,33 +921,47 @@ export class ParkWorld {
       const wx = pos.getX(i);
       const wz = pos.getZ(i);
       const s = samples[i];
+      const dist = Math.hypot(wx, wz);
 
-      const driftNoise = valueNoise(wx * 0.036, wz * 0.036);
-      const nDotL = normAttr.getX(i) * sunDir.x + normAttr.getY(i) * sunDir.y + normAttr.getZ(i) * sunDir.z;
-      const sunRelief = smoothstep(0.28, 0.88, nDotL);
+      // Outward downhill grooming direction (runs straight down North, South, East & West valleys!)
+      const invD = dist > 1 ? 1 / dist : 0;
+      groomDirs[i * 2] = dist > 1 ? wx * invD : 0;
+      groomDirs[i * 2 + 1] = dist > 1 ? wz * invD : 1;
 
-      if (s.feature === 'powder') {
-        // Luminous untouched powdery alpine snow with airy glacial-blue wind hollows!
-        tmpCol.copy(powderTint).lerp(warmSunSnow, 0.35 + driftNoise * 0.45);
-        tmpCol.lerp(coolAlpineShade, (1 - sunRelief) * 0.24);
+      const ny = normAttr.getY(i);
+      const nDotL = normAttr.getX(i) * sunDir.x + ny * sunDir.y + normAttr.getZ(i) * sunDir.z;
+      const sunRelief = smoothstep(0.22, 0.88, nDotL);
+      const driftNoise = valueNoise(wx * 0.032, wz * 0.032);
+
+      // Steep diagonal ridge walls between the 4 faces show dramatic dark alpine granite ledges poking through snow!
+      const isSteepRidgeRock = s.feature === 'powder' && dist > 110 && dist < 740 && ny < 0.86;
+      const rockBlend = isSteepRidgeRock ? smoothstep(0.86, 0.72, ny) : 0;
+
+      if (rockBlend > 0.02) {
+        snowTypes[i] = 1.0 + rockBlend; // >1.0 signals exposed granite rock strata in shader
+        tmpCol.copy(powderTint).lerp(rockCol, rockBlend * 0.88);
+      } else if (s.feature === 'powder') {
+        snowTypes[i] = 0.0;
+        // Billowing luminous powdery alpine snow with cool glacier-blue wind hollows!
+        tmpCol.copy(powderTint).lerp(warmSunSnow, 0.42 + driftNoise * 0.42);
+        tmpCol.lerp(coolAlpineShade, (1 - sunRelief) * 0.22);
       } else {
-        // Clean silky groomed alpine piste snow (pure bright snowpack, zero grey mud!)
-        tmpCol.copy(groomedSnow).lerp(warmSunSnow, 0.35 + driftNoise * 0.30);
+        snowTypes[i] = 1.0;
+        // Crisp groomed alpine snowcat pistes (clean bright ivory-white snowpack!)
+        tmpCol.copy(groomedSnow).lerp(warmSunSnow, 0.45 + driftNoise * 0.24);
         tmpCol.lerp(coolAlpineShade, (1 - sunRelief) * 0.14);
       }
 
       if (s.feature === 'halfpipe') {
         const wallAbs = Math.abs(s.pipeWallRatio);
         tmpCol.lerp(pipeWallCol, 0.22 + wallAbs * 0.42);
+        snowTypes[i] = 0.65;
       } else if (s.feature === 'jump_takeoff' && s.featureObj.type !== 'cliff') {
-        if (s.jumpProgress > 0.88) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.22);
-        else if (Math.abs(s.jumpProgress - 0.45) < 0.035) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.55);
+        if (s.jumpProgress > 0.86) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.22);
       } else if (s.feature === 'jump_deck' && s.featureObj.type !== 'cliff') {
-        if (s.jumpProgress > 0.86) tmpCol.copy(knuckleCol).lerp(pureSnow, 0.32);
+        if (s.jumpProgress > 0.84) tmpCol.copy(knuckleCol).lerp(pureSnow, 0.30);
       } else if (s.feature === 'jump_landing' && s.featureObj.type !== 'cliff') {
         tmpCol.copy(landingTint);
-        const dx = Math.abs(wx - s.featureObj.cx);
-        if (Math.abs(dx - s.featureObj.width * 0.46) < 0.8) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.32);
       } else if (this.getNearbyLiftZone(wx, wz)) {
         tmpCol.copy(liftPadCol);
       }
@@ -873,25 +972,44 @@ export class ParkWorld {
     }
 
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setAttribute('aSnowType', new THREE.BufferAttribute(snowTypes, 1));
+    geo.setAttribute('aGroomDir', new THREE.BufferAttribute(groomDirs, 2));
 
-    // PHOTOREALISTIC LUMINOUS ALPINE SNOW MATERIAL
-    // Smooth tangent-space wind-drift normal map + velvety subsurface scatter + view-dependent diamond-dust crystal sparkle!
+    // PHOTOREALISTIC MULTI-SCALE ALPINE SNOW SHADER:
+    // World-space groomed corduroy + powder wind-drifts/sastrugi normal perturbation +
+    // true LINEAR-HDR alpine glacier-blue subsurface scatter + velvety Fresnel + round ice-crystal sparkles!
     const snowMat = new THREE.MeshStandardMaterial({
       map: createSnowTexture(resort.theme.snowTint || '#fbfdff'),
       normalMap: createSnowNormalTexture(),
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      normalScale: new THREE.Vector2(0.32, 0.32),
       roughnessMap: createSnowRoughnessTexture(),
-      roughness: 0.78,
+      roughness: 0.72,
       metalness: 0.02,
       vertexColors: true
     });
     const isNight = !!resort.theme.nightLights;
     snowMat.onBeforeCompile = (shader) => {
       shader.uniforms.uSunDir = { value: sunDir };
-      shader.uniforms.uSparkleStrength = { value: isNight ? 0.28 : 0.72 };
+      shader.uniforms.uSparkleStrength = { value: isNight ? 0.32 : 0.95 };
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorldPos;\nvarying vec3 vSnowWorldNormal;')
-        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSnowWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSnowWorldNormal = normalize(mat3(modelMatrix) * objectNormal);');
+        .replace(
+          '#include <common>',
+          `#include <common>
+          attribute float aSnowType;
+          attribute vec2 aGroomDir;
+          varying vec3 vSnowWorldPos;
+          varying vec3 vSnowWorldNormal;
+          varying float vSnowType;
+          varying vec2 vGroomDir;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vSnowWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vSnowWorldNormal = normalize(mat3(modelMatrix) * objectNormal);
+          vSnowType = aSnowType;
+          vGroomDir = aGroomDir;`
+        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
@@ -900,35 +1018,96 @@ export class ParkWorld {
           uniform float uSparkleStrength;
           varying vec3 vSnowWorldPos;
           varying vec3 vSnowWorldNormal;
-          float snowHash(vec2 p) {
-            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          varying float vSnowType;
+          varying vec2 vGroomDir;
+
+          float snowHash2(vec2 p) {
+            vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+            p3 += dot(p3, p3.yzx + 33.33);
+            return fract((p3.x + p3.y) * p3.z);
+          }
+          float snowNoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(snowHash2(i), snowHash2(i + vec2(1.0, 0.0)), u.x),
+              mix(snowHash2(i + vec2(0.0, 1.0)), snowHash2(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
           }`
         )
         .replace(
-          '#include <dithering_fragment>',
-          `vec3 snowViewDir = normalize(cameraPosition - vSnowWorldPos);
-          float snowDist = length(cameraPosition - vSnowWorldPos);
-          float snowNdotL = max(0.0, dot(normalize(vSnowWorldNormal), uSunDir));
-          // Soft translucent snow subsurface wrap-light (eliminates grey shadows, gives airy glacier-blue snow glow!)
-          float sssWrap = clamp(1.0 - snowNdotL, 0.0, 1.0);
-          gl_FragColor.rgb += vec3(0.055, 0.095, 0.145) * sssWrap * (1.0 - smoothstep(260.0, 820.0, snowDist));
-          // Soft velvety grazing Fresnel rim on snow hills
-          float snowFres = pow(1.0 - max(0.0, dot(normalize(vSnowWorldNormal), snowViewDir)), 3.2);
-          gl_FragColor.rgb += vec3(0.08, 0.10, 0.13) * snowFres * (0.4 + 0.6 * snowNdotL);
-          // Delicate view-dependent sunlit diamond-dust ice crystal sparkles (bright white pinpoints ONLY near viewer!)
-          if (snowDist < 68.0) {
-            vec2 cell = floor(vSnowWorldPos.xz * 7.5);
-            vec2 jitter = vec2(snowHash(cell), snowHash(cell + 19.3));
-            vec3 crystalN = normalize(vec3((jitter.x - 0.5) * 0.9, 1.0, (jitter.y - 0.5) * 0.9));
-            vec3 halfV = normalize(uSunDir + snowViewDir);
-            float glint = pow(max(0.0, dot(crystalN, halfV)), 96.0);
-            float sparkle = step(0.92, snowHash(cell + 7.1)) * glint * (1.0 - snowDist / 68.0);
-            gl_FragColor.rgb += vec3(1.0, 0.99, 0.95) * sparkle * uSparkleStrength * (0.45 + 0.55 * snowNdotL);
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          {
+            float camDist = length(cameraPosition - vSnowWorldPos);
+            float detailFade = 1.0 - smoothstep(18.0, 120.0, camDist);
+            float nearFade = 1.0 - smoothstep(6.0, 44.0, camDist);
+
+            // Smooth world-space snow wind-drifts & sastrugi ripples (ZERO texture tiling!)
+            vec2 wp = vSnowWorldPos.xz;
+            float nMacro = snowNoise(wp * 0.24) - snowNoise((wp + vec2(0.35, 0.0)) * 0.24);
+            float nMacroZ = snowNoise(wp * 0.24) - snowNoise((wp + vec2(0.0, 0.35)) * 0.24);
+            float nMicro = snowNoise(wp * 1.85) - snowNoise((wp + vec2(0.09, 0.0)) * 1.85);
+            float nMicroZ = snowNoise(wp * 1.85) - snowNoise((wp + vec2(0.0, 0.09)) * 1.85);
+
+            // Groomed piste snowcat corduroy ridges running parallel along each mountain face!
+            float groomMask = clamp(vSnowType, 0.0, 1.0) * (1.0 - smoothstep(1.05, 1.35, vSnowType));
+            vec2 gDir = normalize(vGroomDir + vec2(0.0001));
+            vec2 gPerp = vec2(-gDir.y, gDir.x);
+            float acrossCoord = dot(wp, gPerp);
+            float cordSlope = cos(acrossCoord * 36.0) * 0.14 * groomMask * nearFade;
+
+            // Powder wind-pillow bumps off-piste
+            float powMask = (1.0 - groomMask) * (1.0 - smoothstep(1.05, 1.35, vSnowType));
+            vec2 driftGrad = (vec2(nMacro, nMacroZ) * (0.48 + 0.55 * powMask) + vec2(nMicro, nMicroZ) * (0.30 + 0.22 * powMask)) * detailFade;
+            vec3 worldPerturb = vec3(driftGrad.x + gPerp.x * cordSlope, 0.0, driftGrad.y + gPerp.y * cordSlope);
+            vec3 viewPerturb = (viewMatrix * vec4(worldPerturb, 0.0)).xyz;
+            normal = normalize(normal + viewPerturb);
+          }`
+        )
+        .replace(
+          '#include <tonemapping_fragment>',
+          `{
+            vec3 sViewDir = normalize(cameraPosition - vSnowWorldPos);
+            float sDist = length(cameraPosition - vSnowWorldPos);
+            vec3 sWN = normalize(vSnowWorldNormal);
+            float sNdotL = max(0.0, dot(sWN, uSunDir));
+            float isRock = smoothstep(1.05, 1.45, vSnowType);
+            float snowOnly = 1.0 - isRock;
+
+            // 1. Physical Alpine Glacier-Blue Subsurface Scatter in shadowed snow (computed in LINEAR HDR space!)
+            float shadowScatter = pow(1.0 - sNdotL, 1.35);
+            gl_FragColor.rgb += vec3(0.045, 0.095, 0.185) * shadowScatter * snowOnly * (1.0 - smoothstep(420.0, 1250.0, sDist));
+
+            // 2. Warm direct sunlight snow radiance boost on sunlit crests
+            gl_FragColor.rgb += vec3(0.065, 0.060, 0.048) * pow(sNdotL, 2.0) * snowOnly;
+
+            // 3. Soft velvety forward-scattered grazing Fresnel rim on fresh snow hills
+            float sFres = pow(1.0 - max(0.0, dot(sWN, sViewDir)), 3.4);
+            gl_FragColor.rgb += vec3(0.09, 0.12, 0.16) * sFres * snowOnly * (0.35 + 0.65 * sNdotL);
+
+            // 4. Crisp round sub-centimeter sunlit ice-crystal diamond sparkles (NOT blocky squares!)
+            if (sDist < 46.0 && snowOnly > 0.25) {
+              vec2 gCell = floor(vSnowWorldPos.xz * 13.0);
+              vec2 gFrac = fract(vSnowWorldPos.xz * 13.0);
+              vec2 center = vec2(0.2 + 0.6 * snowHash2(gCell + 3.1), 0.2 + 0.6 * snowHash2(gCell + 17.7));
+              float rad = length(gFrac - center);
+              float dotMask = smoothstep(0.22, 0.04, rad);
+              vec3 facetN = normalize(vec3((snowHash2(gCell + 41.3) - 0.5) * 1.15, 1.0, (snowHash2(gCell + 73.9) - 0.5) * 1.15));
+              vec3 halfV = normalize(uSunDir + sViewDir);
+              float specGlint = pow(max(0.0, dot(facetN, halfV)), 72.0);
+              float rarity = step(0.76, snowHash2(gCell + 11.4));
+              float sparkle = dotMask * rarity * specGlint * (1.0 - sDist / 46.0) * snowOnly;
+              gl_FragColor.rgb += vec3(1.45, 1.48, 1.55) * sparkle * uSparkleStrength * (0.30 + 0.70 * sNdotL);
+            }
           }
-          #include <dithering_fragment>`
+          #include <tonemapping_fragment>`
         );
     };
 
+    this.terrainSnowMat = snowMat;
     const mesh = new THREE.Mesh(geo, snowMat);
     mesh.receiveShadow = true;
     this.group.add(mesh);
@@ -947,13 +1126,92 @@ export class ParkWorld {
       roughness: 0.92,
       flatShading: true
     });
+    const kickerSnowMat = this.terrainSnowMat || new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.68,
+      metalness: 0.02
+    });
+
+    const pureSnow = new THREE.Color('#fbfdff');
+    const lipBlue = new THREE.Color('#0284c7').lerp(pureSnow, 0.20);
+    const knuckleRed = new THREE.Color('#ef4444').lerp(pureSnow, 0.25);
+    const landIce = new THREE.Color('#e8f4ff');
+    const cTmp = new THREE.Color();
 
     this.jumps.forEach((j) => {
+      // 1. High-resolution silky-smooth sculpted snow ramp cap for EVERY jump on ALL 4 sides of the mountain!
+      if (j.type !== 'cliff') {
+        const segAcross = 14;
+        const segAlong = 26;
+        const halfW = j.width * 0.5;
+        const spanW = halfW + 3.4;
+        const positions = [];
+        const colors = [];
+        const uvs = [];
+        const sTypes = [];
+        const gDirs = [];
+        const indices = [];
+
+        for (let ia = 0; ia <= segAlong; ia++) {
+          const along = -1.5 + (ia / segAlong) * (j.totalLen + 3.0);
+          for (let ix = 0; ix <= segAcross; ix++) {
+            const uLat = (ix / segAcross) * 2 - 1;
+            const across = uLat * spanW;
+            const wx = j.cx + j.fx * along + j.lx * across;
+            const wz = j.cz + j.fz * along + j.lz * across;
+            const s = this.sampleSurface(wx, wz);
+            // Sit +0.08m above coarse terrain across ramp core, feather cleanly below at outer edges!
+            const edgeFade = (1 - smoothstep(halfW, spanW, Math.abs(across))) *
+              smoothstep(-1.5, 1.5, along) * (1 - smoothstep(j.totalLen - 1.5, j.totalLen + 1.5, along));
+            positions.push(wx, s.y + edgeFade * 0.14 - 0.05, wz);
+            uvs.push((wx + 920) / 1840, (wz + 920) / 1840);
+            sTypes.push(j.size === 'POW' ? 0.0 : 1.0);
+            gDirs.push(j.fx, j.fz);
+
+            cTmp.copy(pureSnow);
+            if (Math.abs(across) <= halfW + 0.3) {
+              if (along > j.length - 1.4 && along <= j.length + 0.6) cTmp.copy(lipBlue);
+              else if (along > j.length + j.deckLength - 1.8 && along <= j.length + j.deckLength + 0.8) cTmp.copy(knuckleRed);
+              else if (along > j.length + j.deckLength) {
+                cTmp.copy(landIce);
+                if (Math.abs(Math.abs(across) - halfW * 0.92) < 0.85) cTmp.copy(lipBlue);
+              }
+            }
+            colors.push(cTmp.r, cTmp.g, cTmp.b);
+          }
+        }
+        const stride = segAcross + 1;
+        for (let ia = 0; ia < segAlong; ia++) {
+          for (let ix = 0; ix < segAcross; ix++) {
+            const a = ia * stride + ix;
+            const b = a + 1;
+            const c = a + stride;
+            const d = c + 1;
+            indices.push(a, c, b, b, c, d);
+          }
+        }
+        const jGeo = new THREE.BufferGeometry();
+        jGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        jGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        jGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        jGeo.setAttribute('aSnowType', new THREE.Float32BufferAttribute(sTypes, 1));
+        jGeo.setAttribute('aGroomDir', new THREE.Float32BufferAttribute(gDirs, 2));
+        jGeo.setIndex(indices);
+        jGeo.computeVertexNormals();
+        const jMesh = new THREE.Mesh(jGeo, kickerSnowMat);
+        jMesh.receiveShadow = true;
+        jMesh.castShadow = true;
+        this.group.add(jMesh);
+      }
+
       if (j.type === 'cliff') {
-        const cy = this.sampleSurface(j.cx, j.zLip + 1).y;
+        const rockX = j.cx + j.fx * (j.length + 2.2);
+        const rockZ = j.cz + j.fz * (j.length + 2.2);
+        const cy = this.sampleSurface(rockX, rockZ).y;
         const cliffRock = new THREE.Mesh(new THREE.DodecahedronGeometry(j.width * 0.42, 1), rockMat);
         cliffRock.scale.set(1.25, 0.62, 0.75);
-        cliffRock.position.set(j.cx, cy - j.height * 0.48, j.zLip + 2.2);
+        cliffRock.rotation.y = j.dirAngle;
+        cliffRock.position.set(rockX, cy - j.height * 0.45, rockZ);
         cliffRock.castShadow = true;
         this.group.add(cliffRock);
         return;
@@ -967,22 +1225,24 @@ export class ParkWorld {
       });
 
       [-1, 1].forEach((side) => {
-        const fx = j.cx + side * (j.width * 0.5 + 1.1);
-        const fz = j.zStart + 1.0;
-        const fy = this.sampleSurface(fx, fz).y;
+        const sx = j.cx + j.fx * 1.0 + j.lx * side * (j.width * 0.5 + 1.1);
+        const sz = j.cz + j.fz * 1.0 + j.lz * side * (j.width * 0.5 + 1.1);
+        const sy = this.sampleSurface(sx, sz).y;
         const pole = new THREE.Mesh(poleGeo, poleMat);
-        pole.position.set(fx, fy + 1.5, fz);
+        pole.position.set(sx, sy + 1.5, sz);
         const banner = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 0.08), flagMat);
-        banner.position.set(fx, fy + 2.7, fz);
+        banner.position.set(sx, sy + 2.7, sz);
+        banner.rotation.y = j.dirAngle;
         this.group.add(pole, banner);
 
-        const lipX = j.cx + side * (j.width * 0.5 + 0.55);
-        const lipY = this.sampleSurface(lipX, j.zLip).y;
+        const lipX = j.cx + j.fx * j.length + j.lx * side * (j.width * 0.5 + 0.55);
+        const lipZ = j.cz + j.fz * j.length + j.lz * side * (j.width * 0.5 + 0.55);
+        const lipY = this.sampleSurface(lipX, lipZ).y;
         const stake = new THREE.Mesh(
           new THREE.CylinderGeometry(0.07, 0.07, 1.8, 6),
           new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.25 })
         );
-        stake.position.set(lipX, lipY + 0.85, j.zLip);
+        stake.position.set(lipX, lipY + 0.85, lipZ);
         this.group.add(stake);
       });
     });
@@ -1079,10 +1339,15 @@ export class ParkWorld {
   _buildSlalomCourse(resort) {
     const sl = resort.slalom;
     if (!sl) return;
+    const fz = sl.fz !== undefined ? sl.fz : -1;
+    const rotY = sl.dirAngle || Math.PI;
+    const slPiste = resort.pistes.find(p => p.id === 'south_slalom') || resort.pistes[3];
 
-    const sy = this.sampleSurface(sl.cx, sl.zStart - 22).y;
+    const startHutZ = sl.zStart - fz * 18;
+    const sy = this.sampleSurface(sl.cx, startHutZ).y;
     const startHut = new THREE.Group();
-    startHut.position.set(sl.cx, sy, sl.zStart - 22);
+    startHut.position.set(sl.cx, sy, startHutZ);
+    startHut.rotation.y = rotY;
     const wood = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.85 });
     const red = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
     const walls = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 5.0), wood);
@@ -1092,10 +1357,9 @@ export class ParkWorld {
     roof.position.y = 5.3;
     startHut.add(walls, roof);
     this.group.add(startHut);
-    // Solid collider for Slalom Start House!
-    this.addBoxCollider(sl.cx, sl.zStart - 22, 3.6, 2.5, 'Slalom Start Hut');
+    this.addBoxCollider(sl.cx, startHutZ, 3.6, 2.5, 'Slalom Start Hut');
 
-    this._addGantryArch(sl.cx, sl.zStart - 12, 16, 'SLALOM START', resort.pistes[3].name.toUpperCase(), '#7f1d1d', '#facc15', false);
+    this._addGantryArch(sl.cx, sl.zStart - fz * 6, 16, 'SOUTH SLALOM START', (slPiste?.name || 'FIS GIANT SLALOM').toUpperCase(), '#7f1d1d', '#facc15', false, rotY);
 
     const poleGeo = new THREE.CylinderGeometry(0.055, 0.055, 2.7, 6);
     const redMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35 });
@@ -1127,7 +1391,7 @@ export class ParkWorld {
 
     const lastGate = this.slalomGates[this.slalomGates.length - 1];
     if (lastGate) {
-      this._addGantryArch(sl.cx, lastGate.z + 36, 20, 'FINISH TIMING', 'FIS GIANT SLALOM', '#09090b', '#22c55e', false);
+      this._addGantryArch(sl.cx, lastGate.z + fz * 32, 20, 'FINISH TIMING', 'SOUTH FACE FIS GIANT SLALOM', '#09090b', '#22c55e', false, rotY);
     }
   }
 
@@ -1138,67 +1402,57 @@ export class ParkWorld {
     discGeo.rotateX(Math.PI / 2);
 
     const blueDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('1', '#2563eb') });
-    const redDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('2', '#dc2626') });
-    const westRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('3', '#dc2626') });
-    const eastRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('5', '#dc2626') });
+    const southBlueDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('S1', '#2563eb') });
+    const southRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('S2', '#dc2626') });
+    const eastRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('E1', '#dc2626') });
+    const westRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('W1', '#dc2626') });
     const offDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('!', '#facc15', '#0f172a') });
     const yellowPole = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
 
-    const pWestRed = resort.pistes.find(p => p.id === 'westred');
-    const pBlue = resort.pistes.find(p => p.id === 'blue');
-    const pEastRed = resort.pistes.find(p => p.id === 'eastred');
+    const findP = (id) => resort.pistes.find(p => p.id === id);
+    const pNBlue = findP('north_blue');
+    const pSBlue = findP('south_blue');
+    const pSRed = findP('south_red');
+    const pERed = findP('east_red');
+    const pWRed = findP('west_red');
 
-    for (let z = 65; z < resort.runLength - 70; z += 56) {
-      // Winding West Red Piste (#3) markers on BOTH sides of its curved trail!
-      if (pWestRed) {
-        const cx = this.getCurvedPisteCenterX(pWestRed, z);
-        [-pWestRed.halfW, pWestRed.halfW].forEach((ox) => {
-          const px = cx + ox;
-          const py = this.sampleSurface(px, z).y;
-          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
-          const d = new THREE.Mesh(discGeo, westRedDisc); d.position.set(px, py + 2.55, z);
-          this.group.add(p, d);
-        });
+    const placeMarker = (px, pz, pMat, dMat, rotY = 0) => {
+      const py = this.sampleSurface(px, pz).y;
+      const p = new THREE.Mesh(poleGeo, pMat); p.position.set(px, py + 1.4, pz);
+      const d = new THREE.Mesh(discGeo, dMat); d.position.set(px, py + 2.55, pz); d.rotation.y = rotY;
+      this.group.add(p, d);
+    };
+
+    for (let dist = 85; dist < 685; dist += 64) {
+      // North Blue Piste markers (+Z)
+      if (pNBlue) {
+        const cx = this.getCurvedPisteOffset(pNBlue, dist);
+        [-pNBlue.halfW, pNBlue.halfW].forEach(ox => placeMarker(cx + ox, dist, poleMat, blueDisc, 0));
       }
-      // Winding West Blue Piste (#1) markers!
-      if (pBlue) {
-        const cx = this.getCurvedPisteCenterX(pBlue, z);
-        [-pBlue.halfW, pBlue.halfW].forEach((ox) => {
-          const px = cx + ox;
-          const py = this.sampleSurface(px, z).y;
-          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
-          const d = new THREE.Mesh(discGeo, blueDisc); d.position.set(px, py + 2.55, z);
-          this.group.add(p, d);
-        });
+      // South Sunny Blue & South Red Piste markers (-Z)
+      if (pSBlue) {
+        const cx = this.getCurvedPisteOffset(pSBlue, dist);
+        [-pSBlue.halfW, pSBlue.halfW].forEach(ox => placeMarker(cx + ox, -dist, poleMat, southBlueDisc, Math.PI));
       }
-      // East FIS Slalom (#2) markers!
-      [104, 178].forEach((px) => {
-        const py = this.sampleSurface(px, z).y;
-        const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
-        const d = new THREE.Mesh(discGeo, redDisc); d.position.set(px, py + 2.55, z);
-        this.group.add(p, d);
-      });
-      // Winding Far-East Panorama Red Piste (#5) markers!
-      if (pEastRed) {
-        const cx = this.getCurvedPisteCenterX(pEastRed, z);
-        [-pEastRed.halfW, pEastRed.halfW].forEach((ox) => {
-          const px = cx + ox;
-          const py = this.sampleSurface(px, z).y;
-          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
-          const d = new THREE.Mesh(discGeo, eastRedDisc); d.position.set(px, py + 2.55, z);
-          this.group.add(p, d);
-        });
+      if (pSRed) {
+        const cx = this.getCurvedPisteOffset(pSRed, dist);
+        [-pSRed.halfW, pSRed.halfW].forEach(ox => placeMarker(cx + ox, -dist, poleMat, southRedDisc, Math.PI));
       }
-      // Off-Piste warning posts on BOTH far-west and far-east backcountry entrances!
-      [-214, 274].forEach((px) => {
-        const py = this.sampleSurface(px, z).y;
-        const p = new THREE.Mesh(poleGeo, yellowPole); p.position.set(px, py + 1.4, z);
-        const d = new THREE.Mesh(discGeo, offDisc); d.position.set(px, py + 2.55, z);
-        this.group.add(p, d);
-      });
+      // East Glacier Red Piste markers (+X)
+      if (pERed) {
+        const cz = this.getCurvedPisteOffset(pERed, dist);
+        [-pERed.halfW, pERed.halfW].forEach(oz => placeMarker(dist, cz + oz, poleMat, eastRedDisc, Math.PI * 0.5));
+      }
+      // West Spruce Red Piste markers (-X) + West Powder Bowl entrance posts!
+      if (pWRed) {
+        const cz = this.getCurvedPisteOffset(pWRed, dist);
+        [-pWRed.halfW, pWRed.halfW].forEach(oz => placeMarker(-dist, cz + oz, poleMat, westRedDisc, -Math.PI * 0.5));
+      }
+      placeMarker(-dist, -12, yellowPole, offDisc, -Math.PI * 0.5);
+      placeMarker(dist, 12, yellowPole, offDisc, Math.PI * 0.5);
     }
 
-    // REAL SOLID SNOW-CAPPED ALPINE GRANITE BOULDERS in BOTH West & East Off-Piste Bowls!
+    // REAL SOLID SNOW-CAPPED ALPINE GRANITE BOULDERS across West Powder Bowl, East Steep Chutes & Diagonal Ridges!
     const rockTex = createRockTexture(2, 2);
     const rockMat = new THREE.MeshStandardMaterial({
       color: resort.theme.mountainColor,
@@ -1209,14 +1463,27 @@ export class ParkWorld {
       flatShading: true
     });
     const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fcff, roughness: 0.78 });
-    for (let i = 0; i < 48; i++) {
-      const side = i < 26 ? -1 : 1;
-      const rx = side < 0 ? (-225 - ((i * 31) % 112)) : (278 + ((i * 23) % 62));
-      const rz = 85 + ((i * 79) % (resort.runLength - 180));
+    for (let i = 0; i < 64; i++) {
+      let rx, rz;
+      if (i < 24) {
+        // West Off-Piste Powder Bowl
+        rx = -110 - ((i * 29) % 540);
+        rz = -16 - ((i * 41) % 120);
+      } else if (i < 44) {
+        // East Glacier Steep Chute
+        rx = 110 + ((i * 31) % 540);
+        rz = 18 + ((i * 37) % 120);
+      } else {
+        // Diagonal Alpine Ridges separating the 4 faces
+        const quad = i % 4;
+        const ang = (quad * Math.PI * 0.5) + Math.PI * 0.25 + (((i * 17) % 20) - 10) * 0.015;
+        const rr = 140 + ((i * 53) % 520);
+        rx = Math.sin(ang) * rr;
+        rz = Math.cos(ang) * rr;
+      }
       if (this.isOnGroomedPiste(rx, rz)) continue;
-      if (Math.abs(rx + 268) < 14 && rz < 120) continue;
       const ry = this.sampleSurface(rx, rz).y;
-      const rSize = 1.25 + (i % 4) * 0.75;
+      const rSize = 1.3 + (i % 4) * 0.8;
       const boulder = new THREE.Group();
       boulder.position.set(rx, ry + rSize * 0.16, rz);
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rSize, 1), rockMat);
@@ -1538,12 +1805,12 @@ export class ParkWorld {
     }
   }
 
-  // REALISTIC AERODYNAMIC ALPINE GONDOLA (Diagonal from Village West Plaza to Off-Piste Ridge!)
-  _buildGondolaLift(resort, def) {
+  // REALISTIC AERODYNAMIC ALPINE GONDOLA (Used for BOTH South Summit Gondola & West Freeride Gondola!)
+  _buildGondolaLift(resort, key, def, accentHex = null) {
     const towerMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.72 });
     const concreteMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.9 });
     const cableMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
-    const bodyMat = new THREE.MeshStandardMaterial({ color: resort.theme.bannerAccent, roughness: 0.22, metalness: 0.45 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: accentHex || resort.theme.bannerAccent, roughness: 0.22, metalness: 0.45 });
     const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.06, metalness: 0.88, transparent: true, opacity: 0.72 });
     const darkMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.5 });
 
@@ -1555,8 +1822,8 @@ export class ParkWorld {
 
     for (let i = 0; i <= towerCount; i++) {
       const t = i / towerCount;
-      const up = this.getLiftPoint('gondola', t, 1);
-      const dn = this.getLiftPoint('gondola', t, -1);
+      const up = this.getLiftPoint(key, t, 1);
+      const dn = this.getLiftPoint(key, t, -1);
       upPts.push(new THREE.Vector3(up.pos.x, up.pos.y + 4.0, up.pos.z));
       downPts.push(new THREE.Vector3(dn.pos.x, dn.pos.y + 4.0, dn.pos.z));
 
@@ -1592,13 +1859,36 @@ export class ParkWorld {
       this.group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 56, 0.095, 6, false), cableMat));
     });
 
-    this._addGantryArch(def.botX + 2.5, def.botZ - 6, 12, 'GONDOLA [L]', `${def.name.toUpperCase()} → OFF-PISTE`, '#1e1b4b', '#38bdf8', false);
+    // Bottom & Summit Gondola Terminals!
+    [
+      { x: def.botX, z: def.botZ, label: 'GONDOLA TO 360° SUMMIT [L]' },
+      { x: def.topX, z: def.topZ, label: '360° SUMMIT GONDOLA' }
+    ].forEach((st) => {
+      const gy = this.baseSlopeY(st.x, st.z);
+      const g = new THREE.Group();
+      g.position.set(st.x, gy, st.z);
+      g.rotation.y = heading;
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.6, 12.2), darkMat);
+      roof.position.y = 6.2;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.5, 12.4), bodyMat);
+      band.position.y = 5.25;
+      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 1.0, 6.0, 12), towerMat);
+      pil.position.y = 3.0;
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(8.8, 1.6, 0.2),
+        new THREE.MeshStandardMaterial({ map: createSignTexture(st.label, def.name.toUpperCase(), '#0f172a', '#38bdf8') })
+      );
+      sign.position.set(0, 7.8, 5.8);
+      g.add(roof, band, pil, sign);
+      this.group.add(g);
+      this.addCylCollider(st.x, st.z, 1.8, 'Gondola Station');
+    });
 
     // Circulating Sculpted CWA Alpine Gondola Cabins!
     for (let i = 0; i < 14; i++) {
       const cab = createRealisticGondolaCabin(bodyMat, glassMat, towerMat, darkMat);
       this.group.add(cab);
-      this.liftUnits.gondola.push({ mesh: cab, phase: i / 14 });
+      this.liftUnits[key].push({ mesh: cab, phase: i / 14 });
     }
   }
 
@@ -1650,17 +1940,18 @@ export class ParkWorld {
       this.playerButtonPole.visible = true;
       this.playerButtonPole.position.copy(pos);
       this.playerButtonPole.rotation.y = heading;
-    } else if (liftType === 'gondola' && this.playerGondola) {
+    } else if ((liftType === 'gondola' || liftType === 'westgondola') && this.playerGondola) {
       this.playerGondola.visible = true;
       this.playerGondola.position.set(pos.x, pos.y + 4.0, pos.z);
       this.playerGondola.rotation.y = heading;
     }
   }
 
-  _addGantryArch(x, z, width, title, subtitle, bg, accent, redBull) {
+  _addGantryArch(x, z, width, title, subtitle, bg, accent, redBull, rotY = 0) {
     const gy = this.sampleSurface(x, z).y;
     const g = new THREE.Group();
     g.position.set(x, gy, z);
+    g.rotation.y = rotY;
     const h = 8.4;
 
     const pillarMat = new THREE.MeshStandardMaterial({ color: bg, roughness: 0.45, metalness: 0.3 });
@@ -1669,9 +1960,10 @@ export class ParkWorld {
     const rLeg = new THREE.Mesh(legGeo, pillarMat); rLeg.position.set(width * 0.5, h * 0.5, 0);
     g.add(lLeg, rLeg);
 
-    // Solid colliders on arch pillars!
-    this.addCylCollider(x - width * 0.5, z, 0.65, 'Arch Pillar');
-    this.addCylCollider(x + width * 0.5, z, 0.65, 'Arch Pillar');
+    // Solid colliders on arch pillars rotated cleanly into world space!
+    const cosR = Math.cos(rotY), sinR = Math.sin(rotY);
+    this.addCylCollider(x - cosR * width * 0.5, z + sinR * width * 0.5, 0.65, 'Arch Pillar');
+    this.addCylCollider(x + cosR * width * 0.5, z - sinR * width * 0.5, 0.65, 'Arch Pillar');
 
     const bannerMat = new THREE.MeshStandardMaterial({
       map: createSignTexture(title, subtitle, bg, accent, '#ffffff', redBull),
@@ -1689,34 +1981,47 @@ export class ParkWorld {
       this._addGantryArch(a.x, a.z, a.width, a.title, a.subtitle, resort.theme.bannerBg, resort.theme.bannerAccent, a.redBull);
     });
 
-    const laneSigns = [
-      { x: -268, title: 'WEST POWDER', sub: 'CLIFFS & BOWL', col: '#facc15' },
-      { x: -178, title: 'WEST RED #3', sub: 'WINDING ALPINE', col: '#ef4444' },
-      { x: -102, title: 'BLUE PISTE #1', sub: 'SCENIC CRUISER', col: '#2563eb' },
-      { x: -34, title: 'JIB & RAILS', sub: 'FREESTYLE PARK', col: '#e11d48' },
-      { x: 10, title: 'GIANT KICKERS', sub: 'S / M / L / XL PRO', col: '#22c55e' },
-      { x: 64, title: 'SUPERPIPE', sub: '22FT HALFPIPE', col: '#38bdf8' },
-      { x: 135, title: 'SLALOM RACE', sub: 'FIS TIMED GATES', col: '#ef4444' },
-      { x: 232, title: 'PANORAMA #5', sub: 'EAST RED PISTE', col: '#ef4444' },
-      { x: 302, title: 'EAST GLADES', sub: 'POWDER & TREES', col: '#facc15' }
+    // 4-WAY ALPINE SUMMIT COMPASS SIGNPOST right at the 360° Summit Peak!
+    const spX = -11, spZ = -10;
+    const spY = this.sampleSurface(spX, spZ).y;
+    const compassPost = new THREE.Group();
+    compassPost.position.set(spX, spY, spZ);
+    const sPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.4 });
+    const mainPost = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 6.2, 10), sPoleMat);
+    mainPost.position.y = 3.1;
+    compassPost.add(mainPost);
+
+    const arms = [
+      { title: 'NORTH FACE → PARK', sub: 'KICKERS • RAILS • PIPE', col: '#e11d48', y: 5.5, rot: 0, dx: 0, dz: 1.45 },
+      { title: 'SOUTH FACE → SUNNY', sub: 'BLUE • RED • SLALOM', col: '#2563eb', y: 4.55, rot: Math.PI, dx: 0, dz: -1.45 },
+      { title: 'EAST FACE → GLACIER', sub: 'RED RIDGE • CLIFFS', col: '#f97316', y: 3.6, rot: Math.PI * 0.5, dx: 1.45, dz: 0 },
+      { title: 'WEST FACE → POWDER', sub: 'OFF-PISTE • GLADES', col: '#facc15', y: 2.65, rot: -Math.PI * 0.5, dx: -1.45, dz: 0 }
     ];
-    const sPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-    laneSigns.forEach((ls) => {
-      const sy = this.sampleSurface(ls.x, 40).y;
-      const g = new THREE.Group();
-      g.position.set(ls.x, sy, 40);
-      const pL = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 6), sPoleMat); pL.position.set(-2.4, 1.8, 0);
-      const pR = pL.clone(); pR.position.x = 2.4;
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(5.4, 1.5, 0.16),
-        new THREE.MeshStandardMaterial({ map: createSignTexture(ls.title, ls.sub, '#0f172a', ls.col) })
+    arms.forEach((a) => {
+      const sign = new THREE.Mesh(
+        new THREE.BoxGeometry(3.3, 0.82, 0.14),
+        new THREE.MeshStandardMaterial({ map: createSignTexture(a.title, a.sub, '#0f172a', a.col) })
       );
-      board.position.set(0, 3.3, 0);
-      g.add(pL, pR, board);
-      this.group.add(g);
+      sign.position.set(a.dx, a.y, a.dz);
+      sign.rotation.y = a.rot + Math.PI * 0.5;
+      compassPost.add(sign);
+    });
+    this.group.add(compassPost);
+    this.addCylCollider(spX, spZ, 0.55, 'Summit Signpost');
+
+    // 4 Directional Mountain Face Welcome Gates around the 360° Summit Edge!
+    const faceGates = [
+      { x: 0, z: 58, rot: 0, title: '⬆️ NORTH FACE', sub: 'SNOWPARK • BIG AIR • SUPERPIPE', col: '#e11d48' },
+      { x: 0, z: -58, rot: Math.PI, title: '⬇️ SOUTH FACE', sub: 'SUNNY BLUE • RED • FIS SLALOM', col: '#2563eb' },
+      { x: 58, z: 0, rot: Math.PI * 0.5, title: '➡️ EAST FACE', sub: 'GLACIER RED RIDGE • CLIFFS', col: '#f97316' },
+      { x: -58, z: 0, rot: -Math.PI * 0.5, title: '⬅️ WEST FACE', sub: 'OFF-PISTE POWDER • GLADES', col: '#facc15' }
+    ];
+    faceGates.forEach((fg) => {
+      this._addGantryArch(fg.x, fg.z, 22, fg.title, fg.sub, '#0c1b47', fg.col, false, fg.rot);
     });
 
-    const bz = resort.runLength + 16;
+    const R = resort.mountainRadius || 760;
+    const bz = R + 28;
     const timberTex = createTimberTexture();
     const rockTex = createRockTexture(3, 2);
     const timber = new THREE.MeshStandardMaterial({ map: timberTex, bumpMap: timberTex, bumpScale: 0.16, roughness: 0.84 });
@@ -2096,16 +2401,22 @@ export class ParkWorld {
       });
     };
 
-    // Base Village WALKABLE ALPINE RESTAURANT & BAR + Surrounding Village Chalets!
-    buildEnterableRestaurant('base_restaurant', 'Alpine Mountain Restaurant', 12, bz + 2, 34, 10.5, 20, 'ALPINE RESTAURANT [ENTER / P]', 'WALK INSIDE TO ORDER • COCA-COLA • FONDUE', -1);
-    buildChalet(-98, bz + 10, 22, 9.5, 14, 0.14, null, null, true);
-    buildChalet(-178, bz + 14, 19, 8.8, 13, 0.20, null, null, false);
-    buildChalet(132, bz + 8, 24, 10, 14, -0.12, 'FIS RACE CLUBHOUSE', 'SLALOM & TIMING', true);
-    buildChalet(228, bz + 12, 20, 9.0, 13, -0.16, null, null, true);
-    buildChalet(74, bz + 16, 18, 8.5, 12, -0.06, null, null, false);
+    // 1. NORTH BASE VILLAGE: Walkable Alpine Mountain Restaurant + Chalets!
+    buildEnterableRestaurant('base_restaurant', 'North Alpine Restaurant', 0, bz, 34, 10.5, 20, 'NORTH ALPINE RESTAURANT [E / P]', 'WALK INSIDE TO ORDER • COCA-COLA • FONDUE', -1);
+    buildChalet(-108, bz + 8, 22, 9.5, 14, 0.14, null, null, true);
+    buildChalet(88, bz + 10, 22, 9.2, 14, -0.12, 'PARK BASE LODGE', 'SKIS & TUNING', true);
 
-    // Summit WALKABLE PANORAMA CAFÉ right beside top drop-in!
-    buildEnterableRestaurant('summit_cafe', 'Summit Panorama Café', -32, -20, 20, 8.4, 14, 'SUMMIT CAFÉ [ENTER / P]', 'WALK INSIDE • HOT DRINKS & MEALS', 1);
+    // 2. SOUTH BASE VILLAGE: Walkable Sun-Terrace Restaurant + FIS Race Clubhouse!
+    buildEnterableRestaurant('south_restaurant', 'South Sun-Terrace Restaurant', 0, -bz, 30, 10.0, 18, 'SOUTH SUN RESTAURANT [E / P]', 'WALK INSIDE • HOT MEALS & DRINKS', 1);
+    buildChalet(-94, -bz - 6, 22, 9.6, 14, Math.PI - 0.14, 'FIS RACE CLUBHOUSE', 'SOUTH SLALOM TIMING', true);
+    buildChalet(108, -bz - 6, 20, 9.0, 13, Math.PI + 0.14, null, null, true);
+
+    // 3. EAST & WEST BASE STATION LODGES!
+    buildChalet(bz + 4, 24, 22, 9.5, 14, -Math.PI * 0.5, 'EAST GLACIER LODGE', 'PANORAMA EXPRESS', true);
+    buildChalet(-bz - 4, -24, 22, 9.5, 14, Math.PI * 0.5, 'WEST FREERIDE CHALET', 'POWDER GONDOLA', true);
+
+    // 4. SUMMIT 360° WALKABLE PANORAMA RESTAURANT right at the Summit Peak!
+    buildEnterableRestaurant('summit_cafe', 'Summit 360° Restaurant', 28, -24, 20, 8.4, 14, 'SUMMIT 360° CAFÉ [E / P]', 'WALK INSIDE • PANORAMA VIEWS', 1);
 
     // Outdoor Alpine Café Terrace (wooden sun deck, colorful ski umbrellas, picnic tables & ski racks!)
     const buildCafePatio = (px, pz, count = 4) => {
@@ -2154,39 +2465,41 @@ export class ParkWorld {
       }
       this.group.add(patio);
     };
-    // Outdoor Café Terraces positioned neatly beside (not blocking!) the open Restaurant doorways!
-    buildCafePatio(36, bz - 8.5, 3);
-    buildCafePatio(-16, bz - 8.5, 2);
+    // Outdoor Café Terraces neatly beside North & South open Restaurant doorways!
+    buildCafePatio(28, bz - 11.5, 3);
+    buildCafePatio(-28, bz - 11.5, 2);
+    buildCafePatio(26, -bz + 11.5, 3);
+    buildCafePatio(-26, -bz + 11.5, 2);
 
-    // Summit Panorama Piste Map Kiosk near Drop-In (clear of all drop-in lanes!)
-    const kioskX = -14, kioskZ = 3;
+    // Summit 360° Trail Map Kiosk near Summit Hub!
+    const kioskX = -22, kioskZ = 6;
     const kioskY = this.sampleSurface(kioskX, kioskZ).y;
     const kiosk = new THREE.Group();
     kiosk.position.set(kioskX, kioskY, kioskZ);
-    kiosk.rotation.y = 0.24;
+    kiosk.rotation.y = 0.45;
     const kpL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.0, 0.24), darkWood); kpL.position.set(-2.6, 2.0, 0);
     const kpR = kpL.clone(); kpR.position.x = 2.6;
     const kRoof = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 1.8), snowRoof); kRoof.position.set(0, 4.15, 0); kRoof.rotation.x = 0.2;
     const kMap = new THREE.Mesh(
       new THREE.BoxGeometry(5.0, 2.4, 0.18),
-      new THREE.MeshStandardMaterial({ map: createSignTexture(`${resort.name.toUpperCase()} MAP`, `${resort.elevation} • 5 PISTES • 4 LIFTS`, '#0c1b47', '#38bdf8') })
+      new THREE.MeshStandardMaterial({ map: createSignTexture(`${resort.name.toUpperCase()} 360°`, `${resort.elevation} • 4 FACES • 5 LIFTS`, '#0c1b47', '#38bdf8') })
     );
     kMap.position.set(0, 2.55, 0);
     kiosk.add(kpL, kpR, kRoof, kMap);
     this.group.add(kiosk);
     this.addBoxCollider(kioskX, kioskZ, 2.8, 0.7, 'Trail Map Board');
 
-    // Realistic Alpine Snowmaking Fan Cannons (TechnoAlpin-style yellow turbine barrels + drifting fine snow mist!)
+    // Realistic Alpine Snowmaking Fan Cannons on North & South slopes!
     const cannonYellow = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.32, metalness: 0.35 });
     const cannonBlue = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.35, metalness: 0.4 });
     const cannonMetal = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.45, metalness: 0.72 });
     const mistGeo = new THREE.SphereGeometry(0.75, 7, 6);
     const cannonSpots = [
-      { x: -104, z: 125, aimY: 0.72 },
-      { x: -104, z: Math.round(resort.runLength * 0.44), aimY: 0.65 },
-      { x: -104, z: Math.round(resort.runLength * 0.74), aimY: 0.70 },
-      { x: 103, z: 165, aimY: 0.75 },
-      { x: 103, z: Math.round(resort.runLength * 0.56), aimY: 0.68 }
+      { x: -86, z: 160, aimY: 0.72 },
+      { x: -86, z: 420, aimY: 0.65 },
+      { x: 118, z: 240, aimY: -0.75 },
+      { x: 46, z: -220, aimY: Math.PI + 0.65 },
+      { x: -46, z: -420, aimY: Math.PI - 0.65 }
     ];
     cannonSpots.forEach((cs, idx) => {
       const cy = this.sampleSurface(cs.x, cs.z).y;
@@ -2232,12 +2545,11 @@ export class ParkWorld {
     });
   }
 
-  // GLITCH-FREE SEAMLESS 360° ALPINE PANORAMA AMPHITHEATER (Single continuous ring — ZERO overlapping planes, ZERO Z-fighting!)
+  // GLITCH-FREE SEAMLESS 360° ALPINE PANORAMA AMPHITHEATER surrounding ALL 4 SIDES of the 360° Mountain Peak!
   _buildRealisticMountainRange(resort) {
     const th = resort.theme;
-    const endZ = resort.runLength;
-    const midZ = endZ * 0.5;
-    const endY = this.baseSlopeY(0, endZ);
+    const R = resort.mountainRadius || 760;
+    const baseValleyY = this.baseSlopeY(0, R);
 
     const rockCol = new THREE.Color(th.mountainColor);
     const darkRock = rockCol.clone().multiplyScalar(0.52);
@@ -2245,53 +2557,42 @@ export class ParkWorld {
     const glacierBlue = new THREE.Color('#c8e4ff');
     const forestCol = new THREE.Color(th.treeColor).lerp(rockCol, 0.35);
 
-    const spireBoost = th.mountainStyle === 'tour_dai' ? 1.15 : 0;
-    const heroHeight = th.mountainStyle === 'glacier_4000m' ? 720 : 560;
+    const spireBoost = th.mountainStyle === 'tour_dai' ? 1.18 : 0;
+    const heroHeight = th.mountainStyle === 'glacier_4000m' ? 780 : 620;
 
-    // Single continuous radial panorama skirt surrounding the entire resort smoothly!
-    const angSegs = 180;
+    // Single continuous circular panorama amphitheater centered at (0, 0) — ZERO seams, ZERO Z-fighting in any direction!
+    const angSegs = 192;
     const radSegs = 26;
-    const innerRx = 460;
-    const innerRz = endZ * 0.5 + 140;
-    const outerRx = 2050;
-    const outerRz = endZ * 0.5 + 1550;
+    const innerR = 950;
+    const outerR = 2780;
 
     const positions = [];
     const colors = [];
     const indices = [];
 
     for (let ir = 0; ir <= radSegs; ir++) {
-      const ur = ir / radSegs; // 0 = inner valley base, 1 = far alpine horizon
-      const rx = innerRx + (outerRx - innerRx) * Math.pow(ur, 1.18);
-      const rz = innerRz + (outerRz - innerRz) * Math.pow(ur, 1.18);
-      // Rise smoothly from below valley floor at ur=0 to towering alpine peaks at ur=0.45..0.85, tapering cleanly at ur=1!
+      const ur = ir / radSegs;
+      const rad = innerR + (outerR - innerR) * Math.pow(ur, 1.16);
       const ridgeEnv = Math.sin(ur * Math.PI) * smoothstep(0.0, 0.24, ur);
 
       for (let ia = 0; ia <= angSegs; ia++) {
         const theta = (ia / angSegs) * Math.PI * 2;
-        const cosT = Math.cos(theta);
-        const sinT = Math.sin(theta);
-        const wx = cosT * rx;
-        const wz = midZ + sinT * rz;
+        const wx = Math.cos(theta) * rad;
+        const wz = Math.sin(theta) * rad;
 
-        // Smooth baseline matching terrain elevation along the Z slope (high at summit z<0, low at base village z>endZ)
-        const zFrac = Math.max(0, Math.min(1, wz / endZ));
-        const baseY = endY * zFrac - 95 * (1 - ur * 0.35);
+        const baseY = baseValleyY - 88 * (1 - ur * 0.32);
 
-        // Multi-octave ridged alpine peaks (periodic along world coordinates -> ZERO angular seam at theta=0/2PI!)
-        const n1 = ridgedFBM(wx * 0.00145 + 2.3, wz * 0.00145 + 4.1, 6);
-        const n2 = ridgedFBM(wx * 0.0042 + 8.7, wz * 0.0042 - 3.2, 4) * 0.28;
+        const n1 = ridgedFBM(wx * 0.00125 + 2.3, wz * 0.00125 + 4.1, 6);
+        const n2 = ridgedFBM(wx * 0.0036 + 8.7, wz * 0.0036 - 3.2, 4) * 0.28;
 
-        // Tallest heroic summits across the valley straight ahead (+Z) and sweeping ridges on BOTH flanks!
-        const forwardHero = 0.72 + 0.45 * Math.max(0, sinT);
         let signature = 0;
-        if (spireBoost > 1.0 && sinT > 0.3) {
-          const d1 = Math.hypot((wx - 220) * 0.0028, (wz - (endZ + 620)) * 0.0032);
-          const d2 = Math.hypot((wx + 280) * 0.0026, (wz - (endZ + 660)) * 0.0032);
-          signature = (Math.exp(-d1 * d1 * 2.5) * 290 + Math.exp(-d2 * d2 * 2.2) * 250) * spireBoost;
+        if (spireBoost > 1.0) {
+          const d1 = Math.hypot((wx - 360) * 0.0020, (wz - 1480) * 0.0020);
+          const d2 = Math.hypot((wx + 420) * 0.0018, (wz + 1480) * 0.0018);
+          signature = (Math.exp(-d1 * d1 * 2.4) * 280 + Math.exp(-d2 * d2 * 2.2) * 260) * spireBoost;
         }
 
-        const peakH = Math.pow(n1 + n2, 1.48) * heroHeight * forwardHero * ridgeEnv + signature * ridgeEnv;
+        const peakH = Math.pow(n1 + n2, 1.46) * heroHeight * ridgeEnv + signature * ridgeEnv;
         positions.push(wx, baseY + peakH, wz);
       }
     }
@@ -2318,19 +2619,18 @@ export class ParkWorld {
     const colTmp = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {
-      const hy = posAttr.getY(i) - endY * 0.5 + 140;
+      const hy = posAttr.getY(i) - baseValleyY + 90;
       const ny = normAttr.getY(i);
       const nDotSun = normAttr.getX(i) * sunDir.x + ny * sunDir.y + normAttr.getZ(i) * sunDir.z;
 
-      // Steep alpine crags show layered granite; gentler snowfields & peaks gleam snow-white with glacial blue shadows!
       const rockFactor = smoothstep(0.76, 0.42, ny);
-      const snowLine = smoothstep(25, 190, hy);
+      const snowLine = smoothstep(35, 210, hy);
 
       colTmp.copy(forestCol).lerp(snowCol, snowLine);
-      if (nDotSun < 0.25 && hy > 90) {
-        colTmp.lerp(glacierBlue, smoothstep(0.25, -0.35, nDotSun) * 0.32);
+      if (nDotSun < 0.25 && hy > 95) {
+        colTmp.lerp(glacierBlue, smoothstep(0.25, -0.35, nDotSun) * 0.34);
       }
-      const cliffTone = darkRock.clone().lerp(rockCol, Math.max(0, Math.min(1, hy / 320)));
+      const cliffTone = darkRock.clone().lerp(rockCol, Math.max(0, Math.min(1, hy / 340)));
       colTmp.lerp(cliffTone, rockFactor * 0.86);
 
       colors.push(colTmp.r, colTmp.g, colTmp.b);
@@ -2338,7 +2638,6 @@ export class ParkWorld {
 
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
 
-    // Clean smooth-shaded matte mountain material (ZERO shimmering moiré bump maps at infinity!)
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 0.92,
@@ -2390,74 +2689,87 @@ export class ParkWorld {
     }
   }
 
-  // Realistic 7-Whorl Snow-Laden Alpine Spruce Forest (100% grounded inside terrain — ZERO floating trees!)
+  // Realistic 360° 7-Whorl Snow-Laden Alpine Spruce Forest across all 4 mountain ridges, glades & valley perimeter (ZERO floating trees!)
   _buildTreesAndFences(resort) {
     const density = resort.theme.treeDensity;
     const treePositions = [];
-    const runLen = resort.runLength;
+    const R = resort.mountainRadius || 760;
 
     const isClearOfFeatures = (x, z) => {
-      // Strictly inside the expanded 780m terrain mesh bounds [-390..+390] x [-55..runLen+75] with safe margin!
-      if (Math.abs(x) > 376 || z < -38 || z > runLen + 52) return false;
-      // Keep base village plaza, restaurants & summit drop-in clear
-      if (z < 75 && Math.abs(x) < 335) return false;
-      if (z > runLen - 78 && Math.abs(x) < 335) return false;
-      // Keep ALL groomed winding pistes, park, superpipe, slalom & cross-mountain traverses 100% clear!
+      // Strictly inside the 1840m x 1840m terrain mesh bounds [-900..+900] with safe margin!
+      if (Math.abs(x) > 892 || Math.abs(z) > 892) return false;
+      const r = Math.hypot(x, z);
+      // Keep 360° Summit Peak Hub & Base Village Plazas clear!
+      if (r < 76) return false;
+      if (r > R - 68 && r < R + 60) return false;
+      // Keep ALL groomed pistes across ALL 4 faces & 360° traverses 100% clear!
       if (this.isOnGroomedPiste(x, z)) return false;
-      // Keep extra breathing buffer around curved pistes
-      for (let i = 0; i < resort.pistes.length; i++) {
-        const p = resort.pistes[i];
-        if (p.curveBase !== undefined) {
-          const cx = this.getCurvedPisteCenterX(p, z);
-          if (Math.abs(x - cx) < (p.halfW || 26) + 6) return false;
-        }
-      }
-      // Keep main backcountry chutes clear for awesome tree-skiing flow
-      if (Math.abs(x + 268) < 16 || Math.abs(x - 302) < 16) return false;
-      // Keep clear of all 4 Lift cables & stations
-      for (const k of ['chair', 'button', 'gondola', 'east']) {
+      // Keep extra margin around all 5 Lifts!
+      for (const k of ['chair', 'button', 'gondola', 'westgondola', 'east']) {
         const l = resort.lifts[k];
         if (!l) continue;
         const t = Math.max(0, Math.min(1, ((z - l.botZ) * (l.topZ - l.botZ) + (x - l.botX) * (l.topX - l.botX)) / Math.max(1, (l.topZ - l.botZ) ** 2 + (l.topX - l.botX) ** 2)));
         const lx = l.botX + (l.topX - l.botX) * t;
         const lz = l.botZ + (l.topZ - l.botZ) * t;
-        if (Math.hypot(x - lx, z - lz) < 12.0) return false;
+        if (Math.hypot(x - lx, z - lz) < 13.5) return false;
       }
-      // Keep clear of all monumental jump & cliff footprints
+      // Keep clear of all monumental jump & cliff footprints on all 4 sides!
       for (let j = 0; j < this.jumps.length; j++) {
         const jp = this.jumps[j];
-        if (Math.abs(x - jp.cx) < jp.width * 0.65 + 6 && z > jp.zStart - 10 && z < jp.zEnd + 10) return false;
+        const rx = x - jp.cx, rz = z - jp.cz;
+        if (rx * rx + rz * rz > jp.boundR * jp.boundR) continue;
+        const along = rx * jp.fx + rz * jp.fz;
+        const across = Math.abs(rx * jp.lx + rz * jp.lz);
+        if (along > -12 && along < jp.totalLen + 12 && across < jp.width * 0.65 + 7) return false;
+      }
+      // Keep clear of all 3 walkable restaurants!
+      for (let i = 0; i < this.restaurants.length; i++) {
+        const rs = this.restaurants[i];
+        if (Math.abs(x - rs.cx) < rs.halfW + 10 && Math.abs(z - rs.cz) < rs.halfD + 12) return false;
       }
       return true;
     };
 
-    const totalCandidates = Math.floor(1150 * density);
+    const totalCandidates = Math.floor(1650 * density);
     for (let i = 0; i < totalCandidates; i++) {
       let x, z;
-      const bucket = i % 7;
+      const bucket = i % 6;
       if (bucket === 0 || bucket === 1) {
-        // Far-West Off-Piste Alpine Spruce Glades (-218 to -345)
-        x = -218 - ((i * 37 + (i >> 2) * 13) % 128);
-        z = 75 + ((i * 97 + (i >> 1) * 17) % (runLen - 150));
-      } else if (bucket === 2 || bucket === 3) {
-        // Far-East Backcountry Spruce Glades (+274 to +345)
-        x = 274 + ((i * 29 + (i >> 2) * 11) % 72);
-        z = 75 + ((i * 89 + (i >> 1) * 13) % (runLen - 150));
-      } else if (bucket === 4) {
-        // Scenic wooded alpine islands BETWEEN the curved pistes on both sides of the mountain!
-        const zones = [-212, -140, 192, 268];
-        x = zones[i % zones.length] + (((i * 19) % 20) - 10);
-        z = 85 + ((i * 71) % (runLen - 170));
+        // Dense Evergreen Spruce Forests cloaking the 4 Diagonal Alpine Ridges (NE, SE, SW, NW) separating the 4 faces!
+        const quad = i % 4;
+        const baseAng = quad * Math.PI * 0.5 + Math.PI * 0.25;
+        const angJitter = (hash2(i * 1.37, quad + 0.7) - 0.5) * 0.42;
+        const rad = 115 + hash2(i * 2.13, 3.1) * (R - 200);
+        x = Math.sin(baseAng + angJitter) * rad;
+        z = Math.cos(baseAng + angJitter) * rad;
+      } else if (bucket === 2) {
+        // West Face Off-Piste Tree Glades (fun skiable spruce spacing!)
+        x = -125 - hash2(i * 1.73, 5.2) * (R - 210);
+        z = -18 - hash2(i * 2.91, 8.4) * 145;
+      } else if (bucket === 3) {
+        // East Face Glade flanks & South/North wooded shoulders
+        const pick = i % 3;
+        if (pick === 0) {
+          x = 125 + hash2(i * 3.11, 2.7) * (R - 210);
+          z = 22 + hash2(i * 1.97, 6.1) * 145;
+        } else if (pick === 1) {
+          x = (i % 2 === 0 ? 1 : -1) * (135 + hash2(i * 2.41, 4.9) * 85);
+          z = -110 - hash2(i * 1.63, 7.3) * (R - 210);
+        } else {
+          x = (i % 2 === 0 ? 1 : -1) * (145 + hash2(i * 2.83, 1.9) * 75);
+          z = 110 + hash2(i * 1.49, 9.1) * (R - 210);
+        }
       } else {
-        // Dense alpine forest borders STRICTLY inside the expanded terrain edges (±348 to ±375)!
-        const side = i % 2 === 0 ? -1 : 1;
-        x = side * (348 + ((i * 43 + (i >> 3) * 7) % 27));
-        z = -30 + ((i * 83) % (runLen + 70));
+        // Lush 360° Alpine Forest Perimeter Ring outside Base Loop (r ∈ [820..886])!
+        const theta = (i / totalCandidates) * Math.PI * 2 * 13.0 + hash2(i, 11.7) * 0.5;
+        const rad = R + 62 + hash2(i * 3.3, 1.4) * 62;
+        x = Math.sin(theta) * rad;
+        z = Math.cos(theta) * rad;
       }
 
       if (!isClearOfFeatures(x, z)) continue;
 
-      // Sample MINIMUM terrain height across the tree's root footprint so it NEVER floats on any slope!
+      // Sample MINIMUM terrain height across root footprint so ZERO trees EVER float on any 360° slope!
       const yC = this.sampleSurface(x, z).y;
       const yMin = Math.min(
         yC,
@@ -2467,13 +2779,12 @@ export class ParkWorld {
         this.sampleSurface(x, z - 1.5).y
       );
 
-      const s = 0.78 + ((i * 17) % 11) * 0.085;
+      const s = 0.80 + ((i * 17) % 11) * 0.085;
       const leanX = (((i * 31) % 10) - 5) * 0.008;
       const leanZ = (((i * 23) % 10) - 5) * 0.008;
       treePositions.push({ x, y: yMin, z, s, rot: i * 1.37, leanX, leanZ });
 
-      // Solid trunk collider for every skiable-zone tree!
-      if (Math.abs(x) <= 350) {
+      if (Math.hypot(x, z) <= R + 45) {
         this.addCylCollider(x, z, 0.72 * s, 'Spruce Tree');
       }
     }
@@ -2482,7 +2793,7 @@ export class ParkWorld {
     if (count > 0) {
       // Tapered rough-bark trunk extending 2.4m BELOW ground origin (y = -2.4 .. +7.8) — 100% anchored!
       const trunkGeo = new THREE.CylinderGeometry(0.12, 0.44, 10.2, 8);
-      trunkGeo.translate(0, 2.7, 0); // Bottom sits at y = -2.4, top at y = +7.8 inside canopy!
+      trunkGeo.translate(0, 2.7, 0);
       const trunkMat = new THREE.MeshStandardMaterial({
         map: createBarkTexture(),
         roughness: 0.94,
@@ -2507,7 +2818,6 @@ export class ParkWorld {
       const tint = new THREE.Color();
       treePositions.forEach((tp, i) => {
         const { x, y, z, s, rot, leanX, leanZ } = tp;
-        // Slight organic horizontal stretch + height diversity per tree
         const sx = s * (0.92 + ((i * 13) % 5) * 0.045);
         const sy = s * (0.90 + ((i * 7) % 6) * 0.055);
 
@@ -2518,7 +2828,6 @@ export class ParkWorld {
         trunks.setMatrixAt(i, dummy.matrix);
         canopies.setMatrixAt(i, dummy.matrix);
 
-        // Subtle natural per-tree tone variation (lush dark vs sunlit frosty spruce)
         const v = 0.88 + ((i * 29) % 10) * 0.024;
         tint.setRGB(v, v, v);
         canopies.setColorAt(i, tint);
@@ -2528,25 +2837,42 @@ export class ParkWorld {
       this.group.add(trunks, canopies);
     }
 
-    const fenceMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-    [-348, 348].forEach((fx) => {
-      for (let z = 10; z < resort.runLength - 20; z += 44) {
-        const y1 = this.baseSlopeY(fx, z);
-        const y2 = this.baseSlopeY(fx, z + 42);
-        const fence = new THREE.Mesh(new THREE.PlaneGeometry(42, 1.35), fenceMat);
-        fence.position.set(fx, (y1 + y2) * 0.5 + 0.75, z + 21);
-        fence.rotation.y = Math.PI / 2;
-        fence.rotation.x = Math.atan2(y1 - y2, 42);
-        this.group.add(fence);
-      }
-    });
+    // Circular 360° Orange Resort Boundary Net around outer mountain base perimeter (r = R + 58)
+    const fenceMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.52, side: THREE.DoubleSide });
+    const fRad = R + 58;
+    const fSegs = 72;
+    for (let i = 0; i < fSegs; i++) {
+      const a1 = (i / fSegs) * Math.PI * 2;
+      const a2 = ((i + 1) / fSegs) * Math.PI * 2;
+      const x1 = Math.sin(a1) * fRad, z1 = Math.cos(a1) * fRad;
+      const x2 = Math.sin(a2) * fRad, z2 = Math.cos(a2) * fRad;
+      const y1 = this.baseSlopeY(x1, z1), y2 = this.baseSlopeY(x2, z2);
+      const segLen = Math.hypot(x2 - x1, z2 - z1);
+      const fence = new THREE.Mesh(new THREE.PlaneGeometry(segLen, 1.35), fenceMat);
+      fence.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5 + 0.72, (z1 + z2) * 0.5);
+      fence.rotation.y = Math.atan2(x2 - x1, z2 - z1) + Math.PI * 0.5;
+      this.group.add(fence);
+    }
   }
 
   _buildStadiumLights(resort) {
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.7, roughness: 0.4 });
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
-    for (let z = 65; z < resort.runLength - 40; z += 135) {
-      [-52, 86, 168].forEach((x) => {
+    const R = resort.mountainRadius || 760;
+    for (let z = 110; z < R - 80; z += 145) {
+      [-76, 124].forEach((x) => {
+        const y = this.baseSlopeY(x, z);
+        const tower = new THREE.Group();
+        tower.position.set(x, y, z);
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.35, 22, 6), poleMat); pole.position.y = 11;
+        const head = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.6, 0.7), bulbMat); head.position.y = 22; head.lookAt(0, y, z);
+        tower.add(pole, head);
+        this.group.add(tower);
+        this.addCylCollider(x, z, 0.65, 'Light Tower');
+      });
+    }
+    for (let z = -110; z > -(R - 80); z -= 155) {
+      [-42, 42].forEach((x) => {
         const y = this.baseSlopeY(x, z);
         const tower = new THREE.Group();
         tower.position.set(x, y, z);
@@ -2579,8 +2905,8 @@ export class ParkWorld {
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 320;
-      positions[i * 3 + 1] = Math.random() * 140 - 40;
-      positions[i * 3 + 2] = Math.random() * resort.runLength;
+      positions[i * 3 + 1] = Math.random() * 100 - 30;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 320;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -2643,14 +2969,16 @@ export class ParkWorld {
       bp.mesh.rotation.y = res.heading;
     });
 
-    this.liftUnits.gondola.forEach((gc) => {
-      const ph = (gc.phase + this.liftLoopTime * 0.85) % 1.0;
-      const goingUp = ph < 0.5;
-      const t = goingUp ? ph * 2.0 : 1 - (ph - 0.5) * 2.0;
-      const res = this.getLiftPoint('gondola', t, goingUp ? 1 : -1);
-      gc.mesh.position.set(res.pos.x, res.pos.y + 4.0, res.pos.z);
-      gc.mesh.rotation.y = goingUp ? res.heading : res.heading + Math.PI;
-      gc.mesh.rotation.z = Math.sin(this.liftLoopTime * 32 + gc.phase * 18) * 0.02;
+    ['gondola', 'westgondola'].forEach((gKey) => {
+      (this.liftUnits[gKey] || []).forEach((gc) => {
+        const ph = (gc.phase + this.liftLoopTime * 0.85) % 1.0;
+        const goingUp = ph < 0.5;
+        const t = goingUp ? ph * 2.0 : 1 - (ph - 0.5) * 2.0;
+        const res = this.getLiftPoint(gKey, t, goingUp ? 1 : -1);
+        gc.mesh.position.set(res.pos.x, res.pos.y + 4.0, res.pos.z);
+        gc.mesh.rotation.y = goingUp ? res.heading : res.heading + Math.PI;
+        gc.mesh.rotation.z = Math.sin(this.liftLoopTime * 32 + gc.phase * 18) * 0.02;
+      });
     });
 
     this.cloudMeshes.forEach((cl, i) => {
@@ -2705,9 +3033,9 @@ export class ParkWorld {
         let y = pos.getY(i) - dt * 5.2;
         let x = pos.getX(i) + Math.sin(i + this.liftLoopTime * 20) * dt * 1.4;
         let z = pos.getZ(i);
-        if (y < skierPos.y - 30) {
-          x = skierPos.x + (Math.random() - 0.5) * 160;
-          y = skierPos.y + 42 + Math.random() * 25;
+        if (y < skierPos.y - 28 || Math.abs(x - skierPos.x) > 120 || Math.abs(z - skierPos.z) > 120) {
+          x = skierPos.x + (Math.random() - 0.5) * 180;
+          y = skierPos.y + 38 + Math.random() * 28;
           z = skierPos.z + (Math.random() - 0.5) * 180;
         }
         pos.setXYZ(i, x, y, z);

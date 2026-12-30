@@ -109,100 +109,102 @@ export class NPCManager {
 
   populate(resort, world) {
     this.clear();
-    const runLen = resort.runLength;
+    const R = resort.mountainRadius || 760;
+    const findP = (id) => resort.pistes.find(p => p.id === id);
 
-    const pWestRed = resort.pistes.find(p => p.id === 'westred');
-    const pBlue = resort.pistes.find(p => p.id === 'blue');
-    const pEastRed = resort.pistes.find(p => p.id === 'eastred');
-
+    // 64 Lively AI Skiers & Snowboarders across ALL 4 SIDES (North, South, East, West) + Summit & Base Villages!
     const specs = [
-      // 8 Winding West Ridge Red Piste Carvers
-      ...Array.from({ length: 8 }, (_, i) => ({
-        role: 'curved',
-        pisteRef: pWestRed,
-        baseX: -176,
-        ampX: 11 + (i % 3) * 3.5,
-        freq: 0.026 + (i % 3) * 0.008,
-        speed: 15.5 + (i % 4) * 2.2,
-        z: 45 + i * (runLen / 8.8),
-        isSnowboard: i % 2 === 0
+      // NORTH FACE (+Z, dir = 0): Park Kickers, Superpipe & North Blue
+      ...Array.from({ length: 10 }, (_, i) => ({
+        role: 'park', face: 'north', fx: 0, fz: 1, lx: 1, lz: 0,
+        baseLat: i % 3 === 0 ? -6 : (i % 3 === 1 ? 26 : 78),
+        ampLat: i % 3 === 2 ? 7.0 : 2.2,
+        freq: i % 3 === 2 ? 0.055 : 0.016,
+        speed: 19 + (i % 4) * 2.1,
+        dist: 80 + i * 58,
+        isSnowboard: i % 3 === 1
       })),
-      // 9 Winding Blue Piste Cruisers
-      ...Array.from({ length: 9 }, (_, i) => ({
-        role: 'curved',
-        pisteRef: pBlue,
-        baseX: -102,
-        ampX: 10 + (i % 4) * 3.0,
-        freq: 0.028 + (i % 3) * 0.008,
-        speed: 13.5 + (i % 5) * 2.1,
-        z: 35 + i * (runLen / 9.8),
+      ...Array.from({ length: 7 }, (_, i) => ({
+        role: 'curved', face: 'north', fx: 0, fz: 1, lx: 1, lz: 0,
+        pisteRef: findP('north_blue'),
+        baseLat: -114, ampLat: 10 + (i % 3) * 3, freq: 0.028,
+        speed: 13.5 + (i % 4) * 2.2, dist: 75 + i * 85,
         isSnowboard: i % 2 === 1
       })),
-      // 8 Winding Far-East Panorama Red Piste Skiers & Boarders!
+      // SOUTH FACE (-Z, dir = PI): Sunny Blue, South Red & FIS Slalom Racers!
       ...Array.from({ length: 8 }, (_, i) => ({
-        role: 'curved',
-        pisteRef: pEastRed,
-        baseX: 232,
-        ampX: 11 + (i % 3) * 3.5,
-        freq: 0.027 + (i % 3) * 0.007,
-        speed: 15.0 + (i % 4) * 2.4,
-        z: 50 + i * (runLen / 8.8),
-        isSnowboard: i % 3 === 1
+        role: 'curved', face: 'south', fx: 0, fz: -1, lx: 1, lz: 0,
+        pisteRef: findP('south_blue'),
+        baseLat: 82, ampLat: 11 + (i % 3) * 3, freq: 0.026,
+        speed: 14 + (i % 4) * 2.3, dist: 80 + i * 74,
+        isSnowboard: i % 2 === 0
       })),
-      // 7 Slalom Gate Racers!
       ...Array.from({ length: 7 }, (_, i) => ({
-        role: 'slalom',
-        baseX: resort.slalom.cx,
-        ampX: 11.5,
-        speed: 17.5 + (i % 4) * 2.2,
-        z: 95 + i * 115,
+        role: 'curved', face: 'south', fx: 0, fz: -1, lx: 1, lz: 0,
+        pisteRef: findP('south_red'),
+        baseLat: -84, ampLat: 10 + (i % 3) * 3, freq: 0.028,
+        speed: 16 + (i % 4) * 2.1, dist: 90 + i * 84,
+        isSnowboard: i % 3 === 0
+      })),
+      ...Array.from({ length: 6 }, (_, i) => ({
+        role: 'slalom', face: 'south', fx: 0, fz: -1, lx: 1, lz: 0,
+        baseLat: 0, ampLat: 11.8, freq: 0.04,
+        speed: 17.5 + (i % 4) * 2.0, dist: 110 + i * 85,
         isSnowboard: i % 4 === 3
       })),
-      // 10 Terrain Park & Superpipe Skiers/Boarders!
-      ...Array.from({ length: 10 }, (_, i) => ({
-        role: 'park',
-        baseX: i % 3 === 0 ? -6 : (i % 3 === 1 ? 26 : 66),
-        ampX: i % 3 === 2 ? 7.5 : 2.2,
-        freq: i % 3 === 2 ? 0.055 : 0.015,
-        speed: 19.5 + (i % 4) * 2.1,
-        z: 55 + i * 88,
-        isSnowboard: i % 3 === 1
-      })),
-      // 8 Off-Piste Freeride Powder Skiers across BOTH Far-West Bowl & Far-East Glades!
+      // EAST FACE (+X, dir = +PI/2): Glacier Red & Steep Freeride Chute!
       ...Array.from({ length: 8 }, (_, i) => ({
-        role: 'powder',
-        baseX: i < 4 ? -268 : 302,
-        ampX: 18,
-        freq: 0.024 + (i % 3) * 0.007,
-        speed: 13.5 + (i % 4) * 2.2,
-        z: 60 + i * 105,
+        role: 'curved', face: 'east', fx: 1, fz: 0, lx: 0, lz: 1,
+        pisteRef: findP('east_red'),
+        baseLat: -56, ampLat: 11 + (i % 3) * 3, freq: 0.027,
+        speed: 15.5 + (i % 4) * 2.2, dist: 85 + i * 74,
+        isSnowboard: i % 2 === 1
+      })),
+      ...Array.from({ length: 4 }, (_, i) => ({
+        role: 'powder', face: 'east', fx: 1, fz: 0, lx: 0, lz: 1,
+        baseLat: 62, ampLat: 16, freq: 0.024,
+        speed: 14.5 + (i % 3) * 2.2, dist: 105 + i * 140,
         isSnowboard: i % 2 === 0
       })),
-      // 6 Base Village & Restaurant Plaza Cruisers
+      // WEST FACE (-X, dir = -PI/2): Off-Piste Powder Bowl & Forest Red!
       ...Array.from({ length: 6 }, (_, i) => ({
-        role: 'village',
-        baseX: -145 + i * 68,
-        ampX: 14,
-        freq: 0.04,
-        speed: 3.5 + (i % 3) * 1.2,
-        z: runLen - 26 + (i % 3) * 8,
+        role: 'powder', face: 'west', fx: -1, fz: 0, lx: 0, lz: 1,
+        baseLat: -54, ampLat: 18, freq: 0.024,
+        speed: 13.8 + (i % 4) * 2.1, dist: 95 + i * 98,
         isSnowboard: i % 2 === 0
+      })),
+      ...Array.from({ length: 5 }, (_, i) => ({
+        role: 'curved', face: 'west', fx: -1, fz: 0, lx: 0, lz: 1,
+        pisteRef: findP('west_red'),
+        baseLat: 60, ampLat: 10, freq: 0.028,
+        speed: 15.2 + (i % 3) * 2.2, dist: 90 + i * 115,
+        isSnowboard: i % 2 === 1
+      })),
+      // 3 Summit & Base Village Cruisers
+      ...Array.from({ length: 3 }, (_, i) => ({
+        role: 'village', face: 'summit', fx: 0, fz: 1, lx: 1, lz: 0,
+        baseX: i === 0 ? 4 : (i === 1 ? -16 : 16),
+        z: i === 0 ? 18 : (i === 1 ? R - 20 : -(R - 20)),
+        ampX: 14, speed: 3.2, isSnowboard: i % 2 === 0
       }))
     ];
 
     specs.forEach((sp, idx) => {
       const mesh = buildNPCRiderMesh(idx + 1, sp.isSnowboard);
       this.group.add(mesh);
+      const initX = sp.role === 'village' ? sp.baseX : (sp.fx * sp.dist + sp.lx * sp.baseLat);
+      const initZ = sp.role === 'village' ? sp.z : (sp.fz * sp.dist + sp.lz * sp.baseLat);
       this.agents.push({
         ...sp,
         mesh,
         phase: idx * 1.4,
-        x: sp.baseX,
+        x: initX,
+        z: initZ,
+        lat: sp.baseLat || 0,
         y: 0,
         vy: 0,
         airborne: false,
-        spinYaw: 0,
-        prevZ: sp.z
+        spinYaw: 0
       });
     });
 
@@ -211,14 +213,12 @@ export class NPCManager {
 
   update(dt, world, playerPos) {
     if (!world.resort) return;
-    const runLen = world.resort.runLength;
-    const slalomGates = world.resort.slalom?.gates || [];
+    const R = world.resort.mountainRadius || 760;
 
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i];
 
       if (a.role === 'village') {
-        // Gentle strolling / gliding around the Base Village & Café Plaza!
         a.phase += dt * 0.45;
         const nextX = a.baseX + Math.sin(a.phase) * a.ampX;
         const vx = (nextX - a.x) / Math.max(0.001, dt);
@@ -229,46 +229,47 @@ export class NPCManager {
         continue;
       }
 
-      a.prevZ = a.z;
-      a.z += a.speed * dt;
-      if (a.z > runLen - 45) {
-        a.z = 24 + (i % 6) * 14;
+      const prevX = a.x;
+      const prevZ = a.z;
+      a.dist += a.speed * dt;
+      if (a.dist > R - 52) {
+        a.dist = 64 + (i % 6) * 14;
         a.airborne = false;
         a.vy = 0;
         a.spinYaw = 0;
       }
 
-      let targetX = a.baseX;
-      if (a.role === 'slalom' && slalomGates.length > 0) {
-        const gFloat = (a.z - 115) / 45;
-        targetX = a.baseX + Math.cos(gFloat * Math.PI) * 11.2;
+      let targetLat = a.baseLat;
+      if (a.role === 'slalom') {
+        const gFloat = (a.dist - 125) / 38;
+        targetLat = Math.cos(gFloat * Math.PI) * 11.5;
       } else if (a.role === 'curved' && a.pisteRef) {
-        const curveCenter = world.getCurvedPisteCenterX(a.pisteRef, a.z);
-        targetX = curveCenter + Math.sin(a.z * (a.freq || 0.028) + a.phase) * a.ampX;
+        const curveCenter = world.getCurvedPisteOffset(a.pisteRef, a.dist);
+        targetLat = curveCenter + Math.sin(a.dist * (a.freq || 0.028) + a.phase) * a.ampLat;
       } else {
-        targetX = a.baseX + Math.sin(a.z * (a.freq || 0.03) + a.phase) * a.ampX;
+        targetLat = a.baseLat + Math.sin(a.dist * (a.freq || 0.03) + a.phase) * a.ampLat;
       }
 
-      if (playerPos) {
-        const dzP = a.z - playerPos.z;
-        const dxP = a.x - playerPos.x;
-        if (Math.abs(dzP) < 12 && Math.abs(dxP) < 4.5) {
-          targetX += (dxP >= 0 ? 1 : -1) * 4.5;
-        }
-      }
+      a.lat += (targetLat - a.lat) * Math.min(1, dt * 4.2);
+      a.x = a.fx * a.dist + a.lx * a.lat;
+      a.z = a.fz * a.dist + a.lz * a.lat;
 
-      const prevX = a.x;
-      a.x += (targetX - a.x) * Math.min(1, dt * 4.2);
       const vx = (a.x - prevX) / Math.max(0.001, dt);
-      const heading = Math.atan2(vx, a.speed);
+      const vz = (a.z - prevZ) / Math.max(0.001, dt);
+      const heading = Math.atan2(vx, vz);
 
       const s = world.sampleSurfaceWithNormal(a.x, a.z);
 
-      if (!a.airborne && s.feature === 'jump_takeoff' && s.featureObj && a.prevZ <= s.featureObj.zLip && a.z >= s.featureObj.zLip - 0.8) {
-        a.airborne = true;
-        a.vy = 11.4 + (i % 3) * 1.5;
-        a.y = s.y + 0.25;
-        a.spinYaw = 0;
+      if (!a.airborne && s.feature === 'jump_takeoff' && s.featureObj) {
+        const j = s.featureObj;
+        const prevAlong = (prevX - j.cx) * j.fx + (prevZ - j.cz) * j.fz;
+        const curAlong = (a.x - j.cx) * j.fx + (a.z - j.cz) * j.fz;
+        if (prevAlong <= j.length && curAlong >= j.length - 0.8) {
+          a.airborne = true;
+          a.vy = 13.0 + (i % 3) * 1.8;
+          a.y = s.y + 0.25;
+          a.spinYaw = 0;
+        }
       }
 
       if (a.airborne) {
@@ -280,18 +281,21 @@ export class NPCManager {
           a.airborne = false;
           a.vy = 0;
           a.spinYaw = 0;
-          world.emitSpray(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(0, 1.6, 1), 4, 0xf0f9ff);
+          world.emitSpray(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(0, 1.6, 0), 4, 0xf0f9ff);
         }
       } else {
         a.y = s.y;
-        if (playerPos && Math.abs(a.z - playerPos.z) < 95 && Math.abs(vx) > 4.2 && Math.random() < 0.14) {
-          world.emitSpray(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(-vx * 0.25, 1.2, 0), 1, 0xf0f9ff);
+        const latSpeed = Math.abs(vx * a.lx + vz * a.lz);
+        if (playerPos && Math.hypot(a.x - playerPos.x, a.z - playerPos.z) < 95 && latSpeed > 4.2 && Math.random() < 0.14) {
+          world.emitSpray(new THREE.Vector3(a.x, a.y, a.z), new THREE.Vector3(-vx * 0.18, 1.2, -vz * 0.18), 1, 0xf0f9ff);
         }
       }
 
       a.mesh.position.set(a.x, a.y, a.z);
-      const slopePitch = a.airborne ? 0 : -Math.atan2(s.dydz, 1);
-      const carveRoll = a.airborne ? 0 : Math.max(-0.42, Math.min(0.42, -vx * 0.045));
+      const fwdSlope = s.dydx * Math.sin(heading) + s.dydz * Math.cos(heading);
+      const slopePitch = a.airborne ? 0 : -Math.atan2(fwdSlope, 1);
+      const latVel = vx * Math.cos(heading) - vz * Math.sin(heading);
+      const carveRoll = a.airborne ? 0 : Math.max(-0.42, Math.min(0.42, -latVel * 0.045));
       a.mesh.rotation.set(slopePitch, heading + a.spinYaw, carveRoll, 'YXZ');
     }
   }

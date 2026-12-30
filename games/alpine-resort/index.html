@@ -19,8 +19,8 @@
       <p class="title-sub">
         Explore 6 full alpine mountain resorts — <strong>Leysin</strong>, <strong>Saas-Fee Glacier</strong>,
         <strong>Åre Unrailistic</strong>, <strong>LAAX</strong>, <strong>Aspen X Games</strong> &amp; <strong>Mammoth</strong>.
-        Carve 7 full-mountain winding pistes, <strong>massive jumps</strong>, <strong>Off-Piste Powder Bowls</strong>, <strong>FIS Slalom</strong> &amp; <strong>Superpipes</strong>,
-        ride <strong>4 lifts</strong> across both mountain flanks, walk inside the <strong>3D Alpine Restaurant</strong> to order
+        Carve all <strong>4 sides of a 360° mountain peak</strong> (<strong>North</strong> Park &amp; Superpipe, <strong>South</strong> Sunny Blue/Red &amp; Slalom, <strong>East</strong> Glacier Red &amp; Cliffs, <strong>West</strong> Deep Powder Bowl),
+        ride <strong>5 lifts &amp; gondolas</strong> back to the 360° Summit Peak to choose your next face, walk inside the <strong>3D Alpine Restaurants</strong> to order
         <strong>Coca-Cola, Red Bull &amp; Swiss Fondue</strong> boosts, and unlock specialized <strong>Skis &amp; Snowboards</strong>!
       </p>
       <div class="title-actions">
@@ -61,17 +61,19 @@
           </div>
         </div>
 
-        <div class="lane-strip" title="Instant Summit Drop-In to Any Piste Across the Full Mountain">
-          <span class="lane-title">PISTES:</span>
-          <button class="lane-btn pow" data-x="-268">West Pow</button>
-          <button class="lane-btn red" data-x="-178">West Red</button>
-          <button class="lane-btn blue" data-x="-102">Blue</button>
-          <button class="lane-btn" data-x="-36">Rails</button>
-          <button class="lane-btn" data-x="8">Kickers</button>
-          <button class="lane-btn" data-x="64">Pipe</button>
-          <button class="lane-btn slalom" data-x="135">Slalom</button>
-          <button class="lane-btn red" data-x="232">East Red</button>
-          <button class="lane-btn pow" data-x="302">East Pow</button>
+        <div class="lane-strip" title="360° Mountain Peak &amp; All 4 Sides Drop-Ins">
+          <span class="lane-title">360° FACES:</span>
+          <button class="lane-btn summit" data-target="summit">🏔️ Summit</button>
+          <button class="lane-btn" data-target="north_park">⬆️ N·Park</button>
+          <button class="lane-btn" data-target="north_rails">⬆️ N·Rails</button>
+          <button class="lane-btn" data-target="north_pipe">⬆️ N·Pipe</button>
+          <button class="lane-btn blue" data-target="south_blue">⬇️ S·Blue</button>
+          <button class="lane-btn red" data-target="south_red">⬇️ S·Red</button>
+          <button class="lane-btn slalom" data-target="south_slalom">⬇️ S·Slalom</button>
+          <button class="lane-btn red" data-target="east_red">➡️ E·Red</button>
+          <button class="lane-btn pow" data-target="east_bowl">➡️ E·Cliffs</button>
+          <button class="lane-btn pow" data-target="west_pow">⬅️ W·Pow</button>
+          <button class="lane-btn red" data-target="west_red">⬅️ W·Red</button>
         </div>
 
         <div id="hudBuffsStrip" class="buffs-strip hidden"></div>
@@ -210,10 +212,62 @@
     </div>
   </div>
 
-  <!-- BASE VILLAGE SUMMARY & 4-LIFT / CAFÉ HUB -->
+  <!-- 360° SUMMIT PEAK MOUNTAIN-SIDE CHOOSER (Appears when arriving at the top by Gondola/Lift or clicking Summit!) -->
+  <div id="summitChooser" class="summit-chooser hidden">
+    <div class="summit-chooser-head">
+      <div>
+        <span id="summitChooserEyebrow" class="run-end-eyebrow">🏔️ 360° SUMMIT PEAK — CHOOSE WHICH SIDE OF THE MOUNTAIN TO SKI</span>
+        <strong id="summitChooserSub" class="summit-sub">Click any mountain face below — OR simply turn 360° with <kbd>A</kbd>/<kbd>D</kbd> &amp; ski off any edge!</strong>
+      </div>
+      <button id="btnCloseSummitChooser" class="btn-close small-close" title="Close and skate freely around the Summit Peak">✕</button>
+    </div>
+    <div class="summit-faces-grid">
+      <div class="face-choice-card north">
+        <div class="face-choice-top"><strong>⬆️ NORTH FACE</strong><span>SNOWPARK &amp; PIPE</span></div>
+        <p>Giant S–XL Kickers, Pro Rails, 22ft Olympic Superpipe &amp; North Blue.</p>
+        <div class="face-sub-btns">
+          <button class="face-go-btn" data-target="north_park">Kickers</button>
+          <button class="face-go-btn" data-target="north_rails">Rails</button>
+          <button class="face-go-btn" data-target="north_pipe">Superpipe</button>
+          <button class="face-go-btn" data-target="north_blue">Blue</button>
+        </div>
+      </div>
+      <div class="face-choice-card south">
+        <div class="face-choice-top"><strong>⬇️ SOUTH FACE</strong><span>SUNNY PISTES &amp; SLALOM</span></div>
+        <p>Sun-drenched carving valley: Sunny Blue Boulevard, Red Carve &amp; FIS Slalom.</p>
+        <div class="face-sub-btns">
+          <button class="face-go-btn" data-target="south_blue">South Blue</button>
+          <button class="face-go-btn" data-target="south_red">South Red</button>
+          <button class="face-go-btn" data-target="south_slalom">FIS Slalom</button>
+        </div>
+      </div>
+      <div class="face-choice-card east">
+        <div class="face-choice-top"><strong>➡️ EAST FACE</strong><span>GLACIER RED &amp; CLIFFS</span></div>
+        <p>Steep Glacier Panorama Red Ridge, big natural hips &amp; rocky cliff drops.</p>
+        <div class="face-sub-btns">
+          <button class="face-go-btn" data-target="east_red">East Glacier Red</button>
+          <button class="face-go-btn" data-target="east_bowl">East Cliff Chute</button>
+        </div>
+      </div>
+      <div class="face-choice-card west">
+        <div class="face-choice-top"><strong>⬅️ WEST FACE</strong><span>OFF-PISTE POWDER</span></div>
+        <p>Deep untouched alpine powder bowl, pillow lines &amp; Spruce Forest Red.</p>
+        <div class="face-sub-btns">
+          <button class="face-go-btn" data-target="west_pow">Deep Powder Bowl</button>
+          <button class="face-go-btn" data-target="west_red">West Forest Red</button>
+        </div>
+      </div>
+    </div>
+    <div class="summit-chooser-foot">
+      <button id="btnSummitWalkRest" class="btn-secondary small">🏠 Walk Inside Summit 360° Restaurant</button>
+      <button id="btnSummitFreeExplore" class="btn-primary small">⛷️ Skate &amp; Explore Summit Freely</button>
+    </div>
+  </div>
+
+  <!-- BASE VILLAGE SUMMARY & 5-LIFT / CAFÉ HUB -->
   <div id="runEndCard" class="run-end-card hidden">
     <div class="run-end-top">
-      <span class="run-end-eyebrow">BASE VILLAGE • 4 LIFTS &amp; ALPINE CAFÉ</span>
+      <span id="runEndEyebrow" class="run-end-eyebrow">BASE VILLAGE • RIDE ANY GONDOLA BACK TO 360° SUMMIT</span>
       <span id="runEndNewRecord" class="new-record-badge hidden">🏆 NEW RESORT RECORD!</span>
     </div>
     <div class="run-end-stats">
@@ -222,10 +276,11 @@
       <div><span>TRICKS LANDED</span><strong id="runEndCount">0</strong></div>
     </div>
     <div class="run-end-actions">
-      <button id="btnEndChair" class="btn-primary small">🚠 Summit Chair</button>
+      <button id="btnEndGondola" class="btn-primary small alt-gond">🚡 South Summit Gondola</button>
+      <button id="btnEndWestGondola" class="btn-primary small alt-gond">🚡 West Powder Gondola</button>
+      <button id="btnEndChair" class="btn-primary small">🚠 North Park Chair</button>
+      <button id="btnEndEastLift" class="btn-primary small alt-gond">⛷️ East Glacier Quad</button>
       <button id="btnEndButtonLift" class="btn-primary small alt-btn">🟡 Park Button Lift</button>
-      <button id="btnEndGondola" class="btn-primary small alt-gond">🚡 West Gondola</button>
-      <button id="btnEndEastLift" class="btn-primary small alt-gond">⛷️ East Panorama Quad</button>
       <button id="btnEndRestaurant" class="btn-secondary small">🏠 Walk Inside Restaurant</button>
       <button id="btnEndCafe" class="btn-secondary small">🥤 Quick Menu</button>
       <button id="btnEndLocker" class="btn-secondary small">🎿 Buy Skis</button>

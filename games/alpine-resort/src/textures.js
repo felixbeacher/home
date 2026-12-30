@@ -768,15 +768,15 @@ export function createSnowTexture(tint = '#fbfdff') {
       }
     }
     ctx.putImageData(img, 0, 0);
-  }, { repeat: [32, 86] });
+  }, { repeat: [110, 110] });
 }
 
 export function createSnowNormalTexture() {
-  return cachedTexture('snow_normal_v5', 512, 512, (ctx, w, h) => {
+  return cachedTexture('snow_normal_v6', 512, 512, (ctx, w, h) => {
     const img = ctx.createImageData(w, h);
     const d = img.data;
     const eps = 1 / w;
-    const strength = 0.24;
+    const strength = 0.28;
     for (let y = 0; y < h; y++) {
       const v = y / h;
       for (let x = 0; x < w; x++) {
@@ -796,11 +796,11 @@ export function createSnowNormalTexture() {
       }
     }
     ctx.putImageData(img, 0, 0);
-  }, { repeat: [32, 86], linear: true });
+  }, { repeat: [110, 110], linear: true });
 }
 
 export function createSnowBumpTexture() {
-  return cachedTexture('snow_bump_v5', 256, 256, (ctx, w, h) => {
+  return cachedTexture('snow_bump_v6', 256, 256, (ctx, w, h) => {
     const img = ctx.createImageData(w, h);
     const d = img.data;
     for (let y = 0; y < h; y++) {
@@ -812,27 +812,27 @@ export function createSnowBumpTexture() {
       }
     }
     ctx.putImageData(img, 0, 0);
-  }, { repeat: [32, 86], linear: true });
+  }, { repeat: [110, 110], linear: true });
 }
 
 export function createSnowRoughnessTexture() {
-  return cachedTexture('snow_rough_v5', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#c4c4c4'; // Soft velvety snowpack roughness (~0.77)
+  return cachedTexture('snow_rough_v6', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#bababa'; // Soft velvety snowpack roughness (~0.73) with crisp sheen
     ctx.fillRect(0, 0, w, h);
     // Gentle sunlit ice-crust sheen patches (smooth transitions, zero speckled static)
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < 42; i++) {
       const gx = (i * 73) % w;
       const gy = (i * 139) % h;
       const r = 18 + (i * 17) % 34;
       const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, r);
-      g.addColorStop(0, i % 2 === 0 ? 'rgba(155,155,155,0.45)' : 'rgba(218,218,218,0.45)');
-      g.addColorStop(1, 'rgba(196,196,196,0)');
+      g.addColorStop(0, i % 2 === 0 ? 'rgba(138,138,138,0.48)' : 'rgba(216,216,216,0.42)');
+      g.addColorStop(1, 'rgba(186,186,186,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(gx, gy, r, 0, Math.PI * 2);
       ctx.fill();
     }
-  }, { repeat: [28, 76], linear: true });
+  }, { repeat: [96, 96], linear: true });
 }
 
 // Realistic Human Face Texture (warm natural skin, eyebrows, expressive eyes, nose shading, cheeks & lips!)
