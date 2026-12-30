@@ -152,8 +152,20 @@ class SoundEngine {
   }
 
   playSnowStep() {
-    this._noise(0.09, 'bandpass', 1450, 580, 0.15, 0, 1.5);
-    this._tone('sine', 120, 65, 0.06, 0.09);
+    this._noise(0.095, 'bandpass', 1420, 540, 0.16, 0, 1.4);
+    this._tone('sine', 115, 62, 0.06, 0.09);
+  }
+
+  playWoodStep() {
+    this._tone('triangle', 155, 78, 0.075, 0.18);
+    this._noise(0.055, 'bandpass', 720, 340, 0.14, 0, 1.6);
+  }
+
+  playExplosion() {
+    this.init();
+    this._noise(0.85, 'lowpass', 950, 90, 0.65);
+    this._tone('sawtooth', 120, 26, 0.72, 0.48);
+    this._noise(0.9, 'bandpass', 480, 160, 0.25, 0.22, 1.5);
   }
 
   playPickup() {

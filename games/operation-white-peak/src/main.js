@@ -2,9 +2,10 @@ import * as THREE from '../vendor/three.module.min.js';
 import { audio } from './audio.js';
 import { AlpineWorld, WorldParticles, Snowfall3D } from './world.js';
 import { FirstPersonViewmodels } from './viewmodels.js';
-import { Act1Climb3D } from './act1_climb.js';
-import { Act2Snipe3D } from './act2_snipe.js';
-import { Act3Ski3D } from './act3_ski.js';
+import { Act1Approach3D } from './act1_approach.js';
+import { Act2Climb3D } from './act2_climb.js';
+import { Act3Snipe3D } from './act3_snipe.js';
+import { Act4Ski3D } from './act4_ski.js';
 
 class WhitePeak3DGame {
   constructor() {
@@ -34,7 +35,6 @@ class WhitePeak3DGame {
     this._bindEvents();
     this._resize();
 
-    // Expose cleanly for automated verification / inspection
     window.WhitePeak3D = this;
     requestAnimationFrame(t => this._loop(t));
   }
@@ -71,6 +71,7 @@ class WhitePeak3DGame {
 
       axeLeft: document.getElementById('axe-left-tag'),
       axeRight: document.getElementById('axe-right-tag'),
+      climbTip: document.getElementById('climb-tip'),
 
       snipeZoom: document.getElementById('snipe-zoom-val'),
       snipeBreath: document.getElementById('snipe-breath-fill'),
@@ -136,27 +137,26 @@ class WhitePeak3DGame {
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.14;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this.scene = new THREE.Scene();
-    this.scene.fog = new THREE.FogExp2(0xbcd8eb, 0.0016);
+    this.scene.fog = new THREE.FogExp2(0xc3ddf0, 0.00105); // Soft crisp alpine aerial perspective!
 
-    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 2200);
+    this.camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 0.08, 2800);
     this.scene.add(this.camera);
 
-    // Photorealistic High-Altitude Alpine Winter Lighting!
-    const hemi = new THREE.HemisphereLight(0xcbe8ff, 0x3b5875, 0.92);
+    const hemi = new THREE.HemisphereLight(0xd2edff, 0x3b5875, 0.96);
     this.scene.add(hemi);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff4e0, 2.25);
-    this.sunLight.position.set(-95, 145, 75);
+    this.sunLight = new THREE.DirectionalLight(0xfff4e0, 2.35);
+    this.sunLight.position.set(-100, 155, 80);
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.set(2048, 2048);
     this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 420;
-    const d = 125;
+    this.sunLight.shadow.camera.far = 480;
+    const d = 140;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
@@ -164,26 +164,25 @@ class WhitePeak3DGame {
     this.sunLight.shadow.bias = -0.0005;
     this.scene.add(this.sunLight, this.sunLight.target);
 
-    // Cool glacial fill backlight so snow shadows have crisp alpine blue tint
-    const rim = new THREE.DirectionalLight(0x7ac5f5, 0.52);
-    rim.position.set(80, 45, -120);
+    const rim = new THREE.DirectionalLight(0x7cc8f8, 0.56);
+    rim.position.set(95, 55, -130);
     this.scene.add(rim);
   }
 
   _initWorld() {
     this.world = new AlpineWorld(this.scene);
     this.particles = new WorldParticles(this.scene);
-    this.snowfall = new Snowfall3D(this.scene, 2000);
+    this.snowfall = new Snowfall3D(this.scene, 2100);
     this.vm = new FirstPersonViewmodels(this.camera);
 
     this.acts = {
-      1: new Act1Climb3D(this),
-      2: new Act2Snipe3D(this),
-      3: new Act3Ski3D(this)
+      1: new Act1Approach3D(this),
+      2: new Act2Climb3D(this),
+      3: new Act3Snipe3D(this),
+      4: new Act4Ski3D(this)
     };
 
-    // Start title flyover looking at the snowy summit & Outpost K-7 valley
-    this.world.setActiveRegion(2);
+    this.world.setActiveRegion(3);
     this.vm.setMode('none');
   }
 
@@ -245,10 +244,7 @@ class WhitePeak3DGame {
       const already = !!this.keys[e.code];
       this.keys[e.code] = true;
 
-      if (e.code === 'KeyM') {
-        this._toggleMute();
-        return;
-      }
+      if (e.code === 'KeyM') { this._toggleMute(); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.state === 'playing') this.pauseGame();
         else if (this.state === 'paused') this.resumeGame();
@@ -266,7 +262,6 @@ class WhitePeak3DGame {
       this.keys[e.code] = false;
     });
 
-    // Buttons
     document.getElementById('btn-start-mission').addEventListener('click', () => {
       audio.init();
       this.startNewMission(1);
@@ -293,7 +288,7 @@ class WhitePeak3DGame {
     document.getElementById('btn-fail-title').addEventListener('click', () => this.showTitle());
 
     document.getElementById('btn-play-again').addEventListener('click', () => this.startNewMission(1));
-    document.getElementById('btn-replay-ski').addEventListener('click', () => this.startNewMission(3));
+    document.getElementById('btn-replay-ski').addEventListener('click', () => this.startNewMission(4));
     document.getElementById('btn-victory-title').addEventListener('click', () => this.showTitle());
   }
 
@@ -367,7 +362,7 @@ class WhitePeak3DGame {
     this.el.pursuerRadar.classList.add('hidden');
     this.el.lockHint.classList.add('hidden');
     this.el.screenTitle.classList.remove('hidden');
-    this.world.setActiveRegion(2);
+    this.world.setActiveRegion(3);
     this.vm.setMode('none');
     this.camera.fov = 68;
     this.camera.updateProjectionMatrix();
@@ -414,9 +409,9 @@ class WhitePeak3DGame {
     this.el.lockHint.classList.add('hidden');
 
     let rank = 'B', title = 'ALPINE RECON OPERATOR';
-    if (this.score >= 5200) { rank = 'S'; title = 'GHOST OF WHITE PEAK'; }
-    else if (this.score >= 3400) { rank = 'A'; title = 'ELITE ARCTIC SNIPER'; }
-    else if (this.score >= 1800) { rank = 'B'; title = 'MOUNTAIN COMMANDO'; }
+    if (this.score >= 5500) { rank = 'S'; title = 'GHOST OF WHITE PEAK'; }
+    else if (this.score >= 3600) { rank = 'A'; title = 'ELITE ARCTIC SNIPER'; }
+    else if (this.score >= 1900) { rank = 'B'; title = 'MOUNTAIN COMMANDO'; }
     else { rank = 'C'; title = 'SURVIVOR OF OUTPOST K-7'; }
 
     this.el.debriefRank.textContent = rank;
@@ -441,9 +436,6 @@ class WhitePeak3DGame {
     this.el.screenVictory.classList.add('hidden');
   }
 
-  // =====================================
-  // HUD & FX HELPERS
-  // =====================================
   addScore(pts) {
     this.score += Math.round(pts);
     this.el.score.textContent = this.score.toLocaleString();
@@ -491,6 +483,10 @@ class WhitePeak3DGame {
 
   setObjective(text) {
     this.el.objective.textContent = text;
+  }
+
+  updateClimbTip(text) {
+    if (this.el.climbTip) this.el.climbTip.textContent = text;
   }
 
   showCallout(text, color = '#ffffff') {
@@ -546,7 +542,7 @@ class WhitePeak3DGame {
   updateScopeHUD({ rng, mag, steady, bolting, scanTarget, scanProgress }) {
     this.el.scopeRng.textContent = rng;
     this.el.scopeMag.textContent = mag;
-    this.el.scopeBreathTag.textContent = steady ? 'BREATH STEADY' : 'HOLD [SHIFT] STEADY';
+    this.el.scopeBreathTag.textContent = steady ? 'AIM STEADY' : 'HOLD [SHIFT] / [C] PRONE';
     this.el.scopeBreathTag.style.color = steady ? '#6ce3ff' : '#f5b942';
     this.el.scopeCenterDot.setAttribute('fill', steady ? '#6ce3ff' : '#ff4757');
     this.el.scopeBoltTag.classList.toggle('hidden', !bolting);
@@ -600,9 +596,6 @@ class WhitePeak3DGame {
     audio.playRadioBeep();
   }
 
-  // =====================================
-  // MAIN 60FPS 3D GAME LOOP
-  // =====================================
   _loop(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrame) / 1000));
     this.lastFrame = now;
@@ -626,10 +619,10 @@ class WhitePeak3DGame {
 
     if (this.state === 'title') {
       this.titleTime += dt;
-      // Scenic live 3D alpine flyover looking over the summit snow ridge & Outpost K-7!
-      const ang = Math.sin(this.titleTime * 0.14) * 0.32;
-      this.camera.position.set(Math.sin(ang) * 18, 63 + Math.sin(this.titleTime * 0.4) * 1.4, -2);
-      this.camera.lookAt(0, 14, -155);
+      // Sweeping scenic flyover across realistic ridged snow peaks & Outpost K-7!
+      const ang = Math.sin(this.titleTime * 0.14) * 0.34;
+      this.camera.position.set(Math.sin(ang) * 24, 94 + Math.sin(this.titleTime * 0.4) * 1.5, -14);
+      this.camera.lookAt(0, 59, -112);
       this.world.updateAmbient(dt, this.titleTime, false);
       this.snowfall.update(dt, this.camera.position, 2.5, 1.0);
     } else if (this.state === 'playing') {
@@ -637,23 +630,21 @@ class WhitePeak3DGame {
       act.update(dt);
       this.particles.update(dt);
 
-      // Subtle 3D camera shake impulse
       if (this.shakeAmt > 0.002) {
         this.camera.position.x += (Math.random() - 0.5) * this.shakeAmt;
         this.camera.position.y += (Math.random() - 0.5) * this.shakeAmt;
         this.shakeAmt *= Math.exp(-12 * dt);
       }
 
-      const windZ = this.currentActNum === 3 ? 16 : 1.5;
+      const windZ = this.currentActNum === 4 ? 16 : 1.5;
       this.snowfall.update(dt, this.camera.position, 2.4, windZ);
     }
 
-    // Keep sky dome & directional sunlight shadow frustum centered around player!
     this.world.skyDome.position.copy(this.camera.position);
     this.sunLight.position.set(
-      this.camera.position.x - 85,
-      this.camera.position.y + 135,
-      this.camera.position.z + 70
+      this.camera.position.x - 95,
+      this.camera.position.y + 145,
+      this.camera.position.z + 75
     );
     this.sunLight.target.position.copy(this.camera.position);
 

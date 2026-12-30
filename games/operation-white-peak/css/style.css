@@ -822,8 +822,16 @@ html, body {
   margin: 22px 0 26px;
 }
 
+.act-preview-grid.four-col {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+@media (max-width: 860px) {
+  .act-preview-grid.four-col { grid-template-columns: repeat(2, 1fr); }
+}
+
 @media (max-width: 740px) {
-  .act-preview-grid { grid-template-columns: 1fr; }
+  .act-preview-grid, .act-preview-grid.four-col { grid-template-columns: 1fr; }
   .title-card { padding: 22px; }
 }
 
