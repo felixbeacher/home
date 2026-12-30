@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Operation: White Peak — The Curiosity Cabinet</title>
+  <title>Operation: White Peak — 3D First-Person Arctic Sniper — The Curiosity Cabinet</title>
   <link rel="icon" type="image/svg+xml" href="../../favicon.svg" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
@@ -11,21 +11,105 @@
   <div id="game-root">
     <canvas id="game-canvas"></canvas>
 
-    <!-- Persistent Top Bar (hidden on title) -->
+    <!-- Damage / Speed / Muzzle Screen FX -->
+    <div id="fx-damage" class="screen-fx"></div>
+    <div id="fx-boost" class="screen-fx"></div>
+
+    <!-- Real Optical 3D Sniper Scope Overlay (Act II Scoped) -->
+    <div id="scope-overlay" class="hidden">
+      <svg id="scope-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <mask id="scope-hole">
+            <rect width="1000" height="1000" fill="white" />
+            <circle cx="500" cy="500" r="395" fill="black" />
+          </mask>
+          <radialGradient id="scope-vignette">
+            <stop offset="72%" stop-color="rgba(8,24,42,0)" />
+            <stop offset="93%" stop-color="rgba(4,12,24,0.45)" />
+            <stop offset="100%" stop-color="rgba(0,4,10,0.92)" />
+          </radialGradient>
+        </defs>
+        <rect width="1000" height="1000" fill="rgba(3,7,13,0.96)" mask="url(#scope-hole)" />
+        <circle cx="500" cy="500" r="395" fill="url(#scope-vignette)" stroke="#1f3142" stroke-width="10" />
+        <!-- Fine Mil-Dot Crosshair -->
+        <g stroke="rgba(10,18,26,0.9)" stroke-width="2">
+          <line x1="105" y1="500" x2="895" y2="500" />
+          <line x1="500" y1="105" x2="500" y2="895" />
+        </g>
+        <!-- Heavy outer duplex posts -->
+        <g stroke="rgba(10,18,26,0.95)" stroke-width="6">
+          <line x1="105" y1="500" x2="315" y2="500" />
+          <line x1="685" y1="500" x2="895" y2="500" />
+          <line x1="500" y1="685" x2="500" y2="895" />
+        </g>
+        <!-- Mil-dots -->
+        <g fill="rgba(10,18,26,0.92)">
+          <circle cx="350" cy="500" r="3.5" /><circle cx="380" cy="500" r="3.5" />
+          <circle cx="410" cy="500" r="3.5" /><circle cx="440" cy="500" r="3.5" />
+          <circle cx="470" cy="500" r="3.5" /><circle cx="530" cy="500" r="3.5" />
+          <circle cx="560" cy="500" r="3.5" /><circle cx="590" cy="500" r="3.5" />
+          <circle cx="620" cy="500" r="3.5" /><circle cx="650" cy="500" r="3.5" />
+          <circle cx="500" cy="350" r="3.5" /><circle cx="500" cy="380" r="3.5" />
+          <circle cx="500" cy="410" r="3.5" /><circle cx="500" cy="440" r="3.5" />
+          <circle cx="500" cy="470" r="3.5" /><circle cx="500" cy="530" r="3.5" />
+          <circle cx="500" cy="560" r="3.5" /><circle cx="500" cy="590" r="3.5" />
+          <circle cx="500" cy="620" r="3.5" /><circle cx="500" cy="650" r="3.5" />
+        </g>
+        <!-- Illuminated Center Reticle Dot -->
+        <circle id="scope-center-dot" cx="500" cy="500" r="3.5" fill="#ff4757" />
+      </svg>
+
+      <div class="scope-hud scope-tl">
+        <div>RNG <strong id="scope-rng">165M</strong></div>
+        <div>MAG <strong id="scope-mag">4.0×</strong></div>
+      </div>
+      <div class="scope-hud scope-tr">
+        <div id="scope-breath-tag">HOLD [SHIFT] STEADY</div>
+        <div id="scope-bolt-tag" class="hidden">CYCLING BOLT...</div>
+      </div>
+      <div id="scope-scan-pill" class="scope-scan-pill hidden">SCANNING...</div>
+    </div>
+
+    <!-- Center FPS Crosshair & Hitmarker -->
+    <div id="fps-crosshair" class="hidden">
+      <div class="xh-line xh-t"></div>
+      <div class="xh-line xh-b"></div>
+      <div class="xh-line xh-l"></div>
+      <div class="xh-line xh-r"></div>
+      <div class="xh-dot"></div>
+      <div id="hit-marker" class="hidden"></div>
+    </div>
+
+    <!-- Center World Interact Prompt (e.g. Pick up Sniper Rifle) -->
+    <div id="interact-prompt" class="hidden">
+      <span class="interact-key">E</span>
+      <span id="interact-text">PICK UP M24 ARCTIC SNIPER RIFLE</span>
+    </div>
+
+    <!-- Airborne Trick Hint / Look-Back Pursuer Radar (Act III) -->
+    <div id="air-trick-hint" class="hidden">
+      AIRBORNE! <span class="kbd">Q / 2</span> BACKFLIP &nbsp;•&nbsp; <span class="kbd">E / 1</span> 360 SPIN
+    </div>
+    <div id="pursuer-radar" class="hidden"></div>
+
+    <!-- Trick / Kill Callout Stack -->
+    <div id="callout-stack"></div>
+
+    <!-- Persistent Top Bar -->
     <header id="hud-top" class="hud-layer hidden">
       <div class="hud-group hud-left">
         <div class="act-badge" id="hud-act-badge">ACT I</div>
         <div class="mission-title-wrap">
-          <div class="mission-act-name" id="hud-act-name">ICE WALL ASCENT</div>
-          <div class="mission-objective" id="hud-objective">Climb to the summit snow ridge</div>
+          <div class="mission-act-name" id="hud-act-name">3D ICE WALL ASCENT</div>
+          <div class="mission-objective" id="hud-objective">Scale the glacier face to the summit snow ridge</div>
         </div>
       </div>
 
       <div class="hud-group hud-center">
-        <div class="progress-card" id="hud-progress-card">
+        <div class="progress-card">
           <div class="progress-labels">
             <span id="hud-progress-label">ALTITUDE</span>
-            <span id="hud-progress-value">2,800m / 3,200m</span>
+            <span id="hud-progress-value">0m / 55m</span>
           </div>
           <div class="progress-track">
             <div class="progress-fill" id="hud-progress-fill"></div>
@@ -38,7 +122,7 @@
           <span class="stat-label">SCORE</span>
           <span class="stat-value" id="hud-score">0</span>
         </div>
-        <div class="stat-pill health-pill" id="hud-health-pill">
+        <div class="stat-pill health-pill">
           <span class="stat-label" id="hud-vital-label">ARMOR</span>
           <div class="health-bar-track">
             <div class="health-bar-fill" id="hud-health-fill"></div>
@@ -49,49 +133,43 @@
       </div>
     </header>
 
-    <!-- Act-specific Secondary HUD (Ammo, Stamina, Wind, Trick Counter) -->
+    <!-- Bottom Act-Specific HUD -->
     <div id="hud-secondary" class="hud-layer hidden">
-      <!-- Left bottom status widget -->
       <div class="secondary-panel hidden" id="panel-climb">
-        <div class="mini-header">GRIP STAMINA</div>
-        <div class="stamina-track"><div class="stamina-fill" id="climb-stamina-fill"></div></div>
+        <div class="mini-header">3D ICE TOOLS</div>
         <div class="axe-indicator">
-          <span class="axe-tag active" id="axe-left-tag">L-AXE</span>
-          <span class="axe-tag" id="axe-right-tag">R-AXE</span>
+          <span class="axe-tag active" id="axe-left-tag">LMB · L-AXE</span>
+          <span class="axe-tag" id="axe-right-tag">RMB · R-AXE</span>
         </div>
+        <div class="mini-tip" id="climb-tip">Alternate LMB / RMB or hold W to climb</div>
       </div>
 
       <div class="secondary-panel hidden" id="panel-snipe">
-        <div class="mini-header">BALLISTICS &amp; RECON</div>
-        <div class="snipe-readout-row">
-          <span>WIND</span>
-          <strong id="snipe-wind-val">0 KT</strong>
-        </div>
+        <div class="mini-header">M24 ARCTIC SNIPER</div>
         <div class="snipe-readout-row">
           <span>OPTIC</span>
-          <strong id="snipe-zoom-val">1× RIDGE</strong>
+          <strong id="snipe-zoom-val">PRONE 1×</strong>
         </div>
         <div class="snipe-readout-row">
           <span>BREATH</span>
           <div class="mini-bar"><div class="mini-bar-fill" id="snipe-breath-fill"></div></div>
         </div>
-        <div class="snipe-target-box" id="snipe-target-status">SCAN BASE FOR ENEMY SPY</div>
+        <div class="snipe-target-box" id="snipe-target-status">PICK UP SNIPER RIFLE</div>
       </div>
 
       <div class="secondary-panel hidden" id="panel-ski">
         <div class="mini-header">M17 TACTICAL PISTOL</div>
         <div class="ammo-dots" id="ski-ammo-dots"></div>
-        <div class="snipe-readout-row" style="margin-top: 6px;">
+        <div class="snipe-readout-row" style="margin-top:6px;">
           <span>SPEED</span>
-          <strong id="ski-speed-val">68 KM/H</strong>
+          <strong id="ski-speed-val">72 KM/H</strong>
         </div>
         <div class="snipe-readout-row">
           <span>PURSUERS</span>
-          <strong id="ski-pursuers-val" class="accent-red">1 ON TAIL</strong>
+          <strong id="ski-pursuers-val" class="accent-red">1 CHASING</strong>
         </div>
       </div>
 
-      <!-- Right bottom controls hint -->
       <div class="controls-strip" id="hud-controls"></div>
     </div>
 
@@ -107,53 +185,58 @@
     <!-- Act Transition Banner -->
     <div id="act-banner" class="overlay-banner hidden">
       <div class="banner-kicker" id="banner-kicker">ACT I</div>
-      <h2 class="banner-title" id="banner-title">ICE WALL ASCENT</h2>
-      <p class="banner-subtitle" id="banner-subtitle">Grip the glacier face and reach the summit overlook.</p>
+      <h2 class="banner-title" id="banner-title">3D ICE WALL ASCENT</h2>
+      <p class="banner-subtitle" id="banner-subtitle">Swing your twin ice axes up the sunlit glacier wall.</p>
     </div>
+
+    <!-- Pointer-Lock Click Hint -->
+    <div id="lock-hint" class="hidden">CLICK ANYWHERE TO ENABLE MOUSE LOOK</div>
 
     <!-- TITLE SCREEN -->
     <section id="screen-title" class="modal-screen">
       <a class="cabinet-return" href="../../index.html#games" aria-label="Return to the Curiosity Cabinet">← Curiosity Cabinet</a>
       <div class="title-card">
-        <div class="title-emblem">CURIOSITY CABINET · GAM—013 // 10TH MOUNTAIN RECON</div>
-        <h1 class="game-title">OPERATION:<br /><span>WHITE PEAK</span></h1>
+        <div class="title-emblem">CURIOSITY CABINET · GAM—013 // 3D FIRST-PERSON ARCTIC OPS</div>
+        <h1 class="game-title">OPERATION:<br /><span>WHITE PEAK 3D</span></h1>
         <p class="title-lead">
-          You are an Army Arctic Sniper sent behind enemy lines. Scale the vertical glacier with twin ice axes,
-          settle prone in the summit snow to eliminate an enemy spy at Outpost K-7, then tear down the mountain
-          on skis—pulling <strong>Backflips</strong> &amp; <strong>360s</strong> while gunning down ski troopers on your tail.
+          First-person 3D Army Arctic Sniper mission in sunlit alpine snow. Scale a sheer <strong>3D glacier wall</strong>
+          with dual ice axes, walk across the snowy summit ridge to <strong>pick up your M24 sniper rifle</strong> and
+          eliminate Enemy Spy <strong>"Viper"</strong> at Outpost K-7 below, then drop in for a high-speed
+          <strong>3D first-person ski escape</strong> — pulling <strong>Backflips &amp; 360s</strong> while firing your
+          pistol at enemy ski troopers chasing you down the mountain.
         </p>
 
         <div class="act-preview-grid">
           <div class="act-card">
             <div class="act-num">01</div>
             <div class="act-info">
-              <h3>ICE ASCENT</h3>
-              <p>Swing dual ice axes into solid glacial ice, dodge icicles, and crest the peak.</p>
+              <h3>3D ICE CLIMB</h3>
+              <p>Alternate twin 3D ice axes (LMB/RMB or W) up a towering glacier wall; weave around rock &amp; icicles.</p>
             </div>
           </div>
           <div class="act-card">
             <div class="act-num">02</div>
             <div class="act-info">
-              <h3>SNOW OVERWATCH</h3>
-              <p>Go prone in the summit snow, scan the base to spot the Spy, and take the shot.</p>
+              <h3>SNIPER RIDGE</h3>
+              <p>Walk on crunchy 3D snow, pick up your sniper rifle, go prone &amp; zoom 4×/8× to take out the Spy.</p>
             </div>
           </div>
           <div class="act-card">
             <div class="act-num">03</div>
             <div class="act-info">
-              <h3>SKI ESCAPE</h3>
-              <p>Race downhill, nail Backflips &amp; 360s off jumps, and shoot pursuers with your pistol.</p>
+              <h3>3D SKI ESCAPE</h3>
+              <p>Carve real 3D snow, hit big jumps for First-Person Backflips &amp; 360s, and shoot pursuing skiers.</p>
             </div>
           </div>
         </div>
 
         <div class="title-actions">
-          <button id="btn-start-mission" class="btn-primary">DEPLOY ON MISSION</button>
+          <button id="btn-start-mission" class="btn-primary">DEPLOY ON MISSION (3D FPS)</button>
           <div class="stage-select-row">
             <span class="stage-label">JUMP TO ACT:</span>
-            <button class="btn-secondary stage-btn" data-act="1">I. Climb</button>
-            <button class="btn-secondary stage-btn" data-act="2">II. Snipe</button>
-            <button class="btn-secondary stage-btn" data-act="3">III. Ski Escape</button>
+            <button class="btn-secondary stage-btn" data-act="1">I. 3D Climb</button>
+            <button class="btn-secondary stage-btn" data-act="2">II. Pick Up &amp; Snipe</button>
+            <button class="btn-secondary stage-btn" data-act="3">III. 3D Ski Escape</button>
           </div>
         </div>
       </div>
@@ -173,7 +256,7 @@
       </div>
     </section>
 
-    <!-- MISSION FAILED / RETRY -->
+    <!-- MISSION FAILED -->
     <section id="screen-fail" class="modal-screen hidden">
       <div class="dialog-card fail-card">
         <div class="dialog-kicker accent-red">MISSION COMPROMISED</div>
@@ -186,12 +269,12 @@
       </div>
     </section>
 
-    <!-- MISSION COMPLETE / DEBRIEF -->
+    <!-- MISSION COMPLETE -->
     <section id="screen-victory" class="modal-screen hidden">
       <div class="dialog-card victory-card">
         <div class="dialog-kicker accent-gold">ARMY EXTRACTION CONFIRMED</div>
         <h2 class="dialog-title">MISSION ACCOMPLISHED</h2>
-        <p class="dialog-desc">Enemy Spy "Viper" eliminated. You broke pursuit and reached the Army heli-pad.</p>
+        <p class="dialog-desc">Enemy Spy "Viper" eliminated. You outskied pursuit and reached the Army helicopter LZ.</p>
 
         <div class="rank-banner">
           <div class="rank-grade" id="debrief-rank">S</div>
@@ -230,19 +313,13 @@
 
         <div class="dialog-actions">
           <button id="btn-play-again" class="btn-primary">PLAY FULL MISSION</button>
-          <button id="btn-replay-ski" class="btn-secondary">REPLAY SKI ESCAPE</button>
+          <button id="btn-replay-ski" class="btn-secondary">REPLAY 3D SKI ESCAPE</button>
           <button id="btn-victory-title" class="btn-ghost">BRIEFING</button>
         </div>
       </div>
     </section>
   </div>
 
-  <script src="js/audio.js"></script>
-  <script src="js/utils.js"></script>
-  <script src="js/renderer.js"></script>
-  <script src="js/act1_climb.js"></script>
-  <script src="js/act2_snipe.js"></script>
-  <script src="js/act3_ski.js"></script>
-  <script src="js/main.js"></script>
+  <script type="module" src="src/main.js"></script>
 </body>
 </html>
