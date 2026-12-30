@@ -28,6 +28,9 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 #profileBox{top:14px;right:14px;text-align:center;max-width:min(340px,42vw)}#profile{width:100%;height:auto}
 #map{width:132px;height:132px}
 #msg{top:15%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:700;color:#ffd9ae;text-shadow:0 2px 14px #000;text-align:center;background:none;border:none;width:min(900px,94vw)}
+#guide{top:86px;left:50%;transform:translateX(-50%);text-align:center;font-size:16px;font-weight:700;color:#b8ffe9;display:none;white-space:nowrap}
+#guideArrow{display:inline-block;font-size:24px;line-height:1;color:#7dffd4;text-shadow:0 0 12px rgba(125,255,212,.8);transition:transform .08s linear}
+#keysHint{bottom:16px;right:16px;font-size:12px;display:none}
 #keys{bottom:24px;left:50%;transform:translateX(-50%);text-align:center;font-size:14px;line-height:1.9;white-space:nowrap;max-width:96vw}
 #keys .grp{display:inline;margin:0 6px 0 14px}#keys .grp:first-child{margin-left:0}
 .hidden{display:none!important}
@@ -39,7 +42,9 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
  <div class="box" id="stats"></div>
  <div class="box" id="profileBox"><div class="grp" style="margin:0">TRUE PROFILE · CALDERA → PLAINS</div><canvas id="profile" width="300" height="92"></canvas><canvas id="map" width="150" height="150"></canvas><div class="small" id="profLabel"></div></div>
  <div class="box" id="msg"></div>
+ <div class="box" id="guide"><span id="guideArrow">↑</span> <span id="guideText"></span></div>
  <div class="box" id="keys"></div>
+ <div class="box" id="keysHint"><kbd>H</kbd> show keys</div>
 </div>
 <div class="panel" id="menu"><div class="card">
 <div class="sub">CURIOSITY CABINET · GAM—012 · THARSIS, MARS</div>
@@ -49,7 +54,7 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 <p class="small"><b>Veridical terrain.</b> An analytic radial profile fitted to published NASA / USGS MOLA dimensions: caldera complex ~60×80 km and up to 3.2 km deep, gentle shield flanks, basal escarpment, surrounding plains. The HUD profile graph is true-proportions; the round map shows the whole edifice, caldera and escarpment ring.</p>
 <p class="small"><b>Disclosed compression.</b> Distance is compressed <b>50:1</b> and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and radius readouts show represented real values. Mars gravity <b>3.71 m/s²</b> gives long, floaty jumps. Skiing and the jetpack are fiction — the surface is dust, rock and frost.</p>
 </div><div class="col ctrl" id="menuKeys"></div></div>
-<p class="small" style="border:1px solid #b07fe8;border-radius:10px;padding:10px 14px;background:rgba(20,4,32,.55)"><b style="color:#d9b8ff">THE BLOOM — black mould challenge.</b> A glossy black bloom is spreading out of the caldera, tendrils racing downhill over the rust. Out-ski it, <b>cleanse at least 6 sample beacons</b> (each pushes the Bloom back, slows it, refills fuel and repairs your suit), and reach the plains alive. Mould contact drains suit integrity — jetpack out of it. Meteor strikes seed new patches ahead of you; marsquakes shake the escarpment. Bloom difficulty <span id="diffBtns"></span></p>
+<p class="small" style="border:1px solid #b07fe8;border-radius:10px;padding:10px 14px;background:rgba(20,4,32,.55)"><b style="color:#d9b8ff">THE BLOOM — black mould challenge.</b> A glossy black bloom is spreading out of the caldera, tendrils racing downhill over the rust. Out-ski it — the solid black edge is exactly the damaging edge; faint violet filaments ahead of it are warning tendrils only — <b>cleanse at least 6 sample beacons</b> (each pushes the Bloom back, slows it, refills fuel and repairs your suit), and reach the plains alive. Mould contact drains suit integrity — jetpack out of it. Meteor strikes seed new patches ahead of you; marsquakes shake the escarpment. Bloom difficulty <span id="diffBtns"></span><br>Route (Bloom / Descent / Challenge) <span id="routeBtns"></span> <span id="routeDesc"></span><br>Mouse steering <span id="mouseBtns"></span> <span class="small">(keyboard always wins; H hides the keys bar, M mute is remembered)</span></p>
 <div id="modeBtns">
 <button data-mode="bloom" class="hero bloom">▶ THE BLOOM — black mould challenge</button>
 <button data-mode="free" class="hero">Free Roam — anywhere</button>
@@ -103,20 +108,43 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
 let quality=store.get('omsQuality')||'Auto';
 let renderer,scene,camera,skier,skiParts={},gates=[],beacons=[],rocks=[],dust,dustPos,spray=[],sprayIdx=0;
-let mode='free',state='menu',keys={},mouseSteer=0,camMode=0,countT=0,bootError='';
+let mode='free',state='menu',keys={},mouseSteer=0,mouseSmooth=0,mouseDown=false,camMode=0,countT=0,bootError='';
+let keysVisible=store.get('omsKeysVisible')!=='0',hudT=0,guideTarget=null;
 let P=null;
 function resetPlayer(atBase){
-  const sx=atBase?BASE.x:RIM.x,sz=atBase?BASE.z+180:RIM.z;
-  P={x:sx,z:sz,y:terrainY(sx,sz),vy:0,vx:0,vz:atBase?0:-24,heading:atBase?0:Math.PI,speed:atBase?0:24,
+  const rs=(!atBase&&mode!=='free')?routeStart():null;
+  const sx=atBase?BASE.x:(rs?rs.x:RIM.x),sz=atBase?BASE.z+180:(rs?rs.z:RIM.z);
+  const hvx=rs?Math.sin(rs.theta)*24:0,hvz=atBase?0:(rs?-Math.cos(rs.theta)*24:-24);
+  P={x:sx,z:sz,y:terrainY(sx,sz),vy:0,vx:hvx,vz:hvz,heading:atBase?0:(rs?rs.heading:Math.PI),speed:atBase?0:24,
      air:false,jet:false,fuel:100,time:0,gate:0,beacon:0,crashes:0,finished:false,lean:0,landT:0,phase:0,warned:false};
 }
 resetPlayer(false);
 const GATE_R=[];for(let i=1;i<=24;i++)GATE_R.push(56+i*10.2);
-const gatePos=i=>{const x=Math.sin(i*1.7)*150,R=GATE_R[i]*20;return{x:x,z:-Math.sqrt(Math.max(100,R*R-x*x))};};
 const BEACON_R=[];for(let i=0;i<14;i++)BEACON_R.push(62+i*18);
-const beaconPos=i=>{const x=Math.sin(i*2.3+1)*230,R=BEACON_R[i]*20;return{x:x,z:-Math.sqrt(Math.max(100,R*R-x*x))};};
+/* Routes around the full mountain. Theta: 0=south(-Z), +PI/2=east(+X), PI=north(+Z).
+   Position polar: x=sin(theta)*R, z=-cos(theta)*R. Heading outward h=PI-theta. */
+const ROUTES={
+ south:{label:'South Lava Ramp',theta:0,desc:'the buried-escarpment lava ramp — the gentle classic'},
+ east:{label:'East Flank',theta:Math.PI/2,desc:'down the east flank; escarpment is a real cliff — jetpack it'},
+ west:{label:'West Flank',theta:-Math.PI/2,desc:'down the west flank into the evening light; cliff escarpment'},
+ north:{label:'North Escarpment',theta:Math.PI,desc:'north flank, full 8 km escarpment cliff — bring jetpack fuel'},
+ spiral:{label:'Caldera Spiral',theta:0,spiral:Math.PI*1.5,desc:'beacons spiral 270° around the edifice as you descend — the full mountain'},
+ random:{label:'Random flank',theta:0,desc:'a different named route is drawn each run'}};
+let routeChoice=store.get('omsRoute')||'south';if(!ROUTES[routeChoice])routeChoice='south';
+let currentRoute=routeChoice==='random'?'south':routeChoice;
+function routeThetaAt(frac){const r=ROUTES[currentRoute];
+  return r.theta+(r.spiral?r.spiral*clamp(frac,0,1):0);}
+function polarPos(radiusKm,theta,offsetM){const R=radiusKm*20,th=theta+(offsetM||0)/R;
+  return{x:Math.sin(th)*R,z:-Math.cos(th)*R,theta:th};}
+const gatePos=i=>polarPos(GATE_R[i],routeThetaAt(i/(GATE_R.length-1)),Math.sin(i*1.7)*150);
+const beaconPos=i=>polarPos(BEACON_R[i],routeThetaAt(i/(BEACON_R.length-1)),Math.sin(i*2.3+1)*230);
+function routeStart(){const th=routeThetaAt(0);
+  return{x:Math.sin(th)*START_R,z:-Math.cos(th)*START_R,theta:th,heading:Math.PI-th};}
+function routeFinish(){return polarPos(R_FINISH,routeThetaAt(1),0);}
+let mouseMode=store.get('omsMouseSteer')||'hold';
+if(['on','hold','off'].indexOf(mouseMode)<0)mouseMode='hold';
 /* ===== THE BLOOM: black mould challenge ===== */
-const BLOOM_NEED=6,BLOOM_START_KM=34;
+const BLOOM_NEED=6,BLOOM_START_KM=28,BLOOM_GRACE_S=6,CLEANSE_R=300,PATCH_MAX_R=220,PICKUP_R=16;
 const DIFF={calm:{label:'Calm',spread:0.92,accel:0.006,drain:5,meteor:32},
   standard:{label:'Standard',spread:1.22,accel:0.009,drain:7,meteor:25},
   rampant:{label:'Rampant',spread:1.52,accel:0.013,drain:9.5,meteor:19}};
@@ -132,9 +160,13 @@ function infectedAt(x,z){
   for(const pp of B.patches)if(Math.hypot(x-pp.x,z-pp.z)<pp.r)return true;
   return false;
 }
-function bloomGapKm(x,z){ // +ve = clean ground ahead of the front, -ve = inside it
+function bloomGapKm(x,z){ // +ve = metres of clean ground (km represented) to the damaging edge
+  if(!B)return radiusKm(x,z)-bloomEdgeKm(Math.atan2(x,-z));
+  // Inside a cleansed hole the mould boundary is the hole's edge, even inside the front.
+  for(const c of B.cleanses){const d=Math.hypot(x-c.x,z-c.z);
+    if(d<c.r)return (c.r-d)*DIST_SCALE/1000;}
   let gap=radiusKm(x,z)-bloomEdgeKm(Math.atan2(x,-z));
-  if(B)for(const pp of B.patches)gap=Math.min(gap,(Math.hypot(x-pp.x,z-pp.z)-pp.r)*DIST_SCALE/1000);
+  for(const pp of B.patches)gap=Math.min(gap,(Math.hypot(x-pp.x,z-pp.z)-pp.r)*DIST_SCALE/1000);
   return gap;
 }
 function bloomUniforms(){
@@ -235,27 +267,38 @@ function buildTerrain(){
         if(uBloomOn>0.5){
           float br=length(vBloomWp.xz);
           float th=atan(vBloomWp.x,-vBloomWp.z);
+          // FAIR FRONT: solid black == damaging, exactly. The edge is the same
+          // tongue function the JS infection check uses (bTongue == tongueKm*20),
+          // with only a 12 m anti-alias band. Filament noise no longer moves it.
           float edge=uFront+bTongue(th);
-          float fil=bNoise(vec2(th*36.0,br*0.004-uTime*0.012));
-          edge+=(fil-0.5)*300.0;
-          float frontF=1.0-smoothstep(edge-110.0,edge+30.0,br);
+          float frontF=1.0-smoothstep(edge-6.0,edge+6.0,br);
           float patchF=0.0;
           for(int i=0;i<12;i++){vec3 pp=uPatches[i];
             if(pp.z>0.5){float d=distance(vBloomWp.xz,pp.xy);
-              float wob=(bNoise(vBloomWp.xz*0.02+float(i)*7.0)-0.5)*pp.z*0.6;
-              patchF=max(patchF,1.0-smoothstep(pp.z+wob-45.0,pp.z+wob+20.0,d));}}
+              patchF=max(patchF,1.0-smoothstep(pp.z-5.0,pp.z+5.0,d));}}
           bloomF=max(frontF,patchF);
+          // Warning tendrils: faint violet filaments reaching up to ~200 m beyond
+          // the damaging edge. Translucent, never solid black, never damaging.
+          float fil=bNoise(vec2(th*36.0,br*0.004-uTime*0.012));
+          float tendril=(1.0-smoothstep(0.0,200.0,br-edge))*smoothstep(0.55,0.85,fil);
+          float patchWarn=0.0;
+          for(int i=0;i<12;i++){vec3 pp=uPatches[i];
+            if(pp.z>0.5){float d=distance(vBloomWp.xz,pp.xy);
+              patchWarn=max(patchWarn,(1.0-smoothstep(pp.z,pp.z+130.0,d))*
+                smoothstep(0.55,0.85,bNoise(vBloomWp.xz*0.02+float(i)*7.0)));}}
+          tendril=max(tendril,patchWarn)*(1.0-bloomF);
           float cell=bNoise(vBloomWp.xz*0.045)*0.6+bNoise(vBloomWp.xz*0.16)*0.4;
           float pulse=0.5+0.5*sin(uTime*1.4+br*0.02+cell*6.2831);
           vec3 mould=mix(vec3(0.006,0.003,0.014),vec3(0.045,0.018,0.085),cell);
           mould+=vec3(0.10,0.03,0.17)*pow(cell,3.0)*(0.45+0.55*pulse);
           diffuseColor.rgb=mix(diffuseColor.rgb,mould,bloomF*0.97);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.30,0.10,0.48),tendril*0.38);
           bloomRim=smoothstep(0.06,0.42,bloomF)*(1.0-smoothstep(0.55,0.95,bloomF));
           float cleanF=0.0;
           for(int i=0;i<14;i++){vec3 cc=uCleanse[i];
             if(cc.z>0.5){float d=distance(vBloomWp.xz,cc.xy);
-              cleanF=max(cleanF,1.0-smoothstep(cc.z-70.0,cc.z+10.0,d));
-              cleanseRim=max(cleanseRim,1.0-smoothstep(0.0,55.0,abs(d-cc.z)));}}
+              cleanF=max(cleanF,1.0-smoothstep(cc.z-5.0,cc.z+5.0,d));
+              cleanseRim=max(cleanseRim,1.0-smoothstep(0.0,40.0,abs(d-cc.z)));}}
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.60,0.37,0.23),cleanF*bloomF);
           bloomF*=(1.0-cleanF);bloomRim*=(1.0-cleanF);
         }`)
@@ -564,27 +607,40 @@ function buildSkier(){
   skier.traverse(o=>{if(o.isMesh&&o!==skiParts.visor&&o!==skiParts.face)o.castShadow=true;});
   scene.add(skier);
 }
+let startFlag=null,finishFlag=null;
 function flagPair(x,z,color){
   const g=new THREE.Group();
   [-8,8].forEach(dx=>{
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,5.2,7),new THREE.MeshStandardMaterial({color:0x333333}));
-    pole.position.set(x+dx,terrainY(x+dx,z)+2.6,z);pole.castShadow=true;g.add(pole);
+    pole.position.set(dx,2.6,0);pole.castShadow=true;g.add(pole);
     const flag=new THREE.Mesh(new THREE.PlaneGeometry(2.0,1.15),new THREE.MeshBasicMaterial({color:color,side:THREE.DoubleSide}));
-    flag.position.set(x+dx+(dx<0?1.05:-1.05),terrainY(x+dx,z)+4.45,z);g.add(flag);
+    flag.position.set(dx+(dx<0?1.05:-1.05),4.45,0);g.add(flag);
   });
+  g.position.set(x,terrainY(x,z),z);
   scene.add(g);return g;
+}
+function placeFlag(g,pos){if(!g)return;g.position.set(pos.x,terrainY(pos.x,pos.z),pos.z);
+  g.rotation.y=-(pos.theta||0);}
+function layoutCourse(){
+  gates.forEach((g,i)=>placeFlag(g,gatePos(i)));
+  beacons.forEach((b,i)=>{const p=beaconPos(i);
+    b.position.set(p.x,terrainY(p.x,p.z)+2.4,p.z);
+    if(b.userData.beam)b.userData.beam.position.set(p.x,terrainY(p.x,p.z)+22,p.z);});
+  const rs=routeStart();placeFlag(startFlag,{x:rs.x,z:rs.z,theta:rs.theta});
+  placeFlag(finishFlag,routeFinish());
 }
 function buildCourse(){
   GATE_R.forEach((r,i)=>{const p=gatePos(i);gates.push(flagPair(p.x,p.z,i%2?0x2a7fd8:0xd83a2a));});
-  flagPair(0,-FINISH_R,0xffd24d);flagPair(0,-START_R+8,0xff8c3a);
+  finishFlag=flagPair(0,-FINISH_R,0xffd24d);startFlag=flagPair(0,-START_R,0xff8c3a);
   const beaconMat=new THREE.MeshStandardMaterial({color:0x66ffe0,emissive:0x18aa88,emissiveIntensity:1.7,roughness:0.3});
   BEACON_R.forEach((r,i)=>{const p=beaconPos(i);
     const b=new THREE.Mesh(new THREE.OctahedronGeometry(1.0),beaconMat);
     b.position.set(p.x,terrainY(p.x,p.z)+2.4,p.z);scene.add(b);beacons.push(b);
     const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,42,8,1,true),
       new THREE.MeshBasicMaterial({color:0x66ffe0,transparent:true,opacity:0.25,side:THREE.DoubleSide,depthWrite:false}));
-    beam.position.set(p.x,terrainY(p.x,p.z)+22,p.z);scene.add(beam);
+    beam.position.set(p.x,terrainY(p.x,p.z)+22,p.z);scene.add(beam);b.userData.beam=beam;
   });
+  layoutCourse();
   // Caldera centre marker + rim beacons around the mountain
   const centre=new THREE.Mesh(new THREE.CylinderGeometry(0.5,0.8,34,10),
     new THREE.MeshStandardMaterial({color:0xffd24d,emissive:0x996600,emissiveIntensity:0.8}));
@@ -638,7 +694,7 @@ function buildBloomFx(){
   spores=new THREE.Points(g,new THREE.PointsMaterial({color:0x14081f,size:1.7,transparent:true,opacity:0.8}));
   scene.add(spores);
   // meteor telegraph ring + falling rock
-  meteorRing=new THREE.Mesh(new THREE.TorusGeometry(46,2.2,8,40),
+  meteorRing=new THREE.Mesh(new THREE.TorusGeometry(52,2.2,8,40),
     new THREE.MeshBasicMaterial({color:0xff5a3d,transparent:true,opacity:0.85}));
   meteorRing.rotation.x=Math.PI/2;meteorRing.visible=false;scene.add(meteorRing);
   meteorBall=new THREE.Mesh(new THREE.IcosahedronGeometry(3.2,0),
@@ -676,7 +732,10 @@ function updateSpray(dt){
     s.material.opacity=u.baseOp*clamp(u.life/u.max,0,1);});
 }
 /* Audio */
-let AC=null,muted=false,windGain=null,jetGain=null,bloomGain=null,droneGain=null;
+let AC=null,muted=store.get('omsMuted')==='1',windGain=null,jetGain=null,bloomGain=null,droneGain=null;
+function silenceAudio(){[windGain,jetGain,bloomGain,droneGain].forEach(g=>{if(g)g.gain.value=0;});}
+function audioGains(){return{wind:windGain?windGain.gain.value:0,jet:jetGain?jetGain.gain.value:0,
+  bloom:bloomGain?bloomGain.gain.value:0,drone:droneGain?droneGain.gain.value:0};}
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
   const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
@@ -697,18 +756,35 @@ const KEYS_HTML={
  hud:'<span class="grp">DRIVE</span><kbd>A</kbd> carve left <kbd>D</kbd> carve right <kbd>W</kbd> tuck <kbd>S</kbd> brake'+
      '<span class="grp">JETPACK</span>hold <kbd>SHIFT</kbd> booster — climb uphill <kbd>SPACE</kbd> jump'+
      '<span class="grp">EXPLORE</span><kbd>T</kbd> caldera rim <kbd>B</kbd> base <kbd>C</kbd> camera'+
-     '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>M</kbd> mute',
+     '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>M</kbd> mute <kbd>H</kbd> hide keys',
  menu:'<div class="grp">1 · CARVE ANYWHERE</div><kbd>A</kbd> / <kbd>←</kbd> carve left &nbsp; <kbd>D</kbd> / <kbd>→</kbd> carve right<br>'+
       '<div class="grp">2 · SPEED</div><kbd>W</kbd> / <kbd>↑</kbd> tuck — up to ~260 km/h &nbsp; <kbd>S</kbd> / <kbd>↓</kbd> snowplough brake<br>'+
       '<div class="grp">3 · BOOSTER JETPACK</div>Hold <kbd>SHIFT</kbd> to thrust forward and up — climb the flank, caldera wall and escarpment. Watch the fuel bar; it refills on the ground, fastest at base and beacons.<br>'+
       '<kbd>SPACE</kbd> jump · <kbd>T</kbd> teleport caldera rim · <kbd>B</kbd> teleport base<br>'+
-      '<kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>C</kbd> camera · <kbd>M</kbd> mute · mouse move also steers'
+      '<kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>C</kbd> camera · <kbd>M</kbd> mute (remembered) · <kbd>H</kbd> hide/show keys<br>Mouse steering is set below the Bloom panel: hold-button (default), always, or off. Keyboard always wins.'
 };
 $('menuKeys').innerHTML=KEYS_HTML.menu;$('keys').innerHTML=KEYS_HTML.hud;
 function fmtTime(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return m+':'+(ss<10?'0':'')+ss;}
-function showBest(){const b=store.get('omsBest_descent'),bb=store.get('omsBest_bloom_'+bloomDiff);
-  $('bestLine').textContent=(b?('Best Descent time: '+fmtTime(+b)+'. '):'No Descent time yet. ')+
-    (bb?('Best Bloom score ('+DIFF[bloomDiff].label+'): '+bb+'.'):'No Bloom score yet ('+DIFF[bloomDiff].label+') — the mould is waiting.');}
+function bloomBestKey(){return 'omsBest_bloom_'+bloomDiff+'_'+currentRoute;}
+function descentBestKey(){return 'omsBest_descent_'+currentRoute;}
+function showBest(){const b=store.get(descentBestKey())||(currentRoute==='south'?store.get('omsBest_descent'):null);
+  const bb=store.get(bloomBestKey())||(currentRoute==='south'?store.get('omsBest_bloom_'+bloomDiff):null);
+  $('bestLine').textContent='Route: '+ROUTES[routeChoice].label+(routeChoice==='random'?' (drawn each run)':'')+'. '+
+    (b?('Best Descent time: '+fmtTime(+b)+'. '):'No Descent time on this route yet. ')+
+    (bb?('Best Bloom score ('+DIFF[bloomDiff].label+'): '+bb+'.'):'No Bloom score on this route yet ('+DIFF[bloomDiff].label+') — the mould is waiting.');}
+function buildRoute(){const el=$('routeBtns');if(!el)return;el.innerHTML='';
+  Object.keys(ROUTES).forEach(k=>{const b=document.createElement('button');b.className='alt';
+    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===routeChoice?'● ':'')+ROUTES[k].label;
+    b.onclick=()=>{routeChoice=k;store.set('omsRoute',k);
+      if(k!=='random')currentRoute=k;layoutCourse();buildRoute();showBest();};el.appendChild(b);});
+  const d=$('routeDesc');if(d)d.textContent='— '+ROUTES[routeChoice].desc+'.';}
+function buildMouse(){const el=$('mouseBtns');if(!el)return;el.innerHTML='';
+  [['hold','Hold button to steer'],['on','Always steer'],['off','Off']].forEach(([k,label])=>{
+    const b=document.createElement('button');b.className='alt';
+    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===mouseMode?'● ':'')+label;
+    b.onclick=()=>{mouseMode=k;store.set('omsMouseSteer',k);buildMouse();};el.appendChild(b);});}
+function applyKeysVisible(){$('keys').style.display=keysVisible?'block':'none';
+  $('keysHint').style.display=keysVisible?'none':'block';}
 function buildDiff(){const el=$('diffBtns');if(!el)return;el.innerHTML='';
   Object.keys(DIFF).forEach(k=>{const b=document.createElement('button');b.className='alt';
     b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===bloomDiff?'● ':'')+DIFF[k].label;
@@ -723,7 +799,7 @@ function applyQuality(){if(!renderer)return;
   if(scene&&scene.userData.sun)scene.userData.sun.castShadow=quality!=='Performance';
   if(dust)dust.visible=quality!=='Performance';
 }
-buildGfx();buildDiff();showBest();
+buildGfx();buildDiff();buildRoute();buildMouse();showBest();applyKeysVisible();
 /* Input */
 function teleport(where){
   if(!P||state==='menu')return;
@@ -735,7 +811,9 @@ function teleport(where){
 addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.code==='Space'||e.code.indexOf('Arrow')===0)e.preventDefault();
-  if(e.code==='KeyM'){muted=!muted;msg(muted?'Sound off':'Sound on',900);}
+  if(e.code==='KeyM'){muted=!muted;store.set('omsMuted',muted?'1':'0');
+    if(muted)silenceAudio();msg(muted?'Sound off':'Sound on',900);}
+  if(e.code==='KeyH'){keysVisible=!keysVisible;store.set('omsKeysVisible',keysVisible?'1':'0');applyKeysVisible();}
   if(e.code==='KeyC'&&state==='play'){camMode=(camMode+1)%3;msg(['Chase camera','Low camera','Helmet camera'][camMode],900);}
   if(e.code==='KeyT'&&(state==='play'||state==='pause'))teleport('rim');
   if(e.code==='KeyB'&&(state==='play'||state==='pause'))teleport('base');
@@ -746,40 +824,52 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('mousemove',e=>{mouseSteer=clamp((e.clientX/innerWidth-0.5)*2,-1,1);});
+addEventListener('mousedown',()=>mouseDown=true);
+addEventListener('mouseup',()=>mouseDown=false);
 function tryJump(){if(P&&!P.air&&state==='play'){P.vy=7.6;P.air=true;beep(340,0.1,0.08);}}
 let msgTimer=null;
 function msg(t,ms){ms=ms||1600;const el=$('msg');if(el)el.textContent=t;clearTimeout(msgTimer);
   msgTimer=setTimeout(()=>{if(el)el.textContent='';},ms);}
-function togglePause(){if(state==='play'){state='pause';msg('PAUSED — P to resume',100000);}
+function togglePause(){if(state==='play'){state='pause';silenceAudio();msg('PAUSED — P to resume',100000);}
   else if(state==='pause'){state='play';msg('',10);}}
 document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
 $('againBtn').onclick=()=>startRun(mode);
 $('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');
-  $('hud').style.display='none';$('contam').style.opacity=0;menuBloom();showBest();};
+  $('hud').style.display='none';$('contam').style.opacity=0;silenceAudio();menuBloom();showBest();};
 function startRun(m){
   if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
-  mode=m;resetPlayer(false);audio();if(AC&&AC.state==='suspended')AC.resume();
-  gates.forEach(g=>g.visible=mode==='descent');beacons.forEach(b=>b.visible=true);
+  mode=m;
+  if(mode!=='free'&&routeChoice==='random'){
+    const pool=['south','east','west','north','spiral'];
+    currentRoute=pool[Math.floor(Math.random()*pool.length)];}
+  else if(routeChoice!=='random')currentRoute=routeChoice;
+  layoutCourse();resetPlayer(false);audio();if(AC&&AC.state==='suspended')AC.resume();
+  silenceAudio();hudT=1;mouseSmooth=0;mouseDown=false;applyKeysVisible();
+  gates.forEach(g=>g.visible=mode==='descent');
+  beacons.forEach(b=>{b.visible=true;if(b.userData.beam)b.userData.beam.visible=true;});
   if(mode==='bloom')resetBloom();
   else if(BLOOM_U)BLOOM_U.uBloomOn.value=0;
   $('contam').style.opacity=0;
   $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
   state='count';countT=mode==='free'?1.2:2.4;
+  if(mode!=='free')setTimeout(()=>{if(state==='count')msg(ROUTES[currentRoute].label,1100);},60);
   if(document.documentElement.requestFullscreen&&!document.fullscreenElement)
     document.documentElement.requestFullscreen().catch(function(){});
 }
 /* Physics */
 function step(dt){
   if(state==='count'){countT-=dt;msg(countT>0.2?Math.ceil(countT):'GO!',200);
-    if(countT<=0){state='play';msg(mode==='free'?'FREE ROAM — anywhere on Olympus Mons':mode==='bloom'?'THE BLOOM IS COMING — cleanse 6 beacons, reach the plains':'GO! Caldera rim · 21.3 km',2600);beep(880,0.25,0.2);}return;}
+    if(countT<=0){state='play';msg(mode==='free'?'FREE ROAM — anywhere on Olympus Mons':mode==='bloom'?'THE BLOOM IS COMING — '+ROUTES[currentRoute].label+' · cleanse 6 beacons, reach the plains':'GO! '+ROUTES[currentRoute].label+' · caldera rim 21.3 km',2600);beep(880,0.25,0.2);}return;}
   if(state!=='play'||!P)return;
   P.time+=dt;P.phase+=dt*(2+P.speed*0.16);
   const left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const tuck=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown;
   const jetKey=keys.ShiftLeft||keys.ShiftRight;
   let steer=(left?-1:0)+(right?1:0);
-  if(!left&&!right&&Math.abs(mouseSteer)>0.28)
-    steer=Math.sign(mouseSteer)*(Math.abs(mouseSteer)-0.28)/0.72*0.9; // mouse right = turn right
+  const mouseActive=mouseMode==='on'||(mouseMode==='hold'&&mouseDown);
+  mouseSmooth=lerp(mouseSmooth,mouseActive?mouseSteer:0,Math.min(1,dt*6));
+  if(!left&&!right&&mouseActive&&Math.abs(mouseSmooth)>0.38)
+    steer=Math.sign(mouseSmooth)*(Math.abs(mouseSmooth)-0.38)/0.62*0.85; // mouse right = turn right
   const carveRate=1.55/(1+P.speed*0.0075);
   // Screen-relative steering. Forward=(sin h,cos h); chase camera sits behind the
   // skier, so screen-right=(-cos h,sin h) and d(forward)/dh = -screen-right.
@@ -854,16 +944,16 @@ function step(dt){
   const rKm=radiusKm(P.x,P.z);
   if(mode==='descent'&&P.gate<GATE_R.length&&rKm>=GATE_R[P.gate]){
     const gp=gatePos(P.gate);
-    if(Math.hypot(P.x-gp.x,P.z-gp.z)<=24)beep(990,0.12,0.14);
+    if(Math.hypot(P.x-gp.x,P.z-gp.z)<=30)beep(990,0.12,0.14);
     else{P.time+=3;msg('Gate missed +3s',1200);beep(220,0.2,0.14);}
     P.gate++;
   }
-  beacons.forEach(b=>{if(b.visible&&Math.hypot(b.position.x-P.x,b.position.z-P.z)<7){
-    b.visible=false;P.beacon++;P.fuel=100;
+  beacons.forEach(b=>{if(b.visible&&Math.hypot(b.position.x-P.x,b.position.z-P.z)<PICKUP_R){
+    b.visible=false;if(b.userData.beam)b.userData.beam.visible=false;P.beacon++;P.fuel=100;
     if(mode==='bloom'&&B){
       B.cleansed=P.beacon;
-      B.cleanses.push({x:b.position.x,z:b.position.z,r:430});
-      B.front=Math.max(20,B.front-5);B.slowT=12;
+      B.cleanses.push({x:b.position.x,z:b.position.z,r:CLEANSE_R});
+      B.front=Math.max(18,B.front-4);B.slowT=12;
       B.integrity=Math.min(100,B.integrity+18);B.score+=1000;
       syncBloomUniforms();beep(880,0.22,0.18);setTimeout(()=>beep(1320,0.3,0.18),130);
       for(let i=0;i<16;i++)spawnSpray(b.position.x,P.y+2,b.position.z,
@@ -888,9 +978,10 @@ function stepBloom(dt,rKm){
   const D=DIFF[bloomDiff];
   B.slowT=Math.max(0,B.slowT-dt);B.warnT=Math.max(0,B.warnT-dt);
   B.shake=Math.max(0,B.shake-dt);
-  const spread=(D.spread+D.accel*P.time)*(B.slowT>0?0.5:1); // represented km/s
+  const grace=clamp(0.18+0.82*(P.time/BLOOM_GRACE_S),0.18,1); // orient first, panic later
+  const spread=(D.spread+D.accel*P.time)*(B.slowT>0?0.5:1)*grace; // represented km/s
   B.front+=spread*dt;
-  B.patches.forEach(pp=>pp.r=Math.min(310,pp.r+9*dt));
+  B.patches.forEach(pp=>pp.r=Math.min(PATCH_MAX_R,pp.r+7*dt));
   // meteor strikes seed new patches ahead — telegraphed by a ring + falling rock
   if(B.meteor){
     const mt=B.meteor;mt.t-=dt;
@@ -902,7 +993,7 @@ function stepBloom(dt,rKm){
     spawnSpray(meteorBall?meteorBall.position.x:mt.x,meteorBall?meteorBall.position.y:P.y+40,
       meteorBall?meteorBall.position.z:mt.z,26,-30,18,0.5,2.4,0xffa63d,0.8);
     if(mt.t<=0){
-      B.patches.push({x:mt.x,z:mt.z,r:64});
+      B.patches.push({x:mt.x,z:mt.z,r:52});
       if(B.patches.length>12)B.patches.shift();
       B.meteor=null;B.shake=Math.max(B.shake,0.55);
       if(meteorRing)meteorRing.visible=false;
@@ -958,10 +1049,10 @@ function stepBloom(dt,rKm){
   if(rKm<R_FINISH-14)B.needMsg=false;
 }
 function finishBloom(won){
-  P.finished=true;state='end';
+  P.finished=true;state='end';silenceAudio();
   if(won)B.score+=Math.round(B.integrity*10+Math.max(0,3600-P.time*12));
   B.score=Math.round(B.score);
-  const key='omsBest_bloom_'+bloomDiff,prev=store.get(key);
+  const key=bloomBestKey(),prev=store.get(key)||(currentRoute==='south'?store.get('omsBest_bloom_'+bloomDiff):null);
   const isBest=!prev||B.score>+prev;
   if(isBest)store.set(key,B.score);
   $('endTitle').textContent=won?'YOU OUTRAN THE BLOOM':'THE BLOOM TOOK THE SUIT';
@@ -969,22 +1060,54 @@ function finishBloom(won){
     ?'Base station reached with the black front behind you. The cleansed beacons hold a corridor of clean regolith down the flank.'
     :'Suit integrity gone, swallowed by glossy black tendrils at radius '+radiusKm(P.x,P.z).toFixed(0)+' km. The Bloom keeps the mountain — this time.')
     +'<br>Beacons cleansed: <b>'+B.cleansed+' / '+BEACON_R.length+'</b> · time <b>'+fmtTime(P.time)+'</b>'
-    +' · integrity <b>'+Math.round(B.integrity)+'%</b> ('+DIFF[bloomDiff].label+')'
+    +' · integrity <b>'+Math.round(B.integrity)+'%</b> ('+DIFF[bloomDiff].label+' · '+ROUTES[currentRoute].label+')'
     +'<br>Score: <b>'+B.score+'</b>'+(isBest?' — new best!':' · best '+prev);
   $('endPanel').classList.remove('hidden');
   $('contam').style.opacity=won?0:0.85;
   beep(won?1046:110,0.6,0.22);
 }
 function finish(){
-  P.finished=true;state='end';let extra='';
-  if(mode==='descent'){const prev=store.get('omsBest_descent');
-    if(!prev||P.time<+prev){store.set('omsBest_descent',P.time);extra=' New best time!';}
-    else extra=' Best: '+fmtTime(+prev)+'.';}
+  P.finished=true;state='end';silenceAudio();let extra='';
+  if(mode==='descent'){const prev=store.get(descentBestKey())||(currentRoute==='south'?store.get('omsBest_descent'):null);
+    if(!prev||P.time<+prev){store.set(descentBestKey(),P.time);extra=' New best time on '+ROUTES[currentRoute].label+'!';}
+    else extra=' Best on '+ROUTES[currentRoute].label+': '+fmtTime(+prev)+'.';}
   if(mode==='challenge')extra=' Beacons: '+P.beacon+' / '+BEACON_R.length+'.';
   $('endTitle').textContent='BASE STATION REACHED';
   $('endText').innerHTML='Caldera rim to plains: <b>266 km represented</b>, 21.3 km of descent, in <b>'+fmtTime(P.time)+'</b>.'+extra+
     '<br>Crashes: '+P.crashes+'. Free Roam lets you jetpack back up and do it all again.';
   $('endPanel').classList.remove('hidden');beep(1046,0.4,0.2);
+}
+/* Guidance: next gate / nearest beacon arrow + distance, always on screen */
+function nextTarget(){
+  if(mode==='descent'&&P.gate<GATE_R.length){const p=gatePos(P.gate);
+    return{x:p.x,z:p.z,label:'GATE '+(P.gate+1)+'/'+GATE_R.length};}
+  if(mode==='bloom'||mode==='challenge'){
+    let best=null,bd=1e18;
+    beacons.forEach(b=>{if(b.visible){const d=Math.hypot(b.position.x-P.x,b.position.z-P.z);
+      if(d<bd){bd=d;best=b;}}});
+    if(best)return{x:best.position.x,z:best.position.z,beacon:best,
+      label:(mode==='bloom'?'NEXT BEACON':'BEACON')+' · cleansed '+P.beacon+'/'+BEACON_R.length};}
+  return null;
+}
+function guidanceInfo(){
+  const t=nextTarget();if(!t)return null;
+  const dx=t.x-P.x,dz=t.z-P.z,dist=Math.hypot(dx,dz);
+  const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
+  const rx=-Math.cos(P.heading),rz=Math.sin(P.heading); // screen-right
+  const angle=Math.atan2(dx*rx+dz*rz,dx*fx+dz*fz); // 0 ahead, +ve screen-right
+  return{target:t,distM:dist,distKm:dist*DIST_SCALE/1000,angle:angle,label:t.label};
+}
+let guideTextCache='';
+function updateGuide(){
+  const el=$('guide');if(!el)return;
+  const show=(state==='play'||state==='count'||state==='pause')&&mode!=='free';
+  const info=show?guidanceInfo():null;
+  guideTarget=info?info.target:null;
+  if(!info){el.style.display='none';return;}
+  el.style.display='block';
+  $('guideArrow').style.transform='rotate('+info.angle+'rad)';
+  const txt=info.label+' · '+info.distKm.toFixed(1)+' km';
+  if(txt!==guideTextCache){guideTextCache=txt;$('guideText').textContent=txt;}
 }
 /* HUD */
 function drawProfile(){
@@ -1040,7 +1163,7 @@ function updateHUD(){
     (mode==='challenge'?'<br>beacons '+P.beacon+'/'+BEACON_R.length:'')+
     (mode==='bloom'&&B?'<br><span style="color:#d9b8ff">☣ THE BLOOM</span> front '+B.front.toFixed(0)+' km · gap '+
       bloomGapKm(P.x,P.z).toFixed(0)+' km'+(B.infected?' · <b style="color:#ff7a5a;font-size:15px">IN THE MOULD</b>':'')+
-      '<br>beacons cleansed '+B.cleansed+'/'+BEACON_R.length+' (need '+BLOOM_NEED+') · score '+Math.round(B.score)+
+      '<br>'+ROUTES[currentRoute].label+' · beacons cleansed '+B.cleansed+'/'+BEACON_R.length+' (need '+BLOOM_NEED+') · score '+Math.round(B.score)+(P.time<BLOOM_GRACE_S?' · <span style="color:#7dffd4">grace '+(BLOOM_GRACE_S-P.time).toFixed(0)+'s</span>':'')+
       '<div id="intWrap"><div id="intBar" style="width:'+Math.round(clamp(B.integrity,0,100))+'%"></div></div>'+
       '<span class="small">suit integrity '+Math.round(B.integrity)+'% · '+DIFF[bloomDiff].label+'</span>':'')+
     (mode==='free'?'<br><span class="small">Free Roam — T rim · B base</span>':'')+
@@ -1122,12 +1245,19 @@ function loop(now){
   let dt=Math.min(0.05,(now-last)/1000);last=now;
   step(dt);updateSpray(dt);
   poseSkier(now,dt);
-  beacons.forEach((b,i)=>{b.rotation.y+=dt*2;b.position.y=terrainY(b.position.x,b.position.z)+2.4+Math.sin(now*0.003+i)*0.4;});
+  beacons.forEach((b,i)=>{b.rotation.y+=dt*2;b.position.y=terrainY(b.position.x,b.position.z)+2.4+Math.sin(now*0.003+i)*0.4;
+    if(b.userData.beam){const targeted=guideTarget&&guideTarget.beacon===b;
+      b.userData.beam.visible=b.visible;
+      b.userData.beam.material.opacity=targeted?0.55+0.3*Math.sin(now*0.008):0.22;
+      const bs=targeted?2.6:1;b.userData.beam.scale.set(bs,1,bs);
+      b.scale.setScalar(targeted?1.45+0.2*Math.sin(now*0.008):1);}});
   if(dust){dust.position.set(P.x,P.y,P.z);dust.rotation.y=now*0.00003;}
   if(spores){spores.position.set(P.x,P.y,P.z);spores.rotation.y=now*0.00006;
     spores.visible=(mode==='bloom'||state==='menu')&&quality!=='Performance';}
   if(BLOOM_U)BLOOM_U.uTime.value=now*0.001;
   if(mode!=='bloom'){if(bloomGain)bloomGain.gain.value=0;if(droneGain)droneGain.gain.value=0;}
+  if(state!=='play')silenceAudio();
+  updateGuide();
   let camPos,look;
   if(state==='menu'){
     const t=now*0.00005;
@@ -1153,7 +1283,8 @@ function loop(now){
   if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=lerp(camera.fov,targetFov,Math.min(1,dt*4));camera.updateProjectionMatrix();}
   if(scene.userData.sun){const s=scene.userData.sun;
     s.position.set(P.x-420,P.y+560,P.z-320);s.target.position.set(P.x,P.y,P.z);}
-  if(state!=='menu')updateHUD();
+  hudT+=dt;
+  if(state!=='menu'&&hudT>=1/12){hudT=0;updateHUD();} // HUD DOM/canvas throttled to 12 Hz
   if(quality==='Auto'){fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
     renderer.setPixelRatio(fps<38?1:fps<52?1.25:Math.min(devicePixelRatio,2));}}
   renderer.render(scene,camera);
@@ -1167,7 +1298,7 @@ function showBootError(detail){
   box.innerHTML='<b>The game could not start.</b> '+detail+'<br>Check your connection and reload. If it persists, try another browser with WebGL enabled.';
   $('menu').classList.remove('hidden');$('hud').style.display='none';state='menu';
 }
-addEventListener('blur',()=>{keys={};});
+addEventListener('blur',()=>{keys={};mouseDown=false;});
 try{
   if(typeof THREE==='undefined')throw new Error('Three.js did not load from the CDN.');
   init();
@@ -1178,6 +1309,15 @@ window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusKm,terrainY,START_R,FINISH_R,WOR
   get bloom(){return B;},get bloomDiff(){return bloomDiff;},
   setBloomDiff:k=>{if(DIFF[k]){bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();}},
   infectedAt,bloomGapKm,bloomEdgeKm,tongueKm,resetBloom,stepBloom,DIFF,BLOOM_NEED,
+  ROUTES,gatePos,beaconPos,layoutCourse,nextTarget,guidanceInfo,updateGuide,silenceAudio,audioGains,
+  BLOOM_START_KM,BLOOM_GRACE_S,CLEANSE_R,PATCH_MAX_R,PICKUP_R,GATE_R,BEACON_R,
+  get routeChoice(){return routeChoice;},get currentRoute(){return currentRoute;},
+  setRoute:k=>{if(ROUTES[k]){routeChoice=k;store.set('omsRoute',k);if(k!=='random')currentRoute=k;layoutCourse();buildRoute();showBest();}},
+  get mouseMode(){return mouseMode;},setMouseMode:k=>{mouseMode=k;store.set('omsMouseSteer',k);buildMouse();},
+  setMouse:(v,down)=>{mouseSteer=v;mouseDown=!!down;},
+  get muted(){return muted;},get keysVisible(){return keysVisible;},
+  get beacons(){return beacons;},get gates(){return gates;},get hudT(){return hudT;},
+  togglePause,store,
   get skier(){return skier;},get camera(){return camera;}};
 </script>
 </body></html>
