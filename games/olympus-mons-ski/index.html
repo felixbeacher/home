@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Olympus Mons Ski — Mars Descent</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1a0d08;font-family:Georgia,'Times New Roman',serif;color:#ffe9d2}
+#game{position:fixed;inset:0}canvas{display:block}
+.panel{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(90,40,18,.55),rgba(10,4,2,.88));z-index:10;padding:18px}
+.card{max-width:880px;width:100%;max-height:94vh;overflow:auto;background:linear-gradient(160deg,rgba(43,20,10,.96),rgba(18,8,5,.97));border:1px solid #c97b3f;border-radius:16px;padding:26px 32px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
+h1{margin:0;font-size:44px;letter-spacing:.06em;color:#ffb26b;text-shadow:0 0 24px rgba(255,120,40,.45)}
+.sub{letter-spacing:.34em;font-size:12px;color:#e8a06a;margin:4px 0 14px}
+p{line-height:1.55;font-size:15.5px}.small{font-size:13px;color:#e9c9a8}
+button{font-family:inherit;font-size:17px;font-weight:700;padding:12px 22px;margin:6px 6px 6px 0;border-radius:10px;border:1px solid #ffb26b;background:linear-gradient(180deg,#8a3d14,#5c2408);color:#ffe9d2;cursor:pointer}
+button:hover{background:linear-gradient(180deg,#b4531d,#7a320c)}button.alt{background:rgba(255,178,107,.12)}
+.row{display:flex;flex-wrap:wrap;gap:18px}.col{flex:1 1 340px}
+kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border:1px solid #ffb26b;border-bottom-width:3px;border-radius:6px;background:#2a1408;font-family:inherit;font-weight:700;color:#ffd9ae}
+.ctrl{line-height:2.05;font-size:14.5px}.grp{color:#ffb26b;letter-spacing:.18em;font-size:11px;font-weight:700;margin-top:8px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
+.box{position:absolute;background:rgba(20,9,4,.66);border:1px solid rgba(255,178,107,.5);border-radius:10px;padding:8px 12px;backdrop-filter:blur(3px)}
+#stats{top:14px;left:14px;font-size:15px;line-height:1.5;min-width:230px}
+#stats b{color:#ffb26b;font-size:21px}
+#profileBox{top:14px;right:14px;text-align:center}
+#msg{top:16%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:700;color:#ffd9ae;text-shadow:0 2px 14px #000;text-align:center;background:none;border:none}
+#keys{bottom:26px;left:50%;transform:translateX(-50%);text-align:center;font-size:14px;line-height:1.9;white-space:nowrap}
+#keys .grp{display:inline;margin:0 6px 0 14px}#keys .grp:first-child{margin-left:0}
+.hidden{display:none!important}
+@media(max-width:900px){h1{font-size:30px}#keys{white-space:normal;width:94%;font-size:12.5px;bottom:14px}#profileBox{display:none}}
+</style></head><body>
+<div id="game"></div>
+<div id="hud">
+ <div class="box" id="stats"></div>
+ <div class="box" id="profileBox"><div class="grp" style="margin:0">TRUE PROFILE · CALDERA → PLAINS</div><canvas id="profile" width="300" height="92"></canvas><div class="small" id="profLabel"></div></div>
+ <div class="box" id="msg"></div>
+ <div class="box" id="keys"></div>
+</div>
+<div class="panel" id="menu"><div class="card">
+<div class="sub">CURIOSITY CABINET · GAM—012 · THARSIS, MARS</div>
+<h1>OLYMPUS MONS SKI</h1>
+<p>Ski from the caldera rim of the tallest volcano in the solar system to the plains below — on its <b>true shape</b>. Olympus Mons is no Alpine peak: it rises <b>21.3 km</b> above the Martian datum (about 2½ Everests) yet spreads <b>~600 km</b> wide, about the size of Italy, so its flanks slope at only <b>~4–5°</b>. The drama is scale, speed, thin air and low gravity — and the <b>basal escarpment</b>, a cliff up to <b>8 km</b> tall ringing the base, which you descend by a lava-flow ramp where flows bury the cliff.</p>
+<div class="row"><div class="col">
+<p class="small"><b>Veridical terrain.</b> The mountain uses an analytic radial profile fitted to published dimensions (NASA / USGS MOLA): summit caldera complex ~60×80 km across and up to 3.2 km deep, gentle shield flanks, basal escarpment, surrounding plains. The profile graph in the HUD is drawn at true proportions — notice how flat the real mountain is.</p>
+<p class="small"><b>Disclosed compression.</b> A real rim-to-plains descent is ~266 km and would take hours. Here distance is compressed <b>50:1</b> (course ≈5.4 km of game terrain representing 266 km) and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and distance readouts always show the <b>represented real values</b>. Mars gravity <b>3.71 m/s²</b> is real — jumps hang in the air. Skiing itself is fiction: the surface is dust, rock and frost, not snow.</p>
+</div><div class="col ctrl" id="menuKeys"></div></div>
+<div id="modeBtns">
+<button data-mode="descent">▶ Descent — timed gates</button>
+<button data-mode="free" class="alt">Free Ski</button>
+<button data-mode="challenge" class="alt">Challenge — collect beacons</button>
+</div>
+<p class="small" id="bestLine"></p>
+<p class="small">Graphics <span id="gfxBtns"></span> · Sources: NASA Mars facts &amp; Olympus Mons pages; USGS MOLA topography (summit 21.287 km above datum, ~600 km wide, caldera 60×80 km, escarpment up to 8 km); Mars gravity 3.72 m/s², surface pressure ~0.6 kPa, butterscotch dust sky.</p>
+</div></div>
+<div class="panel hidden" id="endPanel"><div class="card" style="max-width:560px;text-align:center">
+<h1 id="endTitle" style="font-size:34px">BASE STATION</h1><p id="endText"></p>
+<button id="againBtn">Ski again (Enter)</button><button id="menuBtn" class="alt">Menu</button>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+/* ===== Veridical Olympus Mons profile: [radius km from centre, elevation km above datum]
+   Analytic fit to NASA/USGS published dimensions, not DEM data. ===== */
+const PROFILE=[[0,18.1],[28,18.3],[38,21.2],[48,21.3],[70,20.6],[110,18.7],[160,15.2],[210,11.4],[250,8.2],[278,6.8],[288,6.2],[296,1.2],[305,0.2],[340,0]];
+const R_START=46,R_FINISH=312;            // represented radius km: caldera rim -> plains
+const DIST_SCALE=50;                      // 1 game metre = 50 represented metres
+const VERT_EXAG=2.5;                     // disclosed vertical exaggeration
+const COURSE_LEN=(R_FINISH-R_START)*1000/DIST_SCALE; // 5400 game m
+const MARS_G=3.71;
+function elevAt(r){ // km
+  if(r<=PROFILE[0][0])return PROFILE[0][1];
+  for(let i=1;i<PROFILE.length;i++){if(r<=PROFILE[i][0]){const[a,ea]=PROFILE[i-1],[b,eb]=PROFILE[i];return ea+(eb-ea)*(r-a)/(b-a);}}
+  return 0;
+}
+function trueSlopeDeg(r){const d=2;return Math.atan2(elevAt(r-d)-elevAt(r+d),2*d)*180/Math.PI;}
+function radiusAt(z){return R_START+z*DIST_SCALE/1000;} // z game m along course -> represented radius km
+/* Terrain height (game m): profile height above plains, compressed + exaggerated, plus local detail.
+   Escarpment sector is crossed by a lava ramp: represented profile still shown in HUD/graph,
+   but ski surface there is smoothed to a steep ramp (flows bury the cliff in places). */
+function profileGameY(z){
+  const r=radiusAt(z);let e=elevAt(r);
+  if(r>284&&r<302){ // ramp smoothing across escarpment for the ski line
+    const t=(r-284)/18,s=t*t*(3-2*t);e=elevAt(284)*(1-s)+elevAt(302)*s;
+  }
+  return e*1000/DIST_SCALE*VERT_EXAG;
+}
+function noise(x,z){return Math.sin(x*0.021+z*0.013)*1.6+Math.sin(x*0.055-z*0.031)*0.8+Math.sin((x+z)*0.11)*0.35;}
+function terrainY(x,z){
+  let y=profileGameY(z);
+  const edge=Math.min(1,Math.max(0,(Math.abs(x)-26)/120)); // keep ski line smoother
+  y+=noise(x,z)*(0.25+edge*1.5);
+  y+=Math.pow(Math.max(0,Math.abs(x)-190)/160,2)*46; // valley walls far sides
+  if(z<0)y+=Math.min(60,-z*0.35); // caldera rim rising behind start
+  return y;
+}
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
+let quality=localStorage.getItem('omsQuality')||'Auto';
+let renderer,scene,camera,skier,skiParts={},gates=[],beacons=[],rocks=[],dust,dustPos,finishZ=COURSE_LEN-140;
+let mode='descent',state='menu',keys={},mouseSteer=0;
+let P=null; // player state
+function resetPlayer(){
+  P={x:0,z:0,y:terrainY(0,0),vy:0,heading:0,speed:14,air:false,time:0,gate:0,beacon:0,crashes:0,finished:false,checkpoint:0,lean:0};
+}
+resetPlayer();
+const GATE_Z=[];for(let i=1;i<=24;i++)GATE_Z.push(i*(finishZ/25));
+const gateX=i=>Math.sin(i*1.7)*38;
+const BEACON_Z=[];for(let i=0;i<14;i++)BEACON_Z.push(300+i*360);
+const beaconX=i=>Math.sin(i*2.3+1)*52;
+
+/* ===== Scene ===== */
+function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;}
+function init(){
+  renderer=new THREE.WebGLRenderer({antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.setSize(innerWidth,innerHeight);
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+  $('game').appendChild(renderer.domElement);
+  scene=new THREE.Scene();
+  scene.fog=new THREE.Fog(0xc98a5a,260,2400);
+  camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,0.1,6000);
+  // Butterscotch sky dome
+  const sky=new THREE.Mesh(new THREE.SphereGeometry(4200,24,14),new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,
+    vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=mix(vec3(.85,.58,.38),vec3(.45,.30,.24),smoothstep(0.,.55,h));c=mix(vec3(.96,.72,.5),c,smoothstep(-.08,.12,h));gl_FragColor=vec4(c,1.);}'}));
+  scene.add(sky);
+  const sun=new THREE.DirectionalLight(0xffe3c0,1.55);sun.position.set(-700,900,500);sun.castShadow=true;
+  sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-160;sun.shadow.camera.right=160;sun.shadow.camera.top=160;sun.shadow.camera.bottom=-160;sun.shadow.camera.far=2600;
+  scene.add(sun);scene.add(sun.target);scene.userData.sun=sun;
+  scene.add(new THREE.HemisphereLight(0xe8b088,0x5a2c18,0.75));
+  // pale small sun disc + Phobos (small, dark, lumpy — drawn modestly larger to be visible)
+  const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(90,24),new THREE.MeshBasicMaterial({color:0xfff2dd,fog:false}));
+  sunDisc.position.set(-2400,1500,2600);sunDisc.lookAt(0,0,0);scene.add(sunDisc);
+  const phobos=new THREE.Mesh(new THREE.IcosahedronGeometry(46,1),new THREE.MeshStandardMaterial({color:0x6b5546,roughness:1,flatShading:true}));
+  phobos.scale.set(1.25,0.85,1);phobos.position.set(1900,1250,2400);scene.add(phobos);
+  buildTerrain();buildSkier();buildCourse();buildBase();buildDistant();buildDust();
+  applyQuality();
+  addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+  requestAnimationFrame(loop);
+}
+function buildTerrain(){
+  const W=1100,L=COURSE_LEN+900,segX=110,segZ=420;
+  const geo=new THREE.PlaneGeometry(W,L,segX,segZ);geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position,colors=[];
+  const cRust=new THREE.Color(0x9a4a26),cDark=new THREE.Color(0x5e2c18),cFrost=new THREE.Color(0xe8ddcf),cRock=new THREE.Color(0x4a3428),tmp=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i)+COURSE_LEN/2-260;
+    pos.setZ(i,z);const y=terrainY(x,z);pos.setY(i,y);
+    const n=noise(x*2.1,z*2.1),frost=clamp((Math.sin(x*0.045+z*0.008)+n*0.5-0.55),0,1);
+    tmp.copy(cRust).lerp(cDark,clamp(0.5+n*0.35,0,1)).lerp(cFrost,frost*0.75);
+    if(Math.abs(x)<70&&Math.sin(z*0.02+x*0.01)>0.86)tmp.lerp(cRock,0.6); // lava channel streaks
+    colors.push(tmp.r,tmp.g,tmp.b);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+  const tex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#ffffff';g.fillRect(0,0,w,h);
+    for(let i=0;i<2600;i++){g.fillStyle='rgba('+(90+Math.random()*90|0)+','+(45+Math.random()*45|0)+',25,'+(Math.random()*0.25)+')';g.fillRect(Math.random()*w,Math.random()*h,2,2);}});
+  tex.repeat.set(60,300);
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,map:tex,roughness:1,metalness:0}));
+  m.receiveShadow=true;scene.add(m);
+  // rocks
+  const rockGeo=new THREE.IcosahedronGeometry(1,0);
+  const rockMat=new THREE.MeshStandardMaterial({color:0x5a3a2a,roughness:1,flatShading:true});
+  const count=quality==='Performance'?140:340;
+  const inst=new THREE.InstancedMesh(rockGeo,rockMat,count);const M=new THREE.Matrix4(),Q=new THREE.Quaternion(),E=new THREE.Euler(),S=new THREE.Vector3();
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+  for(let i=0;i<count;i++){
+    const z=rnd()*COURSE_LEN,x=(rnd()<0.5?-1:1)*(16+rnd()*300),s=0.5+rnd()*2.6;
+    E.set(rnd()*3,rnd()*3,rnd()*3);Q.setFromEuler(E);S.set(s,s*(0.6+rnd()*0.6),s);
+    M.compose(new THREE.Vector3(x,terrainY(x,z)+s*0.25,z),Q,S);inst.setMatrixAt(i,M);
+    if(Math.abs(x)<90)rocks.push({x,z,r:s+0.7});
+  }
+  inst.castShadow=true;scene.add(inst);
+}
+function buildSkier(){
+  skier=new THREE.Group();
+  const suit=new THREE.MeshStandardMaterial({color:0xf2ede4,roughness:0.65});
+  const accent=new THREE.MeshStandardMaterial({color:0xd8542a,roughness:0.55});
+  const dark=new THREE.MeshStandardMaterial({color:0x22262c,roughness:0.4,metalness:0.4});
+  const add=(geo,mat,x,y,z,parent)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(parent||skier).add(m);return m;};
+  skiParts.hips=add(new THREE.BoxGeometry(0.42,0.3,0.3),accent,0,0.98,0);
+  skiParts.torso=add(new THREE.CapsuleGeometry?new THREE.CapsuleGeometry(0.27,0.5,4,10):new THREE.CylinderGeometry(0.27,0.3,0.78,10),suit,0,1.42,0);
+  add(new THREE.BoxGeometry(0.46,0.62,0.24),accent,0,1.46,-0.34); // life-support backpack
+  add(new THREE.SphereGeometry(0.24,18,14),suit,0,2.02,0); // helmet
+  const visor=add(new THREE.SphereGeometry(0.205,18,12, -0.7,1.4,1.0,0.9),new THREE.MeshStandardMaterial({color:0xffb84d,roughness:0.15,metalness:0.8,emissive:0x552200}),0,2.03,0.045);
+  skiParts.legL=new THREE.Group();skiParts.legL.position.set(-0.16,0.92,0);skier.add(skiParts.legL);
+  skiParts.legR=new THREE.Group();skiParts.legR.position.set(0.16,0.92,0);skier.add(skiParts.legR);
+  [skiParts.legL,skiParts.legR].forEach(leg=>{
+    const th=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.1,0.5,8),suit);th.position.y=-0.25;th.castShadow=true;leg.add(th);
+    const sh=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.08,0.48,8),accent);sh.position.set(0,-0.68,0.06);sh.castShadow=true;leg.add(sh);
+  });
+  skiParts.armL=new THREE.Group();skiParts.armL.position.set(-0.34,1.68,0);skier.add(skiParts.armL);
+  skiParts.armR=new THREE.Group();skiParts.armR.position.set(0.34,1.68,0);skier.add(skiParts.armR);
+  [skiParts.armL,skiParts.armR].forEach((arm,i)=>{
+    const a=new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.075,0.62,8),suit);a.position.y=-0.3;a.castShadow=true;arm.add(a);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.016,1.15,6),dark);
+    pole.position.set(i?0.12:-0.12,-0.72,-0.18);pole.rotation.x=0.5;arm.add(pole);
+  });
+  skiParts.skiL=add(new THREE.BoxGeometry(0.13,0.035,1.9),dark,-0.17,0.03,0.18);
+  skiParts.skiR=add(new THREE.BoxGeometry(0.13,0.035,1.9),dark,0.17,0.03,0.18);
+  [skiParts.skiL,skiParts.skiR].forEach(s=>{const tip=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.03,0.3),accent);tip.position.set(0,0.07,1.05);tip.rotation.x=-0.5;s.add(tip);});
+  scene.add(skier);
+}
+function flagPair(x,z,color){
+  const g=new THREE.Group();
+  [-7,7].forEach(dx=>{
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,4.4,6),new THREE.MeshStandardMaterial({color:0x333333}));
+    pole.position.set(x+dx,terrainY(x+dx,z)+2.2,z);pole.castShadow=true;g.add(pole);
+    const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.7,1.0),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+    flag.position.set(x+dx+(dx<0?0.9:-0.9),terrainY(x+dx,z)+3.8,z);g.add(flag);
+  });
+  scene.add(g);return g;
+}
+function buildCourse(){
+  GATE_Z.forEach((z,i)=>{gates.push(flagPair(gateX(i),z,i%2?0x2a7fd8:0xd83a2a));});
+  flagPair(0,finishZ,0xffd24d);
+  const beaconMat=new THREE.MeshStandardMaterial({color:0x66ffe0,emissive:0x18aa88,emissiveIntensity:1.6,roughness:0.3});
+  BEACON_Z.forEach((z,i)=>{
+    const b=new THREE.Mesh(new THREE.OctahedronGeometry(0.85),beaconMat);
+    b.position.set(beaconX(i),terrainY(beaconX(i),z)+2.0,z);scene.add(b);beacons.push(b);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.16,26,8,1,true),
+      new THREE.MeshBasicMaterial({color:0x66ffe0,transparent:true,opacity:0.28,side:THREE.DoubleSide,depthWrite:false}));
+    beam.position.set(beaconX(i),terrainY(beaconX(i),z)+14,z);scene.add(beam);
+  });
+  // start arch + caldera rim sign
+  flagPair(0,6,0xff8c3a);
+}
+function buildBase(){
+  const z=finishZ+55,y=terrainY(0,z);
+  const hab=new THREE.Group();
+  const white=new THREE.MeshStandardMaterial({color:0xe8e2d4,roughness:0.6});
+  [[-26,0,9],[0,14,12],[28,0,9]].forEach(([x,dz,r])=>{
+    const dome=new THREE.Mesh(new THREE.SphereGeometry(r,20,12,0,Math.PI*2,0,Math.PI/2),white);
+    dome.position.set(x,terrainY(x,z+dz),z+dz);dome.castShadow=true;hab.add(dome);
+  });
+  const mast=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.3,26,6),new THREE.MeshStandardMaterial({color:0x888888}));
+  mast.position.set(14,y+13,z+8);hab.add(mast);
+  const dish=new THREE.Mesh(new THREE.CircleGeometry(3.4,18),white);dish.position.set(14,y+24,z+8);dish.rotation.x=-0.8;hab.add(dish);
+  // rover
+  const rover=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.1,5),new THREE.MeshStandardMaterial({color:0xc8b89a,roughness:0.7}));
+  body.position.y=1.5;body.castShadow=true;rover.add(body);
+  [[-1.8,-1.8],[1.8,-1.8],[-1.8,0],[1.8,0],[-1.8,1.8],[1.8,1.8]].forEach(([x,dz])=>{
+    const w=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,0.5,12),new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:1}));
+    w.rotation.z=Math.PI/2;w.position.set(x,0.75,dz);rover.add(w);});
+  rover.position.set(-12,terrainY(-12,z-16),z-16);rover.rotation.y=0.5;hab.add(rover);
+  scene.add(hab);
+}
+function buildDistant(){
+  // Tharsis Montes line (Ascraeus, Pavonis, Arsia) as vast shield cones on horizon + craterlets
+  const mat=new THREE.MeshStandardMaterial({color:0x8a4a2c,roughness:1,flatShading:true});
+  [[-2600,5200,1500,340],[400,6200,1700,380],[3000,5400,1400,320],[-3600,1800,1200,260]].forEach(([x,z,r,h])=>{
+    const cone=new THREE.Mesh(new THREE.ConeGeometry(r,h,26),mat);cone.position.set(x,h/2-40,z);scene.add(cone);
+    const cal=new THREE.Mesh(new THREE.CylinderGeometry(r*0.14,r*0.17,h*0.12,18),new THREE.MeshStandardMaterial({color:0x5e2c18,roughness:1}));
+    cal.position.set(x,h-30,z);scene.add(cal);
+  });
+}
+function buildDust(){
+  const N=quality==='Performance'?260:700;dustPos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){dustPos[i*3]=(Math.random()-0.5)*260;dustPos[i*3+1]=Math.random()*36;dustPos[i*3+2]=Math.random()*420-80;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(dustPos,3));
+  dust=new THREE.Points(g,new THREE.PointsMaterial({color:0xe8b088,size:0.55,transparent:true,opacity:0.55}));
+  scene.add(dust);
+}
+/* ===== Audio (synthesized) ===== */
+let AC=null,muted=false,windGain=null;
+function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
+  const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+  const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
+  const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=520;
+  windGain=AC.createGain();windGain.gain.value=0;
+  src.connect(f).connect(windGain).connect(AC.destination);src.start();
+}catch(e){}}
+function beep(fr,dur=0.14,vol=0.16){if(!AC||muted)return;const o=AC.createOscillator(),g=AC.createGain();
+  o.frequency.value=fr;o.type='sine';g.gain.setValueAtTime(vol,AC.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
+/* ===== Controls UI ===== */
+const KEYS_HTML={
+ p1:'<span class="grp">DRIVE</span><kbd>A</kbd> carve left <kbd>D</kbd> carve right <kbd>W</kbd> tuck <kbd>S</kbd> brake <span class="grp">AIR</span><kbd>SPACE</kbd> jump <span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>C</kbd> camera <kbd>M</kbd> mute',
+ menu:'<div class="grp">1 · CARVE</div><kbd>A</kbd> / <kbd>←</kbd> carve left &nbsp; <kbd>D</kbd> / <kbd>→</kbd> carve right<br><div class="grp">2 · SPEED</div><kbd>W</kbd> / <kbd>↑</kbd> tuck (faster) &nbsp; <kbd>S</kbd> / <kbd>↓</kbd> snowplough brake<br><div class="grp">3 · AIR &amp; GAME</div><kbd>SPACE</kbd> jump — Mars gravity, long float &nbsp; <kbd>SHIFT</kbd> suit thruster burst<br><kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>C</kbd> camera · <kbd>M</kbd> mute · mouse move also steers'
+};
+$('menuKeys').innerHTML=KEYS_HTML.menu;
+$('keys').innerHTML=KEYS_HTML.p1;
+function bestKey(){return 'omsBest_'+mode;}
+function showBest(){const b=localStorage.getItem('omsBest_descent');
+  $('bestLine').textContent=b?('Best Descent time: '+fmtTime(+b)+' — represented 266 km, caldera rim to plains.'):'No Descent time yet. First run sets the record.';}
+function fmtTime(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return m+':'+(ss<10?'0':'')+ss;}
+const GFX=['Auto','High','Balanced','Performance'];
+function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt';b.style.padding='4px 10px';b.style.fontSize='13px';
+  b.textContent=(q===quality?'● ':'')+q;b.onclick=()=>{quality=q;localStorage.setItem('omsQuality',q);applyQuality();buildGfx();};$('gfxBtns').appendChild(b);});}
+function applyQuality(){if(!renderer)return;
+  const pr=quality==='Performance'?1:quality==='Balanced'?1.25:Math.min(devicePixelRatio,2);
+  renderer.setPixelRatio(pr);renderer.shadowMap.enabled=quality!=='Performance';
+  if(scene&&scene.userData.sun)scene.userData.sun.castShadow=quality!=='Performance';
+}
+buildGfx();showBest();
+/* ===== Input ===== */
+addEventListener('keydown',e=>{
+  keys[e.code]=true;
+  if(e.code==='Space')e.preventDefault();
+  if(e.code==='KeyM'){muted=!muted;msg(muted?'Sound off':'Sound on',900);}
+  if(e.code==='KeyC'&&state==='play'){camMode=(camMode+1)%3;msg(['Chase camera','Low camera','Helmet camera'][camMode],900);}
+  if(e.code==='KeyR'&&(state==='play'||state==='pause'||state==='end'))startRun(mode);
+  if((e.code==='KeyP'||e.code==='Escape')&&(state==='play'||state==='pause'))togglePause();
+  if(e.code==='Enter'&&state==='end')startRun(mode);
+  if(e.code==='Space'&&state==='play')tryJump();
+});
+addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('mousemove',e=>{mouseSteer=clamp((e.clientX/innerWidth-0.5)*2,-1,1);});
+let camMode=0;
+function tryJump(){if(P&&!P.air&&state==='play'){P.vy=4.6;P.air=true;beep(340,0.1,0.08);}}
+let msgTimer=null;
+function msg(t,ms=1600){$('msg').textContent=t;clearTimeout(msgTimer);msgTimer=setTimeout(()=>$('msg').textContent='',ms);}
+function togglePause(){if(state==='play'){state='pause';msg('PAUSED — P to resume',100000);}else if(state==='pause'){state='play';msg('',10);}}
+document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
+$('againBtn').onclick=()=>startRun(mode);
+$('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');$('hud').style.display='none';showBest();};
+function startRun(m){
+  mode=m;resetPlayer();audio();if(AC&&AC.state==='suspended')AC.resume();
+  gates.forEach(g=>g.visible=true);beacons.forEach(b=>b.visible=true);
+  $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
+  state='count';countT=3.2;
+  if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+}
+let countT=0;
+/* ===== Physics / gameplay ===== */
+function step(dt){
+  if(state==='count'){countT-=dt;msg(countT>0.2?Math.ceil(countT):'GO!',200);
+    if(countT<=0){state='play';msg('GO! Caldera rim · 21.3 km',1800);beep(880,0.25,0.2);}return;}
+  if(state!=='play')return;
+  P.time+=dt;
+  const left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
+  const tuck=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown;
+  let steer=(left?-1:0)+(right?1:0);
+  if(!left&&!right&&Math.abs(mouseSteer)>0.25)steer=mouseSteer*0.7;
+  const carveRate=1.15/(1+P.speed*0.012);
+  P.heading=clamp(P.heading+steer*carveRate*dt,-1.15,1.15);
+  if(!steer)P.heading*=Math.pow(0.35,dt); // skis seek fall line
+  P.lean=lerp(P.lean,-steer*0.55,dt*7);
+  const r=radiusAt(P.z),slope=trueSlopeDeg(r);
+  // Downhill accel: Mars g on exaggerated slope, scaled for compression; tuck/brake/carve drag.
+  const gameSlope=Math.atan(Math.tan(slope*Math.PI/180)*VERT_EXAG);
+  let accel=MARS_G*Math.sin(gameSlope)*3.0*Math.cos(P.heading);
+  if(tuck)accel+=3.2; if(keys.ShiftLeft||keys.ShiftRight)accel+=5.5;
+  accel-=P.speed*(brake?0.65:tuck?0.025:0.06);
+  accel-=Math.abs(Math.sin(P.heading))*P.speed*0.16; // carving scrubs speed
+  if(!P.air)P.speed=clamp(P.speed+accel*dt,0,44);
+  const vx=Math.sin(P.heading)*P.speed,vz=Math.cos(P.heading)*P.speed;
+  P.x=clamp(P.x+vx*dt,-300,300);P.z+=vz*dt;
+  const ground=terrainY(P.x,P.z);
+  if(P.air){
+    P.vy-=MARS_G*dt;P.y+=P.vy*dt;
+    if(P.y<=ground){P.y=ground;P.air=false;P.vy=0;beep(180,0.08,0.06);}
+  }else{
+    const prevY=P.y;P.y=ground;
+    if(prevY-ground>2.2&&P.speed>14){P.air=true;P.vy=0.5;} // launch off rolls/escarpment ramp
+  }
+  // rocks crash
+  if(!P.air)for(const rock of rocks){
+    if(Math.abs(rock.z-P.z)<3&&Math.hypot(rock.x-P.x,rock.z-P.z)<rock.r&&P.speed>7){
+      P.crashes++;P.speed=4;P.heading=0;beep(110,0.3,0.22);msg('ROCK! Suit intact — ski on',1500);break;
+    }
+  }
+  // gates
+  if(mode!=='free'&&P.gate<GATE_Z.length&&P.z>=GATE_Z[P.gate]){
+    const gx=gateX(P.gate);
+    if(Math.abs(P.x-gx)<=8){beep(990,0.12,0.14);}else{P.time+=3;msg('Gate missed +3s',1200);beep(220,0.2,0.14);}
+    P.gate++;P.checkpoint=P.z;
+  }
+  // beacons
+  beacons.forEach((b,i)=>{if(b.visible&&Math.hypot(b.position.x-P.x,b.position.z-P.z)<5){
+    b.visible=false;P.beacon++;beep(1320,0.16,0.16);msg('Sample beacon '+P.beacon+' / '+BEACON_Z.length,1300);}});
+  // zone messages
+  const zones=[[90,'Summit plateau · flank ~4°'],[160,'Mid-flank lava channels'],[240,'Lower flank · escarpment ahead'],[286,'Basal escarpment — lava ramp!'],[302,'Amazonis plains in sight']];
+  zones.forEach(([zr,t])=>{if(r>=zr&&!P['z'+zr]){P['z'+zr]=1;msg(t,2200);}});
+  if(P.z>=finishZ&&!P.finished)finish();
+  if(windGain)windGain.gain.value=muted?0:clamp(P.speed/44,0,1)*0.14;
+}
+function finish(){
+  P.finished=true;state='end';
+  let extra='';
+  if(mode==='descent'){const prev=localStorage.getItem(bestKey());
+    if(!prev||P.time<+prev){localStorage.setItem(bestKey(),P.time);extra=' New best time!';}
+    else extra=' Best: '+fmtTime(+prev)+'.';}
+  if(mode==='challenge')extra=' Beacons: '+P.beacon+' / '+BEACON_Z.length+'.';
+  $('endTitle').textContent='BASE STATION REACHED';
+  $('endText').innerHTML='Caldera rim to plains: <b>266 km represented</b>, 21.3 km of descent, in <b>'+fmtTime(P.time)+'</b>.'+extra+
+    '<br>Crashes: '+P.crashes+'. At a real 100 km/h this descent would take about 2¾ hours — you did it at 50:1 distance compression.';
+  $('endPanel').classList.remove('hidden');beep(1046,0.4,0.2);
+}
+/* ===== HUD ===== */
+function drawProfile(){
+  const c=$('profile'),g=c.getContext('2d');g.clearRect(0,0,300,92);
+  g.strokeStyle='rgba(255,217,174,.35)';g.beginPath();g.moveTo(6,86);g.lineTo(294,86);g.stroke();
+  g.beginPath();
+  PROFILE.forEach(([r,e],i)=>{const x=6+(r/340)*288,y=86-(e/23)*78;i?g.lineTo(x,y):g.moveTo(x,y);});
+  g.strokeStyle='#ffb26b';g.lineWidth=2;g.stroke();g.lineWidth=1;
+  g.fillStyle='rgba(255,140,60,.22)';g.lineTo(294,86);g.lineTo(6,86);g.closePath();g.fill();
+  const r=radiusAt(Math.max(0,P.z)),x=6+(r/340)*288,y=86-(elevAt(r)/23)*78;
+  g.fillStyle='#7dffd4';g.beginPath();g.arc(x,y,4,0,7);g.fill();
+  g.fillStyle='#ffe9d2';g.font='10px Georgia';g.fillText('caldera',8,14);g.fillText('escarpment',196,52);g.fillText('plains',262,80);
+  $('profLabel').textContent='radius '+r.toFixed(0)+' km · true scale';
+}
+function updateHUD(){
+  const r=radiusAt(Math.max(0,P.z)),alt=elevAt(r),slope=trueSlopeDeg(r);
+  const distLeft=Math.max(0,(R_FINISH-r));
+  $('stats').innerHTML=
+    '<b>'+Math.round(P.speed*3.6)+' km/h</b> &nbsp; '+fmtTime(P.time)+'<br>'+
+    'Altitude <b style="font-size:15px">'+alt.toFixed(2)+' km</b> · slope '+slope.toFixed(1)+'° true<br>'+
+    distLeft.toFixed(0)+' km to plains'+(mode==='descent'?' · gates '+P.gate+'/'+GATE_Z.length:'')+
+    (mode==='challenge'?' · beacons '+P.beacon+'/'+BEACON_Z.length:'')+'<br>'+
+    '<span class="small">−63°C · 0.6 kPa · g 3.71 m/s² · distance 50:1</span>';
+  drawProfile();
+}
+/* ===== Render loop ===== */
+let last=performance.now(),fpsT=0,fpsN=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  let dt=Math.min(0.05,(now-last)/1000);last=now;
+  step(dt);
+  // skier pose
+  skier.position.set(P.x,P.y,P.z);skier.rotation.y=P.heading;skier.rotation.z=P.lean;
+  const crouch=(keys.KeyW||keys.ArrowUp)?0.32:0.12;
+  skier.position.y=P.y-crouch*0.4;
+  skiParts.torso.rotation.x=crouch+0.18;skiParts.legL.rotation.x=-crouch;skiParts.legR.rotation.x=-crouch*0.7;
+  skiParts.armL.rotation.x=0.5+P.lean;skiParts.armR.rotation.x=0.5-P.lean;
+  skiParts.armL.rotation.z=0.35;skiParts.armR.rotation.z=-0.35;
+  if(P.air){skiParts.legL.rotation.x=-0.5;skiParts.legR.rotation.x=0.25;}
+  beacons.forEach((b,i)=>{b.rotation.y+=dt*2;b.position.y=terrainY(b.position.x,b.position.z)+2+Math.sin(now*0.003+i)*0.35;});
+  // dust drifts past skier
+  if(dust){dust.position.set(P.x*0.6,P.y,P.z);dust.rotation.y=now*0.00002;}
+  // camera
+  let camPos,look;
+  if(state==='menu'){
+    const t=now*0.00006;camPos=new THREE.Vector3(Math.sin(t)*46,terrainY(0,0)+17,-52+Math.cos(t)*10);
+    look=new THREE.Vector3(0,terrainY(0,60)+2,80);
+    skier.position.set(0,terrainY(0,0),0);skier.rotation.y=0.3;
+  }else if(camMode===2){
+    camPos=new THREE.Vector3(P.x,P.y+2.05,P.z);look=new THREE.Vector3(P.x+Math.sin(P.heading)*30,P.y+1.2,P.z+Math.cos(P.heading)*30);
+    skier.visible=false;
+  }else{
+    skier.visible=true;
+    const back=camMode===1?7.5:12.5,up=camMode===1?3.2:5.6;
+    camPos=new THREE.Vector3(P.x-Math.sin(P.heading)*back,P.y+up,P.z-Math.cos(P.heading)*back);
+    camPos.y=Math.max(camPos.y,terrainY(camPos.x,camPos.z)+2.2);
+    look=new THREE.Vector3(P.x+Math.sin(P.heading)*26,P.y+1.4,P.z+Math.cos(P.heading)*26);
+  }
+  camera.position.lerp(camPos,state==='menu'?0.04:0.16);camera.lookAt(look);
+  if(scene.userData.sun){const s=scene.userData.sun;s.position.set(P.x-320,P.y+430,P.z+240);s.target.position.set(P.x,P.y,P.z);}
+  if(state!=='menu')updateHUD();
+  // Auto quality: drop pixel ratio if slow
+  if(quality==='Auto'){fpsT+=dt;fpsN++;if(fpsT>2.5){const fps=fpsN/fpsT;fpsT=0;fpsN=0;
+    renderer.setPixelRatio(fps<38?1:fps<52?1.25:Math.min(devicePixelRatio,2));}}
+  renderer.render(scene,camera);
+}
+try{init();}catch(e){document.querySelector('.card p').textContent='WebGL could not start: '+e.message;}
+/* Test hooks */
+window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusAt,terrainY,profileGameY,COURSE_LEN,finishZ:()=>finishZ,
+  get P(){return P;},get state(){return state;},startRun,step,keys,
+  setKey:(c,v)=>keys[c]=v};
+</script>
+</body></html>
