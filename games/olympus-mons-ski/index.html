@@ -38,6 +38,13 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 #keys .grp{display:inline;margin:0 6px 0 14px}#keys .grp:first-child{margin-left:0}
 .hidden{display:none!important}
 @media(max-width:1100px){#keys{white-space:normal;width:94%;font-size:12.5px;bottom:14px}}
+details{border:1px solid rgba(255,178,107,.35);border-radius:10px;padding:8px 14px;margin:10px 0;background:rgba(255,178,107,.05)}
+summary{cursor:pointer;font-weight:700;color:#ffb26b;letter-spacing:.08em;padding:4px 0}
+button.setbtn{padding:3px 9px;font-size:12.5px}
+input[type=range]{accent-color:#ff8c3a;vertical-align:middle;width:150px}
+#objective{font-size:17px;margin:2px 0 10px}
+#hud.minimal #profileBox{display:none!important}
+#hud.minimal #stats{min-width:215px;font-size:13.5px;padding:6px 10px}
 @media(max-width:900px){h1{font-size:30px}#profileBox{display:none}#stats{min-width:210px;font-size:13px}}
 </style></head><body>
 <div id="game"></div><div id="contam"></div><canvas id="bloomEdge"></canvas>
@@ -52,20 +59,32 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 <div class="panel" id="menu"><div class="card">
 <div class="sub">CURIOSITY CABINET · GAM—012 · THARSIS, MARS</div>
 <h1>OLYMPUS MONS SKI</h1>
-<p><b>Free-roam the whole mountain.</b> Ski anywhere on Olympus Mons — across the summit caldera, down any flank, along the basal escarpment and out onto the plains — then fire your <b>booster jetpack</b> and climb back uphill. It is the tallest volcano in the solar system: <b>21.3 km</b> above the Martian datum, <b>~600 km</b> wide, flanks sloping only <b>~4–5°</b>, ringed by an escarpment cliff up to <b>8 km</b> tall.</p>
-<div class="row"><div class="col">
-<p class="small"><b>Veridical terrain.</b> An analytic radial profile fitted to published NASA / USGS MOLA dimensions: caldera complex ~60×80 km and up to 3.2 km deep, gentle shield flanks, basal escarpment, surrounding plains. The HUD profile graph is true-proportions; the round map shows the whole edifice, caldera and escarpment ring.</p>
-<p class="small"><b>Disclosed compression.</b> Distance is compressed <b>50:1</b> and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and radius readouts show represented real values. Mars gravity <b>3.71 m/s²</b> gives long, floaty jumps. Skiing and the jetpack are fiction — the surface is dust, rock and frost.</p>
-</div><div class="col ctrl" id="menuKeys"></div></div>
-<p class="small" style="border:1px solid #b07fe8;border-radius:10px;padding:10px 14px;background:rgba(20,4,32,.55)"><b style="color:#d9b8ff">THE BLOOM — black mould challenge.</b> A glossy black bloom is spreading out of the caldera, tendrils racing downhill over the rust. Out-ski it — the solid black edge is exactly the damaging edge; faint violet filaments ahead of it are warning tendrils only — <b>cleanse at least 6 sample beacons</b> (each pushes the Bloom back, slows it, refills fuel and repairs your suit), and reach the plains alive. Mould contact drains suit integrity — jetpack out of it. Meteor strikes seed new patches ahead of you; marsquakes shake the escarpment. <b>See it coming:</b> black tendrils creep in at the screen edges and spores thicken as the front closes — screen-edge tendrils are a proximity warning, only solid black on the ground damages. Chain cleanses within 16 s for combo multipliers and extra pushback; cleansing with the front close behind pays a bonus. Bloom difficulty <span id="diffBtns"></span><br>Route (Bloom / Descent / Challenge) <span id="routeBtns"></span> <span id="routeDesc"></span><br>Mouse steering <span id="mouseBtns"></span> <span class="small">(keyboard always wins; H hides the keys bar, M mute is remembered)</span></p>
+<p id="objective"><b>Outrun the black Bloom, cleanse the beacons, reach the plains</b> — or free-roam the whole 21.3 km volcano and jetpack back up. A/D carve · W tuck · hold SHIFT jetpack · SPACE jump · Q/E spin in the air.</p>
 <div id="modeBtns">
+<button id="quickBtn" class="hero bloom">▶ Quick Start</button><br>
 <button data-mode="bloom" class="hero bloom">▶ THE BLOOM — black mould challenge</button>
 <button data-mode="free" class="hero">Free Roam — anywhere</button>
-<button data-mode="descent" class="alt">Descent — timed gates</button>
-<button data-mode="challenge" class="alt">Challenge — sample beacons</button>
+<button data-mode="descent" class="alt">Descent — timed gates + ghost</button>
+<button data-mode="challenge" class="alt">Challenge — 8 sample beacons</button>
 </div>
 <p class="small" id="bestLine"></p>
-<p class="small">Graphics <span id="gfxBtns"></span> · Sources: NASA Mars facts; USGS MOLA topography (summit 21.287 km, ~600 km wide, caldera 60×80 km, escarpment up to 8 km); Mars gravity 3.72 m/s², pressure ~0.6 kPa, butterscotch dust sky.</p>
+<details><summary>How to play</summary>
+<div class="col ctrl" id="menuKeys"></div>
+<p class="small" style="border:1px solid #b07fe8;border-radius:10px;padding:10px 14px;background:rgba(20,4,32,.55)"><b style="color:#d9b8ff">THE BLOOM.</b> Glossy black mould spreads out of the caldera. The <b>solid black edge is exactly the damaging edge</b>; faint violet filaments and screen-edge tendrils are warnings only. <b>Cleanse at least 6 beacons</b> — each pushes the Bloom back, slows it, refills fuel and repairs your suit — and reach the plains alive. Chain cleanses within 16 s for combo multipliers; cleansing with the front close behind pays a bonus. Meteors seed new patches ahead; marsquakes shake the escarpment. <b>Challenge:</b> collect at least <b>8 of 14</b> sample beacons before the plains for a scored win. <b>Descent:</b> your best run is saved as a translucent ghost with gate splits to race.</p>
+</details>
+<details><summary>Route, difficulty &amp; settings</summary>
+<p class="small">Bloom difficulty <span id="diffBtns"></span><br>
+Route (Bloom / Descent / Challenge) <span id="routeBtns"></span> <span id="routeDesc"></span><br>
+Mouse steering <span id="mouseBtns"></span> <span class="small">(keyboard always wins)</span><br>
+HUD <span id="hudBtns"></span> <span class="small">(V toggles in game; H hides keys)</span><br>
+Motion <span id="motionBtns"></span> <span class="small">(reduced = no camera shake / FOV surge)</span><br>
+Volume <input type="range" id="volSlider" min="0" max="100" step="1"> <span id="volLabel"></span> <span class="small">(M mute, remembered)</span><br>
+Graphics <span id="gfxBtns"></span></p>
+</details>
+<details><summary>The veridical mountain</summary>
+<p class="small"><b>Veridical terrain.</b> An analytic radial profile fitted to published NASA / USGS MOLA dimensions: summit <b>21.287 km</b> above datum, <b>~600 km</b> wide, caldera complex ~60×80 km and up to 3.2 km deep, flanks sloping only <b>~4–5°</b>, basal escarpment up to <b>8 km</b>, surrounding plains. The HUD profile graph is true-proportions; the round map shows the whole edifice.</p>
+<p class="small"><b>Disclosed compression.</b> Distance is compressed <b>50:1</b> and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and radius readouts show represented real values. Mars gravity <b>3.71 m/s²</b>, pressure ~0.6 kPa, butterscotch dust sky. Skiing and the jetpack are fiction — the surface is dust, rock and frost. Sources: NASA Mars facts; USGS MOLA topography.</p>
+</details>
 </div></div>
 <div class="panel hidden" id="endPanel"><div class="card" style="max-width:560px;text-align:center">
 <h1 id="endTitle" style="font-size:34px">BASE STATION</h1><p id="endText"></p>
@@ -114,6 +133,10 @@ let renderer,scene,camera,skier,skiParts={},gates=[],beacons=[],rocks=[],dust,du
 let features=[],ramps=[],devilMesh=null,devilMesh2=null,devilData=[],finishArch=null,pendingFinish=null,finishT=0;
 let mode='free',state='menu',keys={},mouseSteer=0,mouseSmooth=0,mouseDown=false,camMode=0,countT=0,bootError='';
 let keysVisible=store.get('omsKeysVisible')!=='0',hudT=0,guideTarget=null;
+let hudMinimal=store.get('omsHudMinimal')==='1',reducedMotion=store.get('omsReducedMotion')==='1';
+let volume=parseFloat(store.get('omsVolume'));if(isNaN(volume))volume=0.8;volume=clamp(volume,0,1);
+const CHALLENGE_NEED=8;
+function challengeScore(){return P.beacon*1000+Math.max(0,Math.round(1800-P.time*8))+P.trickScore;}
 let P=null;
 function resetPlayer(atBase){
   const rs=(!atBase&&mode!=='free')?routeStart():null;
@@ -121,7 +144,7 @@ function resetPlayer(atBase){
   const hvx=rs?Math.sin(rs.theta)*24:0,hvz=atBase?0:(rs?-Math.cos(rs.theta)*24:-24);
   P={x:sx,z:sz,y:terrainY(sx,sz),vy:0,vx:hvx,vz:hvz,heading:atBase?0:(rs?rs.heading:Math.PI),speed:atBase?0:24,
      air:false,jet:false,fuel:100,time:0,gate:0,beacon:0,crashes:0,finished:false,lean:0,landT:0,phase:0,warned:false,
-     edge:0,boostT:0,boosts:0,rockCd:0,rampCd:0,steerVis:0};
+     edge:0,boostT:0,boosts:0,rockCd:0,rampCd:0,steerVis:0,airT:0,spin:0,spinVis:0,grab:0,trickScore:0,tricks:0,splits:[]};
 }
 resetPlayer(false);
 const GATE_R=[];for(let i=1;i<=24;i++)GATE_R.push(56+i*10.2);
@@ -212,7 +235,7 @@ function drawBloomEdge(now){
   const c=$('bloomEdge');if(!c)return;
   if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight;}
   const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
-  const inten=bloomIntensity();if(inten<=0.02)return;
+  const inten=bloomIntensity()*(reducedMotion?0.45:1);if(inten<=0.02)return;
   const W=c.width,H=c.height,t=now*0.001;
   const rnd=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
   const tendril=(x0,y0,ang,len,w,seed)=>{
@@ -381,7 +404,7 @@ function init(){
     new THREE.MeshStandardMaterial({map:phobosTex,color:0xbfae9c,roughness:1,flatShading:true}));
   phobos.scale.set(1.28,0.84,1);phobos.position.set(6200,3800,-8200);phobos.rotation.set(0.4,0.8,0.2);
   scene.add(phobos);scene.userData.phobos=phobos;
-  buildTerrain();buildSkier();buildCourse();buildRouteFeatures();buildBase();buildDistant();buildDust();buildSpray();buildBloomFx();menuBloom();
+  buildTerrain();buildSkier();buildGhost();buildCourse();buildRouteFeatures();buildBase();buildDistant();buildDust();buildSpray();buildBloomFx();menuBloom();
   applyQuality();
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   requestAnimationFrame(loop);
@@ -809,7 +832,10 @@ function buildSkier(){
   skiParts.legL=lR.hip;skiParts.kneeL=lR.knee;skiParts.bootL=lR.boot;skiParts.skiL=lR.ski;
   skiParts.legR=lL.hip;skiParts.kneeR=lL.knee;skiParts.bootR=lL.boot;skiParts.skiR=lL.ski;
   skiParts.metrics={height:1.88,helmetDia:0.35,legLen:0.95};
-  skier.traverse(o=>{if(o.isMesh&&o!==skiParts.visor&&o!==skiParts.face)o.castShadow=true;});
+  skier.traverse(o=>{if(o.isMesh&&o!==skiParts.visor&&o!==skiParts.face){
+    try{o.geometry.computeBoundingSphere();
+      o.castShadow=!o.geometry.boundingSphere||o.geometry.boundingSphere.radius>0.085;
+    }catch(e){o.castShadow=true;}}}); // tiny details don't cast: fewer shadow draws
   scene.add(skier);
   // soft contact shadow grounds the skier even where the shadow map is coarse
   const contact=new THREE.Mesh(new THREE.PlaneGeometry(2.6,3.4),
@@ -866,6 +892,49 @@ function layoutCourse(){
   if(finishArch){const fp=routeFinish();
     finishArch.position.set(fp.x,terrainY(fp.x,fp.z),fp.z);
     finishArch.rotation.y=-fp.theta;}
+}
+/* Descent ghost: best run per route recorded at 4 Hz, replayed as a
+   translucent skier with gate splits. Stored locally, size-capped. */
+let ghost=null,ghostData=null,ghostRec=[],ghostT=0,splitDelta=null;
+function buildGhost(){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshBasicMaterial({color:0x7dffd4,transparent:true,opacity:0.36,depthWrite:false});
+  const gold=new THREE.MeshBasicMaterial({color:0xffd24d,transparent:true,opacity:0.55,depthWrite:false});
+  const add=(geo,m,x,y,z,rx)=>{const mm=new THREE.Mesh(geo,m||mat);mm.position.set(x,y,z);
+    if(rx)mm.rotation.x=rx;g.add(mm);return mm;};
+  add(new THREE.SphereGeometry(0.21,14,10),gold,0,1.62,0);                    // helmet
+  add(new THREE.BoxGeometry(0.52,0.72,0.34),mat,0,1.08,0,0.22);               // torso
+  add(new THREE.BoxGeometry(0.44,0.62,0.24),mat,0,1.14,-0.30,0.22);           // backpack
+  [-0.16,0.16].forEach(dx=>{
+    add(new THREE.CylinderGeometry(0.09,0.11,0.85,8),mat,dx,0.48,0.05,0.18);   // legs
+    add(new THREE.BoxGeometry(0.13,0.05,1.75),mat,dx,0.04,0.12);              // skis
+    add(new THREE.CylinderGeometry(0.06,0.08,0.68,8),mat,dx*2.1,1.05,0.05,0.5); // arms
+  });
+  g.visible=false;scene.add(g);ghost=g;
+}
+function ghostKey(){return 'omsGhost_'+currentRoute;}
+function loadGhost(){
+  ghostData=null;
+  try{const raw=store.get(ghostKey());if(!raw)return;
+    const d=JSON.parse(raw);
+    if(d&&Array.isArray(d.pts)&&d.pts.length>4&&d.pts.length<4000)ghostData=d;
+  }catch(e){ghostData=null;}
+}
+function ghostPoseAt(t){
+  if(!ghostData)return null;const pts=ghostData.pts;
+  if(t<=pts[0][0])return pts[0];
+  if(t>=pts[pts.length-1][0])return pts[pts.length-1];
+  let lo=0,hi=pts.length-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(pts[mid][0]<=t)lo=mid;else hi=mid;}
+  const a=pts[lo],b=pts[hi],f=(t-a[0])/Math.max(0.001,b[0]-a[0]);
+  return[t,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,a[3]+(b[3]-a[3])*f,a[4]+(b[4]-a[4])*f];
+}
+function updateGhost(){
+  if(!ghost)return;
+  const show=mode==='descent'&&ghostData&&(state==='play'||state==='count'||state==='finish');
+  ghost.visible=!!show;if(!show)return;
+  const pose=ghostPoseAt(ghostT);if(!pose)return;
+  ghost.position.set(pose[1],pose[2]+0.06,pose[3]);ghost.rotation.y=pose[4];
 }
 function buildCourse(){
   GATE_R.forEach((r,i)=>{const p=gatePos(i);gates.push(flagPair(p.x,p.z,i%2?0x2a7fd8:0xd83a2a));});
@@ -1099,37 +1168,45 @@ function updateSpray(dt){
     s.material.opacity=u.baseOp*clamp(u.life/u.max,0,1);});
 }
 /* Audio */
-let AC=null,muted=store.get('omsMuted')==='1',windGain=null,jetGain=null,bloomGain=null,droneGain=null,carveGain=null;
-function silenceAudio(){[windGain,jetGain,bloomGain,droneGain,carveGain].forEach(g=>{if(g)g.gain.value=0;});}
+let AC=null,muted=store.get('omsMuted')==='1',windGain=null,jetGain=null,bloomGain=null,droneGain=null,carveGain=null,masterGain=null,padGain=null;
+function silenceAudio(){[windGain,jetGain,bloomGain,droneGain,carveGain,padGain].forEach(g=>{if(g)g.gain.value=0;});}
 function audioGains(){return{wind:windGain?windGain.gain.value:0,jet:jetGain?jetGain.gain.value:0,
   bloom:bloomGain?bloomGain.gain.value:0,drone:droneGain?droneGain.gain.value:0,
-  carve:carveGain?carveGain.gain.value:0};}
+  carve:carveGain?carveGain.gain.value:0,pad:padGain?padGain.gain.value:0,
+  master:masterGain?masterGain.gain.value:0};}
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
+  masterGain=AC.createGain();masterGain.gain.value=muted?0:volume;masterGain.connect(AC.destination);
   const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
   const mk=(freq,type)=>{const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
     const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;
-    const g=AC.createGain();g.gain.value=0;src.connect(f).connect(g).connect(AC.destination);src.start();return g;};
+    const g=AC.createGain();g.gain.value=0;src.connect(f).connect(g).connect(masterGain);src.start();return g;};
   windGain=mk(520,'bandpass');jetGain=mk(180,'lowpass');bloomGain=mk(2600,'bandpass');carveGain=mk(1150,'bandpass');
   const drone=AC.createOscillator();drone.type='sine';drone.frequency.value=54;
   droneGain=AC.createGain();droneGain.gain.value=0;
-  drone.connect(droneGain).connect(AC.destination);drone.start();
+  drone.connect(droneGain).connect(masterGain);drone.start();
+  // Subtle dust-wind pad: two detuned low sines through a soft lowpass.
+  padGain=AC.createGain();padGain.gain.value=0;
+  const padF=AC.createBiquadFilter();padF.type='lowpass';padF.frequency.value=520;
+  padF.connect(padGain).connect(masterGain);
+  [110,164.81,220.7].forEach(fr=>{const o=AC.createOscillator();o.type='sine';o.frequency.value=fr;
+    const og=AC.createGain();og.gain.value=fr>200?0.25:0.5;o.connect(og).connect(padF);o.start();});
 }catch(e){}}
 function beep(fr,dur,vol){dur=dur||0.14;vol=vol||0.16;if(!AC||muted)return;
   const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=fr;o.type='sine';
   g.gain.setValueAtTime(vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.001,AC.currentTime+dur);
-  o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
+  o.connect(g).connect(masterGain||AC.destination);o.start();o.stop(AC.currentTime+dur);}
 /* Controls UI */
 const KEYS_HTML={
  hud:'<span class="grp">DRIVE</span><kbd>A</kbd> carve left <kbd>D</kbd> carve right <kbd>W</kbd> tuck <kbd>S</kbd> brake'+
      '<span class="grp">JETPACK</span>hold <kbd>SHIFT</kbd> booster — climb uphill <kbd>SPACE</kbd> jump'+
-     '<span class="grp">EDGE</span>carve hard to charge boost · tuck steers slower'+
-     '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> instant restart <kbd>M</kbd> mute <kbd>H</kbd> hide keys',
+     '<span class="grp">AIR</span><kbd>Q</kbd>/<kbd>E</kbd> spin <kbd>F</kbd> grab — land clean for edge charge'+
+     '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>V</kbd> HUD <kbd>M</kbd> mute <kbd>H</kbd> keys',
  menu:'<div class="grp">1 · CARVE ANYWHERE</div><kbd>A</kbd> / <kbd>←</kbd> carve left &nbsp; <kbd>D</kbd> / <kbd>→</kbd> carve right<br>'+
        '<div class="grp">2 · SPEED</div><kbd>W</kbd> / <kbd>↑</kbd> tuck — up to ~260 km/h, but steering slows &nbsp; <kbd>S</kbd> / <kbd>↓</kbd> snowplough brake<br>Hard carving scrubs a little speed but charges the <b>edge meter</b> — full meter fires a boost. Lava ramps launch you; rocks deflect instead of stopping you.<br>'+
       '<div class="grp">3 · BOOSTER JETPACK</div>Hold <kbd>SHIFT</kbd> to thrust forward and up — climb the flank, caldera wall and escarpment. Watch the fuel bar; it refills on the ground, fastest at base and beacons.<br>'+
-      '<kbd>SPACE</kbd> jump · <kbd>T</kbd> teleport caldera rim · <kbd>B</kbd> teleport base<br>'+
-       '<kbd>P</kbd> pause · <kbd>R</kbd> instant restart (no countdown) · <kbd>T</kbd> rim · <kbd>B</kbd> base · <kbd>C</kbd> camera · <kbd>M</kbd> mute (remembered) · <kbd>H</kbd> hide/show keys<br>Mouse steering is set below the Bloom panel: hold-button (default), always, or off. Keyboard always wins.'
+      '<kbd>SPACE</kbd> jump · in the air <kbd>Q</kbd> spin left, <kbd>E</kbd> spin right, hold <kbd>F</kbd> to grab — finish the spin and land clean for trick points and edge charge; land mid-spin and you stumble. Air steering is stronger than on the ground.<br>'+
+       '<kbd>P</kbd> pause · <kbd>R</kbd> instant restart (no countdown) · <kbd>T</kbd> rim · <kbd>B</kbd> base · <kbd>C</kbd> camera · <kbd>V</kbd> full/minimal HUD · <kbd>M</kbd> mute · <kbd>H</kbd> hide/show keys<br>Mouse steering, HUD, motion, volume and graphics are in “Route, difficulty &amp; settings” below. Keyboard always wins.'
 };
 $('menuKeys').innerHTML=KEYS_HTML.menu;$('keys').innerHTML=KEYS_HTML.hud;
 function fmtTime(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return m+':'+(ss<10?'0':'')+ss;}
@@ -1139,27 +1216,48 @@ function showBest(){const b=store.get(descentBestKey())||(currentRoute==='south'
   const bb=store.get(bloomBestKey())||(currentRoute==='south'?store.get('omsBest_bloom_'+bloomDiff):null);
   $('bestLine').textContent='Route: '+ROUTES[routeChoice].label+(routeChoice==='random'?' (drawn each run)':'')+'. '+
     (b?('Best Descent time: '+fmtTime(+b)+'. '):'No Descent time on this route yet. ')+
-    (bb?('Best Bloom score ('+DIFF[bloomDiff].label+'): '+bb+'.'):'No Bloom score on this route yet ('+DIFF[bloomDiff].label+') — the mould is waiting.');}
+    (bb?('Best Bloom score ('+DIFF[bloomDiff].label+'): '+bb+'. '):'No Bloom score on this route yet. ')+
+    (store.get('omsBest_challenge_'+currentRoute)?('Best Challenge score: '+store.get('omsBest_challenge_'+currentRoute)+'.'):'No Challenge score yet — 8 beacons wins.');}
 function buildRoute(){const el=$('routeBtns');if(!el)return;el.innerHTML='';
-  Object.keys(ROUTES).forEach(k=>{const b=document.createElement('button');b.className='alt';
-    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===routeChoice?'● ':'')+ROUTES[k].label;
+  Object.keys(ROUTES).forEach(k=>{const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='12.5px';b.textContent=(k===routeChoice?'● ':'')+ROUTES[k].label;
     b.onclick=()=>{routeChoice=k;store.set('omsRoute',k);
-      if(k!=='random')currentRoute=k;layoutCourse();buildRoute();showBest();};el.appendChild(b);});
+      if(k!=='random')currentRoute=k;layoutCourse();buildRoute();showBest();buildQuick();};el.appendChild(b);});
   const d=$('routeDesc');if(d)d.textContent='— '+ROUTES[routeChoice].desc+'.';}
 function buildMouse(){const el=$('mouseBtns');if(!el)return;el.innerHTML='';
   [['hold','Hold button to steer'],['on','Always steer'],['off','Off']].forEach(([k,label])=>{
-    const b=document.createElement('button');b.className='alt';
-    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===mouseMode?'● ':'')+label;
+    const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='12.5px';b.textContent=(k===mouseMode?'● ':'')+label;
     b.onclick=()=>{mouseMode=k;store.set('omsMouseSteer',k);buildMouse();};el.appendChild(b);});}
 function applyKeysVisible(){$('keys').style.display=keysVisible?'block':'none';
   $('keysHint').style.display=keysVisible?'none':'block';}
 function buildDiff(){const el=$('diffBtns');if(!el)return;el.innerHTML='';
-  Object.keys(DIFF).forEach(k=>{const b=document.createElement('button');b.className='alt';
-    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===bloomDiff?'● ':'')+DIFF[k].label;
-    b.onclick=()=>{bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();showBest();};el.appendChild(b);});}
+  Object.keys(DIFF).forEach(k=>{const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='12.5px';b.textContent=(k===bloomDiff?'● ':'')+DIFF[k].label;
+    b.onclick=()=>{bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();showBest();buildQuick();};el.appendChild(b);});}
+function applyHudMode(){$('hud').classList.toggle('minimal',hudMinimal);}
+function buildHudBtns(){const el=$('hudBtns');if(!el)return;el.innerHTML='';
+  [[false,'Full HUD'],[true,'Minimal HUD']].forEach(([k,label])=>{
+    const b=document.createElement('button');b.className='alt setbtn';
+    b.textContent=((k===hudMinimal)?'● ':'')+label;
+    b.onclick=()=>{hudMinimal=k;store.set('omsHudMinimal',k?'1':'0');applyHudMode();buildHudBtns();};
+    el.appendChild(b);});}
+function buildMotionBtns(){const el=$('motionBtns');if(!el)return;el.innerHTML='';
+  [[false,'Full motion'],[true,'Reduced motion']].forEach(([k,label])=>{
+    const b=document.createElement('button');b.className='alt setbtn';
+    b.textContent=((k===reducedMotion)?'● ':'')+label;
+    b.onclick=()=>{reducedMotion=k;store.set('omsReducedMotion',k?'1':'0');buildMotionBtns();};
+    el.appendChild(b);});}
+function buildVolume(){const sl=$('volSlider'),lb=$('volLabel');if(!sl)return;
+  sl.value=Math.round(volume*100);if(lb)lb.textContent=Math.round(volume*100)+'%';
+  sl.oninput=()=>{volume=clamp(sl.value/100,0,1);store.set('omsVolume',volume);
+    if(lb)lb.textContent=Math.round(volume*100)+'%';
+    if(masterGain&&!muted)masterGain.gain.value=volume;};}
+const MODE_LABEL={bloom:'THE BLOOM',free:'Free Roam',descent:'Descent',challenge:'Challenge'};
+function buildQuick(){const b=$('quickBtn');if(!b)return;
+  const m=store.get('omsMode')||'bloom';
+  b.textContent='▶ Quick Start — '+(MODE_LABEL[m]||'THE BLOOM')+' · '+ROUTES[routeChoice].label+
+    (m==='bloom'?' · '+DIFF[bloomDiff].label:'')+' (instant, no countdown)';
+  b.onclick=()=>startRun(MODE_LABEL[m]?m:'bloom',true);}
 const GFX=['Auto','High','Balanced','Performance'];
-function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt';
-  b.style.padding='4px 10px';b.style.fontSize='13px';b.textContent=(q===quality?'● ':'')+q;
+function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='13px';b.textContent=(q===quality?'● ':'')+q;
   b.onclick=()=>{quality=q;store.set('omsQuality',q);applyQuality();buildGfx();};$('gfxBtns').appendChild(b);});}
 function applyQuality(){if(!renderer)return;
   renderer.setPixelRatio(quality==='Performance'?1:quality==='Balanced'?1.25:Math.min(devicePixelRatio,2));
@@ -1173,7 +1271,7 @@ function applyQuality(){if(!renderer)return;
   if(devilMesh2)devilMesh2.visible=quality!=='Performance';
   if(scene)scene.fog.far=quality==='Performance'?9000:11500;
 }
-buildGfx();buildDiff();buildRoute();buildMouse();showBest();applyKeysVisible();
+buildGfx();buildDiff();buildRoute();buildMouse();buildHudBtns();buildMotionBtns();buildVolume();buildQuick();showBest();applyKeysVisible();applyHudMode();
 {const lastMode=store.get('omsMode');
  document.querySelectorAll('#modeBtns button').forEach(b=>{
    if(b.dataset.mode===lastMode)b.style.outline='2px solid #7dffd4';});}
@@ -1189,7 +1287,10 @@ addEventListener('keydown',e=>{
   keys[e.code]=true;
   if(e.code==='Space'||e.code.indexOf('Arrow')===0)e.preventDefault();
   if(e.code==='KeyM'){muted=!muted;store.set('omsMuted',muted?'1':'0');
+    if(masterGain)masterGain.gain.value=muted?0:volume;
     if(muted)silenceAudio();msg(muted?'Sound off':'Sound on',900);}
+  if(e.code==='KeyV'){hudMinimal=!hudMinimal;store.set('omsHudMinimal',hudMinimal?'1':'0');
+    applyHudMode();buildHudBtns();msg(hudMinimal?'Minimal HUD':'Full HUD',900);hudT=1;}
   if(e.code==='KeyH'){keysVisible=!keysVisible;store.set('omsKeysVisible',keysVisible?'1':'0');applyKeysVisible();}
   if(e.code==='KeyC'&&state==='play'){camMode=(camMode+1)%3;msg(['Chase camera','Low camera','Helmet camera'][camMode],900);}
   if(e.code==='KeyT'&&(state==='play'||state==='pause'))teleport('rim');
@@ -1212,7 +1313,7 @@ function togglePause(){if(state==='play'){state='pause';silenceAudio();msg('PAUS
 document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
 $('againBtn').onclick=()=>startRun(mode,true);
 $('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');
-  $('hud').style.display='none';$('contam').style.opacity=0;silenceAudio();menuBloom();showBest();};
+  $('hud').style.display='none';$('contam').style.opacity=0;silenceAudio();menuBloom();showBest();buildQuick();};
 function startRun(m,instant){
   if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
   mode=m;store.set('omsMode',m);pendingFinish=null;finishT=0;
@@ -1220,7 +1321,11 @@ function startRun(m,instant){
     const pool=['south','east','west','north','spiral'];
     currentRoute=pool[Math.floor(Math.random()*pool.length)];}
   else if(routeChoice!=='random')currentRoute=routeChoice;
-  layoutCourse();resetPlayer(false);audio();if(AC&&AC.state==='suspended')AC.resume();
+  layoutCourse();resetPlayer(false);
+  ghostRec=[];ghostT=0;splitDelta=null;
+  if(mode==='descent')loadGhost();else ghostData=null;
+  if(ghost)ghost.visible=false;
+  audio();if(AC&&AC.state==='suspended')AC.resume();
   silenceAudio();hudT=1;mouseSmooth=0;mouseDown=false;applyKeysVisible();
   gates.forEach(g=>g.visible=mode==='descent');
   beacons.forEach(b=>{b.visible=true;if(b.userData.beam)b.userData.beam.visible=true;});
@@ -1229,7 +1334,7 @@ function startRun(m,instant){
   $('contam').style.opacity=0;
   $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
   if(instant){state='play';countT=0;
-    msg(mode==='bloom'?'THE BLOOM IS COMING — '+ROUTES[currentRoute].label+' · cleanse 6 beacons, reach the plains':'GO! '+ROUTES[currentRoute].label,2200);beep(880,0.2,0.18);}
+    msg(mode==='bloom'?'THE BLOOM IS COMING — '+ROUTES[currentRoute].label+' · cleanse 6 beacons, reach the plains':mode==='descent'&&ghostData?'GO! '+ROUTES[currentRoute].label+' · race your ghost':'GO! '+ROUTES[currentRoute].label,2200);beep(880,0.2,0.18);}
   else{state='count';countT=mode==='free'?1.2:2.4;}
   if(mode!=='free')setTimeout(()=>{if(state==='count')msg(ROUTES[currentRoute].label,1100);},60);
   if(document.documentElement.requestFullscreen&&!document.fullscreenElement)
@@ -1247,6 +1352,10 @@ function step(dt){
     if(countT<=0){state='play';msg(mode==='free'?'FREE ROAM — anywhere on Olympus Mons':mode==='bloom'?'THE BLOOM IS COMING — '+ROUTES[currentRoute].label+' · cleanse 6 beacons, reach the plains':'GO! '+ROUTES[currentRoute].label+' · caldera rim 21.3 km',2600);beep(880,0.25,0.2);}return;}
   if(state!=='play'||!P)return;
   P.time+=dt;P.phase+=dt*(2+P.speed*0.16);
+  if(mode==='descent'){ghostT+=dt;
+    if(!ghostRec.length||ghostT-ghostRec[ghostRec.length-1][0]>=0.25)
+      ghostRec.push([Math.round(ghostT*100)/100,Math.round(P.x*10)/10,
+        Math.round(P.y*10)/10,Math.round(P.z*10)/10,Math.round(P.heading*1000)/1000]);}
   const left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
   const tuck=keys.KeyW||keys.ArrowUp,brake=keys.KeyS||keys.ArrowDown;
   const jetKey=keys.ShiftLeft||keys.ShiftRight;
@@ -1258,10 +1367,17 @@ function step(dt){
   P.steerVis=steer;
   let carveRate=1.55/(1+P.speed*0.0075);
   if(tuck&&!P.air)carveRate*=0.55; // tuck is fast but steers like a train
+  if(P.air)carveRate*=1.35;        // air steering authority: line up the landing
   // Screen-relative steering. Forward=(sin h,cos h); chase camera sits behind the
   // skier, so screen-right=(-cos h,sin h) and d(forward)/dh = -screen-right.
   // Heading must therefore DECREASE to turn toward screen-right (D / mouse right).
   P.heading-=steer*carveRate*dt;
+  // Air tricks: Q/E spin, hold F to grab. Finish the spin, land clean.
+  if(P.air){P.airT+=dt;
+    const spinDir=(keys.KeyQ?-1:0)+(keys.KeyE?1:0);
+    if(spinDir){P.spin+=spinDir*5.6*dt;P.spinVis=P.spin;}
+    if(keys.KeyF&&!P.jet)P.grab+=dt;
+  }else{P.airT=0;P.spin=0;P.spinVis=0;P.grab=0;}
   // lean>0 tilts the body toward screen-right (model local -x), into a right turn.
   P.lean=lerp(P.lean,steer*clamp(0.25+P.speed/90,0.3,0.85),Math.min(1,dt*7));
   const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
@@ -1319,7 +1435,25 @@ function step(dt){
       const hard=P.vy<-13;P.y=ground;P.air=false;P.vy=0;P.landT=0.32;
       beep(hard?120:180,0.1,0.08);
       for(let i=0;i<10;i++)spawnSpray(P.x,P.y+0.25,P.z,(Math.random()-0.5)*9,2.2,(Math.random()-0.5)*9,0.7,1.5,0xe8b088,0.5);
-      if(hard){P.vx*=0.55;P.vz*=0.55;msg('Hard landing — suit intact',1200);}
+      // Trick landing quality: completed spins + grabs pay out; mid-spin stumbles.
+      const rotations=Math.abs(P.spin)/(Math.PI*2);
+      const mod=Math.abs(P.spin)%(Math.PI*2);
+      const misalignDeg=Math.min(mod,Math.PI*2-mod)*180/Math.PI;
+      if(P.airT>0.55&&(rotations>=0.35||P.grab>0.5)){
+        if((rotations<0.35&&P.grab>0.5)||(rotations>=0.8&&misalignDeg<55)){
+          const pts=Math.round(250*rotations+300*P.grab+P.airT*60);
+          P.trickScore+=pts;P.tricks++;
+          P.edge=Math.min(100,P.edge+15+25*rotations+20*Math.min(1,P.grab));
+          const name=(rotations>=1.8?'720 spin':rotations>=0.8?'360 spin':'')+
+            (P.grab>0.5?(rotations>=0.8?' + grab':'Grab'):'');
+          msg('CLEAN LANDING — '+name+' · +'+pts+' pts · edge charge',1800);
+          beep(880,0.16,0.15);setTimeout(()=>beep(1320,0.22,0.15),120);
+        }else{
+          P.vx*=0.62;P.vz*=0.62;P.edge=Math.max(0,P.edge-20);
+          msg('Sketchy landing — spin not finished',1400);beep(200,0.2,0.14);
+        }
+      }else if(hard){P.vx*=0.55;P.vz*=0.55;msg('Hard landing — suit intact',1200);}
+      P.spin=0;P.spinVis=0;P.grab=0;P.airT=0;
     }
   }else{
     const prevY=P.y;P.y=ground;
@@ -1361,8 +1495,14 @@ function step(dt){
   const rKm=radiusKm(P.x,P.z);
   if(mode==='descent'&&P.gate<GATE_R.length&&rKm>=GATE_R[P.gate]){
     const gp=gatePos(P.gate);
-    if(Math.hypot(P.x-gp.x,P.z-gp.z)<=30)beep(990,0.12,0.14);
-    else{P.time+=3;msg('Gate missed +3s',1200);beep(220,0.2,0.14);}
+    P.splits[P.gate]=P.time;
+    splitDelta=(ghostData&&ghostData.splits&&ghostData.splits[P.gate]!=null)
+      ?P.time-ghostData.splits[P.gate]:null;
+    const splitTxt=splitDelta==null?'':' · split '+(splitDelta<=0?'':'')+
+      (splitDelta<0?'−':'+')+Math.abs(splitDelta).toFixed(1)+'s vs ghost';
+    if(Math.hypot(P.x-gp.x,P.z-gp.z)<=30){beep(990,0.12,0.14);
+      if(splitTxt)msg('Gate '+(P.gate+1)+splitTxt,1100);}
+    else{P.time+=3;msg('Gate missed +3s'+splitTxt,1300);beep(220,0.2,0.14);}
     P.gate++;
   }
   beacons.forEach(b=>{if(b.visible&&Math.hypot(b.position.x-P.x,b.position.z-P.z)<PICKUP_R){
@@ -1389,7 +1529,9 @@ function step(dt){
         (closeBonus?' · CLOSE-FRONT BONUS +'+closeBonus:'')+
         (B.cleansed<BLOOM_NEED?' · need '+BLOOM_NEED+' to win':' · reach the plains!'),2400);
     }else{beep(1320,0.16,0.16);
-      msg('Sample beacon '+P.beacon+' / '+BEACON_R.length+' · fuel full',1400);}
+      msg('◆ Sample beacon '+P.beacon+' / '+BEACON_R.length+' · fuel full'+
+        (mode==='challenge'?(P.beacon>=CHALLENGE_NEED?' · enough to win — reach the plains!':
+          ' · need '+CHALLENGE_NEED+' to win'):''),1600);}
   }});
   const zones=[[70,'Summit plateau · flank ~4°'],[160,'Mid-flank lava channels'],[245,'Lower flank · escarpment ahead'],
                [288,'Basal escarpment'],[306,'Amazonis plains']];
@@ -1402,6 +1544,7 @@ function step(dt){
   if(jetGain)jetGain.gain.value=muted?0:(P.jet?0.2:0);
   if(carveGain)carveGain.gain.value=muted||P.air?0:
     clamp(Math.abs(steer)*P.speed/60,0,1)*0.075; // carve hiss tied to edge + speed
+  if(padGain)padGain.gain.value=muted?0:(mode==='bloom'?0.010+0.020*bloomIntensity():0.008);
 }
 function stepBloom(dt,rKm){
   if(!B||P.finished)return;
@@ -1509,33 +1652,46 @@ function finishBloom(won){
     :'Suit integrity gone, swallowed by glossy black tendrils at radius '+radiusKm(P.x,P.z).toFixed(0)+' km. The Bloom keeps the mountain — this time.')
     +'<br>Beacons cleansed: <b>'+B.cleansed+' / '+BEACON_R.length+'</b> · time <b>'+fmtTime(P.time)+'</b>'
     +' · integrity <b>'+Math.round(B.integrity)+'%</b> ('+DIFF[bloomDiff].label+' · '+ROUTES[currentRoute].label+')'
-    +'<br>Best combo: <b>x'+B.bestCombo+'</b> · edge boosts: <b>'+P.boosts+'</b>'
+    +'<br>Best combo: <b>x'+B.bestCombo+'</b> · edge boosts: <b>'+P.boosts+'</b>'+(P.tricks?' · tricks: <b>'+P.tricks+'</b> (+'+P.trickScore+' pts)':'')
     +'<br>Score: <b>'+B.score+'</b>'+(isBest?' — new best!':' · best '+prev);
   $('endPanel').classList.remove('hidden');
   $('contam').style.opacity=won?0:0.85;
   beep(won?1046:110,0.6,0.22);
 }
 function finish(){
-  P.finished=true;state='end';silenceAudio();let extra='';
+  P.finished=true;state='end';silenceAudio();let extra='',title='BASE STATION REACHED';
   if(mode==='descent'){const prev=store.get(descentBestKey())||(currentRoute==='south'?store.get('omsBest_descent'):null);
-    if(!prev||P.time<+prev){store.set(descentBestKey(),P.time);extra=' New best time on '+ROUTES[currentRoute].label+'!';}
-    else extra=' Best on '+ROUTES[currentRoute].label+': '+fmtTime(+prev)+'.';}
-  if(mode==='challenge')extra=' Beacons: '+P.beacon+' / '+BEACON_R.length+'.';
-  $('endTitle').textContent='BASE STATION REACHED';
+    if(!prev||P.time<+prev){store.set(descentBestKey(),P.time);
+      try{store.set(ghostKey(),JSON.stringify({time:P.time,pts:ghostRec,splits:P.splits}));}catch(e){}
+      extra=' New best time on '+ROUTES[currentRoute].label+' — ghost saved, race yourself next run!';}
+    else extra=' Best on '+ROUTES[currentRoute].label+': '+fmtTime(+prev)+
+      (splitDelta!=null?' · last split '+(splitDelta<0?'−':'+')+Math.abs(splitDelta).toFixed(1)+'s vs ghost':'')+'.';}
+  if(mode==='challenge'){
+    const won=P.beacon>=CHALLENGE_NEED,score=challengeScore();
+    const key='omsBest_challenge_'+currentRoute,prev=store.get(key);
+    const isBest=!prev||score>+prev;if(isBest)store.set(key,score);
+    title=won?'SAMPLES SECURED':'SAMPLES SHORT';
+    extra='<br>Beacons: <b>'+P.beacon+' / '+BEACON_R.length+'</b> (need '+CHALLENGE_NEED+') · score <b>'+score+'</b>'+
+      (isBest?' — new best!':' · best '+prev)+
+      (won?'. The sample corridor is mapped.':'. Jetpack back up in Free Roam, or run it again for the missing beacons.');
+  }
+  $('endTitle').textContent=title;
   $('endText').innerHTML='Caldera rim to plains: <b>266 km represented</b>, 21.3 km of descent, in <b>'+fmtTime(P.time)+'</b>.'+extra+
-    '<br>Rock deflects: '+P.crashes+' · edge boosts: '+P.boosts+'. Free Roam lets you jetpack back up and do it all again.';
+    '<br>Rock deflects: '+P.crashes+' · edge boosts: '+P.boosts+
+    (P.tricks?' · tricks landed: '+P.tricks+' (+'+P.trickScore+' pts)':'')+
+    '. Free Roam lets you jetpack back up and do it all again.';
   $('endPanel').classList.remove('hidden');beep(1046,0.4,0.2);
 }
 /* Guidance: next gate / nearest beacon arrow + distance, always on screen */
 function nextTarget(){
   if(mode==='descent'&&P.gate<GATE_R.length){const p=gatePos(P.gate);
-    return{x:p.x,z:p.z,label:'GATE '+(P.gate+1)+'/'+GATE_R.length};}
+    return{x:p.x,z:p.z,label:'▲ GATE '+(P.gate+1)+'/'+GATE_R.length};}
   if(mode==='bloom'||mode==='challenge'){
     let best=null,bd=1e18;
     beacons.forEach(b=>{if(b.visible){const d=Math.hypot(b.position.x-P.x,b.position.z-P.z);
       if(d<bd){bd=d;best=b;}}});
     if(best)return{x:best.position.x,z:best.position.z,beacon:best,
-      label:(mode==='bloom'?'NEXT BEACON':'BEACON')+' · cleansed '+P.beacon+'/'+BEACON_R.length};}
+      label:'◆ '+(mode==='bloom'?'NEXT BEACON':'BEACON')+' · '+P.beacon+'/'+BEACON_R.length+(mode==='challenge'?' · need '+CHALLENGE_NEED:'')};}
   return null;
 }
 function guidanceInfo(){
@@ -1602,14 +1758,33 @@ function compass(){
   return pts[Math.round(deg/45)%8]+' '+Math.round(deg)+'°';
 }
 function updateHUD(){
+  if(hudMinimal){
+    $('stats').innerHTML='<b>'+Math.round(P.speed*3.6)+' km/h</b> &nbsp; '+fmtTime(P.time)+
+      (P.jet?' &nbsp; 🔥':'')+(P.air&&P.airT>0.3?' &nbsp; ✦ air '+P.airT.toFixed(1)+'s':'')+'<br>'+
+      (mode==='bloom'&&B?'<span style="color:#d9b8ff">☣ BLOOM</span> gap '+bloomGapKm(P.x,P.z).toFixed(0)+
+        ' km · ◆ '+B.cleansed+'/'+BEACON_R.length+(B.combo>0?' · COMBO x'+B.combo:'')+
+        '<div id="intWrap"><div id="intBar" style="width:'+Math.round(clamp(B.integrity,0,100))+'%"></div></div>':
+       mode==='descent'?'▲ gates '+P.gate+'/'+GATE_R.length+
+        (splitDelta!=null?' · split '+(splitDelta<0?'−':'+')+Math.abs(splitDelta).toFixed(1)+'s':''):
+       mode==='challenge'?'◆ beacons '+P.beacon+'/'+BEACON_R.length+' · need '+CHALLENGE_NEED+
+        ' · score '+challengeScore():
+       'Free Roam · radius '+radiusKm(P.x,P.z).toFixed(0)+' km')+
+      '<div id="edgeWrap"><div id="edgeBar" style="width:'+Math.round(clamp(P.edge,0,100))+'%"></div></div>'+
+      '<div id="fuelWrap"><div id="fuelBar" style="width:'+Math.round(P.fuel)+'%"></div></div>'+
+      '<span class="small">edge '+Math.round(P.edge)+'% · fuel '+Math.round(P.fuel)+'%'+
+      (P.trickScore?' · tricks +'+P.trickScore:'')+'</span>';
+    $('contam').style.opacity=mode==='bloom'&&B
+      ?Math.max(B.infected?0.92:0,bloomIntensity()*0.62,B.integrity<35?0.5:0):0;
+    return;
+  }
   const r=radiusKm(P.x,P.z),alt=elevAt(r),slope=trueSlopeDeg(r);
   const toBase=Math.hypot(P.x-BASE.x,P.z-BASE.z)*DIST_SCALE/1000;
   $('stats').innerHTML=
     '<b>'+Math.round(P.speed*3.6)+' km/h</b> &nbsp; '+fmtTime(P.time)+(P.jet?' &nbsp; 🔥 JETPACK':'')+'<br>'+
     'Altitude <b style="font-size:15px">'+alt.toFixed(2)+' km</b> · slope '+slope.toFixed(1)+'° true<br>'+
     compass()+' · radius '+r.toFixed(0)+' km · base '+toBase.toFixed(0)+' km'+
-    (mode==='descent'?'<br>gates '+P.gate+'/'+GATE_R.length:'')+
-    (mode==='challenge'?'<br>beacons '+P.beacon+'/'+BEACON_R.length:'')+
+    (mode==='descent'?'<br>▲ gates '+P.gate+'/'+GATE_R.length+(ghostData?' · ghost '+fmtTime(ghostData.time):' · no ghost yet — set a best')+(splitDelta!=null?' · split '+(splitDelta<0?'−':'+')+Math.abs(splitDelta).toFixed(1)+'s':''):'')+
+    (mode==='challenge'?'<br>◆ beacons '+P.beacon+'/'+BEACON_R.length+' · need '+CHALLENGE_NEED+' · score '+challengeScore():'')+
     (mode==='bloom'&&B?'<br><span style="color:#d9b8ff">☣ THE BLOOM</span> front '+B.front.toFixed(0)+' km · gap '+
       bloomGapKm(P.x,P.z).toFixed(0)+' km'+(B.infected?' · <b style="color:#ff7a5a;font-size:15px">IN THE MOULD</b>':'')+
       '<br>'+ROUTES[currentRoute].label+' · beacons cleansed '+B.cleansed+'/'+BEACON_R.length+' (need '+BLOOM_NEED+') · score '+Math.round(B.score)+(P.time<BLOOM_GRACE_S?' · <span style="color:#7dffd4">grace '+(BLOOM_GRACE_S-P.time).toFixed(0)+'s</span>':'')+
@@ -1634,7 +1809,7 @@ function poseSkier(now,dt){
   if(P.landT>0)crouch+=P.landT*0.95;                       // landing absorption
   skier.scale.set(0.95,0.95,0.95);
   skier.position.set(P.x,P.y+0.06-crouch*0.10,P.z);
-  skier.rotation.y=P.heading;skier.rotation.z=P.lean;      // lean>0 = into a screen-right turn
+  skier.rotation.y=P.heading+(P.spinVis||0);skier.rotation.z=P.lean;      // lean>0 = into a screen-right turn
   const grad=terrainGrad(P.x,P.z);
   skier.rotation.x=clamp(-(grad.x*Math.sin(P.heading)+grad.z*Math.cos(P.heading))*0.5,-0.38,0.38);
   // weight shift: hips move inside the turn (local -x is screen-right), pelvis angulates
@@ -1663,6 +1838,12 @@ function poseSkier(now,dt){
   skiParts.elbowR.rotation.x=-0.62+plant*0.32-Math.max(0,-P.lean)*0.25;
   skiParts.poleL.rotation.x=plant*0.30;                    // pole plant timing
   skiParts.poleR.rotation.x=-plant*0.30;
+  if(P.air&&P.grab>0&&!P.jet){                             // grab: hands down to the skis
+    skiParts.armL.rotation.x=1.25;skiParts.armR.rotation.x=1.25;
+    skiParts.armL.rotation.z=0.18;skiParts.armR.rotation.z=-0.18;
+    skiParts.elbowL.rotation.x=-0.25;skiParts.elbowR.rotation.x=-0.25;
+    skiParts.kneeL.rotation.x+=0.35;skiParts.kneeR.rotation.x+=0.35;
+  }
   if(P.jet){                                               // jetpack pose: arms swept back
     skiParts.armL.rotation.x=1.02;skiParts.armR.rotation.x=1.02;
     skiParts.armL.rotation.z=0.72;skiParts.armR.rotation.z=-0.72;
@@ -1695,7 +1876,7 @@ let last=performance.now(),fpsT=0,fpsN=0;
 function loop(now){
   requestAnimationFrame(loop);
   let dt=Math.min(0.05,(now-last)/1000);last=now;
-  step(dt);updateSpray(dt);drawBloomEdge(now);updateDevils(now);
+  step(dt);updateSpray(dt);drawBloomEdge(now);updateDevils(now);updateGhost();
   poseSkier(now,dt);
   beacons.forEach((b,i)=>{b.rotation.y+=dt*2;b.position.y=terrainY(b.position.x,b.position.z)+2.4+Math.sin(now*0.003+i)*0.4;
     if(b.userData.beam){const targeted=guideTarget&&guideTarget.beacon===b;
@@ -1736,10 +1917,10 @@ function loop(now){
     camPos.y=Math.max(camPos.y,terrainY(camPos.x,camPos.z)+2.2);
     look=new THREE.Vector3(P.x+Math.sin(P.heading)*27,P.y+1.35,P.z+Math.cos(P.heading)*27);
   }
-  const shake=(P.jet?0.05:clamp((P.speed-46)/500,0,0.045))+(mode==='bloom'&&B?B.shake*0.14:0);
+  const shake=reducedMotion?0:(P.jet?0.05:clamp((P.speed-46)/500,0,0.045))+(mode==='bloom'&&B?B.shake*0.14:0);
   if(shake>0&&state==='play'){camPos.x+=(Math.random()-0.5)*shake;camPos.y+=(Math.random()-0.5)*shake;}
   camera.position.lerp(camPos,state==='menu'?0.035:state==='finish'?0.09:0.2);camera.lookAt(look);
-  const targetFov=64+clamp(P.speed/72,0,1)*15+(P.jet?3:0)+(P.boostT>0?4:0);
+  const targetFov=reducedMotion?68:64+clamp(P.speed/72,0,1)*15+(P.jet?3:0)+(P.boostT>0?4:0);
   if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=lerp(camera.fov,targetFov,Math.min(1,dt*4));camera.updateProjectionMatrix();}
   if(scene.userData.sun){const s=scene.userData.sun;
     s.position.set(P.x-420,P.y+560,P.z-320);s.target.position.set(P.x,P.y,P.z);}
@@ -1790,6 +1971,13 @@ window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusKm,terrainY,START_R,FINISH_R,WOR
   get devilData(){return devilData;},
   get skier(){return skier;},get camera(){return camera;},
   get quality(){return quality;},qProfile,applyQuality,
-  get renderer(){return renderer;},get scene(){return scene;}};
+  get renderer(){return renderer;},get scene(){return scene;},
+  CHALLENGE_NEED,challengeScore,buildQuick,applyHudMode,
+  get hudMinimal(){return hudMinimal;},setHudMinimal:v=>{hudMinimal=!!v;store.set('omsHudMinimal',v?'1':'0');applyHudMode();buildHudBtns();},
+  get reducedMotion(){return reducedMotion;},setReducedMotion:v=>{reducedMotion=!!v;store.set('omsReducedMotion',v?'1':'0');buildMotionBtns();},
+  get volume(){return volume;},setVolume:v=>{volume=clamp(v,0,1);store.set('omsVolume',volume);buildVolume();
+    if(masterGain&&!muted)masterGain.gain.value=volume;},
+  get ghost(){return ghost;},get ghostData(){return ghostData;},get ghostRec(){return ghostRec;},
+  get ghostT(){return ghostT;},get splitDelta(){return splitDelta;},ghostPoseAt,updateGhost,loadGhost};
 </script>
 </body></html>
