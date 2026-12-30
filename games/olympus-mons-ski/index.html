@@ -11,6 +11,11 @@ h1{margin:0;font-size:44px;letter-spacing:.06em;color:#ffb26b;text-shadow:0 0 24
 p{line-height:1.52;font-size:15.5px}.small{font-size:13px;color:#e9c9a8}
 button{font-family:inherit;font-size:17px;font-weight:700;padding:12px 22px;margin:6px 6px 6px 0;border-radius:10px;border:1px solid #ffb26b;background:linear-gradient(180deg,#8a3d14,#5c2408);color:#ffe9d2;cursor:pointer}
 button:hover{background:linear-gradient(180deg,#b4531d,#7a320c)}button.alt{background:rgba(255,178,107,.12)}button.hero{font-size:19px;padding:14px 26px;background:linear-gradient(180deg,#c75c1c,#7a320c)}
+button.bloom{background:linear-gradient(180deg,#34164a,#0d0514);border-color:#b07fe8;color:#f0e2ff;box-shadow:0 0 22px rgba(140,60,220,.45)}
+button.bloom:hover{background:linear-gradient(180deg,#4a1f66,#160826)}
+#contam{position:fixed;inset:0;pointer-events:none;z-index:6;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at center,transparent 50%,rgba(24,0,36,.55) 82%,rgba(0,0,0,.94) 100%)}
+#intWrap{height:12px;background:rgba(255,255,255,.14);border:1px solid rgba(176,127,232,.7);border-radius:7px;overflow:hidden;margin-top:5px}
+#intBar{height:100%;background:linear-gradient(90deg,#7b2ff7,#7dffd4)}
 .row{display:flex;flex-wrap:wrap;gap:18px}.col{flex:1 1 340px}
 kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border:1px solid #ffb26b;border-bottom-width:3px;border-radius:6px;background:#2a1408;font-family:inherit;font-weight:700;color:#ffd9ae}
 .ctrl{line-height:2.0;font-size:14.5px}.grp{color:#ffb26b;letter-spacing:.18em;font-size:11px;font-weight:700;margin-top:8px}
@@ -29,7 +34,7 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 @media(max-width:1100px){#keys{white-space:normal;width:94%;font-size:12.5px;bottom:14px}}
 @media(max-width:900px){h1{font-size:30px}#profileBox{display:none}#stats{min-width:210px;font-size:13px}}
 </style></head><body>
-<div id="game"></div>
+<div id="game"></div><div id="contam"></div>
 <div id="hud">
  <div class="box" id="stats"></div>
  <div class="box" id="profileBox"><div class="grp" style="margin:0">TRUE PROFILE · CALDERA → PLAINS</div><canvas id="profile" width="300" height="92"></canvas><canvas id="map" width="150" height="150"></canvas><div class="small" id="profLabel"></div></div>
@@ -44,8 +49,10 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 <p class="small"><b>Veridical terrain.</b> An analytic radial profile fitted to published NASA / USGS MOLA dimensions: caldera complex ~60×80 km and up to 3.2 km deep, gentle shield flanks, basal escarpment, surrounding plains. The HUD profile graph is true-proportions; the round map shows the whole edifice, caldera and escarpment ring.</p>
 <p class="small"><b>Disclosed compression.</b> Distance is compressed <b>50:1</b> and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and radius readouts show represented real values. Mars gravity <b>3.71 m/s²</b> gives long, floaty jumps. Skiing and the jetpack are fiction — the surface is dust, rock and frost.</p>
 </div><div class="col ctrl" id="menuKeys"></div></div>
+<p class="small" style="border:1px solid #b07fe8;border-radius:10px;padding:10px 14px;background:rgba(20,4,32,.55)"><b style="color:#d9b8ff">THE BLOOM — black mould challenge.</b> A glossy black bloom is spreading out of the caldera, tendrils racing downhill over the rust. Out-ski it, <b>cleanse at least 6 sample beacons</b> (each pushes the Bloom back, slows it, refills fuel and repairs your suit), and reach the plains alive. Mould contact drains suit integrity — jetpack out of it. Meteor strikes seed new patches ahead of you; marsquakes shake the escarpment. Bloom difficulty <span id="diffBtns"></span></p>
 <div id="modeBtns">
-<button data-mode="free" class="hero">▶ Free Roam — anywhere</button>
+<button data-mode="bloom" class="hero bloom">▶ THE BLOOM — black mould challenge</button>
+<button data-mode="free" class="hero">Free Roam — anywhere</button>
 <button data-mode="descent" class="alt">Descent — timed gates</button>
 <button data-mode="challenge" class="alt">Challenge — sample beacons</button>
 </div>
@@ -108,6 +115,52 @@ const GATE_R=[];for(let i=1;i<=24;i++)GATE_R.push(56+i*10.2);
 const gatePos=i=>{const x=Math.sin(i*1.7)*150,R=GATE_R[i]*20;return{x:x,z:-Math.sqrt(Math.max(100,R*R-x*x))};};
 const BEACON_R=[];for(let i=0;i<14;i++)BEACON_R.push(62+i*18);
 const beaconPos=i=>{const x=Math.sin(i*2.3+1)*230,R=BEACON_R[i]*20;return{x:x,z:-Math.sqrt(Math.max(100,R*R-x*x))};};
+/* ===== THE BLOOM: black mould challenge ===== */
+const BLOOM_NEED=6,BLOOM_START_KM=34;
+const DIFF={calm:{label:'Calm',spread:0.92,accel:0.006,drain:5,meteor:32},
+  standard:{label:'Standard',spread:1.22,accel:0.009,drain:7,meteor:25},
+  rampant:{label:'Rampant',spread:1.52,accel:0.013,drain:9.5,meteor:19}};
+let bloomDiff=store.get('omsBloomDiff')||'standard';if(!DIFF[bloomDiff])bloomDiff='standard';
+let B=null,BLOOM_U=null,spores=null,meteorRing=null,meteorBall=null;
+function tongueKm(theta){return 7*Math.sin(3*theta+1.7)+5*Math.sin(7*theta+0.4)+3*Math.sin(13*theta+2.9);}
+function bloomEdgeKm(theta){return (B?B.front:BLOOM_START_KM)+tongueKm(theta);}
+function infectedAt(x,z){
+  if(!B)return false;
+  for(const c of B.cleanses)if(Math.hypot(x-c.x,z-c.z)<c.r)return false;
+  const theta=Math.atan2(x,-z);
+  if(radiusKm(x,z)<bloomEdgeKm(theta))return true;
+  for(const pp of B.patches)if(Math.hypot(x-pp.x,z-pp.z)<pp.r)return true;
+  return false;
+}
+function bloomGapKm(x,z){ // +ve = clean ground ahead of the front, -ve = inside it
+  let gap=radiusKm(x,z)-bloomEdgeKm(Math.atan2(x,-z));
+  if(B)for(const pp of B.patches)gap=Math.min(gap,(Math.hypot(x-pp.x,z-pp.z)-pp.r)*DIST_SCALE/1000);
+  return gap;
+}
+function bloomUniforms(){
+  if(!BLOOM_U){const v3=()=>new THREE.Vector3(0,0,0);
+    BLOOM_U={uBloomOn:{value:1},uFront:{value:BLOOM_START_KM*20},uTime:{value:0},
+      uPatches:{value:Array.from({length:12},v3)},uCleanse:{value:Array.from({length:14},v3)}};}
+  return BLOOM_U;
+}
+function syncBloomUniforms(){
+  if(!BLOOM_U)return;
+  BLOOM_U.uFront.value=(B?B.front:BLOOM_START_KM)*20;
+  for(let i=0;i<12;i++){const pp=B&&B.patches[i];
+    BLOOM_U.uPatches.value[i].set(pp?pp.x:0,pp?pp.z:0,pp?pp.r:0);}
+  for(let i=0;i<14;i++){const c=B&&B.cleanses[i];
+    BLOOM_U.uCleanse.value[i].set(c?c.x:0,c?c.z:0,c?c.r:0);}
+}
+function resetBloom(){
+  B={front:BLOOM_START_KM,integrity:100,cleansed:0,score:0,patches:[],cleanses:[],
+     slowT:0,meteorT:DIFF[bloomDiff].meteor,meteor:null,quakeT:0,quakeNext:40,
+     infected:false,warnT:0,needMsg:false,shake:0};
+  if(BLOOM_U)BLOOM_U.uBloomOn.value=1;
+  syncBloomUniforms();
+  if(meteorRing)meteorRing.visible=false;
+  if(meteorBall)meteorBall.visible=false;
+}
+function menuBloom(){resetBloom();B.front=54;syncBloomUniforms();} // attract: mould visible ahead in menu
 
 function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return t;}
@@ -133,7 +186,7 @@ function init(){
   sunDisc.position.set(-6500,4200,-9000);sunDisc.lookAt(0,800,0);scene.add(sunDisc);
   const phobos=new THREE.Mesh(new THREE.IcosahedronGeometry(150,1),new THREE.MeshStandardMaterial({color:0x6b5546,roughness:1,flatShading:true}));
   phobos.scale.set(1.25,0.85,1);phobos.position.set(6200,3800,-8200);scene.add(phobos);
-  buildTerrain();buildSkier();buildCourse();buildBase();buildDistant();buildDust();buildSpray();
+  buildTerrain();buildSkier();buildCourse();buildBase();buildDistant();buildDust();buildSpray();buildBloomFx();menuBloom();
   applyQuality();
   addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
   requestAnimationFrame(loop);
@@ -162,7 +215,57 @@ function buildTerrain(){
     g.strokeStyle='rgba(70,35,18,.16)';for(let i=0;i<28;i++){g.beginPath();g.moveTo(Math.random()*w,Math.random()*h);
       g.lineTo(Math.random()*w,Math.random()*h);g.stroke();}});
   tex.repeat.set(240,240);
-  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,map:tex,roughness:1,metalness:0}));
+  const terrainMat=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,roughness:1,metalness:0});
+  // THE BLOOM: glossy black mould injected into the terrain shader so it hugs
+  // the veridical surface exactly. Front + branching tongues + meteor patches,
+  // violet rim, cellular texture, cleansed holes around beacons.
+  terrainMat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,bloomUniforms());
+    sh.vertexShader='varying vec3 vBloomWp;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nvBloomWp=position;');
+    sh.fragmentShader=('uniform float uBloomOn;uniform float uFront;uniform float uTime;'+
+      'uniform vec3 uPatches[12];uniform vec3 uCleanse[14];varying vec3 vBloomWp;'+
+      'float bTongue(float th){return (7.0*sin(3.0*th+1.7)+5.0*sin(7.0*th+0.4)+3.0*sin(13.0*th+2.9))*20.0;}'+
+      'float bHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}'+
+      'float bNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);'+
+      'return mix(mix(bHash(i),bHash(i+vec2(1.0,0.0)),f.x),mix(bHash(i+vec2(0.0,1.0)),bHash(i+vec2(1.0,1.0)),f.x),f.y);}\n')
+      +sh.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float bloomF=0.0;float bloomRim=0.0;float cleanseRim=0.0;
+        if(uBloomOn>0.5){
+          float br=length(vBloomWp.xz);
+          float th=atan(vBloomWp.x,-vBloomWp.z);
+          float edge=uFront+bTongue(th);
+          float fil=bNoise(vec2(th*36.0,br*0.004-uTime*0.012));
+          edge+=(fil-0.5)*300.0;
+          float frontF=1.0-smoothstep(edge-110.0,edge+30.0,br);
+          float patchF=0.0;
+          for(int i=0;i<12;i++){vec3 pp=uPatches[i];
+            if(pp.z>0.5){float d=distance(vBloomWp.xz,pp.xy);
+              float wob=(bNoise(vBloomWp.xz*0.02+float(i)*7.0)-0.5)*pp.z*0.6;
+              patchF=max(patchF,1.0-smoothstep(pp.z+wob-45.0,pp.z+wob+20.0,d));}}
+          bloomF=max(frontF,patchF);
+          float cell=bNoise(vBloomWp.xz*0.045)*0.6+bNoise(vBloomWp.xz*0.16)*0.4;
+          float pulse=0.5+0.5*sin(uTime*1.4+br*0.02+cell*6.2831);
+          vec3 mould=mix(vec3(0.006,0.003,0.014),vec3(0.045,0.018,0.085),cell);
+          mould+=vec3(0.10,0.03,0.17)*pow(cell,3.0)*(0.45+0.55*pulse);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mould,bloomF*0.97);
+          bloomRim=smoothstep(0.06,0.42,bloomF)*(1.0-smoothstep(0.55,0.95,bloomF));
+          float cleanF=0.0;
+          for(int i=0;i<14;i++){vec3 cc=uCleanse[i];
+            if(cc.z>0.5){float d=distance(vBloomWp.xz,cc.xy);
+              cleanF=max(cleanF,1.0-smoothstep(cc.z-70.0,cc.z+10.0,d));
+              cleanseRim=max(cleanseRim,1.0-smoothstep(0.0,55.0,abs(d-cc.z)));}}
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.60,0.37,0.23),cleanF*bloomF);
+          bloomF*=(1.0-cleanF);bloomRim*=(1.0-cleanF);
+        }`)
+      .replace('#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.16,bloomF);')
+      .replace('#include <emissivemap_fragment>',
+        '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(0.34,0.07,0.55)*bloomRim*(0.6+0.4*sin(uTime*2.2))+vec3(0.0,0.45,0.38)*cleanseRim*0.4;');
+  };
+  terrainMat.customProgramCacheKey=()=>'bloomTerrain';
+  const m=new THREE.Mesh(geo,terrainMat);
   m.receiveShadow=true;scene.add(m);
   // Rocks all over the edifice + craterlets
   const rockGeo=new THREE.IcosahedronGeometry(1,0);
@@ -526,6 +629,22 @@ function buildDistant(){
     cal.position.set(x,h-45,z);scene.add(cal);
   });
 }
+function buildBloomFx(){
+  // drifting dark spores around the skier
+  const N=quality==='Performance'?260:680,pos=new Float32Array(N*3);
+  for(let i=0;i<N;i++){const a=Math.random()*Math.PI*2,r=Math.pow(Math.random(),0.6)*300;
+    pos[i*3]=Math.sin(a)*r;pos[i*3+1]=Math.random()*55;pos[i*3+2]=Math.cos(a)*r;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  spores=new THREE.Points(g,new THREE.PointsMaterial({color:0x14081f,size:1.7,transparent:true,opacity:0.8}));
+  scene.add(spores);
+  // meteor telegraph ring + falling rock
+  meteorRing=new THREE.Mesh(new THREE.TorusGeometry(46,2.2,8,40),
+    new THREE.MeshBasicMaterial({color:0xff5a3d,transparent:true,opacity:0.85}));
+  meteorRing.rotation.x=Math.PI/2;meteorRing.visible=false;scene.add(meteorRing);
+  meteorBall=new THREE.Mesh(new THREE.IcosahedronGeometry(3.2,0),
+    new THREE.MeshBasicMaterial({color:0xffc98a}));
+  meteorBall.visible=false;scene.add(meteorBall);
+}
 function buildDust(){
   const N=quality==='Performance'?320:900;dustPos=new Float32Array(N*3);
   for(let i=0;i<N;i++){dustPos[i*3]=(Math.random()-0.5)*340;dustPos[i*3+1]=Math.random()*46;dustPos[i*3+2]=(Math.random()-0.5)*520;}
@@ -557,14 +676,17 @@ function updateSpray(dt){
     s.material.opacity=u.baseOp*clamp(u.life/u.max,0,1);});
 }
 /* Audio */
-let AC=null,muted=false,windGain=null,jetGain=null;
+let AC=null,muted=false,windGain=null,jetGain=null,bloomGain=null,droneGain=null;
 function audio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitAudioContext)();
   const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
   for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
   const mk=(freq,type)=>{const src=AC.createBufferSource();src.buffer=buf;src.loop=true;
     const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;
     const g=AC.createGain();g.gain.value=0;src.connect(f).connect(g).connect(AC.destination);src.start();return g;};
-  windGain=mk(520,'bandpass');jetGain=mk(180,'lowpass');
+  windGain=mk(520,'bandpass');jetGain=mk(180,'lowpass');bloomGain=mk(2600,'bandpass');
+  const drone=AC.createOscillator();drone.type='sine';drone.frequency.value=54;
+  droneGain=AC.createGain();droneGain.gain.value=0;
+  drone.connect(droneGain).connect(AC.destination);drone.start();
 }catch(e){}}
 function beep(fr,dur,vol){dur=dur||0.14;vol=vol||0.16;if(!AC||muted)return;
   const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=fr;o.type='sine';
@@ -584,8 +706,13 @@ const KEYS_HTML={
 };
 $('menuKeys').innerHTML=KEYS_HTML.menu;$('keys').innerHTML=KEYS_HTML.hud;
 function fmtTime(s){const m=Math.floor(s/60),ss=(s%60).toFixed(1);return m+':'+(ss<10?'0':'')+ss;}
-function showBest(){const b=store.get('omsBest_descent');
-  $('bestLine').textContent=b?('Best Descent time: '+fmtTime(+b)+' — represented 266 km, caldera rim to plains.'):'No Descent time yet. Free Roam first, or set the record.';}
+function showBest(){const b=store.get('omsBest_descent'),bb=store.get('omsBest_bloom_'+bloomDiff);
+  $('bestLine').textContent=(b?('Best Descent time: '+fmtTime(+b)+'. '):'No Descent time yet. ')+
+    (bb?('Best Bloom score ('+DIFF[bloomDiff].label+'): '+bb+'.'):'No Bloom score yet ('+DIFF[bloomDiff].label+') — the mould is waiting.');}
+function buildDiff(){const el=$('diffBtns');if(!el)return;el.innerHTML='';
+  Object.keys(DIFF).forEach(k=>{const b=document.createElement('button');b.className='alt';
+    b.style.padding='3px 9px';b.style.fontSize='12.5px';b.textContent=(k===bloomDiff?'● ':'')+DIFF[k].label;
+    b.onclick=()=>{bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();showBest();};el.appendChild(b);});}
 const GFX=['Auto','High','Balanced','Performance'];
 function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt';
   b.style.padding='4px 10px';b.style.fontSize='13px';b.textContent=(q===quality?'● ':'')+q;
@@ -596,10 +723,11 @@ function applyQuality(){if(!renderer)return;
   if(scene&&scene.userData.sun)scene.userData.sun.castShadow=quality!=='Performance';
   if(dust)dust.visible=quality!=='Performance';
 }
-buildGfx();showBest();
+buildGfx();buildDiff();showBest();
 /* Input */
 function teleport(where){
   if(!P||state==='menu')return;
+  if(mode==='bloom'){msg('Teleport offline — outrun the Bloom',1600);beep(180,0.18,0.14);return;}
   if(where==='rim'){P.x=RIM.x;P.z=RIM.z;P.heading=Math.PI;P.vx=0;P.vz=-20;P.speed=20;msg('Caldera rim · 21.3 km',1500);}
   else{P.x=BASE.x;P.z=BASE.z+190;P.heading=0;P.vx=0;P.vz=0;P.speed=0;P.fuel=100;msg('Base station · fuel full',1500);}
   P.y=terrainY(P.x,P.z);P.vy=0;P.air=false;beep(760,0.14,0.12);
@@ -627,11 +755,14 @@ function togglePause(){if(state==='play'){state='pause';msg('PAUSED — P to res
 document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
 $('againBtn').onclick=()=>startRun(mode);
 $('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');
-  $('hud').style.display='none';showBest();};
+  $('hud').style.display='none';$('contam').style.opacity=0;menuBloom();showBest();};
 function startRun(m){
   if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
   mode=m;resetPlayer(false);audio();if(AC&&AC.state==='suspended')AC.resume();
-  gates.forEach(g=>g.visible=mode!=='free');beacons.forEach(b=>b.visible=true);
+  gates.forEach(g=>g.visible=mode==='descent');beacons.forEach(b=>b.visible=true);
+  if(mode==='bloom')resetBloom();
+  else if(BLOOM_U)BLOOM_U.uBloomOn.value=0;
+  $('contam').style.opacity=0;
   $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
   state='count';countT=mode==='free'?1.2:2.4;
   if(document.documentElement.requestFullscreen&&!document.fullscreenElement)
@@ -640,7 +771,7 @@ function startRun(m){
 /* Physics */
 function step(dt){
   if(state==='count'){countT-=dt;msg(countT>0.2?Math.ceil(countT):'GO!',200);
-    if(countT<=0){state='play';msg(mode==='free'?'FREE ROAM — anywhere on Olympus Mons':'GO! Caldera rim · 21.3 km',2200);beep(880,0.25,0.2);}return;}
+    if(countT<=0){state='play';msg(mode==='free'?'FREE ROAM — anywhere on Olympus Mons':mode==='bloom'?'THE BLOOM IS COMING — cleanse 6 beacons, reach the plains':'GO! Caldera rim · 21.3 km',2600);beep(880,0.25,0.2);}return;}
   if(state!=='play'||!P)return;
   P.time+=dt;P.phase+=dt*(2+P.speed*0.16);
   const left=keys.KeyA||keys.ArrowLeft,right=keys.KeyD||keys.ArrowRight;
@@ -728,16 +859,121 @@ function step(dt){
     P.gate++;
   }
   beacons.forEach(b=>{if(b.visible&&Math.hypot(b.position.x-P.x,b.position.z-P.z)<7){
-    b.visible=false;P.beacon++;P.fuel=100;beep(1320,0.16,0.16);
-    msg('Sample beacon '+P.beacon+' / '+BEACON_R.length+' · fuel full',1400);}});
+    b.visible=false;P.beacon++;P.fuel=100;
+    if(mode==='bloom'&&B){
+      B.cleansed=P.beacon;
+      B.cleanses.push({x:b.position.x,z:b.position.z,r:430});
+      B.front=Math.max(20,B.front-5);B.slowT=12;
+      B.integrity=Math.min(100,B.integrity+18);B.score+=1000;
+      syncBloomUniforms();beep(880,0.22,0.18);setTimeout(()=>beep(1320,0.3,0.18),130);
+      for(let i=0;i<16;i++)spawnSpray(b.position.x,P.y+2,b.position.z,
+        (Math.random()-0.5)*16,5+Math.random()*6,(Math.random()-0.5)*16,0.9,2.0,0x7dffd4,0.7);
+      msg('BEACON CLEANSED '+B.cleansed+' / '+BEACON_R.length+' · Bloom pushed back'+
+        (B.cleansed<BLOOM_NEED?' · need '+BLOOM_NEED+' to win':' · reach the plains!'),2400);
+    }else{beep(1320,0.16,0.16);
+      msg('Sample beacon '+P.beacon+' / '+BEACON_R.length+' · fuel full',1400);}
+  }});
   const zones=[[70,'Summit plateau · flank ~4°'],[160,'Mid-flank lava channels'],[245,'Lower flank · escarpment ahead'],
                [288,'Basal escarpment'],[306,'Amazonis plains']];
   zones.forEach(([zr,t])=>{const k='z'+zr;
     if(rKm>=zr&&!P[k]){P[k]=1;if(mode!=='free'||zr>240)msg(t,2100);}
     if(rKm<zr-18)P[k]=0;});
-  if(mode!=='free'&&rKm>=R_FINISH&&!P.finished)finish();
+  if(mode==='bloom')stepBloom(dt,rKm);
+  else if(mode!=='free'&&rKm>=R_FINISH&&!P.finished)finish();
   if(windGain)windGain.gain.value=muted?0:clamp(P.speed/72,0,1)*0.15;
   if(jetGain)jetGain.gain.value=muted?0:(P.jet?0.2:0);
+}
+function stepBloom(dt,rKm){
+  if(!B||P.finished)return;
+  const D=DIFF[bloomDiff];
+  B.slowT=Math.max(0,B.slowT-dt);B.warnT=Math.max(0,B.warnT-dt);
+  B.shake=Math.max(0,B.shake-dt);
+  const spread=(D.spread+D.accel*P.time)*(B.slowT>0?0.5:1); // represented km/s
+  B.front+=spread*dt;
+  B.patches.forEach(pp=>pp.r=Math.min(310,pp.r+9*dt));
+  // meteor strikes seed new patches ahead — telegraphed by a ring + falling rock
+  if(B.meteor){
+    const mt=B.meteor;mt.t-=dt;
+    if(meteorRing){meteorRing.visible=true;
+      meteorRing.position.set(mt.x,terrainY(mt.x,mt.z)+2.5,mt.z);
+      const sc=1+Math.sin(P.time*14)*0.08;meteorRing.scale.set(sc,sc,1);}
+    if(meteorBall){meteorBall.visible=true;const f=1-clamp(mt.t/1.7,0,1);
+      meteorBall.position.set(mt.x-420*(1-f),terrainY(mt.x,mt.z)+8+520*(1-f)*(1-f),mt.z-300*(1-f));}
+    spawnSpray(meteorBall?meteorBall.position.x:mt.x,meteorBall?meteorBall.position.y:P.y+40,
+      meteorBall?meteorBall.position.z:mt.z,26,-30,18,0.5,2.4,0xffa63d,0.8);
+    if(mt.t<=0){
+      B.patches.push({x:mt.x,z:mt.z,r:64});
+      if(B.patches.length>12)B.patches.shift();
+      B.meteor=null;B.shake=Math.max(B.shake,0.55);
+      if(meteorRing)meteorRing.visible=false;
+      if(meteorBall)meteorBall.visible=false;
+      beep(64,0.6,0.3);
+      for(let i=0;i<22;i++)spawnSpray(mt.x,terrainY(mt.x,mt.z)+3,mt.z,
+        (Math.random()-0.5)*30,6+Math.random()*13,(Math.random()-0.5)*30,1.1,2.6,
+        i%3?0x2a1038:0xffa63d,0.8);
+      msg('Meteor impact — new Bloom patch seeded',2000);
+    }
+  }else{
+    B.meteorT-=dt;
+    if(B.meteorT<=0&&P.time>18){
+      const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
+      const ahead=820+Math.random()*520,side=(Math.random()-0.5)*700;
+      let mx=P.x+fx*ahead+fz*side,mz=P.z+fz*ahead-fx*side;
+      const mr=Math.hypot(mx,mz);
+      if(mr>6600){mx*=6600/mr;mz*=6600/mr;}
+      B.meteor={t:1.7,x:mx,z:mz};
+      B.meteorT=D.meteor*(0.8+Math.random()*0.7);
+      msg('☄ Meteor inbound — avoid the marked impact zone',1900);beep(1500,0.2,0.12);
+    }
+  }
+  // marsquakes: shake + steering wobble, worst near the escarpment
+  if(B.quakeT>0){B.quakeT-=dt;P.heading+=Math.sin(P.time*23)*0.14*dt;
+    if(Math.random()<0.5)spawnSpray(P.x+(Math.random()-0.5)*30,P.y+1,P.z+(Math.random()-0.5)*30,
+      0,2.5,0,0.8,2.2,0xe8b088,0.45);}
+  else{B.quakeNext-=dt;
+    if(B.quakeNext<=0){B.quakeT=2.6;B.quakeNext=38+Math.random()*26;B.shake=Math.max(B.shake,1.2);
+      msg('MARSQUAKE — the mountain shudders',2000);beep(48,0.9,0.3);}}
+  // infection + suit integrity
+  B.infected=infectedAt(P.x,P.z);
+  const heightAbove=P.y-terrainY(P.x,P.z);
+  if(B.infected){
+    const drain=D.drain*(heightAbove>7?0.3:1); // jetpack height = thinner spores
+    B.integrity-=drain*dt;
+    if(B.warnT<=0){B.warnT=2.6;msg('⚠ IN THE BLOOM — suit integrity falling · SHIFT to jetpack out',2200);beep(240,0.25,0.18);}
+  }else{
+    B.integrity=Math.min(100,B.integrity+1.1*dt);
+    const gap=bloomGapKm(P.x,P.z);
+    if(gap<7&&B.warnT<=0){B.warnT=4;msg('The Bloom is '+Math.max(0,gap).toFixed(0)+' km behind you',1800);}
+  }
+  B.score=B.cleansed*1000+Math.max(0,rKm-R_START)*4+Math.max(0,B.integrity)*5;
+  if(bloomGain)bloomGain.gain.value=muted?0:(B.infected?0.055:clamp(1-bloomGapKm(P.x,P.z)/30,0,1)*0.03);
+  if(droneGain)droneGain.gain.value=muted?0:(B.infected?0.09:0.035);
+  syncBloomUniforms();
+  if(B.integrity<=0){B.integrity=0;finishBloom(false);return;}
+  if(rKm>=R_FINISH){
+    if(B.cleansed>=BLOOM_NEED)finishBloom(true);
+    else if(!B.needMsg){B.needMsg=true;
+      msg('Plains reached — but only '+B.cleansed+' / '+BLOOM_NEED+' beacons cleansed. Jetpack back up!',3400);}
+  }
+  if(rKm<R_FINISH-14)B.needMsg=false;
+}
+function finishBloom(won){
+  P.finished=true;state='end';
+  if(won)B.score+=Math.round(B.integrity*10+Math.max(0,3600-P.time*12));
+  B.score=Math.round(B.score);
+  const key='omsBest_bloom_'+bloomDiff,prev=store.get(key);
+  const isBest=!prev||B.score>+prev;
+  if(isBest)store.set(key,B.score);
+  $('endTitle').textContent=won?'YOU OUTRAN THE BLOOM':'THE BLOOM TOOK THE SUIT';
+  $('endText').innerHTML=(won
+    ?'Base station reached with the black front behind you. The cleansed beacons hold a corridor of clean regolith down the flank.'
+    :'Suit integrity gone, swallowed by glossy black tendrils at radius '+radiusKm(P.x,P.z).toFixed(0)+' km. The Bloom keeps the mountain — this time.')
+    +'<br>Beacons cleansed: <b>'+B.cleansed+' / '+BEACON_R.length+'</b> · time <b>'+fmtTime(P.time)+'</b>'
+    +' · integrity <b>'+Math.round(B.integrity)+'%</b> ('+DIFF[bloomDiff].label+')'
+    +'<br>Score: <b>'+B.score+'</b>'+(isBest?' — new best!':' · best '+prev);
+  $('endPanel').classList.remove('hidden');
+  $('contam').style.opacity=won?0:0.85;
+  beep(won?1046:110,0.6,0.22);
 }
 function finish(){
   P.finished=true;state='end';let extra='';
@@ -758,12 +994,28 @@ function drawProfile(){
   g.strokeStyle='#ffb26b';g.lineWidth=2;g.stroke();g.lineWidth=1;
   g.fillStyle='rgba(255,140,60,.22)';g.lineTo(294,86);g.lineTo(6,86);g.closePath();g.fill();
   const r=radiusKm(P.x,P.z),x=6+clamp(r,0,340)/340*288,y=86-(elevAt(r)/23)*78;
+  if(mode==='bloom'&&B){const bx=6+clamp(B.front,0,340)/340*288;
+    g.fillStyle='rgba(12,0,22,.82)';g.fillRect(6,8,bx-6,78);
+    g.strokeStyle='#b07fe8';g.beginPath();g.moveTo(bx,8);g.lineTo(bx,86);g.stroke();
+    g.fillStyle='#d9b8ff';g.font='10px Georgia';g.fillText('BLOOM',8,20);}
   g.fillStyle='#7dffd4';g.beginPath();g.arc(x,y,4,0,7);g.fill();
   g.fillStyle='#ffe9d2';g.font='10px Georgia';g.fillText('caldera',8,14);g.fillText('escarpment',196,52);g.fillText('plains',262,80);
   // round free-roam map
   const m=$('map'),mg=m.getContext('2d');mg.clearRect(0,0,150,150);
   const ring=(rkm,col)=>{mg.strokeStyle=col;mg.beginPath();mg.arc(75,75,rkm*20/WORLD_R*70,0,7);mg.stroke();};
   ring(312,'rgba(255,217,174,.35)');ring(296,'rgba(255,140,60,.8)');ring(48,'rgba(255,217,174,.8)');ring(40,'rgba(125,255,212,.55)');
+  if(mode==='bloom'&&B){
+    mg.fillStyle='rgba(10,0,20,.85)';mg.beginPath();
+    mg.arc(75,75,B.front*20/WORLD_R*70,0,7);mg.fill();
+    mg.strokeStyle='#b07fe8';mg.stroke();
+    B.patches.forEach(pp=>{mg.fillStyle='rgba(10,0,20,.9)';mg.beginPath();
+      mg.arc(75+pp.x/WORLD_R*70,75+pp.z/WORLD_R*70,Math.max(2,pp.r/WORLD_R*70),0,7);mg.fill();
+      mg.strokeStyle='#b07fe8';mg.stroke();});
+    B.cleanses.forEach(c=>{mg.strokeStyle='#7dffd4';mg.beginPath();
+      mg.arc(75+c.x/WORLD_R*70,75+c.z/WORLD_R*70,Math.max(2.5,c.r/WORLD_R*70),0,7);mg.stroke();});
+    beacons.forEach(b=>{if(b.visible){mg.fillStyle='#7dffd4';
+      mg.fillRect(73.5+b.position.x/WORLD_R*70,73.5+b.position.z/WORLD_R*70,3,3);}});
+  }
   mg.fillStyle='#ffd24d';mg.fillRect(73,73,4,4);
   mg.fillStyle='#7dffd4';mg.beginPath();mg.arc(75+BASE.x/WORLD_R*70,75+BASE.z/WORLD_R*70,3.5,0,7);mg.fill();
   mg.fillStyle='#fff';mg.beginPath();mg.arc(75+P.x/WORLD_R*70,75+P.z/WORLD_R*70,4,0,7);mg.fill();
@@ -786,10 +1038,17 @@ function updateHUD(){
     compass()+' · radius '+r.toFixed(0)+' km · base '+toBase.toFixed(0)+' km'+
     (mode==='descent'?'<br>gates '+P.gate+'/'+GATE_R.length:'')+
     (mode==='challenge'?'<br>beacons '+P.beacon+'/'+BEACON_R.length:'')+
+    (mode==='bloom'&&B?'<br><span style="color:#d9b8ff">☣ THE BLOOM</span> front '+B.front.toFixed(0)+' km · gap '+
+      bloomGapKm(P.x,P.z).toFixed(0)+' km'+(B.infected?' · <b style="color:#ff7a5a;font-size:15px">IN THE MOULD</b>':'')+
+      '<br>beacons cleansed '+B.cleansed+'/'+BEACON_R.length+' (need '+BLOOM_NEED+') · score '+Math.round(B.score)+
+      '<div id="intWrap"><div id="intBar" style="width:'+Math.round(clamp(B.integrity,0,100))+'%"></div></div>'+
+      '<span class="small">suit integrity '+Math.round(B.integrity)+'% · '+DIFF[bloomDiff].label+'</span>':'')+
     (mode==='free'?'<br><span class="small">Free Roam — T rim · B base</span>':'')+
     '<div id="fuelWrap"><div id="fuelBar" style="width:'+Math.round(P.fuel)+'%"></div></div>'+
     '<span class="small">jetpack fuel '+Math.round(P.fuel)+'% · −63°C · 0.6 kPa · g 3.71</span>';
   drawProfile();
+  $('contam').style.opacity=mode==='bloom'&&B
+    ?(B.infected?0.9:B.integrity<35?0.5:bloomGapKm(P.x,P.z)<6?0.32:0):0;
 }
 /* Skier animation */
 function poseSkier(now,dt){
@@ -865,6 +1124,10 @@ function loop(now){
   poseSkier(now,dt);
   beacons.forEach((b,i)=>{b.rotation.y+=dt*2;b.position.y=terrainY(b.position.x,b.position.z)+2.4+Math.sin(now*0.003+i)*0.4;});
   if(dust){dust.position.set(P.x,P.y,P.z);dust.rotation.y=now*0.00003;}
+  if(spores){spores.position.set(P.x,P.y,P.z);spores.rotation.y=now*0.00006;
+    spores.visible=(mode==='bloom'||state==='menu')&&quality!=='Performance';}
+  if(BLOOM_U)BLOOM_U.uTime.value=now*0.001;
+  if(mode!=='bloom'){if(bloomGain)bloomGain.gain.value=0;if(droneGain)droneGain.gain.value=0;}
   let camPos,look;
   if(state==='menu'){
     const t=now*0.00005;
@@ -883,7 +1146,7 @@ function loop(now){
     camPos.y=Math.max(camPos.y,terrainY(camPos.x,camPos.z)+2.2);
     look=new THREE.Vector3(P.x+Math.sin(P.heading)*27,P.y+1.35,P.z+Math.cos(P.heading)*27);
   }
-  const shake=P.jet?0.05:clamp((P.speed-46)/500,0,0.045);
+  const shake=(P.jet?0.05:clamp((P.speed-46)/500,0,0.045))+(mode==='bloom'&&B?B.shake*0.14:0);
   if(shake>0&&state==='play'){camPos.x+=(Math.random()-0.5)*shake;camPos.y+=(Math.random()-0.5)*shake;}
   camera.position.lerp(camPos,state==='menu'?0.035:0.2);camera.lookAt(look);
   const targetFov=64+clamp(P.speed/72,0,1)*15+(P.jet?3:0);
@@ -912,6 +1175,9 @@ try{
 window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusKm,terrainY,START_R,FINISH_R,WORLD_R,MAX_SPEED,JET_MAX_SPEED,
   get P(){return P;},get state(){return state;},get mode(){return mode;},get skiParts(){return skiParts;},
   startRun,step,teleport,poseSkier,compass,setKey:(c,v)=>keys[c]=v,
+  get bloom(){return B;},get bloomDiff(){return bloomDiff;},
+  setBloomDiff:k=>{if(DIFF[k]){bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();}},
+  infectedAt,bloomGapKm,bloomEdgeKm,tongueKm,resetBloom,stepBloom,DIFF,BLOOM_NEED,
   get skier(){return skier;},get camera(){return camera;}};
 </script>
 </body></html>
