@@ -19,9 +19,9 @@
       <p class="title-sub">
         Explore 6 full alpine mountain resorts — <strong>Leysin</strong>, <strong>Saas-Fee Glacier</strong>,
         <strong>Åre Unrailistic</strong>, <strong>LAAX</strong>, <strong>Aspen X Games</strong> &amp; <strong>Mammoth</strong>.
-        Carve groomed pistes, <strong>Off-Piste Powder Bowls</strong>, <strong>FIS Slalom</strong> &amp; <strong>Superpipes</strong>,
-        ride <strong>4 lifts</strong> (Chairlifts, Mid-Mountain Button Lift &amp; Gondola), earn coins in <strong>Career &amp; Competitions</strong>,
-        grab <strong>Coca-Cola, Red Bull &amp; Swiss Fondue</strong> boosts at the Alpine Café, and unlock specialized <strong>Skis &amp; Snowboards</strong>!
+        Carve 7 full-mountain winding pistes, <strong>massive jumps</strong>, <strong>Off-Piste Powder Bowls</strong>, <strong>FIS Slalom</strong> &amp; <strong>Superpipes</strong>,
+        ride <strong>4 lifts</strong> across both mountain flanks, walk inside the <strong>3D Alpine Restaurant</strong> to order
+        <strong>Coca-Cola, Red Bull &amp; Swiss Fondue</strong> boosts, and unlock specialized <strong>Skis &amp; Snowboards</strong>!
       </p>
       <div class="title-actions">
         <button id="btnStartPlay" class="btn-primary">DROP IN &amp; RIDE ▶</button>
@@ -61,14 +61,17 @@
           </div>
         </div>
 
-        <div class="lane-strip" title="Instant Summit Drop-In to Any Piste or Park Line">
-          <span class="lane-title">PISTE:</span>
-          <button class="lane-btn pow" data-x="-165">Off-Piste</button>
-          <button class="lane-btn blue" data-x="-82">Blue Piste</button>
+        <div class="lane-strip" title="Instant Summit Drop-In to Any Piste Across the Full Mountain">
+          <span class="lane-title">PISTES:</span>
+          <button class="lane-btn pow" data-x="-268">West Pow</button>
+          <button class="lane-btn red" data-x="-178">West Red</button>
+          <button class="lane-btn blue" data-x="-102">Blue</button>
           <button class="lane-btn" data-x="-36">Rails</button>
           <button class="lane-btn" data-x="8">Kickers</button>
-          <button class="lane-btn" data-x="64">Superpipe</button>
+          <button class="lane-btn" data-x="64">Pipe</button>
           <button class="lane-btn slalom" data-x="135">Slalom</button>
+          <button class="lane-btn red" data-x="232">East Red</button>
+          <button class="lane-btn pow" data-x="302">East Pow</button>
         </div>
 
         <div id="hudBuffsStrip" class="buffs-strip hidden"></div>
@@ -111,7 +114,8 @@
 
       <div class="hud-top-right">
         <button id="btnHudRideToggle" class="hud-btn cyan" title="Toggle Skis / Snowboard (G)">🎿 Skis</button>
-        <button id="btnHudShop" class="hud-btn cafe" title="Alpine Café: Buy Coca-Cola, Red Bull, Hot Meals & Boosts (P)">🥤 Café <kbd>P</kbd></button>
+        <button id="btnHudRestaurant" class="hud-btn cafe" title="Walk Inside the 3D Alpine Restaurant to Order (E near doors)">🏠 Dine</button>
+        <button id="btnHudShop" class="hud-btn cafe" title="Alpine Café Menu: Coca-Cola, Red Bull, Hot Meals & Boosts (P)">🥤 Menu <kbd>P</kbd></button>
         <button id="btnHudCareer" class="hud-btn gold" title="Pro Career, Rank & Missions (V)">⭐ Career <kbd>V</kbd></button>
         <button id="btnHudComps" class="hud-btn gold" title="Enter Competitions: Slalom, Slopestyle, Pipe, Big Air, Freeride (T)">🏆 Events <kbd>T</kbd></button>
         <button id="btnHudLocker" class="hud-btn highlight" title="Buy & Customize Skis, Snowboards & Gear (C)">🎿 Shop <kbd>C</kbd></button>
@@ -220,9 +224,10 @@
     <div class="run-end-actions">
       <button id="btnEndChair" class="btn-primary small">🚠 Summit Chair</button>
       <button id="btnEndButtonLift" class="btn-primary small alt-btn">🟡 Park Button Lift</button>
-      <button id="btnEndGondola" class="btn-primary small alt-gond">🚡 Off-Piste Gondola</button>
-      <button id="btnEndEastLift" class="btn-primary small alt-gond">⛷️ Slalom Quad</button>
-      <button id="btnEndCafe" class="btn-secondary small">🥤 Alpine Café</button>
+      <button id="btnEndGondola" class="btn-primary small alt-gond">🚡 West Gondola</button>
+      <button id="btnEndEastLift" class="btn-primary small alt-gond">⛷️ East Panorama Quad</button>
+      <button id="btnEndRestaurant" class="btn-secondary small">🏠 Walk Inside Restaurant</button>
+      <button id="btnEndCafe" class="btn-secondary small">🥤 Quick Menu</button>
       <button id="btnEndLocker" class="btn-secondary small">🎿 Buy Skis</button>
     </div>
   </div>
@@ -307,7 +312,7 @@
     <div class="modal-window wide">
       <div class="modal-header">
         <div>
-          <span class="panel-eyebrow">WORLD ALPINE RESORT TOUR • 5 PISTES &amp; 4 LIFTS EACH</span>
+          <span class="panel-eyebrow">WORLD ALPINE RESORT TOUR • 7 FULL-MOUNTAIN PISTES &amp; 4 LIFTS EACH</span>
           <h2>SELECT REAL-LIFE SKI RESORT</h2>
         </div>
         <button id="btnCloseResort" class="btn-close">✕</button>
@@ -356,10 +361,10 @@
           <p>Grabs: <kbd>J</kbd> Mute/Indy • <kbd>K</kbd> Tail • <kbd>I</kbd> Japan/Method • <kbd>U</kbd> Blunt/Melon • <kbd>O</kbd> Screaming Seaman/Stalefish</p>
         </div>
         <div class="ctrl-group">
-          <h4>Economy, Alpine Café, Career &amp; 4 Lifts</h4>
-          <p><kbd>P</kbd> <strong>Alpine Café &amp; Shop</strong> — Spend earned 🪙 on Coca-Cola, Red Bull, Hot Chocolate, Swiss Fondue, Tartiflette &amp; meals for timed boosts!</p>
+          <h4>Walkable Restaurant, Alpine Café, Career &amp; 4 Lifts</h4>
+          <p><kbd>E</kbd> <strong>Walk Inside Alpine Restaurant</strong> — Ski right through the open chalet double doors (or click <strong>🏠 Dine</strong>), walk up to the Chef at the ordering counter with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, and press <kbd>E</kbd> or <kbd>P</kbd> to order Coca-Cola, Red Bull, Hot Chocolate, Swiss Fondue &amp; meals!</p>
           <p><kbd>C</kbd> <strong>Pro Ski Shop &amp; Locker</strong> — Buy specialized <strong>Off-Piste Powder</strong>, <strong>Park &amp; Rail</strong>, <strong>Race &amp; Slalom</strong> &amp; <strong>Big Air</strong> skis &amp; boards!</p>
-          <p><kbd>V</kbd> <strong>Career</strong> • <kbd>T</kbd> <strong>Competitions</strong> • <kbd>L</kbd> <strong>Ride Nearest Lift</strong> (Summit Chair, Mid-Mountain Park Button Lift, Off-Piste Gondola, or Slalom Race Quad!)</p>
+          <p><kbd>V</kbd> <strong>Career</strong> • <kbd>T</kbd> <strong>Competitions</strong> • <kbd>L</kbd> <strong>Ride Nearest Lift</strong> (Summit Chair, Mid-Mountain Park Button Lift, West Ridge Gondola, or East Panorama Quad!)</p>
         </div>
       </div>
     </div>

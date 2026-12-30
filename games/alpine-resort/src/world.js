@@ -1,11 +1,14 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {
   createSnowTexture,
+  createSnowNormalTexture,
   createSnowBumpTexture,
   createSnowRoughnessTexture,
   createBarkTexture,
   createRockTexture,
   createTimberTexture,
+  createWoodFloorTexture,
+  createFaceTexture,
   createSignTexture,
   createPisteMarkerTexture,
   createSlalomFlagTexture
@@ -295,6 +298,9 @@ export class ParkWorld {
     this.cloudMeshes = [];
     this.smokeWisps = [];
     this.snowMistPlumes = [];
+    this.restaurants = [];
+    this.fireplaceFlames = [];
+    this.chefNpcs = [];
     this.liftLoopTime = 0;
 
     this.snowParticles = null;
@@ -325,6 +331,9 @@ export class ParkWorld {
     this.cloudMeshes = [];
     this.smokeWisps = [];
     this.snowMistPlumes = [];
+    this.restaurants = [];
+    this.fireplaceFlames = [];
+    this.chefNpcs = [];
     this.sprayPool = [];
     this.playerChair = null;
     this.playerButtonPole = null;
@@ -461,20 +470,54 @@ export class ParkWorld {
     this._buildParticles(resort);
   }
 
-  getPisteAtX(x) {
+  getCurvedPisteCenterX(piste, z) {
+    if (!piste || piste.curveBase === undefined) return piste ? (piste.xMin + piste.xMax) * 0.5 : 0;
+    const rl = this.resort ? this.resort.runLength : 960;
+    const env = smoothstep(25, 110, z) * (1 - smoothstep(rl - 120, rl - 40, z));
+    return piste.curveBase + Math.sin(z * piste.curveFreq + piste.curvePhase) * piste.curveAmp * env;
+  }
+
+  getPisteAtX(x, z = 400) {
     if (!this.resort) return null;
+    // Check curved winding pistes first so piste HUD tracks curves accurately!
+    for (let i = 0; i < this.resort.pistes.length; i++) {
+      const p = this.resort.pistes[i];
+      if (p.curveBase !== undefined) {
+        const cx = this.getCurvedPisteCenterX(p, z);
+        if (Math.abs(x - cx) <= (p.halfW || 26)) return p;
+      }
+    }
     for (let i = 0; i < this.resort.pistes.length; i++) {
       const p = this.resort.pistes[i];
       if (x >= p.xMin && x <= p.xMax) return p;
     }
-    return this.resort.pistes[2];
+    return this.resort.pistes[3] || this.resort.pistes[0];
   }
 
-  isOffPiste(x) {
-    return x < -108 || x > 168;
+  isOnGroomedPiste(x, z = 400) {
+    if (!this.resort) return true;
+    const rl = this.resort.runLength;
+    // Open groomed Summit Drop-In, Base Village Plaza & Cross-Mountain Ski Traverses connecting ALL pistes!
+    if (z < 72 || z > rl - 84) return Math.abs(x) < 330;
+    if (Math.abs(z - 340) < 18 || Math.abs(z - 670) < 18) return Math.abs(x) < 315;
+    // Central Terrain Park, Superpipe & FIS Slalom
+    if (x >= -64 && x <= 188) return true;
+    // Curved winding pistes spanning BOTH West & Far-East flanks of the mountain!
+    for (let i = 0; i < this.resort.pistes.length; i++) {
+      const p = this.resort.pistes[i];
+      if (p.curveBase !== undefined) {
+        const cx = this.getCurvedPisteCenterX(p, z);
+        if (Math.abs(x - cx) <= (p.halfW || 26)) return true;
+      }
+    }
+    return false;
   }
 
-  // Organic Alpine Mountain Face Topography (curved mountain bowl + ridges + gullies + variable pitch!)
+  isOffPiste(x, z = 400) {
+    return !this.isOnGroomedPiste(x, z);
+  }
+
+  // Organic Full-Mountain Alpine Topography across the entire 760m wide ski resort!
   baseSlopeY(x, z) {
     const r = this.resort;
     const grade = r.slopeGrade;
@@ -499,57 +542,66 @@ export class ParkWorld {
         eff = (slopeEnd - 30 - slopeStart - 10) + endDrop - (endDrop * endDrop) / 60;
         eff = Math.min(maxEff, eff);
       }
-      // Subtle realistic steep upper pitch + mellow mid-mountain + steep lower chute!
-      const pitchWave = Math.sin((d / total) * Math.PI * 2) * 3.8;
+      const pitchWave = Math.sin((d / total) * Math.PI * 2) * 4.2;
       y = -eff * grade + pitchWave;
     }
 
-    // Natural alpine amphitheater bowl curvature (outer edges curve up like a real mountain valley!)
-    const valleyBowl = Math.pow(Math.max(0, Math.abs(x) - 95) / 140, 2.0) * 14.0;
-    const outerCliffRise = Math.max(0, Math.abs(x) - 210) * 0.9;
+    // Broad natural alpine mountain bowl curvature across the entire 760m-wide face!
+    const ax = Math.abs(x);
+    const valleyBowl = Math.pow(Math.max(0, ax - 155) / 195, 2.0) * 16.5;
+    // Outer mountain shoulder rises gently into the surrounding alpine peaks (zero harsh cliff seam!)
+    const outerShoulder = Math.pow(Math.max(0, ax - 335) / 55, 1.8) * 18.0;
 
-    // Smooth alpine rollers & natural ridges separating pistes
-    const offMask = smoothstep(-104, -124, x) + smoothstep(166, 184, x);
-    const groomedRoll = Math.sin(z * 0.017) * Math.cos(x * 0.022) * 0.65 + Math.cos(z * 0.009 + x * 0.012) * 0.85;
-    const powderTerrain = (Math.sin(z * 0.042 + x * 0.055) * 1.4 + Math.cos(z * 0.026 - x * 0.048) * 1.1) * Math.min(1, offMask);
-    const westRidge = Math.exp(-Math.pow((x + 110) / 8, 2)) * 2.2 * smoothstep(45, 95, z) * (1 - smoothstep(runLen - 115, runLen - 70, z));
-    const eastRidge = Math.exp(-Math.pow((x - 100) / 6, 2)) * 1.4 * smoothstep(60, 110, z) * (1 - smoothstep(runLen - 115, runLen - 70, z));
+    // Gentle alpine terrain rollers & powder pillows in Off-Piste zones (flattened smoothly on groomed pistes!)
+    const groomed = this.isOnGroomedPiste(x, z);
+    const offBlend = groomed ? 0.15 : 1.0;
+    const groomedRoll = Math.sin(z * 0.015) * Math.cos(x * 0.016) * 0.72 + Math.cos(z * 0.008 + x * 0.010) * 0.95;
+    const powderTerrain = (Math.sin(z * 0.038 + x * 0.045) * 1.5 + Math.cos(z * 0.024 - x * 0.040) * 1.15) * offBlend;
+    // Subtle natural alpine ribs separating mountain zones (skiable right over!)
+    const midMask = smoothstep(55, 110, z) * (1 - smoothstep(runLen - 125, runLen - 75, z));
+    const westRib = Math.exp(-Math.pow((x + 140) / 14, 2)) * 2.1 * midMask;
+    const eastRib = Math.exp(-Math.pow((x - 190) / 14, 2)) * 2.2 * midMask;
 
-    return y + valleyBowl + outerCliffRise + groomedRoll + powderTerrain + westRidge + eastRidge;
+    // Keep Base Restaurant & Summit Café pads completely level!
+    const flatBase = 1 - smoothstep(14, 26, Math.hypot(x - 12, z - (runLen + 18)));
+    const flatSum = 1 - smoothstep(10, 20, Math.hypot(x + 32, z + 18));
+    const padFlatten = Math.max(flatBase, flatSum);
+
+    return y + (valleyBowl + outerShoulder + groomedRoll + powderTerrain + westRib + eastRib) * (1 - padFlatten);
   }
 
   sampleSurface(x, z) {
     let y = this.baseSlopeY(x, z);
-    let feature = this.isOffPiste(x) ? 'powder' : 'slope';
+    let feature = this.isOffPiste(x, z) ? 'powder' : 'slope';
     let featureObj = null;
     let jumpProgress = 0;
     let pipeWallRatio = 0;
 
-    // 1. Halfpipes
+    // 1. Halfpipes — EXACT C1-smooth quarter-circle cross-section meeting deck at 0.0m (ZERO floating coping!)
     for (let i = 0; i < this.halfpipes.length; i++) {
       const p = this.halfpipes[i];
       if (z >= p.zStart - 18 && z <= p.zEnd + 18) {
         const dx = x - p.cx;
         const adx = Math.abs(dx);
         const outerHalf = p.flatHalf + p.wallRadius;
-        const deckOuter = outerHalf + 4.2;
 
-        if (adx < deckOuter) {
+        if (adx < outerHalf + 1.5) {
           const zEnv = smoothstep(p.zStart - 18, p.zStart + 14, z) * (1 - smoothstep(p.zEnd - 14, p.zEnd + 18, z));
           let offset = 0;
           if (adx <= p.flatHalf) {
             offset = -p.wallRadius;
             pipeWallRatio = 0;
-          } else if (adx <= outerHalf) {
+          } else if (adx < outerHalf) {
             const t = (adx - p.flatHalf) / p.wallRadius;
-            const tc = Math.min(0.96, t);
-            offset = -p.wallRadius * Math.sqrt(Math.max(0.001, 1 - tc * tc));
+            // Exact quarter-circle curve reaching 0.0 cleanly right at adx == outerHalf!
+            offset = -p.wallRadius * Math.sqrt(Math.max(0, 1 - t * t));
             pipeWallRatio = Math.sign(dx) * t;
           } else {
-            offset = 0.45 * (1 - smoothstep(0, 1, (adx - outerHalf) / 4.2));
+            offset = 0;
+            pipeWallRatio = Math.sign(dx);
           }
           y += offset * zEnv;
-          if (adx <= outerHalf + 0.6 && z >= p.zStart && z <= p.zEnd) {
+          if (adx <= outerHalf + 0.35 && z >= p.zStart && z <= p.zEnd) {
             feature = 'halfpipe';
             featureObj = p;
           }
@@ -647,10 +699,25 @@ export class ParkWorld {
   }
 
   isNearCafe(x, z) {
-    if (!this.resort) return false;
-    const bz = this.resort.runLength - 4;
-    // Base Village Mountain Café OR Summit Chalet Café!
-    return Math.hypot(x - 12, z - bz) < 28 || Math.hypot(x + 28, z - 8) < 20;
+    const st = this.getRestaurantState(x, z);
+    return !!(st.inside || st.nearDoor || st.nearCounter);
+  }
+
+  getRestaurantState(x, z) {
+    for (let i = 0; i < this.restaurants.length; i++) {
+      const r = this.restaurants[i];
+      const inX = Math.abs(x - r.cx) <= r.halfW - 0.55;
+      const inZ = z >= r.cz - r.halfD + 0.25 && z <= r.cz + r.halfD - 0.55;
+      if (inX && inZ) {
+        const nearCounter = Math.hypot(x - r.counterX, z - r.counterZ) < 6.2;
+        return { inside: true, nearDoor: false, nearCounter, restaurant: r };
+      }
+      const distDoor = Math.hypot(x - r.doorX, z - r.doorZ);
+      if (distDoor < 11.5) {
+        return { inside: false, nearDoor: true, nearCounter: false, restaurant: r };
+      }
+    }
+    return { inside: false, nearDoor: false, nearCounter: false, restaurant: null };
   }
 
   _setupAtmosphere(resort) {
@@ -724,13 +791,13 @@ export class ParkWorld {
   }
 
   _buildTerrainMesh(resort) {
-    const widthX = 480;
-    const minZ = -45;
-    const maxZ = resort.runLength + 55;
+    const widthX = 780;
+    const minZ = -55;
+    const maxZ = resort.runLength + 75;
     const lengthZ = maxZ - minZ;
 
-    const segsX = 216;
-    const segsZ = 336;
+    const segsX = 276;
+    const segsZ = 340;
 
     const geo = new THREE.PlaneGeometry(widthX, lengthZ, segsX, segsZ);
     geo.rotateX(-Math.PI / 2);
@@ -738,17 +805,16 @@ export class ParkWorld {
     const pos = geo.attributes.position;
     const colors = new Float32Array(pos.count * 3);
 
-    const baseCol = new THREE.Color('#ffffff');
-    const warmSunSnow = new THREE.Color('#fffcf5');
-    const coolShadeSnow = new THREE.Color('#cfe4fa');
-    const powderCol = new THREE.Color(resort.theme.powderTint || '#e4f2ff');
-    const shadowDrift = new THREE.Color('#d0e3f7');
-    const bluePisteCol = new THREE.Color('#f4f9ff');
-    const pipeWallCol = new THREE.Color(resort.theme.pipeIce).lerp(baseCol, 0.72);
+    const pureSnow = new THREE.Color('#ffffff');
+    const warmSunSnow = new THREE.Color('#fffdf9');
+    const coolAlpineShade = new THREE.Color('#d8ecff');
+    const powderTint = new THREE.Color(resort.theme.powderTint || '#eef7ff');
+    const groomedSnow = new THREE.Color('#fbfdff');
+    const pipeWallCol = new THREE.Color(resort.theme.pipeIce).lerp(pureSnow, 0.78);
     const lipLineCol = new THREE.Color('#0284c7');
     const knuckleCol = new THREE.Color('#ef4444');
-    const landingTint = new THREE.Color('#e2f1ff');
-    const liftPadCol = new THREE.Color('#bbf7d0');
+    const landingTint = new THREE.Color('#eef7ff');
+    const liftPadCol = new THREE.Color('#d1fae5');
     const tmpCol = new THREE.Color();
     const sunDir = new THREE.Vector3(...resort.theme.sunPos).normalize();
 
@@ -762,7 +828,7 @@ export class ParkWorld {
       samples[i] = s;
     }
 
-    // Compute true terrain normals first so vertex shading adds crisp sunlit-crest vs cool sky-blue alpine relief!
+    // Compute true terrain normals first so vertex shading adds luminous sunlit-white vs airy sky-blue snow relief!
     geo.computeVertexNormals();
     const normAttr = geo.attributes.normal;
 
@@ -771,38 +837,32 @@ export class ParkWorld {
       const wz = pos.getZ(i);
       const s = samples[i];
 
-      tmpCol.copy(baseCol);
-      const driftNoise = valueNoise(wx * 0.045, wz * 0.045);
-      const fineDrift = valueNoise(wx * 0.14 + 3.1, wz * 0.14 - 1.7);
+      const driftNoise = valueNoise(wx * 0.036, wz * 0.036);
       const nDotL = normAttr.getX(i) * sunDir.x + normAttr.getY(i) * sunDir.y + normAttr.getZ(i) * sunDir.z;
-      const sunRelief = smoothstep(0.25, 0.85, nDotL);
+      const sunRelief = smoothstep(0.28, 0.88, nDotL);
 
       if (s.feature === 'powder') {
-        // Rich untouched alpine snow drift shading in Off-Piste!
-        tmpCol.copy(powderCol).lerp(warmSunSnow, driftNoise * 0.45 + fineDrift * 0.18);
-        tmpCol.lerp(coolShadeSnow, (1 - sunRelief) * 0.28);
-      } else if (wx >= -108 && wx <= -60) {
-        tmpCol.copy(bluePisteCol).lerp(shadowDrift, (1 - driftNoise) * 0.16);
-        tmpCol.lerp(coolShadeSnow, (1 - sunRelief) * 0.16);
+        // Luminous untouched powdery alpine snow with airy glacial-blue wind hollows!
+        tmpCol.copy(powderTint).lerp(warmSunSnow, 0.35 + driftNoise * 0.45);
+        tmpCol.lerp(coolAlpineShade, (1 - sunRelief) * 0.24);
       } else {
-        tmpCol.copy(warmSunSnow).lerp(shadowDrift, (1 - driftNoise) * 0.12 + (1 - sunRelief) * 0.18);
+        // Clean silky groomed alpine piste snow (pure bright snowpack, zero grey mud!)
+        tmpCol.copy(groomedSnow).lerp(warmSunSnow, 0.35 + driftNoise * 0.30);
+        tmpCol.lerp(coolAlpineShade, (1 - sunRelief) * 0.14);
       }
 
       if (s.feature === 'halfpipe') {
         const wallAbs = Math.abs(s.pipeWallRatio);
-        tmpCol.lerp(pipeWallCol, 0.25 + wallAbs * 0.55);
-        if (Math.abs(wallAbs - 0.35) < 0.045 || Math.abs(wallAbs - 0.78) < 0.045) {
-          tmpCol.set(s.featureObj.stripeColor).lerp(baseCol, 0.32);
-        }
+        tmpCol.lerp(pipeWallCol, 0.22 + wallAbs * 0.42);
       } else if (s.feature === 'jump_takeoff' && s.featureObj.type !== 'cliff') {
-        if (s.jumpProgress > 0.87) tmpCol.copy(lipLineCol).lerp(baseCol, 0.2);
-        else if (Math.abs(s.jumpProgress - 0.45) < 0.04) tmpCol.copy(lipLineCol).lerp(baseCol, 0.55);
+        if (s.jumpProgress > 0.88) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.22);
+        else if (Math.abs(s.jumpProgress - 0.45) < 0.035) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.55);
       } else if (s.feature === 'jump_deck' && s.featureObj.type !== 'cliff') {
-        if (s.jumpProgress > 0.85) tmpCol.copy(knuckleCol).lerp(baseCol, 0.35);
+        if (s.jumpProgress > 0.86) tmpCol.copy(knuckleCol).lerp(pureSnow, 0.32);
       } else if (s.feature === 'jump_landing' && s.featureObj.type !== 'cliff') {
         tmpCol.copy(landingTint);
         const dx = Math.abs(wx - s.featureObj.cx);
-        if (Math.abs(dx - s.featureObj.width * 0.46) < 0.7) tmpCol.copy(lipLineCol).lerp(baseCol, 0.35);
+        if (Math.abs(dx - s.featureObj.width * 0.46) < 0.8) tmpCol.copy(lipLineCol).lerp(pureSnow, 0.32);
       } else if (this.getNearbyLiftZone(wx, wz)) {
         tmpCol.copy(liftPadCol);
       }
@@ -814,16 +874,60 @@ export class ParkWorld {
 
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
 
-    // REALISTIC TACTILE SNOW MATERIAL with Bump Map + Sparkling Crystal Roughness Map!
+    // PHOTOREALISTIC LUMINOUS ALPINE SNOW MATERIAL
+    // Smooth tangent-space wind-drift normal map + velvety subsurface scatter + view-dependent diamond-dust crystal sparkle!
     const snowMat = new THREE.MeshStandardMaterial({
-      map: createSnowTexture(resort.theme.snowTint),
-      bumpMap: createSnowBumpTexture(),
-      bumpScale: 0.26,
+      map: createSnowTexture(resort.theme.snowTint || '#fbfdff'),
+      normalMap: createSnowNormalTexture(),
+      normalScale: new THREE.Vector2(0.45, 0.45),
       roughnessMap: createSnowRoughnessTexture(),
-      roughness: 0.82,
-      metalness: 0.06,
+      roughness: 0.78,
+      metalness: 0.02,
       vertexColors: true
     });
+    const isNight = !!resort.theme.nightLights;
+    snowMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uSunDir = { value: sunDir };
+      shader.uniforms.uSparkleStrength = { value: isNight ? 0.28 : 0.72 };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vSnowWorldPos;\nvarying vec3 vSnowWorldNormal;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvSnowWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSnowWorldNormal = normalize(mat3(modelMatrix) * objectNormal);');
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform vec3 uSunDir;
+          uniform float uSparkleStrength;
+          varying vec3 vSnowWorldPos;
+          varying vec3 vSnowWorldNormal;
+          float snowHash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+          }`
+        )
+        .replace(
+          '#include <dithering_fragment>',
+          `vec3 snowViewDir = normalize(cameraPosition - vSnowWorldPos);
+          float snowDist = length(cameraPosition - vSnowWorldPos);
+          float snowNdotL = max(0.0, dot(normalize(vSnowWorldNormal), uSunDir));
+          // Soft translucent snow subsurface wrap-light (eliminates grey shadows, gives airy glacier-blue snow glow!)
+          float sssWrap = clamp(1.0 - snowNdotL, 0.0, 1.0);
+          gl_FragColor.rgb += vec3(0.055, 0.095, 0.145) * sssWrap * (1.0 - smoothstep(260.0, 820.0, snowDist));
+          // Soft velvety grazing Fresnel rim on snow hills
+          float snowFres = pow(1.0 - max(0.0, dot(normalize(vSnowWorldNormal), snowViewDir)), 3.2);
+          gl_FragColor.rgb += vec3(0.08, 0.10, 0.13) * snowFres * (0.4 + 0.6 * snowNdotL);
+          // Delicate view-dependent sunlit diamond-dust ice crystal sparkles (bright white pinpoints ONLY near viewer!)
+          if (snowDist < 68.0) {
+            vec2 cell = floor(vSnowWorldPos.xz * 7.5);
+            vec2 jitter = vec2(snowHash(cell), snowHash(cell + 19.3));
+            vec3 crystalN = normalize(vec3((jitter.x - 0.5) * 0.9, 1.0, (jitter.y - 0.5) * 0.9));
+            vec3 halfV = normalize(uSunDir + snowViewDir);
+            float glint = pow(max(0.0, dot(crystalN, halfV)), 96.0);
+            float sparkle = step(0.92, snowHash(cell + 7.1)) * glint * (1.0 - snowDist / 68.0);
+            gl_FragColor.rgb += vec3(1.0, 0.99, 0.95) * sparkle * uSparkleStrength * (0.45 + 0.55 * snowNdotL);
+          }
+          #include <dithering_fragment>`
+        );
+    };
 
     const mesh = new THREE.Mesh(geo, snowMat);
     mesh.receiveShadow = true;
@@ -884,18 +988,89 @@ export class ParkWorld {
     });
 
     this.halfpipes.forEach((p) => {
-      const copingMat = new THREE.MeshStandardMaterial({
-        color: p.copingColor, roughness: 0.28, metalness: 0.42,
-        emissive: p.copingColor, emissiveIntensity: resort.theme.nightLights ? 0.35 : 0.1
-      });
       const outerHalf = p.flatHalf + p.wallRadius;
+      // 1. Dedicated high-resolution silky-smooth sculpted Halfpipe snow liner matching exact quarter-circle wall geometry!
+      const crossPts = 44;
+      const lenSegs = 110;
+      const pipePos = [];
+      const pipeCol = [];
+      const pipeIdx = [];
+      const baseSnowC = new THREE.Color('#fbfdff');
+      const wallIceC = new THREE.Color(resort.theme.pipeIce).lerp(baseSnowC, 0.76);
+      const stripeC = new THREE.Color(p.stripeColor).lerp(baseSnowC, 0.25);
+      const cTmp = new THREE.Color();
+
+      for (let iz = 0; iz <= lenSegs; iz++) {
+        const uz = iz / lenSegs;
+        const z = p.zStart + uz * (p.zEnd - p.zStart);
+        const zEnv = smoothstep(p.zStart - 18, p.zStart + 14, z) * (1 - smoothstep(p.zEnd - 14, p.zEnd + 18, z));
+        for (let ix = 0; ix <= crossPts; ix++) {
+          const ux = (ix / crossPts) * 2 - 1; // -1..+1 across [-outerHalf-1.2 .. +outerHalf+1.2]
+          const dx = ux * (outerHalf + 1.2);
+          const adx = Math.abs(dx);
+          const wx = p.cx + dx;
+          let off = 0;
+          let wallAbs = 0;
+          if (adx <= p.flatHalf) {
+            off = -p.wallRadius;
+            wallAbs = 0;
+          } else if (adx < outerHalf) {
+            const t = (adx - p.flatHalf) / p.wallRadius;
+            off = -p.wallRadius * Math.sqrt(Math.max(0, 1 - t * t));
+            wallAbs = t;
+          } else {
+            off = 0;
+            wallAbs = 1;
+          }
+          // Sit cleanly +0.07m over coarse terrain grid inside pipe and feather to -0.02m on outer deck so ZERO gaps or Z-fighting!
+          const deckFade = adx > outerHalf ? 1 - smoothstep(outerHalf, outerHalf + 1.2, adx) : 1.0;
+          const wy = this.baseSlopeY(wx, z) + off * zEnv + (0.09 * deckFade - 0.02);
+          pipePos.push(wx, wy, z);
+
+          cTmp.copy(baseSnowC).lerp(wallIceC, wallAbs * 0.55);
+          if (adx < outerHalf && (Math.abs(wallAbs - 0.36) < 0.045 || Math.abs(wallAbs - 0.82) < 0.045)) {
+            cTmp.copy(stripeC);
+          }
+          pipeCol.push(cTmp.r, cTmp.g, cTmp.b);
+        }
+      }
+
+      const stride = crossPts + 1;
+      for (let iz = 0; iz < lenSegs; iz++) {
+        for (let ix = 0; ix < crossPts; ix++) {
+          const a = iz * stride + ix;
+          const b = a + 1;
+          const c = a + stride;
+          const d = c + 1;
+          pipeIdx.push(a, c, b, b, c, d);
+        }
+      }
+      const pipeGeo = new THREE.BufferGeometry();
+      pipeGeo.setAttribute('position', new THREE.Float32BufferAttribute(pipePos, 3));
+      pipeGeo.setAttribute('color', new THREE.Float32BufferAttribute(pipeCol, 3));
+      pipeGeo.setIndex(pipeIdx);
+      pipeGeo.computeVertexNormals();
+      const pipeMesh = new THREE.Mesh(
+        pipeGeo,
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.03 })
+      );
+      pipeMesh.receiveShadow = true;
+      this.group.add(pipeMesh);
+
+      // 2. Exact FLUSH Red/Colored Coping Line embedded directly on the top snow lip edge (ZERO floating above wall!)
+      const copingMat = new THREE.MeshStandardMaterial({
+        color: p.copingColor, roughness: 0.28, metalness: 0.35,
+        emissive: p.copingColor, emissiveIntensity: resort.theme.nightLights ? 0.32 : 0.08
+      });
       [-1, 1].forEach((side) => {
         const pts = [];
-        for (let z = p.zStart; z <= p.zEnd; z += 10) {
+        for (let z = p.zStart + 4; z <= p.zEnd - 4; z += 8) {
           const x = p.cx + side * outerHalf;
-          pts.push(new THREE.Vector3(x, this.sampleSurface(x, z).y + 0.18, z));
+          // Exact lip surface height of the high-res halfpipe deck (+0.07m liner height, embedded flush so pipe rests ON the wall edge!)
+          const lipY = this.baseSlopeY(x, z) + 0.02;
+          pts.push(new THREE.Vector3(x, lipY, z));
         }
-        this.group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.22, 8, false), copingMat));
+        this.group.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 72, 0.16, 8, false), copingMat));
       });
       this._addGantryArch(p.cx, p.zStart - 4, outerHalf * 2 + 2, 'SUPERPIPE', p.name.toUpperCase(), resort.theme.bannerBg, p.copingColor, false);
     });
@@ -964,30 +1139,66 @@ export class ParkWorld {
 
     const blueDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('1', '#2563eb') });
     const redDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('2', '#dc2626') });
+    const westRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('3', '#dc2626') });
+    const eastRedDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('5', '#dc2626') });
     const offDisc = new THREE.MeshStandardMaterial({ map: createPisteMarkerTexture('!', '#facc15', '#0f172a') });
+    const yellowPole = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
 
-    for (let z = 65; z < resort.runLength - 70; z += 55) {
-      [-106, -61].forEach((px) => {
-        const py = this.sampleSurface(px, z).y;
-        const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
-        const d = new THREE.Mesh(discGeo, blueDisc); d.position.set(px, py + 2.55, z);
-        this.group.add(p, d);
-      });
-      [104, 166].forEach((px) => {
+    const pWestRed = resort.pistes.find(p => p.id === 'westred');
+    const pBlue = resort.pistes.find(p => p.id === 'blue');
+    const pEastRed = resort.pistes.find(p => p.id === 'eastred');
+
+    for (let z = 65; z < resort.runLength - 70; z += 56) {
+      // Winding West Red Piste (#3) markers on BOTH sides of its curved trail!
+      if (pWestRed) {
+        const cx = this.getCurvedPisteCenterX(pWestRed, z);
+        [-pWestRed.halfW, pWestRed.halfW].forEach((ox) => {
+          const px = cx + ox;
+          const py = this.sampleSurface(px, z).y;
+          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
+          const d = new THREE.Mesh(discGeo, westRedDisc); d.position.set(px, py + 2.55, z);
+          this.group.add(p, d);
+        });
+      }
+      // Winding West Blue Piste (#1) markers!
+      if (pBlue) {
+        const cx = this.getCurvedPisteCenterX(pBlue, z);
+        [-pBlue.halfW, pBlue.halfW].forEach((ox) => {
+          const px = cx + ox;
+          const py = this.sampleSurface(px, z).y;
+          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
+          const d = new THREE.Mesh(discGeo, blueDisc); d.position.set(px, py + 2.55, z);
+          this.group.add(p, d);
+        });
+      }
+      // East FIS Slalom (#2) markers!
+      [104, 178].forEach((px) => {
         const py = this.sampleSurface(px, z).y;
         const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
         const d = new THREE.Mesh(discGeo, redDisc); d.position.set(px, py + 2.55, z);
         this.group.add(p, d);
       });
-      [-113, 171].forEach((px) => {
+      // Winding Far-East Panorama Red Piste (#5) markers!
+      if (pEastRed) {
+        const cx = this.getCurvedPisteCenterX(pEastRed, z);
+        [-pEastRed.halfW, pEastRed.halfW].forEach((ox) => {
+          const px = cx + ox;
+          const py = this.sampleSurface(px, z).y;
+          const p = new THREE.Mesh(poleGeo, poleMat); p.position.set(px, py + 1.4, z);
+          const d = new THREE.Mesh(discGeo, eastRedDisc); d.position.set(px, py + 2.55, z);
+          this.group.add(p, d);
+        });
+      }
+      // Off-Piste warning posts on BOTH far-west and far-east backcountry entrances!
+      [-214, 274].forEach((px) => {
         const py = this.sampleSurface(px, z).y;
-        const p = new THREE.Mesh(poleGeo, new THREE.MeshStandardMaterial({ color: 0xfacc15 })); p.position.set(px, py + 1.4, z);
+        const p = new THREE.Mesh(poleGeo, yellowPole); p.position.set(px, py + 1.4, z);
         const d = new THREE.Mesh(discGeo, offDisc); d.position.set(px, py + 2.55, z);
         this.group.add(p, d);
       });
     }
 
-    // REAL SOLID SNOW-CAPPED ALPINE GRANITE BOULDERS in Off-Piste Bowls (you collide with them if you hit them!)
+    // REAL SOLID SNOW-CAPPED ALPINE GRANITE BOULDERS in BOTH West & East Off-Piste Bowls!
     const rockTex = createRockTexture(2, 2);
     const rockMat = new THREE.MeshStandardMaterial({
       color: resort.theme.mountainColor,
@@ -997,23 +1208,22 @@ export class ParkWorld {
       roughness: 0.92,
       flatShading: true
     });
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf4f9ff, roughness: 0.80 });
-    for (let i = 0; i < 32; i++) {
-      const side = i < 22 ? -1 : 1;
-      const rx = side < 0 ? (-120 - ((i * 31) % 80)) : (176 + ((i * 23) % 36));
+    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fcff, roughness: 0.78 });
+    for (let i = 0; i < 48; i++) {
+      const side = i < 26 ? -1 : 1;
+      const rx = side < 0 ? (-225 - ((i * 31) % 112)) : (278 + ((i * 23) % 62));
       const rz = 85 + ((i * 79) % (resort.runLength - 180));
-      // Don't block drop-in paths!
-      if (Math.abs(rx + 158) < 10 && rz < 120) continue;
+      if (this.isOnGroomedPiste(rx, rz)) continue;
+      if (Math.abs(rx + 268) < 14 && rz < 120) continue;
       const ry = this.sampleSurface(rx, rz).y;
-      const rSize = 1.15 + (i % 4) * 0.65;
+      const rSize = 1.25 + (i % 4) * 0.75;
       const boulder = new THREE.Group();
-      boulder.position.set(rx, ry + rSize * 0.18, rz);
+      boulder.position.set(rx, ry + rSize * 0.16, rz);
       const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rSize, 1), rockMat);
       rock.scale.set(1.22, 0.72, 1.0);
       rock.rotation.set(i * 0.5, i * 1.1, 0);
       rock.castShadow = true;
       rock.receiveShadow = true;
-      // Soft pillow of fresh snow draped on the boulder crest!
       const cap = new THREE.Mesh(new THREE.SphereGeometry(rSize * 0.82, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.48), snowCapMat);
       cap.scale.set(1.12, 0.42, 0.92);
       cap.position.y = rSize * 0.42;
@@ -1480,12 +1690,15 @@ export class ParkWorld {
     });
 
     const laneSigns = [
-      { x: -165, title: 'OFF-PISTE', sub: 'POWDER & CLIFFS', col: '#facc15' },
-      { x: -82, title: 'BLUE PISTE', sub: 'GROOMED CRUISER', col: '#2563eb' },
+      { x: -268, title: 'WEST POWDER', sub: 'CLIFFS & BOWL', col: '#facc15' },
+      { x: -178, title: 'WEST RED #3', sub: 'WINDING ALPINE', col: '#ef4444' },
+      { x: -102, title: 'BLUE PISTE #1', sub: 'SCENIC CRUISER', col: '#2563eb' },
       { x: -34, title: 'JIB & RAILS', sub: 'FREESTYLE PARK', col: '#e11d48' },
-      { x: 10, title: 'KICKER LINES', sub: 'S / M / L / XL PRO', col: '#22c55e' },
+      { x: 10, title: 'GIANT KICKERS', sub: 'S / M / L / XL PRO', col: '#22c55e' },
       { x: 64, title: 'SUPERPIPE', sub: '22FT HALFPIPE', col: '#38bdf8' },
-      { x: 135, title: 'SLALOM RACE', sub: 'FIS TIMED GATES', col: '#ef4444' }
+      { x: 135, title: 'SLALOM RACE', sub: 'FIS TIMED GATES', col: '#ef4444' },
+      { x: 232, title: 'PANORAMA #5', sub: 'EAST RED PISTE', col: '#ef4444' },
+      { x: 302, title: 'EAST GLADES', sub: 'POWDER & TREES', col: '#facc15' }
     ];
     const sPoleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
     laneSigns.forEach((ls) => {
@@ -1596,15 +1809,303 @@ export class ParkWorld {
       this.addBoxCollider(cx, cz, w * 0.5, d * 0.5, signTitle || 'Alpine Chalet');
     };
 
-    // Base Village Chalets + Prominent ALPINE CAFÉ & SKI SHOP!
-    buildChalet(12, bz, 38, 12, 18, 0, 'ALPINE CAFÉ & SHOP [P]', 'COCA-COLA • FONDUE • PRO SKIS', true);
-    buildChalet(-88, bz + 8, 22, 9.5, 14, 0.14, null, null, true);
-    buildChalet(-152, bz + 12, 18, 8.5, 13, 0.22, null, null, false);
-    buildChalet(132, bz + 6, 24, 10, 14, -0.12, 'FIS RACE CLUBHOUSE', 'SLALOM & TIMING', true);
-    buildChalet(74, bz + 14, 18, 8.5, 12, -0.06, null, null, false);
+    // TRUE WALKABLE ALPINE RESTAURANT & CAFÉ (Open doors -> walk inside -> warm fireplace & Chef at Ordering Counter!)
+    const floorMat = new THREE.MeshStandardMaterial({ map: createWoodFloorTexture(), roughness: 0.62, metalness: 0.06 });
+    const innerTimber = new THREE.MeshStandardMaterial({ map: timberTex, roughness: 0.80, side: THREE.DoubleSide });
+    const glassWinMat = new THREE.MeshStandardMaterial({ color: 0xbfe3ff, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.32 });
+    const counterTopMat = new THREE.MeshStandardMaterial({ color: 0x4a2c15, roughness: 0.38, metalness: 0.12 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.25, metalness: 0.82 });
+    const warmLampMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
+    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 });
+    const chefFaceMat = new THREE.MeshStandardMaterial({ map: createFaceTexture(), roughness: 0.65 });
+    const cokeRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.25, metalness: 0.4 });
+    const rbBlueMat = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.25, metalness: 0.5 });
 
-    // Summit Mountain Chalet Café near Top Drop-In!
-    buildChalet(-28, -16, 16, 7.5, 11, 0.12, 'SUMMIT CAFÉ [P]', 'HOT MEALS & DRINKS', true);
+    const buildEnterableRestaurant = (id, name, cx, cz, w, h, d, signTitle, signSub, doorFaceSign = -1) => {
+      // doorFaceSign = -1 means doorway opens on -Z side (Base Restaurant faces uphill slopes); +1 opens on +Z side (Summit Café faces downhill!)
+      const cy = this.baseSlopeY(cx, cz);
+      const halfW = w * 0.5;
+      const halfD = d * 0.5;
+      const doorHalfW = 2.8;
+      const wallT = 0.65;
+      const ch = new THREE.Group();
+      ch.position.set(cx, cy, cz);
+
+      // Warm polished alpine hardwood floor (raised +0.16m cleanly above snow!)
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(w - 0.2, 0.32, d - 0.2), floorMat);
+      floor.position.y = 0.04;
+      floor.receiveShadow = true;
+      ch.add(floor);
+
+      // Front entrance wall split cleanly around the 5.6m WIDE OPEN DOUBLE DOORS!
+      const sidePanelW = Math.max(2, halfW - doorHalfW);
+      const frontZ = doorFaceSign * halfD;
+      [-1, 1].forEach((sx) => {
+        const px = sx * (doorHalfW + sidePanelW * 0.5);
+        // Stone wainscot base + timber upper + transparent panoramic chalet window!
+        const lowW = new THREE.Mesh(new THREE.BoxGeometry(sidePanelW, 1.45, wallT), stone);
+        lowW.position.set(px, 0.72, frontZ);
+        lowW.castShadow = true;
+        const topW = new THREE.Mesh(new THREE.BoxGeometry(sidePanelW, h - 3.6, wallT), timber);
+        topW.position.set(px, 3.6 + (h - 3.6) * 0.5, frontZ);
+        const winGlass = new THREE.Mesh(new THREE.BoxGeometry(sidePanelW - 1.0, 2.15, 0.14), glassWinMat);
+        winGlass.position.set(px, 2.52, frontZ);
+        const pillarOut = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.2, wallT + 0.1), darkWood);
+        pillarOut.position.set(sx * (halfW - 0.3), 2.52, frontZ);
+        const pillarDoor = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.6, wallT + 0.12), darkWood);
+        pillarDoor.position.set(sx * (doorHalfW + 0.18), 1.8, frontZ);
+        ch.add(lowW, topW, winGlass, pillarOut, pillarDoor);
+
+        // Open propped double timber doors welcoming skiers inside!
+        const openDoor = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.25, 1.65), darkWood);
+        openDoor.position.set(sx * (doorHalfW - 0.12), 1.68, frontZ - doorFaceSign * 0.85);
+        openDoor.rotation.y = sx * doorFaceSign * 0.28;
+        ch.add(openDoor);
+
+        // Solid collider ONLY on left/right front wall panels (leaving doorway 100% open!)
+        this.addBoxCollider(cx + px, cz + frontZ, sidePanelW * 0.5, wallT * 0.6, `${name} Wall`);
+      });
+
+      // Header beam above open doorway
+      const doorHeader = new THREE.Mesh(new THREE.BoxGeometry(doorHalfW * 2 + 0.6, h - 3.5, wallT), timber);
+      doorHeader.position.set(0, 3.5 + (h - 3.5) * 0.5, frontZ);
+      ch.add(doorHeader);
+
+      // Back wall & East/West side walls
+      const backZ = -doorFaceSign * halfD;
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(w, h, wallT), innerTimber);
+      backWall.position.set(0, h * 0.5, backZ);
+      backWall.castShadow = true;
+      ch.add(backWall);
+      this.addBoxCollider(cx, cz + backZ, halfW, wallT * 0.6, `${name} Back Wall`);
+
+      [-1, 1].forEach((sx) => {
+        const sLow = new THREE.Mesh(new THREE.BoxGeometry(wallT, 1.5, d), stone);
+        sLow.position.set(sx * halfW, 0.75, 0);
+        const sTop = new THREE.Mesh(new THREE.BoxGeometry(wallT, h - 3.7, d), innerTimber);
+        sTop.position.set(sx * halfW, 3.7 + (h - 3.7) * 0.5, 0);
+        const sWin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.2, d - 3.0), glassWinMat);
+        sWin.position.set(sx * halfW, 2.6, 0);
+        ch.add(sLow, sTop, sWin);
+        this.addBoxCollider(cx + sx * halfW, cz, wallT * 0.6, halfD, `${name} Wall`);
+      });
+
+      // Exposed heavy alpine timber ceiling beams + glowing brass chandeliers + real warm interior PointLight!
+      for (let rz = -halfD + 3; rz <= halfD - 3; rz += 4.5) {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(w - 0.8, 0.42, 0.42), darkWood);
+        beam.position.set(0, h - 0.4, rz);
+        ch.add(beam);
+      }
+      [-w * 0.22, w * 0.22].forEach((lx) => {
+        const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.6, 6), brassMat);
+        chain.position.set(lx, h - 1.6, 0);
+        const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.06, 8, 20), brassMat);
+        hoop.rotation.x = Math.PI / 2;
+        hoop.position.set(lx, h - 2.9, 0);
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), warmLampMat);
+        bulb.position.set(lx, h - 2.85, 0);
+        ch.add(chain, hoop, bulb);
+      });
+      const warmLight = new THREE.PointLight(0xffbe76, 3.2, Math.max(w, d) * 1.45, 1.4);
+      warmLight.position.set(0, h - 2.4, 0);
+      ch.add(warmLight);
+
+      // Pitched snow-covered overhanging alpine chalet roof + stone chimney with curling woodsmoke!
+      const eaves = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.80, h * 0.68, 4), darkWood);
+      eaves.rotation.y = Math.PI / 4;
+      eaves.scale.set(1.14, 1, (d / w) * 1.14);
+      eaves.position.y = h + h * 0.28;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, h * 0.68, 4), snowRoof);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.12, 1, (d / w) * 1.12);
+      roof.position.y = h + h * 0.34;
+      roof.castShadow = true; roof.receiveShadow = true;
+      ch.add(eaves, roof);
+
+      // Exterior Welcome Awning & Signboard right above the open restaurant entrance!
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.28, 3.2), redAwning);
+      awning.position.set(0, 4.05, frontZ + doorFaceSign * 1.5);
+      awning.rotation.x = -doorFaceSign * 0.24;
+      const board = new THREE.Mesh(
+        new THREE.BoxGeometry(Math.min(w * 0.82, 17), 2.35, 0.25),
+        new THREE.MeshStandardMaterial({ map: createSignTexture(signTitle, signSub, '#7f1d1d', '#facc15') })
+      );
+      board.position.set(0, 5.55, frontZ + doorFaceSign * 0.48);
+      ch.add(awning, board);
+
+      // ---- COZY INTERIOR: ORDERING COUNTER, FRIENDLY CHEF, DRINKS COOLER & MENU BOARD! ----
+      const barLocalZ = backZ + doorFaceSign * 3.8;
+      const barW = Math.min(w * 0.56, 13.5);
+      const counterBase = new THREE.Mesh(new THREE.BoxGeometry(barW, 1.15, 1.35), timber);
+      counterBase.position.set(0, 0.72, barLocalZ);
+      const counterTop = new THREE.Mesh(new THREE.BoxGeometry(barW + 0.35, 0.14, 1.65), counterTopMat);
+      counterTop.position.set(0, 1.34, barLocalZ);
+      ch.add(counterBase, counterTop);
+      this.addBoxCollider(cx, cz + barLocalZ, barW * 0.5, 0.85, 'Ordering Counter');
+
+      // Glowing overhead Menu Board right above the ordering counter!
+      const menuBoard = new THREE.Mesh(
+        new THREE.BoxGeometry(barW * 0.92, 2.0, 0.16),
+        new THREE.MeshStandardMaterial({
+          map: createSignTexture('ORDER COUNTER [E / P]', 'COCA-COLA • RED BULL • FONDUE • RACLETTE • HOT CHOC', '#1e1b4b', '#facc15'),
+          emissive: 0x2a1a05, emissiveIntensity: 0.35
+        })
+      );
+      menuBoard.position.set(0, 4.15, backZ + doorFaceSign * 0.55);
+      ch.add(menuBoard);
+
+      // Glass Drinks Chiller Fridge (stocked with red Coca-Cola & blue Red Bull cans!) + Espresso Machine + Fondue Pot!
+      const fridge = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.7, 1.0), new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.5 }));
+      fridge.position.set(-barW * 0.36, 1.5, backZ + doorFaceSign * 1.1);
+      ch.add(fridge);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 5; c++) {
+          const can = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.24, 8), r === 1 ? rbBlueMat : cokeRedMat);
+          can.position.set(-barW * 0.36 - 0.65 + c * 0.32, 0.85 + r * 0.65, backZ + doorFaceSign * 1.55);
+          ch.add(can);
+        }
+      }
+      const espresso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.72, 0.62), brassMat);
+      espresso.position.set(barW * 0.28, 1.76, barLocalZ);
+      const fonduePot = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.36, 12), cokeRedMat);
+      fonduePot.position.set(-1.6, 1.58, barLocalZ);
+      ch.add(espresso, fonduePot);
+
+      // Friendly Alpine Chef / Barista NPC standing behind the counter!
+      const chef = new THREE.Group();
+      chef.position.set(0.6, 0.2, barLocalZ - doorFaceSign * 1.15);
+      chef.rotation.y = doorFaceSign < 0 ? Math.PI : 0; // Face customers walking in the door!
+      const chefBody = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.78, 12), whiteMat);
+      chefBody.position.y = 1.12;
+      const chefApron = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.68, 0.08), cokeRedMat);
+      chefApron.position.set(0, 0.92, 0.21);
+      const chefHeadGeo = new THREE.SphereGeometry(0.145, 14, 12);
+      chefHeadGeo.rotateY(-Math.PI * 0.5);
+      const chefHead = new THREE.Mesh(chefHeadGeo, chefFaceMat);
+      chefHead.position.y = 1.66;
+      const chefHatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.14, 12), whiteMat);
+      chefHatBand.position.y = 1.82;
+      const chefToque = new THREE.Mesh(new THREE.SphereGeometry(0.175, 12, 10), whiteMat);
+      chefToque.position.y = 1.96;
+      const chefWaveArm = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, 0.48, 8), whiteMat);
+      chefWaveArm.position.set(0.30, 1.38, 0.06);
+      chefWaveArm.rotation.z = 0.65;
+      chef.add(chefBody, chefApron, chefHead, chefHatBand, chefToque, chefWaveArm);
+      ch.add(chef);
+      this.chefNpcs.push({ group: chef, arm: chefWaveArm, phase: cx * 0.1 });
+
+      // Glowing golden floor ring in front of counter marking the Ordering Spot!
+      const orderRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.48, 28),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+      );
+      orderRing.rotation.x = -Math.PI / 2;
+      orderRing.position.set(0, 0.24, barLocalZ + doorFaceSign * 2.1);
+      ch.add(orderRing);
+
+      // ---- CRACKLING STONE FIREPLACE on West Interior Wall! ----
+      const fpX = -halfW + 1.25;
+      const hearth = new THREE.Mesh(new THREE.BoxGeometry(1.8, 3.8, 3.4), stone);
+      hearth.position.set(fpX, 1.9, 0.6);
+      const firebox = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 1.85), new THREE.MeshBasicMaterial({ color: 0x1c0d04 }));
+      firebox.position.set(fpX + 0.56, 0.9, 0.6);
+      ch.add(hearth, firebox);
+      const flameCols = [0xff6b00, 0xfacc15, 0xef4444];
+      for (let f = 0; f < 3; f++) {
+        const fl = new THREE.Mesh(
+          new THREE.ConeGeometry(0.28 + f * 0.05, 0.85 + f * 0.18, 7),
+          new THREE.MeshBasicMaterial({ color: flameCols[f], transparent: true, opacity: 0.92 })
+        );
+        fl.position.set(fpX + 0.62, 0.72, 0.2 + f * 0.38);
+        ch.add(fl);
+        this.fireplaceFlames.push({ mesh: fl, baseY: 0.72, phase: f * 2.1 + cx });
+      }
+
+      // ---- COZY INDOOR DINING TABLES & SEATED CHALET GUESTS ----
+      const tableSpots = w > 24
+        ? [{ x: -halfW + 6.0, z: frontZ - doorFaceSign * 4.2 }, { x: halfW - 5.5, z: frontZ - doorFaceSign * 4.2 }, { x: halfW - 5.5, z: backZ + doorFaceSign * 5.2 }]
+        : [{ x: halfW - 4.2, z: frontZ - doorFaceSign * 3.8 }];
+      const guestCols = [0x0284c7, 0xdc2626, 0x16a34a, 0x7c3aed];
+      tableSpots.forEach((ts, ti) => {
+        const tbl = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 1.3), counterTopMat); tbl.position.set(ts.x, 0.96, ts.z);
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.85, 0.9), darkWood); leg.position.set(ts.x, 0.48, ts.z);
+        const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.16, 8), whiteMat); mug.position.set(ts.x - 0.5, 1.10, ts.z + 0.2);
+        const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8), warmLampMat); lantern.position.set(ts.x, 1.13, ts.z);
+        // Seated alpine guest enjoying hot chocolate!
+        const gMat = new THREE.MeshStandardMaterial({ color: guestCols[ti % guestCols.length], roughness: 0.7 });
+        const gTorso = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.52, 10), gMat); gTorso.position.set(ts.x + 0.2, 1.04, ts.z - 0.95);
+        const gHeadGeo = new THREE.SphereGeometry(0.135, 10, 8);
+        gHeadGeo.rotateY(-Math.PI * 0.5);
+        const gHead = new THREE.Mesh(gHeadGeo, chefFaceMat); gHead.position.set(ts.x + 0.2, 1.44, ts.z - 0.95);
+        ch.add(tbl, leg, mug, lantern, gTorso, gHead);
+        this.addBoxCollider(cx + ts.x, cz + ts.z, 1.45, 0.95, 'Dining Table');
+      });
+
+      // Chimney smoke wisps above roof!
+      const chimX = -halfW + 1.8;
+      const chimY = h + h * 0.46;
+      const chim = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.2, 1.6), stone);
+      chim.position.set(chimX, chimY, 0.6);
+      ch.add(chim);
+      for (let s = 0; s < 4; s++) {
+        const wisp = new THREE.Mesh(smokeGeo, new THREE.MeshLambertMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.30, depthWrite: false }));
+        wisp.position.set(cx + chimX, cy + chimY + 2.0 + s * 1.9, cz + 0.6);
+        this.group.add(wisp);
+        this.smokeWisps.push({ mesh: wisp, bx: cx + chimX, by: cy + chimY + 2.0, bz: cz + 0.6, phase: s * 0.25 });
+      }
+
+      // Doorway Ski Rack (shows player's parked skis when they walk inside!)
+      const rackX = doorHalfW + 1.8;
+      const rackZ = frontZ + doorFaceSign * 1.3;
+      const rackBar = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.10, 0.12), darkWood); rackBar.position.set(rackX, 1.25, rackZ);
+      const rackL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.3, 0.12), darkWood); rackL.position.set(rackX - 0.9, 0.65, rackZ);
+      const rackR = rackL.clone(); rackR.position.x = rackX + 0.9;
+      const rackSkisGroup = new THREE.Group();
+      [-0.22, 0.22].forEach((ox) => {
+        const parkedSki = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.88, 0.03), cokeRedMat);
+        parkedSki.position.set(rackX + ox, 0.96, rackZ + doorFaceSign * 0.12);
+        parkedSki.rotation.x = doorFaceSign * 0.14;
+        rackSkisGroup.add(parkedSki);
+      });
+      rackSkisGroup.visible = false;
+      ch.add(rackBar, rackL, rackR, rackSkisGroup);
+
+      this.group.add(ch);
+
+      // Register walkable restaurant metadata for physics & UI!
+      this.restaurants.push({
+        id,
+        name,
+        cx,
+        cz,
+        halfW,
+        halfD,
+        height: h,
+        floorY: cy + 0.20,
+        doorFaceSign,
+        doorX: cx,
+        doorZ: cz + frontZ,
+        doorHalfW,
+        enterX: cx,
+        enterZ: cz + frontZ - doorFaceSign * 2.4,
+        exitX: cx,
+        exitZ: cz + frontZ + doorFaceSign * 4.2,
+        counterX: cx,
+        counterZ: cz + barLocalZ + doorFaceSign * 2.1,
+        rackSkisGroup
+      });
+    };
+
+    // Base Village WALKABLE ALPINE RESTAURANT & BAR + Surrounding Village Chalets!
+    buildEnterableRestaurant('base_restaurant', 'Alpine Mountain Restaurant', 12, bz + 2, 34, 10.5, 20, 'ALPINE RESTAURANT [ENTER / P]', 'WALK INSIDE TO ORDER • COCA-COLA • FONDUE', -1);
+    buildChalet(-98, bz + 10, 22, 9.5, 14, 0.14, null, null, true);
+    buildChalet(-178, bz + 14, 19, 8.8, 13, 0.20, null, null, false);
+    buildChalet(132, bz + 8, 24, 10, 14, -0.12, 'FIS RACE CLUBHOUSE', 'SLALOM & TIMING', true);
+    buildChalet(228, bz + 12, 20, 9.0, 13, -0.16, null, null, true);
+    buildChalet(74, bz + 16, 18, 8.5, 12, -0.06, null, null, false);
+
+    // Summit WALKABLE PANORAMA CAFÉ right beside top drop-in!
+    buildEnterableRestaurant('summit_cafe', 'Summit Panorama Café', -32, -20, 20, 8.4, 14, 'SUMMIT CAFÉ [ENTER / P]', 'WALK INSIDE • HOT DRINKS & MEALS', 1);
 
     // Outdoor Alpine Café Terrace (wooden sun deck, colorful ski umbrellas, picnic tables & ski racks!)
     const buildCafePatio = (px, pz, count = 4) => {
@@ -1653,8 +2154,9 @@ export class ParkWorld {
       }
       this.group.add(patio);
     };
-    buildCafePatio(12, bz - 12.2, 4);
-    buildCafePatio(-28, -7.8, 2);
+    // Outdoor Café Terraces positioned neatly beside (not blocking!) the open Restaurant doorways!
+    buildCafePatio(36, bz - 8.5, 3);
+    buildCafePatio(-16, bz - 8.5, 2);
 
     // Summit Panorama Piste Map Kiosk near Drop-In (clear of all drop-in lanes!)
     const kioskX = -14, kioskZ = 3;
@@ -1730,98 +2232,120 @@ export class ParkWorld {
     });
   }
 
-  // EPIC REALISTIC LAYERED ALPINE MOUNTAIN RANGES (High-detail jagged ridges, snow couloirs & cliff strata!)
+  // GLITCH-FREE SEAMLESS 360° ALPINE PANORAMA AMPHITHEATER (Single continuous ring — ZERO overlapping planes, ZERO Z-fighting!)
   _buildRealisticMountainRange(resort) {
     const th = resort.theme;
     const endZ = resort.runLength;
+    const midZ = endZ * 0.5;
     const endY = this.baseSlopeY(0, endZ);
 
     const rockCol = new THREE.Color(th.mountainColor);
-    const darkRock = rockCol.clone().multiplyScalar(0.46);
+    const darkRock = rockCol.clone().multiplyScalar(0.52);
     const snowCol = new THREE.Color(th.peakSnow);
-    const glacierBlue = new THREE.Color('#b6e0ff');
-    const forestCol = new THREE.Color(th.treeColor).lerp(rockCol, 0.32);
-
-    const buildRangeStrip = (cx, cy, cz, width, depth, maxHeight, seedOffset, rotY = 0, spireBoost = 1.0) => {
-      const segX = 96;
-      const segZ = 42;
-      const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
-      geo.rotateX(-Math.PI / 2);
-
-      const pos = geo.attributes.position;
-      for (let i = 0; i < pos.count; i++) {
-        const lx = pos.getX(i);
-        const lz = pos.getZ(i);
-        const nx = lx / (width * 0.5);
-        const nz = lz / (depth * 0.5);
-
-        const edgeEnv = Math.max(0, 1 - nx * nx * 0.68) * Math.max(0, 1 - nz * nz * 0.90);
-        const ridge = ridgedFBM(lx * 0.0034 + seedOffset, lz * 0.0034 + seedOffset * 1.7, 6);
-        const detail = ridgedFBM(lx * 0.012 + seedOffset * 3, lz * 0.012, 3) * 0.25;
-
-        let signature = 0;
-        if (spireBoost > 1.0) {
-          const d1 = Math.hypot((lx - 80) * 0.0085, lz * 0.012);
-          const d2 = Math.hypot((lx + 150) * 0.0078, (lz - 30) * 0.012);
-          signature = (Math.exp(-d1 * d1 * 2.2) * 260 + Math.exp(-d2 * d2 * 2.0) * 220) * spireBoost;
-        }
-
-        const h = Math.pow(ridge + detail, 1.42) * maxHeight * edgeEnv + signature * Math.max(0, 1 - nz * nz);
-        pos.setY(i, h - 85);
-      }
-      geo.computeVertexNormals();
-
-      const norm = geo.attributes.normal;
-      const cols = new Float32Array(pos.count * 3);
-      const c = new THREE.Color();
-
-      for (let i = 0; i < pos.count; i++) {
-        const hy = pos.getY(i) + 85;
-        const ny = norm.getY(i);
-        const nxNorm = norm.getX(i);
-        // Steep craggy cliffs expose layered dark granite/limestone; ledges & couloirs hold gleaming snow!
-        const rockFactor = smoothstep(0.78, 0.44, ny);
-        const highSnow = smoothstep(38, 200, hy);
-
-        c.copy(forestCol).lerp(snowCol, highSnow);
-        // Cool glacial tint on shaded facets
-        if (nxNorm < -0.15 && hy > 120) c.lerp(glacierBlue, 0.22);
-        const cliffTone = darkRock.clone().lerp(rockCol, Math.min(1, hy / 280));
-        c.lerp(cliffTone, rockFactor * 0.90);
-
-        cols[i * 3] = c.r;
-        cols[i * 3 + 1] = c.g;
-        cols[i * 3 + 2] = c.b;
-      }
-
-      geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      const rockTex = createRockTexture();
-      const mat = new THREE.MeshStandardMaterial({
-        vertexColors: true,
-        map: rockTex,
-        bumpMap: rockTex,
-        bumpScale: 3.2,
-        roughness: 0.90,
-        metalness: 0.04,
-        flatShading: true
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.position.set(cx, cy, cz);
-      mesh.rotation.y = rotY;
-      this.group.add(mesh);
-    };
+    const glacierBlue = new THREE.Color('#c8e4ff');
+    const forestCol = new THREE.Color(th.treeColor).lerp(rockCol, 0.35);
 
     const spireBoost = th.mountainStyle === 'tour_dai' ? 1.15 : 0;
-    const heroHeight = th.mountainStyle === 'glacier_4000m' ? 740 : 580;
+    const heroHeight = th.mountainStyle === 'glacier_4000m' ? 720 : 560;
 
-    buildRangeStrip(0, endY - 15, endZ + 520, 2600, 650, heroHeight, 1.3, 0, spireBoost);
-    buildRangeStrip(40, endY + 25, endZ + 1020, 3500, 820, heroHeight * 1.28, 7.9, 0, 0);
-    // Closer flanking valley crags & snow buttresses framing both mountain ridges!
-    buildRangeStrip(-340, endY * 0.44 + 8, endZ * 0.5, 1300, 240, 250, 2.1, Math.PI * 0.5, 0);
-    buildRangeStrip(340, endY * 0.44 + 8, endZ * 0.5, 1300, 240, 265, 4.3, -Math.PI * 0.5, 0);
-    buildRangeStrip(-560, endY * 0.48, endZ * 0.5, 1850, 560, 510, 3.7, Math.PI * 0.5, 0);
-    buildRangeStrip(560, endY * 0.48, endZ * 0.5, 1850, 560, 530, 5.4, -Math.PI * 0.5, 0);
-    buildRangeStrip(0, 25, -490, 2400, 560, 450, 9.2, Math.PI, 0);
+    // Single continuous radial panorama skirt surrounding the entire resort smoothly!
+    const angSegs = 180;
+    const radSegs = 26;
+    const innerRx = 460;
+    const innerRz = endZ * 0.5 + 140;
+    const outerRx = 2050;
+    const outerRz = endZ * 0.5 + 1550;
+
+    const positions = [];
+    const colors = [];
+    const indices = [];
+
+    for (let ir = 0; ir <= radSegs; ir++) {
+      const ur = ir / radSegs; // 0 = inner valley base, 1 = far alpine horizon
+      const rx = innerRx + (outerRx - innerRx) * Math.pow(ur, 1.18);
+      const rz = innerRz + (outerRz - innerRz) * Math.pow(ur, 1.18);
+      // Rise smoothly from below valley floor at ur=0 to towering alpine peaks at ur=0.45..0.85, tapering cleanly at ur=1!
+      const ridgeEnv = Math.sin(ur * Math.PI) * smoothstep(0.0, 0.24, ur);
+
+      for (let ia = 0; ia <= angSegs; ia++) {
+        const theta = (ia / angSegs) * Math.PI * 2;
+        const cosT = Math.cos(theta);
+        const sinT = Math.sin(theta);
+        const wx = cosT * rx;
+        const wz = midZ + sinT * rz;
+
+        // Smooth baseline matching terrain elevation along the Z slope (high at summit z<0, low at base village z>endZ)
+        const zFrac = Math.max(0, Math.min(1, wz / endZ));
+        const baseY = endY * zFrac - 95 * (1 - ur * 0.35);
+
+        // Multi-octave ridged alpine peaks (periodic along world coordinates -> ZERO angular seam at theta=0/2PI!)
+        const n1 = ridgedFBM(wx * 0.00145 + 2.3, wz * 0.00145 + 4.1, 6);
+        const n2 = ridgedFBM(wx * 0.0042 + 8.7, wz * 0.0042 - 3.2, 4) * 0.28;
+
+        // Tallest heroic summits across the valley straight ahead (+Z) and sweeping ridges on BOTH flanks!
+        const forwardHero = 0.72 + 0.45 * Math.max(0, sinT);
+        let signature = 0;
+        if (spireBoost > 1.0 && sinT > 0.3) {
+          const d1 = Math.hypot((wx - 220) * 0.0028, (wz - (endZ + 620)) * 0.0032);
+          const d2 = Math.hypot((wx + 280) * 0.0026, (wz - (endZ + 660)) * 0.0032);
+          signature = (Math.exp(-d1 * d1 * 2.5) * 290 + Math.exp(-d2 * d2 * 2.2) * 250) * spireBoost;
+        }
+
+        const peakH = Math.pow(n1 + n2, 1.48) * heroHeight * forwardHero * ridgeEnv + signature * ridgeEnv;
+        positions.push(wx, baseY + peakH, wz);
+      }
+    }
+
+    const rowStride = angSegs + 1;
+    for (let ir = 0; ir < radSegs; ir++) {
+      for (let ia = 0; ia < angSegs; ia++) {
+        const a = ir * rowStride + ia;
+        const b = a + 1;
+        const c = a + rowStride;
+        const d = c + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+
+    const posAttr = geo.attributes.position;
+    const normAttr = geo.attributes.normal;
+    const sunDir = new THREE.Vector3(...th.sunPos).normalize();
+    const colTmp = new THREE.Color();
+
+    for (let i = 0; i < posAttr.count; i++) {
+      const hy = posAttr.getY(i) - endY * 0.5 + 140;
+      const ny = normAttr.getY(i);
+      const nDotSun = normAttr.getX(i) * sunDir.x + ny * sunDir.y + normAttr.getZ(i) * sunDir.z;
+
+      // Steep alpine crags show layered granite; gentler snowfields & peaks gleam snow-white with glacial blue shadows!
+      const rockFactor = smoothstep(0.76, 0.42, ny);
+      const snowLine = smoothstep(25, 190, hy);
+
+      colTmp.copy(forestCol).lerp(snowCol, snowLine);
+      if (nDotSun < 0.25 && hy > 90) {
+        colTmp.lerp(glacierBlue, smoothstep(0.25, -0.35, nDotSun) * 0.32);
+      }
+      const cliffTone = darkRock.clone().lerp(rockCol, Math.max(0, Math.min(1, hy / 320)));
+      colTmp.lerp(cliffTone, rockFactor * 0.86);
+
+      colors.push(colTmp.r, colTmp.g, colTmp.b);
+    }
+
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+
+    // Clean smooth-shaded matte mountain material (ZERO shimmering moiré bump maps at infinity!)
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.92,
+      metalness: 0.02
+    });
+    const ringMesh = new THREE.Mesh(geo, mat);
+    this.group.add(ringMesh);
   }
 
   _buildClouds(resort) {
@@ -1873,53 +2397,62 @@ export class ParkWorld {
     const runLen = resort.runLength;
 
     const isClearOfFeatures = (x, z) => {
-      // Strictly inside the sculpted terrain mesh bounds [-240..+240] x [-45..runLen+55] with safe margin!
-      if (Math.abs(x) > 232 || z < -28 || z > runLen + 36) return false;
-      // Keep base village plaza & summit drop-in clear
-      if (z < 55 && Math.abs(x) < 185) return false;
-      if (z > runLen - 55 && Math.abs(x) < 205) return false;
-      // Keep main groomed Blue Piste, Terrain Park, Superpipe & Slalom Piste corridors clear
-      if (x > -106 && x < 170) return false;
-      // Keep Off-Piste central powder chute & cliff drops clear
-      if (Math.abs(x + 158) < 15) return false;
-      // Keep clear of Gondola & Lift cables/stations
+      // Strictly inside the expanded 780m terrain mesh bounds [-390..+390] x [-55..runLen+75] with safe margin!
+      if (Math.abs(x) > 376 || z < -38 || z > runLen + 52) return false;
+      // Keep base village plaza, restaurants & summit drop-in clear
+      if (z < 75 && Math.abs(x) < 335) return false;
+      if (z > runLen - 78 && Math.abs(x) < 335) return false;
+      // Keep ALL groomed winding pistes, park, superpipe, slalom & cross-mountain traverses 100% clear!
+      if (this.isOnGroomedPiste(x, z)) return false;
+      // Keep extra breathing buffer around curved pistes
+      for (let i = 0; i < resort.pistes.length; i++) {
+        const p = resort.pistes[i];
+        if (p.curveBase !== undefined) {
+          const cx = this.getCurvedPisteCenterX(p, z);
+          if (Math.abs(x - cx) < (p.halfW || 26) + 6) return false;
+        }
+      }
+      // Keep main backcountry chutes clear for awesome tree-skiing flow
+      if (Math.abs(x + 268) < 16 || Math.abs(x - 302) < 16) return false;
+      // Keep clear of all 4 Lift cables & stations
       for (const k of ['chair', 'button', 'gondola', 'east']) {
         const l = resort.lifts[k];
         if (!l) continue;
         const t = Math.max(0, Math.min(1, ((z - l.botZ) * (l.topZ - l.botZ) + (x - l.botX) * (l.topX - l.botX)) / Math.max(1, (l.topZ - l.botZ) ** 2 + (l.topX - l.botX) ** 2)));
         const lx = l.botX + (l.topX - l.botX) * t;
         const lz = l.botZ + (l.topZ - l.botZ) * t;
-        if (Math.hypot(x - lx, z - lz) < 10.5) return false;
+        if (Math.hypot(x - lx, z - lz) < 12.0) return false;
       }
-      // Keep clear of all jump & cliff footprints
+      // Keep clear of all monumental jump & cliff footprints
       for (let j = 0; j < this.jumps.length; j++) {
         const jp = this.jumps[j];
-        if (Math.abs(x - jp.cx) < jp.width * 0.65 + 4 && z > jp.zStart - 8 && z < jp.zEnd + 8) return false;
+        if (Math.abs(x - jp.cx) < jp.width * 0.65 + 6 && z > jp.zStart - 10 && z < jp.zEnd + 10) return false;
       }
       return true;
     };
 
-    const totalCandidates = Math.floor(760 * density);
+    const totalCandidates = Math.floor(1150 * density);
     for (let i = 0; i < totalCandidates; i++) {
       let x, z;
-      const bucket = i % 6;
+      const bucket = i % 7;
       if (bucket === 0 || bucket === 1) {
-        // West Off-Piste Backcountry Spruce Glades (-116 to -212)
-        x = -115 - ((i * 37 + (i >> 2) * 13) % 97);
-        z = 65 + ((i * 97 + (i >> 1) * 17) % (runLen - 125));
-      } else if (bucket === 2) {
-        // East Off-Piste Tree Glades (+174 to +214)
-        x = 174 + ((i * 29 + (i >> 2) * 11) % 40);
-        z = 65 + ((i * 89 + (i >> 1) * 13) % (runLen - 125));
-      } else if (bucket === 3) {
-        // Scenic wooded ridge spur separating Blue Piste & West Off-Piste (-108..-114)
-        x = -108 - ((i * 19) % 7);
-        z = 70 + ((i * 71) % (runLen - 140));
+        // Far-West Off-Piste Alpine Spruce Glades (-218 to -345)
+        x = -218 - ((i * 37 + (i >> 2) * 13) % 128);
+        z = 75 + ((i * 97 + (i >> 1) * 17) % (runLen - 150));
+      } else if (bucket === 2 || bucket === 3) {
+        // Far-East Backcountry Spruce Glades (+274 to +345)
+        x = 274 + ((i * 29 + (i >> 2) * 11) % 72);
+        z = 75 + ((i * 89 + (i >> 1) * 13) % (runLen - 150));
+      } else if (bucket === 4) {
+        // Scenic wooded alpine islands BETWEEN the curved pistes on both sides of the mountain!
+        const zones = [-212, -140, 192, 268];
+        x = zones[i % zones.length] + (((i * 19) % 20) - 10);
+        z = 85 + ((i * 71) % (runLen - 170));
       } else {
-        // Dense alpine forest borders STRICTLY inside the terrain edges (±214 to ±232)!
+        // Dense alpine forest borders STRICTLY inside the expanded terrain edges (±348 to ±375)!
         const side = i % 2 === 0 ? -1 : 1;
-        x = side * (214 + ((i * 43 + (i >> 3) * 7) % 18));
-        z = -20 + ((i * 83) % (runLen + 45));
+        x = side * (348 + ((i * 43 + (i >> 3) * 7) % 27));
+        z = -30 + ((i * 83) % (runLen + 70));
       }
 
       if (!isClearOfFeatures(x, z)) continue;
@@ -1928,10 +2461,10 @@ export class ParkWorld {
       const yC = this.sampleSurface(x, z).y;
       const yMin = Math.min(
         yC,
-        this.sampleSurface(x + 1.4, z).y,
-        this.sampleSurface(x - 1.4, z).y,
-        this.sampleSurface(x, z + 1.4).y,
-        this.sampleSurface(x, z - 1.4).y
+        this.sampleSurface(x + 1.5, z).y,
+        this.sampleSurface(x - 1.5, z).y,
+        this.sampleSurface(x, z + 1.5).y,
+        this.sampleSurface(x, z - 1.5).y
       );
 
       const s = 0.78 + ((i * 17) % 11) * 0.085;
@@ -1940,7 +2473,7 @@ export class ParkWorld {
       treePositions.push({ x, y: yMin, z, s, rot: i * 1.37, leanX, leanZ });
 
       // Solid trunk collider for every skiable-zone tree!
-      if (Math.abs(x) <= 216) {
+      if (Math.abs(x) <= 350) {
         this.addCylCollider(x, z, 0.72 * s, 'Spruce Tree');
       }
     }
@@ -1995,8 +2528,8 @@ export class ParkWorld {
       this.group.add(trunks, canopies);
     }
 
-    const fenceMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.62, side: THREE.DoubleSide });
-    [-218, 218].forEach((fx) => {
+    const fenceMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
+    [-348, 348].forEach((fx) => {
       for (let z = 10; z < resort.runLength - 20; z += 44) {
         const y1 = this.baseSlopeY(fx, z);
         const y2 = this.baseSlopeY(fx, z + 42);
@@ -2147,6 +2680,18 @@ export class ParkWorld {
       );
       sp.mesh.scale.setScalar(0.45 + p * 2.8);
       sp.mesh.material.opacity = Math.sin(p * Math.PI) * 0.40;
+    }
+
+    // Cozy animated stone fireplace flames & welcoming Chef inside the Alpine Restaurants!
+    for (let i = 0; i < this.fireplaceFlames.length; i++) {
+      const fl = this.fireplaceFlames[i];
+      const fPulse = Math.sin(this.liftLoopTime * 190 + fl.phase) * 0.16 + Math.cos(this.liftLoopTime * 310 + fl.phase * 1.7) * 0.10;
+      fl.mesh.scale.set(1.0 + fPulse * 0.4, 1.0 + fPulse, 1.0 + fPulse * 0.4);
+      fl.mesh.position.y = fl.baseY + fPulse * 0.12;
+    }
+    for (let i = 0; i < this.chefNpcs.length; i++) {
+      const ch = this.chefNpcs[i];
+      ch.arm.rotation.z = 0.55 + Math.sin(this.liftLoopTime * 95 + ch.phase) * 0.25;
     }
 
     this.auroraMeshes.forEach((m, i) => {

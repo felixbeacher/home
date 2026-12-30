@@ -268,13 +268,15 @@ button:active {
 
 .lane-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   padding: 5px 8px;
   border-radius: 10px;
   background: var(--bg-glass);
   backdrop-filter: blur(10px);
   border: 1px solid var(--border);
+  max-width: 560px;
 }
 
 .lane-title {
@@ -1565,8 +1567,27 @@ button:active {
 .buff-pill strong { color: #fde047; margin-left: 3px; }
 
 .cafe-prompt {
-  background: rgba(127, 29, 29, 0.92);
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(127, 29, 29, 0.94);
   border-color: #facc15;
+  transition: transform 0.14s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.cafe-prompt:hover {
+  transform: translateX(-50%) scale(1.02);
+  box-shadow: 0 10px 32px rgba(250, 204, 21, 0.42);
+}
+
+.cafe-prompt.at-counter {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.96), rgba(127, 29, 29, 0.96));
+  border-color: #fde047;
+  box-shadow: 0 0 28px rgba(250, 204, 21, 0.65);
+}
+
+.lane-btn.red {
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecaca;
 }
 
 .locker-head-right {

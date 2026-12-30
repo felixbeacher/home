@@ -103,6 +103,7 @@ export class UIController {
       btnEndButtonLift: document.getElementById('btnEndButtonLift'),
       btnEndGondola: document.getElementById('btnEndGondola'),
       btnEndEastLift: document.getElementById('btnEndEastLift'),
+      btnEndRestaurant: document.getElementById('btnEndRestaurant'),
       btnEndCafe: document.getElementById('btnEndCafe'),
       btnEndLocker: document.getElementById('btnEndLocker'),
 
@@ -144,6 +145,7 @@ export class UIController {
       btnCloseControls: document.getElementById('btnCloseControls'),
 
       btnHudRideToggle: document.getElementById('btnHudRideToggle'),
+      btnHudRestaurant: document.getElementById('btnHudRestaurant'),
       btnHudShop: document.getElementById('btnHudShop'),
       btnHudCareer: document.getElementById('btnHudCareer'),
       btnHudComps: document.getElementById('btnHudComps'),
@@ -166,6 +168,7 @@ export class UIController {
     this.el.btnTitleCareer.addEventListener('click', () => this.h.onOpenCareer());
 
     this.el.btnHudRideToggle.addEventListener('click', () => this.h.onToggleRideType());
+    if (this.el.btnHudRestaurant) this.el.btnHudRestaurant.addEventListener('click', () => this.h.onEnterRestaurant?.());
     this.el.btnHudShop.addEventListener('click', () => this.h.onOpenShop());
     this.el.btnHudCareer.addEventListener('click', () => this.h.onOpenCareer());
     this.el.btnHudComps.addEventListener('click', () => this.h.onOpenComps());
@@ -184,8 +187,10 @@ export class UIController {
     this.el.btnEndButtonLift.addEventListener('click', () => this.h.onTakeLift('button'));
     this.el.btnEndGondola.addEventListener('click', () => this.h.onTakeLift('gondola'));
     this.el.btnEndEastLift.addEventListener('click', () => this.h.onTakeLift('east'));
+    if (this.el.btnEndRestaurant) this.el.btnEndRestaurant.addEventListener('click', () => this.h.onEnterRestaurant?.());
     this.el.btnEndCafe.addEventListener('click', () => this.h.onOpenShop());
     this.el.btnEndLocker.addEventListener('click', () => this.h.onOpenLocker());
+    if (this.el.cafePrompt) this.el.cafePrompt.addEventListener('click', () => this.h.onCafePromptAction?.());
 
     this.el.btnExitComp.addEventListener('click', () => this.h.onStartComp('freeride'));
     this.el.btnCompRetry.addEventListener('click', () => this.h.onRetryComp());
@@ -242,6 +247,12 @@ export class UIController {
   syncRideTypeBadge(isSnowboard) {
     this.el.btnHudRideToggle.textContent = isSnowboard ? '🏂 Board' : '🎿 Skis';
     this._buildTrickBar(isSnowboard);
+  }
+
+  setRestaurantBadge(inside) {
+    if (this.el.btnHudRestaurant) {
+      this.el.btnHudRestaurant.textContent = inside ? '🚪 Exit Snow' : '🏠 Dine';
+    }
   }
 
   updateCareerHeader(career) {
@@ -365,8 +376,10 @@ export class UIController {
   updateTelemetry(t) {
     this.el.hudRunScore.textContent = t.runScore.toLocaleString();
     this.el.hudSpeed.textContent = `${t.speedKmh}`;
-    this.el.hudStance.textContent = t.isSwitch ? 'SWITCH (+35%)' : (t.isSnowboard ? 'SNOWBOARD' : 'REGULAR');
-    this.el.hudStance.classList.toggle('switch-active', t.isSwitch);
+    this.el.hudStance.textContent = t.inRestaurant
+      ? 'WALKING INDOORS'
+      : (t.isSwitch ? 'SWITCH (+35%)' : (t.isSnowboard ? 'SNOWBOARD' : 'REGULAR'));
+    this.el.hudStance.classList.toggle('switch-active', t.isSwitch || t.inRestaurant);
     this.el.hudPistePill.innerHTML = `<span class="piste-dot" style="background:${t.pisteColor}"></span><strong>${t.pisteBadge}</strong> · ${t.pisteName}`;
 
     if (t.activeBuffs && t.activeBuffs.length > 0) {
@@ -381,9 +394,11 @@ export class UIController {
     }
 
     this.el.hudProgressFill.style.width = `${t.progressPct}%`;
-    this.el.hudProgressLabel.textContent = t.progressPct >= 92 ? 'BASE VILLAGE / CAFÉ / LIFTS' : `${t.progressPct}% DOWN MOUNTAIN`;
+    this.el.hudProgressLabel.textContent = t.inRestaurant
+      ? 'INSIDE ALPINE RESTAURANT'
+      : (t.progressPct >= 92 ? 'BASE VILLAGE / RESTAURANT / LIFTS' : `${t.progressPct}% DOWN MOUNTAIN`);
 
-    if (t.crouchCharge > 0.04 && t.grounded) {
+    if (t.crouchCharge > 0.04 && t.grounded && !t.inRestaurant) {
       this.el.popMeterWrap.classList.remove('hidden');
       this.el.popMeterFill.style.width = `${Math.round(t.crouchCharge * 100)}%`;
     } else {
@@ -398,15 +413,34 @@ export class UIController {
       this.el.railBalanceWrap.classList.add('hidden');
     }
 
-    if (t.nearbyLift && !t.onLift) {
-      const names = { chair: 'SUMMIT CHAIRLIFT', button: 'MID-MOUNTAIN PARK BUTTON LIFT', gondola: 'OFF-PISTE RIDGE GONDOLA', east: 'SLALOM RACE CHAIRLIFT' };
+    if (t.nearbyLift && !t.onLift && !t.inRestaurant) {
+      const names = { chair: 'SUMMIT CHAIRLIFT', button: 'MID-MOUNTAIN PARK BUTTON LIFT', gondola: 'WEST RIDGE GONDOLA', east: 'EAST PANORAMA QUAD' };
       this.el.liftPrompt.innerHTML = `🚠 ${names[t.nearbyLift] || 'SKI LIFT'} — PRESS <kbd>L</kbd> TO RIDE UP!`;
       this.el.liftPrompt.classList.remove('hidden');
     } else {
       this.el.liftPrompt.classList.add('hidden');
     }
 
-    this.el.cafePrompt.classList.toggle('hidden', !(t.nearCafe && !t.onLift && !t.nearbyLift));
+    if (t.inRestaurant) {
+      this.el.cafePrompt.classList.remove('hidden');
+      this.el.cafePrompt.classList.toggle('at-counter', !!t.nearOrderCounter);
+      if (t.nearOrderCounter) {
+        this.el.cafePrompt.innerHTML = `🍽️ AT ORDER COUNTER — PRESS <kbd>E</kbd> OR <kbd>P</kbd> (OR CLICK) TO ORDER FOOD &amp; DRINKS!`;
+      } else {
+        this.el.cafePrompt.innerHTML = `🏠 INSIDE ${(t.activeRestaurantName || 'ALPINE RESTAURANT').toUpperCase()} — Walk with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> to Chef Counter · <kbd>E</kbd> Exit`;
+      }
+    } else if (t.nearRestaurantDoor && !t.onLift && !t.nearbyLift) {
+      this.el.cafePrompt.classList.remove('hidden');
+      this.el.cafePrompt.classList.remove('at-counter');
+      this.el.cafePrompt.innerHTML = `🏠 ${t.nearRestaurantDoor.toUpperCase()} — Ski in Open Doors or Press <kbd>E</kbd> (or Click) to Walk Inside!`;
+    } else if (t.nearCafe && !t.onLift && !t.nearbyLift) {
+      this.el.cafePrompt.classList.remove('hidden');
+      this.el.cafePrompt.classList.remove('at-counter');
+      this.el.cafePrompt.innerHTML = `🥤 ALPINE RESTAURANT — Press <kbd>E</kbd> to Go Inside or <kbd>P</kbd> for Quick Menu!`;
+    } else {
+      this.el.cafePrompt.classList.add('hidden');
+      this.el.cafePrompt.classList.remove('at-counter');
+    }
   }
 
   setLiftOverlay(visible, liftType, resort) {
@@ -584,7 +618,7 @@ export class UIController {
           </div>
           <div class="resort-card-body">
             <h3>${r.name}</h3>
-            <div class="resort-country">${r.country} • 5 Pistes • 4 Unique Lifts</div>
+            <div class="resort-country">${r.country} • 7 Full-Mountain Pistes • 4 Unique Lifts</div>
             <p class="resort-desc">${r.realInspiration}</p>
             <div class="resort-stats">
               <span>❄️ Off-Piste Bowl</span>

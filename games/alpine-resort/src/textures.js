@@ -10,7 +10,7 @@ function cachedTexture(key, width, height, drawFn, opts = {}) {
   const ctx = canvas.getContext('2d');
   drawFn(ctx, width, height);
   const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.colorSpace = opts.linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   tex.anisotropy = 8;
   if (opts.repeat) {
     tex.wrapS = THREE.RepeatWrapping;
@@ -725,97 +725,219 @@ export function createPantsTexture(pantsStyle, color, accent) {
   });
 }
 
-export function createSnowTexture(tint = '#f2f7fc') {
-  return cachedTexture(`snow_v3_${tint}`, 512, 512, (ctx, w, h) => {
-    ctx.fillStyle = tint;
-    ctx.fillRect(0, 0, w, h);
+// Seamless periodic value noise for silky wind-sculpted alpine snow drifts & normal maps
+function periodicSnowHeight(u, v) {
+  const tau = Math.PI * 2;
+  const a = u * tau;
+  const b = v * tau;
+  // Layered soft wind-blown snow pillows (100% tileable, ZERO harsh dots or grid artifacts!)
+  const drift1 = Math.sin(a * 2 + Math.cos(b * 2) * 0.7) * 0.36;
+  const drift2 = Math.cos(b * 3 - Math.sin(a * 2) * 0.6) * 0.26;
+  const drift3 = Math.sin(a * 5 + b * 4) * 0.14 + Math.cos(a * 7 - b * 5) * 0.08;
+  const ripple = Math.sin(a * 11 + b * 3) * 0.045;
+  // Very subtle corduroy micro-undulation along Z (downhill)
+  const cord = Math.sin(a * 32) * 0.022;
+  return drift1 + drift2 + drift3 + ripple + cord;
+}
 
-    // Organic wind-blown snow drifts & subtle shadowed sastrugi ripples
-    for (let i = 0; i < 42; i++) {
-      const gx = (i * 113) % w;
-      const gy = (i * 197) % h;
-      const rx = 38 + (i * 29) % 75;
-      const ry = 14 + (i * 17) % 28;
-      const grad = ctx.createRadialGradient(gx, gy, 2, gx, gy, rx);
-      grad.addColorStop(0, i % 2 === 0 ? 'rgba(255,255,255,0.42)' : 'rgba(176,204,232,0.18)');
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
-      ctx.save();
-      ctx.translate(gx, gy);
-      ctx.scale(1, ry / rx);
-      ctx.beginPath();
-      ctx.arc(0, 0, rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    }
+export function createSnowTexture(tint = '#fbfdff') {
+  return cachedTexture(`snow_v5_${tint}`, 512, 512, (ctx, w, h) => {
+    const base = new THREE.Color(tint);
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    // Pure high-albedo sunlit alpine snow with ultra-soft sky-blue drift troughs (ZERO grey static!)
+    const warmR = Math.min(255, Math.round(base.r * 255 * 1.01 + 3));
+    const warmG = Math.min(255, Math.round(base.g * 255 * 1.005 + 2));
+    const warmB = Math.min(255, Math.round(base.b * 255));
+    const coolR = Math.max(216, Math.round(base.r * 255 * 0.90));
+    const coolG = Math.max(230, Math.round(base.g * 255 * 0.95));
+    const coolB = Math.min(255, Math.round(base.b * 255 * 1.02 + 4));
 
-    // Subtle realistic snowcat corduroy micro-grooves
-    for (let x = 0; x < w; x += 6) {
-      ctx.fillStyle = x % 12 === 0 ? 'rgba(165,196,226,0.11)' : 'rgba(255,255,255,0.18)';
-      ctx.fillRect(x, 0, 2, h);
-    }
-
-    // Dense crystalline snow micro-grain & sparkling diamond dust
-    for (let i = 0; i < 6500; i++) {
-      const px = (i * 197 + ((i >> 4) * 53)) % w;
-      const py = (i * 353 + ((i >> 3) * 89)) % h;
-      if (i % 7 === 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.95)';
-        ctx.fillRect(px, py, 2, 2);
-      } else if (i % 3 === 0) {
-        ctx.fillStyle = 'rgba(168,196,225,0.22)';
-        ctx.fillRect(px, py, 2, 1);
-      } else {
-        ctx.fillStyle = 'rgba(255,255,255,0.48)';
-        ctx.fillRect(px, py, 1, 1);
+    for (let y = 0; y < h; y++) {
+      const v = y / h;
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const hVal = periodicSnowHeight(u, v);
+        // Map [-0.85..+0.85] -> [0..1] smoothly so crests are luminous pure white & troughs soft icy blue
+        const t = Math.max(0, Math.min(1, 0.54 + hVal * 0.44));
+        const idx = (y * w + x) * 4;
+        d[idx] = Math.round(coolR + (warmR - coolR) * t);
+        d[idx + 1] = Math.round(coolG + (warmG - coolG) * t);
+        d[idx + 2] = Math.round(coolB + (warmB - coolB) * t);
+        d[idx + 3] = 255;
       }
     }
-  }, { repeat: [46, 125] });
+    ctx.putImageData(img, 0, 0);
+  }, { repeat: [32, 86] });
+}
+
+export function createSnowNormalTexture() {
+  return cachedTexture('snow_normal_v5', 512, 512, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    const eps = 1 / w;
+    const strength = 0.24;
+    for (let y = 0; y < h; y++) {
+      const v = y / h;
+      for (let x = 0; x < w; x++) {
+        const u = x / w;
+        const hL = periodicSnowHeight(u - eps, v);
+        const hR = periodicSnowHeight(u + eps, v);
+        const hD = periodicSnowHeight(u, v - eps);
+        const hU = periodicSnowHeight(u, v + eps);
+        const dx = (hL - hR) * strength * 40;
+        const dy = (hD - hU) * strength * 40;
+        const inv = 1 / Math.hypot(dx, dy, 1);
+        const idx = (y * w + x) * 4;
+        d[idx] = Math.round(((dx * inv) * 0.5 + 0.5) * 255);
+        d[idx + 1] = Math.round(((dy * inv) * 0.5 + 0.5) * 255);
+        d[idx + 2] = Math.round(((inv) * 0.5 + 0.5) * 255);
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { repeat: [32, 86], linear: true });
 }
 
 export function createSnowBumpTexture() {
-  return cachedTexture('snow_bump_v3', 512, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#808080';
-    ctx.fillRect(0, 0, w, h);
+  return cachedTexture('snow_bump_v5', 256, 256, (ctx, w, h) => {
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const val = Math.max(0, Math.min(255, Math.round(128 + periodicSnowHeight(x / w, y / h) * 72)));
+        const idx = (y * w + x) * 4;
+        d[idx] = d[idx + 1] = d[idx + 2] = val;
+        d[idx + 3] = 255;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { repeat: [32, 86], linear: true });
+}
 
-    // Soft rolling snow surface undulations
-    for (let i = 0; i < 60; i++) {
-      const gx = (i * 131) % w;
-      const gy = (i * 211) % h;
-      const r = 24 + (i * 23) % 52;
-      const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, r);
-      const val = i % 2 === 0 ? 175 : 85;
-      g.addColorStop(0, `rgba(${val},${val},${val},0.35)`);
-      g.addColorStop(1, 'rgba(128,128,128,0)');
+export function createSnowRoughnessTexture() {
+  return cachedTexture('snow_rough_v5', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c4c4c4'; // Soft velvety snowpack roughness (~0.77)
+    ctx.fillRect(0, 0, w, h);
+    // Gentle sunlit ice-crust sheen patches (smooth transitions, zero speckled static)
+    for (let i = 0; i < 36; i++) {
+      const gx = (i * 73) % w;
+      const gy = (i * 139) % h;
+      const r = 18 + (i * 17) % 34;
+      const g = ctx.createRadialGradient(gx, gy, 1, gx, gy, r);
+      g.addColorStop(0, i % 2 === 0 ? 'rgba(155,155,155,0.45)' : 'rgba(218,218,218,0.45)');
+      g.addColorStop(1, 'rgba(196,196,196,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
       ctx.arc(gx, gy, r, 0, Math.PI * 2);
       ctx.fill();
     }
-
-    // Fine snowpack granular bump texture
-    for (let i = 0; i < 9500; i++) {
-      const px = (i * 173 + ((i >> 3) * 41)) % w;
-      const py = (i * 293 + ((i >> 4) * 67)) % h;
-      const v = i % 2 === 0 ? 215 : 55;
-      ctx.fillStyle = `rgba(${v},${v},${v},0.42)`;
-      ctx.fillRect(px, py, 2, 2);
-    }
-  }, { repeat: [46, 125] });
+  }, { repeat: [28, 76], linear: true });
 }
 
-export function createSnowRoughnessTexture() {
-  return cachedTexture('snow_rough_v3', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#c8c8c8'; // Soft matte-satin snow base (~0.78 roughness)
+// Realistic Human Face Texture (warm natural skin, eyebrows, expressive eyes, nose shading, cheeks & lips!)
+export function createFaceTexture() {
+  return cachedTexture('human_face_v1', 256, 256, (ctx, w, h) => {
+    // Warm healthy alpine sun-kissed skin base
+    const skin = ctx.createLinearGradient(0, 0, 0, h);
+    skin.addColorStop(0, '#4a3222');   // Natural hair crown under helmet
+    skin.addColorStop(0.24, '#5a3d2b');
+    skin.addColorStop(0.29, '#ebb894'); // Forehead
+    skin.addColorStop(0.62, '#f1bfa0'); // Cheeks
+    skin.addColorStop(1.0, '#d8a280');  // Chin / jaw shadow
+    ctx.fillStyle = skin;
     ctx.fillRect(0, 0, w, h);
-    // Scattered bright micro-sparkle specular snow crystals (low roughness!)
-    for (let i = 0; i < 2400; i++) {
-      const px = (i * 137 + ((i >> 2) * 31)) % w;
-      const py = (i * 251 + ((i >> 3) * 73)) % h;
-      ctx.fillStyle = i % 5 === 0 ? '#181818' : '#707070';
-      ctx.fillRect(px, py, 1, 1);
+
+    // Subtle rosy alpine cold-air cheek warmth on front face (u = 0.5 -> x = 128!)
+    [102, 154].forEach((cx) => {
+      const g = ctx.createRadialGradient(cx, 152, 2, cx, 152, 20);
+      g.addColorStop(0, 'rgba(224, 118, 108, 0.32)');
+      g.addColorStop(1, 'rgba(224, 118, 108, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, 152, 20, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Subtle nose bridge & nostril shadow
+    ctx.fillStyle = 'rgba(166, 108, 78, 0.25)';
+    ctx.fillRect(124, 128, 8, 28);
+    ctx.fillStyle = 'rgba(128, 78, 56, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(128, 159, 8, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Natural eyebrows
+    ctx.strokeStyle = '#3c2719';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(96, 116); ctx.quadraticCurveTo(107, 111, 117, 115);
+    ctx.moveTo(139, 115); ctx.quadraticCurveTo(149, 111, 160, 116);
+    ctx.stroke();
+
+    // Expressive eyes (visible below goggles or when wearing beanie/visor!)
+    [107, 149].forEach((ex) => {
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.ellipse(ex, 128, 8, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2c4c6e';
+      ctx.beginPath();
+      ctx.arc(ex, 128, 4.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(ex, 128, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(ex + 1.5, 126.5, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    // Natural subtle mouth & confident smile
+    ctx.fillStyle = '#c47b6a';
+    ctx.beginPath();
+    ctx.moveTo(116, 180);
+    ctx.quadraticCurveTo(128, 187, 140, 180);
+    ctx.quadraticCurveTo(128, 176, 116, 180);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(110, 56, 44, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(115, 180);
+    ctx.quadraticCurveTo(128, 184, 141, 180);
+    ctx.stroke();
+
+    // Back-of-head hair wrap (u = 0 & u = 1)
+    ctx.fillStyle = '#473020';
+    ctx.fillRect(0, 0, 54, 175);
+    ctx.fillRect(w - 54, 0, 54, 175);
+  });
+}
+
+// Warm Polished Alpine Chalet Hardwood Floor Planks (for walkable Restaurant Interior!)
+export function createWoodFloorTexture() {
+  return cachedTexture('chalet_floor_v1', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#7c4e28';
+    ctx.fillRect(0, 0, w, h);
+    const plankH = 32;
+    for (let row = 0; row < h / plankH; row++) {
+      const y = row * plankH;
+      const shade = ['#87562d', '#764924', '#8f5d32', '#6f4320'][row % 4];
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, y + 1, w, plankH - 2);
+      ctx.fillStyle = '#3d220e';
+      ctx.fillRect(0, y, w, 2);
+      const joint = ((row * 97) % 180) + 36;
+      ctx.fillRect(joint, y, 2, plankH);
+      for (let g = 0; g < 18; g++) {
+        ctx.fillStyle = g % 2 === 0 ? 'rgba(42,20,6,0.12)' : 'rgba(210,158,104,0.10)';
+        ctx.fillRect((g * 31 + row * 19) % w, y + 4 + (g * 5) % (plankH - 8), 26 + (g % 24), 1.5);
+      }
     }
-  }, { repeat: [55, 145] });
+  }, { repeat: [6, 4] });
 }
 
 export function createFabricBumpTexture() {

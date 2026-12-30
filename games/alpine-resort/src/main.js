@@ -68,6 +68,8 @@ class SkiParkGame {
       onCloseLocker: () => this.closeModal(),
       onOpenShop: () => this.openModal('shop'),
       onCloseShop: () => this.closeModal(),
+      onEnterRestaurant: () => this.toggleRestaurant(),
+      onCafePromptAction: () => this.handleRestaurantAction(),
       onOpenCareer: () => this.openModal('career'),
       onCloseCareer: () => this.closeModal(),
       onOpenResorts: () => this.openModal('resorts'),
@@ -108,6 +110,10 @@ class SkiParkGame {
       onBanner: (t, s, c) => this.ui.showBanner(t, s, c),
       onToast: (t, c) => this.ui.showToast(t, c),
       onFallChange: (phase) => this.ui.setFallPrompt(phase),
+      onRestaurantChange: (inside, rest) => {
+        if (inside) this.ui.hideRunEndCard();
+        this.ui.setRestaurantBadge(inside, rest);
+      },
       onBuffsChange: (buffs) => this.ui.updateActiveBuffs(buffs),
       onComboUpdate: (data) => this.ui.updateCombo(data),
       onEarnCash: (amount) => this.earnCash(amount),
@@ -154,7 +160,12 @@ class SkiParkGame {
 
   _initRenderer() {
     this.canvas = document.getElementById('gameCanvas');
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      canvas: this.canvas,
+      antialias: true,
+      logarithmicDepthBuffer: true,
+      powerPreference: 'high-performance'
+    });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.shadowMap.enabled = true;
@@ -163,7 +174,7 @@ class SkiParkGame {
     this.renderer.toneMappingExposure = 1.06;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.2, 3400);
+    this.camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.55, 2900);
 
     // Lightweight procedural Alpine Sky & Snow Reflection Environment for gleaming mirror goggles, Red Bull helmets, gondola glass & rails!
     try {
@@ -334,7 +345,7 @@ class SkiParkGame {
       this.mode = 'playing';
       this.ui.setTitleVisible(false);
       this.audio.init();
-      this.ui.showBanner(resort.name.toUpperCase(), `${resort.elevation} • 5 Pistes • 4 Lifts`, resort.theme.bannerAccent);
+      this.ui.showBanner(resort.name.toUpperCase(), `${resort.elevation} • 7 Full-Mountain Pistes • 4 Lifts`, resort.theme.bannerAccent);
     }
   }
 
@@ -345,7 +356,35 @@ class SkiParkGame {
     this.ui.setTitleVisible(false);
     this.physics.resetToSummit(0);
     const r = this.world.resort;
-    this.ui.showBanner(r.name.toUpperCase(), 'Off-Piste, Blue Piste, Park, Superpipe, Slalom & Café!', '#38bdf8');
+    this.ui.showBanner(r.name.toUpperCase(), 'Full-Mountain Pistes, Massive Jumps, Superpipe & Walkable Restaurant!', '#38bdf8');
+  }
+
+  toggleRestaurant() {
+    this.audio.init();
+    this._hideAllModals();
+    if (this.mode !== 'playing') {
+      this.mode = 'playing';
+      this.ui.setTitleVisible(false);
+    }
+    this.ui.hideRunEndCard();
+    this.ui.hideCompResults();
+    if (this.physics.inRestaurant) {
+      this.physics.exitRestaurant(false);
+    } else {
+      this.physics.enterRestaurant();
+    }
+  }
+
+  handleRestaurantAction() {
+    this.audio.init();
+    if (this.physics.inRestaurant) {
+      if (this.physics.nearOrderCounter) this.openModal('shop');
+      else this.physics.exitRestaurant(false);
+    } else if (this.physics.nearRestaurantDoor) {
+      this.physics.enterRestaurant(this.physics.nearRestaurantDoor);
+    } else {
+      this.physics.enterRestaurant();
+    }
   }
 
   startCompetition(compId) {
@@ -374,13 +413,16 @@ class SkiParkGame {
     this.physics.resetToSummit(laneX);
 
     const laneNames = {
-      '-165': 'OFF-PISTE POWDER BOWL',
-      '-82': 'BLUE CRUISING PISTE',
+      '-268': 'WEST OFF-PISTE POWDER BOWL',
+      '-178': 'WEST RIDGE RED PISTE',
+      '-102': 'BLUE CRUISING PISTE',
       '-36': 'PRO JIB & RAIL LINE',
-      '8': 'PARK KICKER LINE',
+      '8': 'MONUMENTAL KICKER LINE',
       '26': 'XL PRO / BIG AIR LINE',
       '64': 'SUPERPIPE DROP-IN',
       '135': 'FIS SLALOM PISTE',
+      '232': 'EAST PANORAMA RED PISTE',
+      '302': 'EAST BACKCOUNTRY GLADES',
       '0': 'SUMMIT DROP-IN'
     };
     this.ui.showToast(laneNames[String(laneX)] || 'SUMMIT DROP-IN', '#38bdf8');
@@ -504,7 +546,16 @@ class SkiParkGame {
       }
 
       if (code === 'KeyQ') this.physics.triggerRailSwitchUp(1);
-      if (code === 'KeyE') this.physics.triggerRailSwitchUp(-1);
+      if (code === 'KeyE') {
+        if (this.physics.grinding) {
+          this.physics.triggerRailSwitchUp(-1);
+        } else if (this.physics.inRestaurant) {
+          if (this.physics.nearOrderCounter) this.openModal('shop');
+          else this.physics.exitRestaurant(false);
+        } else if (this.physics.nearRestaurantDoor) {
+          this.physics.enterRestaurant(this.physics.nearRestaurantDoor);
+        }
+      }
       if (code === 'KeyX') this.physics.toggleSwitch();
 
       if (code === 'KeyL') {
@@ -581,6 +632,35 @@ class SkiParkGame {
       return;
     }
 
+    // Cozy Walkable Alpine Restaurant Interior Camera (over-the-shoulder view clamped cleanly inside chalet walls!)
+    if (this.physics.inRestaurant && this.physics.activeRestaurant) {
+      const r = this.physics.activeRestaurant;
+      const followDist = 3.55;
+      const followHeight = 2.02;
+      const hdg = this.physics.heading;
+      const targetPos = new THREE.Vector3(
+        p.x - Math.sin(hdg) * followDist,
+        p.y + followHeight,
+        p.z - Math.cos(hdg) * followDist
+      );
+      targetPos.x = Math.max(r.cx - r.halfW + 0.85, Math.min(r.cx + r.halfW - 0.85, targetPos.x));
+      targetPos.z = Math.max(r.cz - r.halfD + 0.85, Math.min(r.cz + r.halfD - 0.85, targetPos.z));
+      targetPos.y = Math.min(r.floorY + (r.height || 8.0) - 1.35, targetPos.y);
+
+      const targetLook = new THREE.Vector3(
+        p.x + Math.sin(hdg) * 3.8,
+        p.y + 1.48,
+        p.z + Math.cos(hdg) * 3.8
+      );
+      this.camPos.lerp(targetPos, Math.min(1, dt * 8.5));
+      this.camLook.lerp(targetLook, Math.min(1, dt * 10));
+      this.camera.fov += (58 - this.camera.fov) * Math.min(1, dt * 6);
+      this.camera.updateProjectionMatrix();
+      this.camera.position.copy(this.camPos);
+      this.camera.lookAt(this.camLook);
+      return;
+    }
+
     // Gameplay Chase Camera — frames FULL visible skis/board on snow AND crisp view of tricks in air!
     const speed = Math.hypot(this.physics.vel.x, this.physics.vel.z);
     const inAir = !this.physics.grounded && !this.physics.grinding && !this.physics.fallPhase;
@@ -631,7 +711,14 @@ class SkiParkGame {
       this.physics.update(dt, this.input);
       this.ui.updateTelemetry(this.physics.getTelemetry());
     } else {
-      this.skier.updatePose({ grounded: true, steer: 0, crouchCharge: 0, isSwitch: false }, dt);
+      this.skier.updatePose({
+        grounded: true,
+        indoors: !!this.physics.inRestaurant,
+        walkSpeed: 0,
+        steer: 0,
+        crouchCharge: 0,
+        isSwitch: false
+      }, dt);
       this.audio.updateContinuous({ grounded: false, grinding: false, onLift: false, speed: 0, carveIntensity: 0 });
     }
 

@@ -128,6 +128,14 @@ export class SkiPhysics {
     this.compCrashes = 0;
     this.compFinished = false;
 
+    // Walkable Alpine Restaurant Interior Mode (park skis at rack, walk inside to Chef & ordering counter!)
+    this.inRestaurant = false;
+    this.activeRestaurant = null;
+    this.nearRestaurantDoor = null;
+    this.nearOrderCounter = false;
+    this.walkSpeed = 0;
+    this.restaurantExitCooldown = 0;
+
     this.resetToSummit(0);
   }
 
@@ -199,8 +207,8 @@ export class SkiPhysics {
       startX = 26;
       startZ = 18;
     } else if (comp.id === 'freeride_tour') {
-      startX = -162;
-      startZ = 34;
+      startX = -268;
+      startZ = 42;
     }
 
     this.resetToSummit(startX, startZ);
@@ -213,6 +221,7 @@ export class SkiPhysics {
   resetToSummit(laneX = 0, startZ = 4) {
     const r = this.world.resort;
     if (!r) return;
+    if (this.inRestaurant) this.exitRestaurant(true);
     const s = this.world.sampleSurface(laneX, startZ);
     this.pos.set(laneX, s.y, startZ);
     this.vel.set(0, 0, 9.0);
@@ -279,6 +288,7 @@ export class SkiPhysics {
   // Board ANY of the 4 Working Lifts (chair, button, gondola, east) going to DIFFERENT mountain elevations!
   boardLift(requestedType = null) {
     if (this.onLift) return;
+    if (this.inRestaurant) this.exitRestaurant(true);
     this.bankCombo();
     this.fallPhase = null;
     this.cb.onFallChange?.(null);
@@ -320,6 +330,78 @@ export class SkiPhysics {
     // Drop off at THIS lift's real mountain summit/mid-mountain station!
     this.resetToSummit(def.dropX, def.dropZ);
     this.cb.onBanner?.(def.name.toUpperCase(), 'Unloaded at top station — drop in!', '#38bdf8');
+  }
+
+  // Step inside the Alpine Restaurant or Summit Café (parks skis on outdoor rack, switches to indoor walking!)
+  enterRestaurant(requestedRest = null) {
+    const list = this.world.restaurants || [];
+    if (list.length === 0) return false;
+    let rest = requestedRest || this.nearRestaurantDoor;
+    if (!rest) {
+      let bestDist = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const d = Math.hypot(this.pos.x - list[i].doorX, this.pos.z - list[i].doorZ);
+        if (d < bestDist) { bestDist = d; rest = list[i]; }
+      }
+    }
+    if (!rest) return false;
+
+    this.bankCombo();
+    this.onLift = false;
+    this.liftType = null;
+    this.world.setPlayerLiftVisual(null, null);
+    this.grinding = false;
+    this.activeRail = null;
+    this.fallPhase = null;
+    this._clearAirTrickState();
+    this.queuedTrick = null;
+    this.tracks?.breakTrack();
+
+    this.inRestaurant = true;
+    this.activeRestaurant = rest;
+    this.nearRestaurantDoor = null;
+    this.grounded = true;
+    this.isSwitch = false;
+    this.manualSwitch = false;
+    this.switchRevertTimer = 0;
+    this.walkSpeed = 0;
+    this.vel.set(0, 0, 0);
+
+    this.pos.set(rest.enterX, rest.floorY, rest.enterZ);
+    // Face directly toward the glowing ordering counter & chef!
+    this.heading = rest.doorFaceSign < 0 ? 0 : Math.PI;
+    this.visualYawOffset = 0;
+    if (rest.rackSkisGroup) rest.rackSkisGroup.visible = true;
+    this.skier.setIndoorsMode(true);
+    this.nearOrderCounter = Math.hypot(this.pos.x - rest.counterX, this.pos.z - rest.counterZ) < 6.4;
+
+    this.cb.onFallChange?.(null);
+    this.cb.onRestaurantChange?.(true, rest);
+    this.cb.onBanner?.(rest.name.toUpperCase(), 'Walk to the Chef at the counter & press [E] or [P] to order!', '#facc15');
+    return true;
+  }
+
+  exitRestaurant(silent = false) {
+    if (!this.inRestaurant || !this.activeRestaurant) return;
+    const r = this.activeRestaurant;
+    if (r.rackSkisGroup) r.rackSkisGroup.visible = false;
+
+    this.inRestaurant = false;
+    this.activeRestaurant = null;
+    this.nearOrderCounter = false;
+    this.walkSpeed = 0;
+    this.restaurantExitCooldown = 1.8;
+    this.skier.setIndoorsMode(false);
+
+    if (!silent) {
+      const ey = this.world.sampleSurface(r.exitX, r.exitZ).y;
+      this.pos.set(r.exitX, ey, r.exitZ);
+      this.heading = r.doorFaceSign < 0 ? -0.45 : 0;
+      this.vel.set(0, 0, r.doorFaceSign > 0 ? 6.5 : 0);
+      this.tracks?.breakTrack();
+      this.cb.onRestaurantChange?.(false, null);
+      this.cb.onToast?.('OUT ON THE SNOW — SKIS CLICKED IN!', '#38bdf8');
+    }
   }
 
   triggerGetUp() {
@@ -579,6 +661,7 @@ export class SkiPhysics {
 
     if (this.railCooldown > 0) this.railCooldown -= clampedDt;
     if (this.pipeCooldown > 0) this.pipeCooldown -= clampedDt;
+    if (this.restaurantExitCooldown > 0) this.restaurantExitCooldown -= clampedDt;
     if (this.landingCompression > 0) this.landingCompression = Math.max(0, this.landingCompression - clampedDt * 2.8);
 
     // Tick down active Alpine Café food & drink boost timers!
@@ -617,6 +700,12 @@ export class SkiPhysics {
     if (this.compActive && !this.compFinished) {
       this.compTime += clampedDt;
       this.cb.onCompetitionUpdate?.(this.getCompTelemetry());
+    }
+
+    // 0. WALKABLE ALPINE RESTAURANT INTERIOR MODE!
+    if (this.inRestaurant) {
+      this._updateIndoorWalking(clampedDt, input);
+      return;
     }
 
     // 1. LIFT RIDE MODE (Chairlift, Button Lift, or Gondola!)
@@ -684,8 +773,26 @@ export class SkiPhysics {
     // Check Slalom Gate Crossings when skiing the Slalom Piste or Slalom Race!
     this._checkSlalomGates(prevZ, this.pos.z);
 
-    // Keep rider cleanly inside wide 440m alpine resort borders
-    const maxX = 214;
+    // Check proximity & automatic walk/ski-in through Open Restaurant Double Doors!
+    const restState = this.world.getRestaurantState(this.pos.x, this.pos.z);
+    this.nearRestaurantDoor = restState.nearDoor ? restState.restaurant : null;
+    this.nearOrderCounter = false;
+    if (this.restaurantExitCooldown <= 0 && this.grounded && !this.onLift && !this.fallPhase && !this.compActive) {
+      if (restState.inside && restState.restaurant) {
+        this.enterRestaurant(restState.restaurant);
+        return;
+      }
+      if (restState.nearDoor && restState.restaurant) {
+        const r = restState.restaurant;
+        if (Math.abs(this.pos.x - r.doorX) < r.doorHalfW && Math.abs(this.pos.z - r.doorZ) < 2.2) {
+          this.enterRestaurant(r);
+          return;
+        }
+      }
+    }
+
+    // Keep rider cleanly inside full-mountain 700m alpine resort borders (both West & Far-East flanks!)
+    const maxX = 345;
     if (this.pos.x > maxX) {
       this.pos.x = maxX;
       this.vel.x = Math.min(0, this.vel.x);
@@ -696,7 +803,7 @@ export class SkiPhysics {
       this.heading = Math.max(0, this.heading);
     }
 
-    // End of Run / Competition Finish / Auto-Board Lift Zone!
+    // End of Run / Competition Finish / Auto-Board Lift Zone / Walkable Base Restaurant Plaza!
     const runLen = this.world.resort.runLength;
     if (this.pos.z > runLen - 64) {
       this.bankCombo();
@@ -718,14 +825,71 @@ export class SkiPhysics {
         return;
       }
 
-      if (this.pos.z > runLen - 6) {
-        this.pos.z = runLen - 6;
+      // Allow skiing cleanly across Base Village Plaza right up to the open Alpine Restaurant doorway (z = runLen + 8)!
+      const nearBaseDoor = Math.abs(this.pos.x - 12) < 4.8;
+      const maxBaseZ = nearBaseDoor ? runLen + 14 : runLen + 9;
+      if (this.pos.z > maxBaseZ) {
+        this.pos.z = maxBaseZ;
         this.vel.z = Math.min(0, this.vel.z);
       }
     }
 
     this._syncSkierTransform(clampedDt);
     this.tracks?.flush();
+  }
+
+  _updateIndoorWalking(dt, input) {
+    const r = this.activeRestaurant;
+    if (!r) { this.inRestaurant = false; return; }
+
+    const turnIn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    const moveIn = (input.up ? 1 : 0) - (input.down ? 1 : 0);
+
+    this.heading = normalizeAngle(this.heading + turnIn * 2.55 * dt);
+    const targetSpeed = moveIn * 4.8;
+    this.vel.set(Math.sin(this.heading) * targetSpeed, 0, Math.cos(this.heading) * targetSpeed);
+    this.pos.x += this.vel.x * dt;
+    this.pos.z += this.vel.z * dt;
+    this.walkSpeed = Math.abs(targetSpeed);
+
+    // Solid interior collisions (ordering counter, dining tables, walls!)
+    this.world.resolveCollisions(this.pos, this.vel);
+
+    // Keep player inside side walls & back wall, while allowing walking back out through the open doorway!
+    this.pos.x = Math.max(r.cx - r.halfW + 1.05, Math.min(r.cx + r.halfW - 1.05, this.pos.x));
+    if (r.doorFaceSign < 0) {
+      this.pos.z = Math.min(r.cz + r.halfD - 1.05, this.pos.z);
+    } else {
+      this.pos.z = Math.max(r.cz - r.halfD + 1.05, this.pos.z);
+    }
+
+    const pastDoor = (this.pos.z - r.doorZ) * r.doorFaceSign;
+    if (pastDoor > 0.65 && Math.abs(this.pos.x - r.doorX) < r.doorHalfW + 0.4) {
+      this.exitRestaurant(false);
+      return;
+    }
+    if (Math.abs(this.pos.x - r.doorX) >= r.doorHalfW - 0.25 && pastDoor > -0.85) {
+      this.pos.z = r.doorZ - r.doorFaceSign * 0.85;
+    }
+
+    this.pos.y = r.floorY;
+    this.nearOrderCounter = Math.hypot(this.pos.x - r.counterX, this.pos.z - r.counterZ) < 6.4;
+
+    this.skier.root.position.copy(this.pos);
+    this.skier.root.rotation.set(0, this.heading, 0, 'YXZ');
+    this.skier.bodyPivot.quaternion.identity();
+    this.skier.dropShadow.visible = true;
+    this.skier.dropShadow.position.y = 0.04;
+    this.skier.dropShadow.scale.setScalar(0.84);
+
+    this.skier.updatePose({
+      grounded: true,
+      indoors: true,
+      walkSpeed: this.walkSpeed,
+      steer: turnIn
+    }, dt);
+
+    this.audio.updateContinuous({ grounded: false, grinding: false, onLift: false, speed: 0, carveIntensity: 0 });
   }
 
   _updateFallRecovery(dt, input) {
@@ -756,7 +920,7 @@ export class SkiPhysics {
         this.triggerGetUp();
       }
     } else if (this.fallPhase === 'getting_up') {
-      this.getUpProgress += dt * 1.2; // ~0.83s realistic animated push-off & stand-up!
+      this.getUpProgress += dt * 0.80; // ~1.25s smooth 3-stage realistic stand-up animation!
       if (this.getUpProgress >= 1.0) {
         this.fallPhase = null;
         this.getUpProgress = 0;
@@ -946,13 +1110,24 @@ export class SkiPhysics {
       this.butterSpin *= Math.max(0, 1 - dt * 10);
     }
 
-    // Pop / Ollie charging with Space
+    // Pop / Ollie charging with Space (releasing near a jump lip fires the FULL kicker boost + Perfect Lip Pop!)
     if (input.space) {
       this.crouchCharge = Math.min(1, this.crouchCharge + dt * 2.8);
       this.wasSpaceHeld = true;
     } else if (this.wasSpaceHeld) {
-      const popStrength = 6.8 + this.crouchCharge * 3.8;
-      this._launchIntoAir(popStrength * popTotal, this.onJumpTakeoff && s.jumpProgress > 0.55);
+      let launchVy = (6.8 + this.crouchCharge * 3.8) * popTotal;
+      const isLipPop = s.feature === 'jump_takeoff' && s.featureObj && s.jumpProgress > 0.50;
+      if (isLipPop) {
+        const j = s.featureObj;
+        const sizeMinVy = { S: 11.6, M: 14.8, L: 18.4, XL: 21.8, QP: 21.0, POW: 14.0, CLIFF: 16.8 };
+        const minVy = sizeMinVy[j.size] || 13.8;
+        const curHoriz = Math.hypot(this.vel.x, this.vel.z);
+        const geomVy = Math.min(minVy + 4.2, curHoriz * Math.max(0.36, s.dydz + 0.16));
+        launchVy = Math.max(minVy, geomVy + 1.8) * popTotal + this.crouchCharge * 3.2;
+        if (j.type === 'hip') this.vel.x += Math.sign(this.steer || 1) * 4.5;
+      }
+      this._launchIntoAir(launchVy, isLipPop);
+      this.onJumpTakeoff = false;
       this.wasSpaceHeld = false;
       this.crouchCharge = 0;
       return;
@@ -981,7 +1156,8 @@ export class SkiPhysics {
 
     const powMax = (this.tucking ? 26.5 : 22.0) * Math.min(1.28, powderFloat * 0.92);
     const maxSpeed = isPowder ? powMax : (this.tucking ? 34.5 : 27.8) * speedBoost;
-    const minSpeed = braking ? 2.2 : (this.pos.z > this.world.resort.runLength - 62 ? 2.0 : 11.5);
+    const inBasePlaza = this.pos.z > this.world.resort.runLength - 68;
+    const minSpeed = braking ? (inBasePlaza ? 0.0 : 2.2) : (inBasePlaza ? 1.6 : 11.5);
     horizSpeed = Math.max(minSpeed, Math.min(maxSpeed, horizSpeed));
 
     const inPipe = s.feature === 'halfpipe';
@@ -1055,12 +1231,12 @@ export class SkiPhysics {
 
     if (this.onJumpTakeoff && this.lastJump && prevZ <= this.lastJump.zLip && this.pos.z >= this.lastJump.zLip - 0.5) {
       const j = this.lastJump;
-      const sizeMinVy = { S: 9.6, M: 12.6, L: 15.6, XL: 18.8, QP: 18.2, POW: 11.4, CLIFF: 13.8 };
-      const minVy = sizeMinVy[j.size] || 11.5;
-      // Realistic parabolic ramp trajectory combining approach speed, real lip angle & pop!
-      const geomVy = horizSpeed * Math.max(0.32, s.dydz + 0.26);
-      const popBonus = this.crouchCharge * 3.4;
-      const launchVy = Math.max(minVy, geomVy + 2.0) * eqPhys.popMult + popBonus;
+      const sizeMinVy = { S: 11.6, M: 14.8, L: 18.4, XL: 21.8, QP: 21.0, POW: 14.0, CLIFF: 16.8 };
+      const minVy = sizeMinVy[j.size] || 13.8;
+      // Monumental Olympic / X Games parabolic ramp trajectory matching huge landing hills!
+      const geomVy = Math.min(minVy + 4.2, horizSpeed * Math.max(0.36, s.dydz + 0.16));
+      const popBonus = this.crouchCharge * 3.2;
+      const launchVy = Math.max(minVy, geomVy + 1.8) * popTotal + popBonus;
 
       if (j.type === 'hip') {
         this.vel.x += Math.sign(this.steer || 1) * 4.5;
@@ -1591,6 +1767,9 @@ export class SkiPhysics {
     this.skier.updatePose({
       grounded: this.grounded,
       grinding: this.grinding,
+      indoors: false,
+      walkSpeed: 0,
+      speed: Math.hypot(this.vel.x, this.vel.z),
       onChairLift: false,
       onButtonLift: false,
       fallPhase: this.fallPhase,
@@ -1627,7 +1806,7 @@ export class SkiPhysics {
   }
 
   getTelemetry() {
-    const piste = this.world.getPisteAtX(this.pos.x);
+    const piste = this.world.getPisteAtX(this.pos.x, this.pos.z);
     return {
       speedKmh: Math.round(Math.hypot(this.vel.x, this.vel.z) * 3.6),
       runScore: this.runScore,
@@ -1645,10 +1824,14 @@ export class SkiPhysics {
       crouchCharge: this.crouchCharge,
       nearbyLift: this.world.getNearbyLiftZone(this.pos.x, this.pos.z),
       nearCafe: this.world.isNearCafe(this.pos.x, this.pos.z),
+      inRestaurant: this.inRestaurant,
+      nearRestaurantDoor: this.nearRestaurantDoor ? this.nearRestaurantDoor.name : null,
+      nearOrderCounter: this.nearOrderCounter,
+      activeRestaurantName: this.activeRestaurant ? this.activeRestaurant.name : null,
       activeBuffs: this.activeBuffs,
-      pisteName: piste ? piste.name : 'Mountain',
-      pisteBadge: piste ? piste.badge : 'PISTE',
-      pisteColor: piste ? piste.color : '#38bdf8',
+      pisteName: this.inRestaurant ? (this.activeRestaurant?.name || 'Alpine Restaurant') : (piste ? piste.name : 'Mountain'),
+      pisteBadge: this.inRestaurant ? 'INDOORS' : (piste ? piste.badge : 'PISTE'),
+      pisteColor: this.inRestaurant ? '#facc15' : (piste ? piste.color : '#38bdf8'),
       progressPct: Math.max(0, Math.min(100, Math.round((this.pos.z / this.world.resort.runLength) * 100))),
       airHeightM: this.grounded ? 0 : Math.max(0, (this.pos.y - this.world.sampleSurface(this.pos.x, this.pos.z).y)).toFixed(1)
     };
