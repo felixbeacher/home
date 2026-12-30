@@ -163,6 +163,18 @@ html, body {
   margin-top: 10px;
 }
 
+.model-loading-pill {
+  align-self: flex-start;
+  background: rgba(245, 159, 0, 0.22);
+  border: 1px solid rgba(245, 159, 0, 0.6);
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-top: 8px;
+}
+
 .hero-footer {
   pointer-events: auto;
   background: var(--panel-bg);

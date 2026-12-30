@@ -125,6 +125,7 @@ window.Timberline = window.Timberline || {};
       this.logs = [];
       this.crates = [];
       this.colliders = []; // { x, z, r, type }
+      this.treeInstances = []; // Real PBR 3D GLB tree placements: { type, x, y, z, scale, yaw, tint }
       this.checkpoints = [];
       this.campfirePos = [-17.5, 0, 12.5];
 
@@ -766,50 +767,38 @@ window.Timberline = window.Timberline || {};
       // Foliage vertices use material flag = 3.0 -> enables live wind sway + Autumn/Misty biome color tint!
       const foliageMat = [0.14, 0.0, 3.0];
 
-      // Helper to add a styled forest tree at (x, z)
+      // Record realistic 3D GLB tree instances (rendered via Three.js InstancedMesh!)
       const addStyledTree = (x, z, speciesRoll, scale, seedId) => {
         const y = this.getRawTerrainHeight(x, z);
         if (y < WATER_Y + 0.45) return false;
 
-        if (x < -40 && z > 20 && speciesRoll < 0.55) {
-          // BIRCH MEADOW
-          const h = 8.4 * scale;
-          mb.addCylinder(x, y + h * 0.42, z, 0.28 * scale, 0.16 * scale, h * 0.85, 6, 'y', trunkBirch, [0.15, 0, 0]);
-          const leafCol = [0.36 + rng() * 0.12, 0.58 + rng() * 0.10, 0.20 + rng() * 0.06];
-          mb.addRock(x, y + h * 0.86, z, 2.3 * scale, 2.6 * scale, 2.3 * scale, seedId * 7 + 1, leafCol, foliageMat);
-          mb.addRock(x + 0.9 * scale, y + h * 0.72, z - 0.6 * scale, 1.6 * scale, 1.7 * scale, 1.6 * scale, seedId * 7 + 2, M.rgbScale(leafCol, 0.92), foliageMat);
-          this.colliders.push({ x, z, r: 0.42 * scale, type: 'tree' });
-        } else if (x > 55 && speciesRoll < 0.34) {
-          // REDWOOD RIDGE: towering giant redwood!
-          const rs = scale * 1.45;
-          const h = 15.8 * rs;
-          mb.addCylinder(x, y + h * 0.28, z, 0.72 * rs, 0.36 * rs, h * 0.58, 7, 'y', trunkRedwood, [0.1, 0, 0]);
-          const pineCol = [0.12 + rng() * 0.06, 0.34 + rng() * 0.09, 0.16 + rng() * 0.05];
-          for (let tier = 0; tier < 4; tier++) {
-            const ty = y + h * (0.40 + tier * 0.16);
-            const rBot = (3.4 - tier * 0.68) * rs;
-            const tH = (4.2 - tier * 0.45) * rs;
-            mb.addCylinder(x, ty, z, rBot, 0.08, tH, 7, 'y', M.rgbScale(pineCol, 0.88 + tier * 0.08), foliageMat, true, false);
-          }
-          this.colliders.push({ x, z, r: 0.85 * rs, type: 'tree' });
-        } else if (speciesRoll < 0.76) {
-          // CLASSIC ALPINE PINE / SPRUCE (3 lush stacked conical tiers)
-          const h = 10.6 * scale;
-          mb.addCylinder(x, y + h * 0.24, z, 0.38 * scale, 0.20 * scale, h * 0.50, 6, 'y', trunkPine, [0.1, 0, 0]);
-          const pineCol = [0.12 + rng() * 0.08, 0.36 + rng() * 0.12, 0.15 + rng() * 0.06];
-          mb.addCylinder(x, y + h * 0.44, z, 2.9 * scale, 0.35 * scale, 4.0 * scale, 7, 'y', M.rgbScale(pineCol, 0.88), foliageMat, true, false);
-          mb.addCylinder(x, y + h * 0.66, z, 2.25 * scale, 0.22 * scale, 3.5 * scale, 7, 'y', pineCol, foliageMat, true, false);
-          mb.addCylinder(x, y + h * 0.88, z, 1.50 * scale, 0.06, 2.9 * scale, 7, 'y', M.rgbScale(pineCol, 1.12), foliageMat, true, false);
-          this.colliders.push({ x, z, r: 0.50 * scale, type: 'tree' });
+        let type = 'pine';
+        let colR = 0.55 * scale;
+        let finalScale = scale;
+        if (x > 45 && speciesRoll < 0.34) {
+          type = 'redwood';
+          finalScale = scale * 1.12;
+          colR = 0.85 * finalScale;
+        } else if ((x < -35 && z > 15 && speciesRoll < 0.62) || speciesRoll >= 0.72) {
+          type = 'maple';
+          finalScale = scale * 1.05;
+          colR = 0.55 * finalScale;
         } else {
-          // BROADLEAF MAPLE / OAK
-          const h = 8.0 * scale;
-          mb.addCylinder(x, y + h * 0.32, z, 0.38 * scale, 0.24 * scale, h * 0.66, 6, 'y', trunkPine, [0.1, 0, 0]);
-          const oakCol = [0.23 + rng() * 0.10, 0.48 + rng() * 0.10, 0.15 + rng() * 0.05];
-          mb.addRock(x, y + h * 0.78, z, 2.75 * scale, 2.45 * scale, 2.75 * scale, seedId * 11 + 3, oakCol, foliageMat);
-          mb.addRock(x - 1.1 * scale, y + h * 0.65, z + 0.9 * scale, 1.85 * scale, 1.65 * scale, 1.85 * scale, seedId * 11 + 4, M.rgbScale(oakCol, 0.90), foliageMat);
-          this.colliders.push({ x, z, r: 0.52 * scale, type: 'tree' });
+          type = 'pine';
+          finalScale = scale * 1.08;
+          colR = 0.52 * finalScale;
         }
+
+        this.treeInstances.push({
+          type,
+          x,
+          y: y - 0.18,
+          z,
+          scale: finalScale,
+          yaw: rng() * M.TWO_PI,
+          tint: (seedId * 0.6180339) % 1.0
+        });
+        this.colliders.push({ x, z, r: colR, type: 'tree' });
         return true;
       };
 
@@ -859,9 +848,9 @@ window.Timberline = window.Timberline || {};
         }
       }
 
-      // 1C. Dense forest valley & mountain ridge fill (~1,420 total trees!)
+      // 1C. Dense forest valley & mountain ridge fill (~820 real PBR trees!)
       let attempts = 0;
-      while (placedTrees < 1420 && attempts < 7500) {
+      while (placedTrees < 820 && attempts < 5500) {
         attempts++;
         const x = (rng() * 2 - 1) * (WORLD_HALF - 10);
         const z = (rng() * 2 - 1) * (WORLD_HALF - 10);

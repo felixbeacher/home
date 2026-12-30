@@ -626,10 +626,12 @@ window.Timberline = window.Timberline || {};
 
       // Fiery Nitro Boost Exhaust Flames!
       if (s.boosting && Math.random() < dt * 55) {
-        const isStacks = cfg.exhaust === 'stacks';
-        const exhOffZ = isStacks ? -0.9 : -(stats.bodyLength * 0.48);
-        const exhOffY = isStacks ? (stats.wheelRadius * 0.62 + stats.bodyLift + stats.roofHeight + 0.5) : (stats.wheelRadius * 0.62 + stats.bodyLift + 0.18);
-        const sideX = (Math.random() < 0.5 ? 1 : -1) * (isStacks ? 0.76 : 0.52);
+        const a = stats.anchors || { exhaustY: 0.6, exhaustZ: -2.2, roofY: 2.0, roofZ: -0.4, roofW: 1.4 };
+        const liftY = Math.max(0, stats.liftOffset || 0);
+        const isStacks = cfg.exhaust === 'stacks' || (cfg.vehicleId === 'monster' && cfg.exhaust === 'stock');
+        const exhOffZ = isStacks ? (a.roofZ - 0.65) : a.exhaustZ;
+        const exhOffY = (isStacks ? (a.roofY + 0.55) : a.exhaustY) + liftY;
+        const sideX = (Math.random() < 0.5 ? 1 : -1) * (isStacks ? a.roofW * 0.52 : 0.50);
 
         const ex = s.pos[0] + s.left[0] * sideX + s.up[0] * exhOffY + s.forward[0] * exhOffZ;
         const ey = s.pos[1] + s.left[1] * sideX + s.up[1] * exhOffY + s.forward[1] * exhOffZ;

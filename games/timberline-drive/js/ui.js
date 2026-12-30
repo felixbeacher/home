@@ -291,9 +291,6 @@ window.Timberline = window.Timberline || {};
 
       const s4 = this._makeSection(body, 'Livery & Graphics');
       this._makePillGrid(s4, V.OPTIONS.livery, cfg.livery, (id) => this.cb.onUpdateConfig({ livery: id }));
-
-      const s5 = this._makeSection(body, 'Window Tint');
-      this._makePillGrid(s5, V.OPTIONS.tint, cfg.tint, (id) => this.cb.onUpdateConfig({ tint: id }));
     }
 
     _renderWheelsTab(body, cfg) {

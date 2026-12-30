@@ -131,12 +131,13 @@ window.Timberline = window.Timberline || {};
 
     setVehicleProfile(vehicleId, engineTier) {
       const profiles = {
-        monster: { baseFreq: 38, maxFreq: 135, wave: 'sawtooth', detune: 14 },
-        sports:  { baseFreq: 76, maxFreq: 310, wave: 'sawtooth', detune: 5 },
-        rally:   { baseFreq: 66, maxFreq: 260, wave: 'sawtooth', detune: 9 },
-        suv:     { baseFreq: 48, maxFreq: 165, wave: 'triangle', detune: 10 },
-        buggy:   { baseFreq: 62, maxFreq: 245, wave: 'sawtooth', detune: 12 },
-        muscle:  { baseFreq: 42, maxFreq: 175, wave: 'sawtooth', detune: 16 }
+        monster:    { baseFreq: 38, maxFreq: 135, wave: 'sawtooth', detune: 14 },
+        sports:     { baseFreq: 76, maxFreq: 310, wave: 'sawtooth', detune: 5 },
+        rally:      { baseFreq: 66, maxFreq: 260, wave: 'sawtooth', detune: 9 },
+        suv:        { baseFreq: 48, maxFreq: 165, wave: 'triangle', detune: 10 },
+        expedition: { baseFreq: 46, maxFreq: 160, wave: 'triangle', detune: 11 },
+        buggy:      { baseFreq: 62, maxFreq: 245, wave: 'sawtooth', detune: 12 },
+        muscle:     { baseFreq: 42, maxFreq: 175, wave: 'sawtooth', detune: 16 }
       };
       const p = profiles[vehicleId] || profiles.sports;
       const tierBoost = 1 + (engineTier || 0) * 0.08;
@@ -281,12 +282,13 @@ window.Timberline = window.Timberline || {};
       if (!this.started || !this.ctx || this.muted) return;
       const now = this.ctx.currentTime;
       const chords = {
-        monster: [155, 196],
-        muscle:  [196, 247],
-        suv:     [261, 329],
-        rally:   [392, 494],
-        buggy:   [440, 554],
-        sports:  [415, 523]
+        monster:    [155, 196],
+        muscle:     [196, 247],
+        suv:        [261, 329],
+        expedition: [246, 311],
+        rally:      [392, 494],
+        buggy:      [440, 554],
+        sports:     [415, 523]
       };
       const freqs = chords[vehicleId] || [330, 415];
       freqs.forEach((f) => {

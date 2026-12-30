@@ -88,9 +88,18 @@ window.Timberline = window.Timberline || {};
 
     _rebuildCarMeshes() {
       this.stats = V.computeEffectiveStats(this.cfg);
-      const carBuilt = T.CarBuilder.buildCarGeometry(this.cfg, this.stats);
-      const wheelVerts = T.CarBuilder.buildWheelGeometry(this.stats, this.cfg);
-      this.renderer.setCarMeshes(carBuilt.vertices, wheelVerts);
+      if (this.renderer.setVehicleConfig) {
+        this.renderer.setVehicleConfig(this.cfg, this.stats, (isLoading, name) => {
+          const pill = document.getElementById('model-loading-pill');
+          if (!pill) return;
+          if (isLoading) {
+            pill.textContent = 'Loading ' + (name || '3D Model') + '...';
+            pill.classList.remove('hidden');
+          } else {
+            pill.classList.add('hidden');
+          }
+        });
+      }
       T.Audio.setVehicleProfile(this.cfg.vehicleId, this.cfg.engineTier);
       this.saveData.active = Object.assign({}, this.cfg);
       V.persistSaveData(this.saveData);
@@ -116,8 +125,8 @@ window.Timberline = window.Timberline || {};
       this.cfg.plateText = plate;
       this._rebuildCarMeshes();
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
-      // Adjust default showcase distance slightly for huge monster truck vs sleek sports car
-      this.orbitDist = vehicleId === 'monster' ? 9.4 : 7.8;
+      const distMap = { monster: 9.4, muscle: 8.6, suv: 8.0, expedition: 8.4, rally: 7.4, sports: 7.4, buggy: 7.6 };
+      this.orbitDist = distMap[vehicleId] || 8.0;
     }
 
     updateConfig(patch, skipMesh) {
@@ -332,6 +341,10 @@ window.Timberline = window.Timberline || {};
         e.preventDefault();
         this.orbitDist = M.clamp(this.orbitDist + e.deltaY * 0.006, 4.6, 14.5);
       }, { passive: false });
+
+      window.addEventListener('resize', () => {
+        if (this.renderer) this.renderer.resize();
+      });
     }
 
     _updateCheckpoints(dt) {
@@ -379,7 +392,8 @@ window.Timberline = window.Timberline || {};
 
     _updateCamera(dt) {
       const s = this.physics.state;
-      const carH = this.stats.wheelRadius + this.stats.bodyLift + this.stats.roofHeight * 0.45;
+      const effRoofH = this.stats.roofHeight + Math.max(0, this.stats.liftOffset || 0);
+      const carH = Math.max(1.2, effRoofH * 0.62);
 
       if (this.inGarage) {
         // Showcase orbit camera nicely framing car to the left of the right-hand Customizer panel!
@@ -470,8 +484,8 @@ window.Timberline = window.Timberline || {};
         this.camFov = M.damp(this.camFov, targetFov, 6, dt);
 
       } else if (mode === 2) {
-        // Hood / Driver Cam looking over hood & blower!
-        const eyeY = this.stats.wheelRadius * 0.62 + this.stats.bodyLift + this.stats.roofHeight * 0.84;
+        // Hood / Driver Cam looking over real sculpted hood & blower!
+        const eyeY = (this.stats.anchors ? this.stats.anchors.hoodTopY : 1.2) + 0.46 + Math.max(0, this.stats.liftOffset || 0);
         const p = M.v3Add(s.pos, M.v3Add(M.v3Scale(s.up, eyeY), M.v3Scale(s.forward, 0.35)));
         this.camPos = M.v3Add(p, M.v3Scale(shake, 0.35));
         this.camTarget = M.v3Add(p, M.v3Add(M.v3Scale(s.forward, 18), M.v3Scale(s.up, -0.45)));
@@ -549,7 +563,10 @@ window.Timberline = window.Timberline || {};
     }
   }
 
-  window.addEventListener('DOMContentLoaded', () => {
+  let started = false;
+  function bootGame() {
+    if (started || !T.Renderer || document.readyState === 'loading') return;
+    started = true;
     try {
       window.timberlineGame = new TimberlineGame();
     } catch (err) {
@@ -560,5 +577,8 @@ window.Timberline = window.Timberline || {};
       }
       console.error(err);
     }
-  });
+  }
+  window.addEventListener('DOMContentLoaded', bootGame);
+  window.addEventListener('timberline-renderer-ready', bootGame);
+  bootGame();
 })(window.Timberline);

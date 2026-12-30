@@ -1,98 +1,122 @@
-// Timberline Drive - Vehicle Presets, Customization Options & Stat Calculator
+// Timberline Drive - Real 3D GLB Vehicle Catalog, Paint Chroma Keys, Anchors & Stat Calculator
 window.Timberline = window.Timberline || {};
 
 (function (T) {
   'use strict';
 
-  const STORAGE_KEY = 'timberline_drive_save_v1';
+  const STORAGE_KEY = 'timberline_drive_real_v2';
 
   const VEHICLES = [
     {
       id: 'monster',
-      name: 'Titan Crusher',
+      name: 'Titan Monster Truck',
       category: 'Monster Truck',
-      tagline: 'Towering suspension & giant lugs — crushes logs and hills effortlessly.',
+      tagline: 'Towering lift-kit chassis & massive deep-lugged tires — crushes fallen logs effortlessly.',
+      modelFile: 'assets/models/monster_truck.glb',
+      paintKey: { hueCenter: 218, hueSpread: 44, minSat: 0.20, minVal: 0.14, maxVal: 0.96 },
       defaults: {
         primaryColor: '#e03131',
         accentColor: '#f59f00',
         finish: 'gloss',
         livery: 'flames',
-        tint: 'smoke',
         rimStyle: 'beadlock',
         rimColor: '#e2e8f0',
         wheelScale: 1.0,
         liftOffset: 0.0,
         stanceWidth: 1.0,
         spoiler: 'none',
-        roofGear: 'rollbar',
+        roofGear: 'lightbar',
         bumper: 'bullbar',
-        exhaust: 'stacks',
+        exhaust: 'stock',
         underglow: '#ffaa00',
         engineTier: 1,
-        suspensionTune: 0.8,
+        suspensionTune: 0.80,
         driftBias: 0.35
       },
       geom: {
-        wheelRadius: 0.90,
-        wheelWidth: 0.62,
-        trackHalf: 1.56,
-        wheelbaseHalf: 1.72,
-        bodyLift: 0.92,
-        bodyWidth: 2.08,
-        bodyLength: 4.55,
-        roofHeight: 1.55
+        wheelRadius: 0.80,
+        wheelWidth: 0.78,
+        trackHalf: 1.18,
+        wheelbaseHalf: 1.73,
+        bodyLift: 0.90,
+        bodyWidth: 2.10,
+        bodyLength: 4.85,
+        roofHeight: 3.24
+      },
+      anchors: {
+        bodyW: 1.84,
+        frontZ: 2.40, frontY: 1.72,
+        rearZ: -2.36, rearY: 1.72,
+        hoodTopY: 2.38, hoodZ: 1.38,
+        roofY: 3.16, roofZ: -0.10, roofW: 1.48, roofLen: 1.15,
+        spoilerY: 2.26, spoilerZ: -2.26, spoilerW: 1.82,
+        exhaustY: 1.65, exhaustZ: -2.35,
+        underY: 1.45,
+        twoToneY: 1.92
       },
       baseStats: {
-        topSpeed: 46,
-        accel: 26,
-        roadGrip: 0.72,
+        topSpeed: 48,
+        accel: 28,
+        roadGrip: 0.74,
         offroadGrip: 1.00,
         mass: 2.4,
         suspensionTravel: 0.62,
-        clearanceBonus: 0.95,
-        jumpBoost: 1.02
+        clearanceBonus: 0.98,
+        jumpBoost: 1.05
       }
     },
     {
       id: 'sports',
-      name: 'Apex GT',
-      category: 'Sports Car',
-      tagline: 'Razor-sharp wedge coupe built for blistering forest switchbacks.',
+      name: 'Apex Widebody GT',
+      category: 'Widebody Supercar',
+      tagline: 'Sculpted low-slung GT3 supercar engineered for blistering forest switchbacks.',
+      modelFile: 'assets/models/supercar.glb',
+      paintKey: { hueCenter: 90, hueSpread: 48, minSat: 0.22, minVal: 0.16, maxVal: 0.97 },
       defaults: {
-        primaryColor: '#1971c2',
+        primaryColor: '#dc2626',
         accentColor: '#f8f9fa',
-        finish: 'pearl',
+        finish: 'gloss',
         livery: 'stripes',
-        tint: 'limo',
         rimStyle: 'mesh',
         rimColor: '#eab308',
         wheelScale: 1.0,
         liftOffset: 0.0,
         stanceWidth: 1.0,
-        spoiler: 'gt',
-        roofGear: 'scoop',
-        bumper: 'splitter',
+        spoiler: 'none',
+        roofGear: 'none',
+        bumper: 'stock',
         exhaust: 'quad',
         underglow: '#00e5ff',
         engineTier: 2,
-        suspensionTune: 0.2,
+        suspensionTune: 0.20,
         driftBias: 0.45
       },
       geom: {
-        wheelRadius: 0.42,
-        wheelWidth: 0.34,
-        trackHalf: 1.08,
-        wheelbaseHalf: 1.48,
-        bodyLift: 0.08,
-        bodyWidth: 2.06,
-        bodyLength: 4.45,
-        roofHeight: 1.04
+        wheelRadius: 0.35,
+        wheelWidth: 0.42,
+        trackHalf: 0.96,
+        wheelbaseHalf: 1.39,
+        bodyLift: 0.10,
+        bodyWidth: 2.28,
+        bodyLength: 4.58,
+        roofHeight: 1.36
+      },
+      anchors: {
+        bodyW: 2.08,
+        frontZ: 2.26, frontY: 0.32,
+        rearZ: -2.26, rearY: 0.40,
+        hoodTopY: 0.88, hoodZ: 1.25,
+        roofY: 1.26, roofZ: -0.22, roofW: 1.24, roofLen: 0.88,
+        spoilerY: 1.06, spoilerZ: -2.02, spoilerW: 1.98,
+        exhaustY: 0.36, exhaustZ: -2.26,
+        underY: 0.18,
+        twoToneY: 0.56
       },
       baseStats: {
-        topSpeed: 68,
-        accel: 38,
+        topSpeed: 70,
+        accel: 40,
         roadGrip: 1.00,
-        offroadGrip: 0.56,
+        offroadGrip: 0.58,
         mass: 1.25,
         suspensionTravel: 0.22,
         clearanceBonus: 0.0,
@@ -101,153 +125,248 @@ window.Timberline = window.Timberline || {};
     },
     {
       id: 'rally',
-      name: 'Stratos RS',
+      name: 'Stratos WRC Hatch',
       category: 'Rally Car',
-      tagline: 'Group-B forest gravel legend made for sideways hairpins.',
+      tagline: 'Widebody forest stage legend with quad rally fog lamps built for gravel hairpins.',
+      modelFile: 'assets/models/rally_car.glb',
+      paintKey: { hueCenter: 206, hueSpread: 44, minSat: 0.18, minVal: 0.15, maxVal: 0.97 },
       defaults: {
-        primaryColor: '#f59f00',
-        accentColor: '#1c7ed6',
+        primaryColor: '#1971c2',
+        accentColor: '#f59f00',
         finish: 'gloss',
         livery: 'rally',
-        tint: 'smoke',
         rimStyle: 'mesh',
         rimColor: '#f8fafc',
         wheelScale: 1.0,
         liftOffset: 0.0,
         stanceWidth: 1.0,
         spoiler: 'rally',
-        roofGear: 'lightbar',
-        bumper: 'bullbar',
+        roofGear: 'scoop',
+        bumper: 'stock',
         exhaust: 'quad',
         underglow: 'none',
         engineTier: 2,
-        suspensionTune: 0.52,
+        suspensionTune: 0.50,
         driftBias: 0.65
       },
       geom: {
-        wheelRadius: 0.45,
-        wheelWidth: 0.32,
-        trackHalf: 1.06,
-        wheelbaseHalf: 1.38,
-        bodyLift: 0.18,
-        bodyWidth: 1.98,
-        bodyLength: 4.15,
-        roofHeight: 1.22
+        wheelRadius: 0.40,
+        wheelWidth: 0.38,
+        trackHalf: 0.81,
+        wheelbaseHalf: 1.28,
+        bodyLift: 0.20,
+        bodyWidth: 2.08,
+        bodyLength: 4.22,
+        roofHeight: 1.72
+      },
+      anchors: {
+        bodyW: 1.92,
+        frontZ: 2.08, frontY: 0.44,
+        rearZ: -2.08, rearY: 0.48,
+        hoodTopY: 1.12, hoodZ: 1.22,
+        roofY: 1.66, roofZ: -0.42, roofW: 1.36, roofLen: 1.45,
+        spoilerY: 1.64, spoilerZ: -1.78, spoilerW: 1.68,
+        exhaustY: 0.34, exhaustZ: -2.08,
+        underY: 0.28,
+        twoToneY: 0.78
       },
       baseStats: {
-        topSpeed: 59,
-        accel: 35,
-        roadGrip: 0.90,
-        offroadGrip: 0.94,
+        topSpeed: 60,
+        accel: 36,
+        roadGrip: 0.92,
+        offroadGrip: 0.95,
         mass: 1.18,
         suspensionTravel: 0.36,
-        clearanceBonus: 0.25,
+        clearanceBonus: 0.26,
         jumpBoost: 1.12
       }
     },
     {
       id: 'suv',
-      name: 'Timberlander 4x4',
-      category: 'Off-Road SUV',
-      tagline: 'Expedition-ready forest 4x4 that climbs ridges and splashes creeks.',
+      name: 'Trailblazer 4x4',
+      category: 'Off-Road 4x4',
+      tagline: 'Open-roll-cage expedition Jeep with mud terrain tires, winch bumper & rear spare.',
+      modelFile: 'assets/models/offroad_4x4.glb',
+      paintKey: { hueCenter: 100, hueSpread: 44, minSat: 0.14, minVal: 0.12, maxVal: 0.92 },
       defaults: {
         primaryColor: '#2b8a3e',
-        accentColor: '#e9ecef',
+        accentColor: '#f59f00',
         finish: 'matte',
-        livery: 'twotone',
-        tint: 'smoke',
-        rimStyle: 'steelie',
+        livery: 'none',
+        rimStyle: 'beadlock',
         rimColor: '#1e293b',
         wheelScale: 1.0,
         liftOffset: 0.0,
         stanceWidth: 1.0,
         spoiler: 'none',
-        roofGear: 'rack',
-        bumper: 'winch',
+        roofGear: 'lightbar',
+        bumper: 'stock',
         exhaust: 'stock',
         underglow: 'none',
         engineTier: 1,
         suspensionTune: 0.72,
+        driftBias: 0.28
+      },
+      geom: {
+        wheelRadius: 0.52,
+        wheelWidth: 0.46,
+        trackHalf: 0.85,
+        wheelbaseHalf: 1.28,
+        bodyLift: 0.38,
+        bodyWidth: 2.12,
+        bodyLength: 4.35,
+        roofHeight: 2.35
+      },
+      anchors: {
+        bodyW: 1.84,
+        frontZ: 2.15, frontY: 0.86,
+        rearZ: -2.12, rearY: 0.84,
+        hoodTopY: 1.54, hoodZ: 1.26,
+        roofY: 2.28, roofZ: -0.22, roofW: 1.44, roofLen: 1.55,
+        spoilerY: 2.22, spoilerZ: -1.45, spoilerW: 1.56,
+        exhaustY: 0.66, exhaustZ: -2.05,
+        underY: 0.58,
+        twoToneY: 1.15
+      },
+      baseStats: {
+        topSpeed: 50,
+        accel: 26,
+        roadGrip: 0.80,
+        offroadGrip: 0.98,
+        mass: 1.82,
+        suspensionTravel: 0.46,
+        clearanceBonus: 0.62,
+        jumpBoost: 0.96
+      }
+    },
+    {
+      id: 'expedition',
+      name: 'Timberlander SUV',
+      category: 'Expedition SUV',
+      tagline: 'Heavy-duty lifted 4x4 overlander ready for mountain ridges & deep creek fords.',
+      modelFile: 'assets/models/lifted_suv.glb',
+      paintKey: { hueCenter: 204, hueSpread: 40, minSat: 0.19, minVal: 0.28, maxVal: 0.95 },
+      defaults: {
+        primaryColor: '#0ca678',
+        accentColor: '#e9ecef',
+        finish: 'gloss',
+        livery: 'twotone',
+        rimStyle: 'steelie',
+        rimColor: '#cbd5e1',
+        wheelScale: 1.0,
+        liftOffset: 0.0,
+        stanceWidth: 1.0,
+        spoiler: 'none',
+        roofGear: 'rack',
+        bumper: 'stock',
+        exhaust: 'stock',
+        underglow: 'none',
+        engineTier: 1,
+        suspensionTune: 0.70,
         driftBias: 0.25
       },
       geom: {
-        wheelRadius: 0.55,
-        wheelWidth: 0.36,
-        trackHalf: 1.12,
-        wheelbaseHalf: 1.54,
-        bodyLift: 0.34,
-        bodyWidth: 2.02,
-        bodyLength: 4.50,
-        roofHeight: 1.62
+        wheelRadius: 0.52,
+        wheelWidth: 0.46,
+        trackHalf: 0.90,
+        wheelbaseHalf: 1.41,
+        bodyLift: 0.36,
+        bodyWidth: 2.14,
+        bodyLength: 4.65,
+        roofHeight: 2.24
+      },
+      anchors: {
+        bodyW: 1.94,
+        frontZ: 2.30, frontY: 0.84,
+        rearZ: -2.30, rearY: 0.86,
+        hoodTopY: 1.56, hoodZ: 1.44,
+        roofY: 2.18, roofZ: -0.45, roofW: 1.56, roofLen: 2.15,
+        spoilerY: 2.16, spoilerZ: -2.02, spoilerW: 1.66,
+        exhaustY: 0.64, exhaustZ: -2.28,
+        underY: 0.56,
+        twoToneY: 1.12
       },
       baseStats: {
-        topSpeed: 49,
-        accel: 25,
-        roadGrip: 0.80,
+        topSpeed: 52,
+        accel: 27,
+        roadGrip: 0.82,
         offroadGrip: 0.98,
-        mass: 1.85,
-        suspensionTravel: 0.45,
-        clearanceBonus: 0.58,
+        mass: 1.95,
+        suspensionTravel: 0.46,
+        clearanceBonus: 0.60,
         jumpBoost: 0.95
       }
     },
     {
       id: 'buggy',
-      name: 'Bark Runner',
+      name: 'Dune Runner Baja',
       category: 'Baja Buggy',
-      tagline: 'Featherweight tubular cage & long-travel shocks built for huge jumps.',
+      tagline: 'Exposed tubular roll-cage, chrome V8 headers & featherweight jump dynamics.',
+      modelFile: 'assets/models/dune_buggy.glb',
+      paintKey: { hueCenter: 22, hueSpread: 34, minSat: 0.26, minVal: 0.18, maxVal: 0.98 },
       defaults: {
-        primaryColor: '#0ca678',
-        accentColor: '#ff6b6b',
+        primaryColor: '#f97316',
+        accentColor: '#00e5ff',
         finish: 'gloss',
         livery: 'none',
-        tint: 'amber',
         rimStyle: 'beadlock',
         rimColor: '#f59f00',
         wheelScale: 1.0,
         liftOffset: 0.0,
         stanceWidth: 1.0,
-        spoiler: 'rally',
+        spoiler: 'none',
         roofGear: 'lightbar',
-        bumper: 'bullbar',
-        exhaust: 'sidepipes',
+        bumper: 'stock',
+        exhaust: 'stock',
         underglow: '#00ff88',
         engineTier: 1,
         suspensionTune: 0.78,
         driftBias: 0.55
       },
       geom: {
-        wheelRadius: 0.52,
-        wheelWidth: 0.34,
-        trackHalf: 1.24,
-        wheelbaseHalf: 1.48,
+        wheelRadius: 0.46,
+        wheelWidth: 0.54,
+        trackHalf: 0.97,
+        wheelbaseHalf: 1.49,
         bodyLift: 0.30,
-        bodyWidth: 1.72,
-        bodyLength: 3.95,
-        roofHeight: 1.32
+        bodyWidth: 2.35,
+        bodyLength: 4.05,
+        roofHeight: 1.85
+      },
+      anchors: {
+        bodyW: 1.62,
+        frontZ: 2.00, frontY: 0.70,
+        rearZ: -1.98, rearY: 0.85,
+        hoodTopY: 1.25, hoodZ: 1.15,
+        roofY: 1.80, roofZ: -0.45, roofW: 1.18, roofLen: 1.05,
+        spoilerY: 1.76, spoilerZ: -1.42, spoilerW: 1.54,
+        exhaustY: 0.76, exhaustZ: -1.95,
+        underY: 0.44,
+        twoToneY: 0.92
       },
       baseStats: {
-        topSpeed: 56,
-        accel: 34,
-        roadGrip: 0.82,
-        offroadGrip: 0.95,
+        topSpeed: 58,
+        accel: 35,
+        roadGrip: 0.84,
+        offroadGrip: 0.96,
         mass: 0.92,
         suspensionTravel: 0.54,
-        clearanceBonus: 0.45,
-        jumpBoost: 1.28
+        clearanceBonus: 0.48,
+        jumpBoost: 1.30
       }
     },
     {
       id: 'muscle',
-      name: 'Ironwood V8',
-      category: 'Muscle Pickup',
-      tagline: 'Supercharged American timber hauler built for smoky drifts.',
+      name: 'Outlaw Muscle 4x4',
+      category: 'Off-Road Muscle',
+      tagline: 'Classic Detroit muscle body on oversized mud tires for thunderous forest drifts.',
+      modelFile: 'assets/models/muscle_car.glb',
+      paintKey: { hueCenter: 14, hueSpread: 34, minSat: 0.20, minVal: 0.16, maxVal: 0.96 },
       defaults: {
         primaryColor: '#d9480f',
-        accentColor: '#212529',
-        finish: 'gloss',
-        livery: 'stripes',
-        tint: 'limo',
+        accentColor: '#1e242b',
+        finish: 'pearl',
+        livery: 'none',
         rimStyle: 'sport5',
         rimColor: '#cbd5e1',
         wheelScale: 1.0,
@@ -259,28 +378,39 @@ window.Timberline = window.Timberline || {};
         exhaust: 'blower',
         underglow: '#ff3b30',
         engineTier: 2,
-        suspensionTune: 0.40,
-        driftBias: 0.72
+        suspensionTune: 0.45,
+        driftBias: 0.70
       },
       geom: {
-        wheelRadius: 0.49,
-        wheelWidth: 0.39,
-        trackHalf: 1.14,
-        wheelbaseHalf: 1.62,
-        bodyLift: 0.18,
-        bodyWidth: 2.08,
+        wheelRadius: 0.62,
+        wheelWidth: 0.58,
+        trackHalf: 1.12,
+        wheelbaseHalf: 1.38,
+        bodyLift: 0.42,
+        bodyWidth: 2.38,
         bodyLength: 4.72,
-        roofHeight: 1.34
+        roofHeight: 2.67
+      },
+      anchors: {
+        bodyW: 2.10,
+        frontZ: 2.32, frontY: 1.15,
+        rearZ: -2.32, rearY: 1.25,
+        hoodTopY: 1.98, hoodZ: 1.28,
+        roofY: 2.62, roofZ: -0.45, roofW: 1.54, roofLen: 1.20,
+        spoilerY: 1.98, spoilerZ: -2.20, spoilerW: 1.96,
+        exhaustY: 0.98, exhaustZ: -2.30,
+        underY: 0.85,
+        twoToneY: 1.50
       },
       baseStats: {
-        topSpeed: 62,
-        accel: 36,
+        topSpeed: 63,
+        accel: 37,
         roadGrip: 0.84,
-        offroadGrip: 0.78,
+        offroadGrip: 0.88,
         mass: 1.65,
-        suspensionTravel: 0.32,
-        clearanceBonus: 0.25,
-        jumpBoost: 1.05
+        suspensionTravel: 0.42,
+        clearanceBonus: 0.56,
+        jumpBoost: 1.08
       }
     }
   ];
@@ -291,7 +421,7 @@ window.Timberline = window.Timberline || {};
       { name: 'Forest', hex: '#2b8a3e' },
       { name: 'Cobalt', hex: '#1971c2' },
       { name: 'Sunburst', hex: '#f59f00' },
-      { name: 'Tangerine', hex: '#d9480f' },
+      { name: 'Tangerine', hex: '#f97316' },
       { name: 'Emerald', hex: '#0ca678' },
       { name: 'Obsidian', hex: '#1e242b' },
       { name: 'Pearl White', hex: '#f1f5f9' },
@@ -411,7 +541,6 @@ window.Timberline = window.Timberline || {};
     }, v.defaults);
   }
 
-  // Compute live geometry & driving physics stats from current customization config
   function computeEffectiveStats(cfg) {
     const v = getVehicleById(cfg.vehicleId);
     const b = v.baseStats;
@@ -427,9 +556,8 @@ window.Timberline = window.Timberline || {};
     const effWheelRadius = g.wheelRadius * wheelScale;
     const effWheelWidth = g.wheelWidth * (0.8 + 0.25 * wheelScale) * (0.85 + 0.2 * stanceWidth);
     const effTrackHalf = g.trackHalf * stanceWidth;
-    const effLift = Math.max(0.04, g.bodyLift + liftOffset + (wheelScale - 1) * g.wheelRadius * 0.55);
+    const effLift = Math.max(0.04, g.bodyLift + liftOffset + (wheelScale - 1) * g.wheelRadius * 0.65);
 
-    // Performance modifiers from customization choices!
     const aeroBonus = (cfg.spoiler === 'gt' || cfg.spoiler === 'rally') ? 0.06 : (cfg.spoiler === 'monster' ? 0.04 : 0);
     const blowerBonus = cfg.exhaust === 'blower' ? 0.07 : 0;
     const liftSpeedPenalty = Math.max(0, liftOffset) * 0.09 + Math.max(0, wheelScale - 1.1) * 0.08;
@@ -439,10 +567,9 @@ window.Timberline = window.Timberline || {};
     const roadGrip = T.Math.clamp(b.roadGrip + aeroBonus - liftOffset * 0.12 + (stanceWidth - 1) * 0.15, 0.45, 1.12);
     const offroadGrip = T.Math.clamp(b.offroadGrip + (wheelScale - 1) * 0.25 + Math.max(0, liftOffset) * 0.18, 0.48, 1.15);
     const clearance = Math.max(0.15, effWheelRadius * 0.65 + effLift * 0.65 + b.clearanceBonus * 0.35);
-    const canCrushLogs = clearance >= 0.88 || cfg.vehicleId === 'monster';
+    const canCrushLogs = clearance >= 0.88 || cfg.vehicleId === 'monster' || cfg.vehicleId === 'muscle';
     const suspensionTravel = b.suspensionTravel * (0.7 + suspTune * 0.6) + Math.max(0, liftOffset) * 0.25;
 
-    // Normalized 0..100 display bars for Garage UI
     const uiStats = {
       speed: Math.round(T.Math.clamp((topSpeed - 22) / 62 * 100, 26, 100)),
       accel: Math.round(T.Math.clamp((accel - 10) / 42 * 100, 28, 100)),
@@ -457,9 +584,13 @@ window.Timberline = window.Timberline || {};
       trackHalf: effTrackHalf,
       wheelbaseHalf: g.wheelbaseHalf,
       bodyLift: effLift,
+      liftOffset,
+      wheelScale,
+      stanceWidth,
       bodyWidth: g.bodyWidth,
       bodyLength: g.bodyLength,
       roofHeight: g.roofHeight,
+      anchors: v.anchors,
       topSpeed,
       accel,
       roadGrip,
@@ -472,29 +603,26 @@ window.Timberline = window.Timberline || {};
       suspDamping: T.Math.lerp(5.8, 3.2, suspTune),
       driftBias,
       jumpBoost: b.jumpBoost,
-      hasLightbar: cfg.roofGear === 'lightbar' || cfg.roofGear === 'rollbar',
+      hasLightbar: cfg.roofGear === 'lightbar' || cfg.roofGear === 'rollbar' || cfg.vehicleId === 'expedition',
       uiStats
     };
   }
 
   function randomizeConfig(currentVehicleId) {
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-    const v = currentVehicleId
-      ? getVehicleById(currentVehicleId)
-      : pick(VEHICLES);
-    const isOffroad = v.id === 'monster' || v.id === 'suv' || v.id === 'buggy';
+    const v = currentVehicleId ? getVehicleById(currentVehicleId) : pick(VEHICLES);
+    const isOffroad = ['monster', 'suv', 'expedition', 'buggy', 'muscle'].includes(v.id);
     return {
       vehicleId: v.id,
       primaryColor: pick(PALETTES.primary).hex,
       accentColor: pick(PALETTES.accent).hex,
       finish: pick(OPTIONS.finish).id,
       livery: pick(OPTIONS.livery).id,
-      tint: pick(OPTIONS.tint).id,
       rimStyle: pick(OPTIONS.rimStyle).id,
       rimColor: pick(PALETTES.rims).hex,
-      wheelScale: Number((isOffroad ? 0.95 + Math.random() * 0.35 : 0.9 + Math.random() * 0.28).toFixed(2)),
-      liftOffset: Number((isOffroad ? Math.random() * 0.45 : -0.10 + Math.random() * 0.32).toFixed(2)),
-      stanceWidth: Number((0.94 + Math.random() * 0.26).toFixed(2)),
+      wheelScale: Number((isOffroad ? 0.94 + Math.random() * 0.34 : 0.92 + Math.random() * 0.24).toFixed(2)),
+      liftOffset: Number((isOffroad ? Math.random() * 0.42 : -0.08 + Math.random() * 0.28).toFixed(2)),
+      stanceWidth: Number((0.94 + Math.random() * 0.24).toFixed(2)),
       spoiler: pick(OPTIONS.spoiler).id,
       roofGear: pick(OPTIONS.roofGear).id,
       bumper: pick(OPTIONS.bumper).id,
@@ -519,9 +647,7 @@ window.Timberline = window.Timberline || {};
           highScore: parsed.highScore || 0
         };
       }
-    } catch (e) {
-      // localStorage may be blocked in sandboxed frames
-    }
+    } catch (e) {}
     return {
       active: createDefaultConfig('monster'),
       slots: [null, null, null],
@@ -533,9 +659,7 @@ window.Timberline = window.Timberline || {};
   function persistSaveData(data) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) {
-      // ignore if restricted
-    }
+    } catch (e) {}
   }
 
   T.Vehicles = {
