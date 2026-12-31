@@ -42,10 +42,11 @@ const SKY_FS = `
     return fract(p.x * p.y);
   }
 
-  float cloudNoise(vec2 p) {
+  float vnoise(vec2 p) {
     vec2 i = floor(p);
     vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
+    // Quintic smoothstep for silky cloud contours!
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
     return mix(
       mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
       mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
@@ -53,31 +54,78 @@ const SKY_FS = `
     );
   }
 
+  // 5-Octave Octave-Rotated FBM for volumetric billowing clouds & cirrus wisps!
+  float cloudFbm(vec2 p) {
+    float v = 0.0;
+    float a = 0.50;
+    mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+    v += a * vnoise(p); p = rot * p * 2.04 + vec2(17.3, -11.7); a *= 0.50;
+    v += a * vnoise(p); p = rot * p * 2.06 + vec2(-9.1, 21.4);  a *= 0.50;
+    v += a * vnoise(p); p = rot * p * 2.03 + vec2(13.7, 7.9);   a *= 0.50;
+    v += a * vnoise(p); p = rot * p * 2.05 + vec2(-15.2, -8.3); a *= 0.50;
+    v += a * vnoise(p);
+    return v / 0.96875;
+  }
+
   void main() {
     vec3 dir = normalize(vDir);
+    vec3 sunD = normalize(uSunDir);
     float elev = clamp(dir.y, 0.0, 1.0);
     vec3 col = mix(uSkyHorizon, uSkyTop, pow(elev, 0.55));
 
-    float sunDot = max(dot(dir, normalize(uSunDir)), 0.0);
-    col += uSunColor * pow(sunDot, 7.0) * (0.42 - 0.24 * uNightMix);
+    // Atmospheric Mie forward-scattering halo + crisp solar/lunar disc
+    float sunDot = max(dot(dir, sunD), 0.0);
+    col += uSunColor * pow(sunDot, 6.0) * (0.40 - 0.22 * uNightMix);
+    col += uSunColor * pow(sunDot, 36.0) * (0.55 - 0.30 * uNightMix);
     float disc = smoothstep(0.9968, 0.9990, sunDot);
-    col = mix(col, uSunColor * 1.6 + vec3(0.25), disc);
+    col = mix(col, uSunColor * 1.65 + vec3(0.25), disc);
 
-    if (dir.y > 0.03) {
-      vec2 cp = dir.xz / (dir.y + 0.20) * 1.35 + vec2(uTime * 0.010, uTime * 0.004);
-      float n = cloudNoise(cp) * 0.65 + cloudNoise(cp * 2.3 + 4.1) * 0.35;
-      float cm = smoothstep(0.54, 0.80, n) * smoothstep(0.03, 0.26, dir.y);
-      vec3 cCol = mix(mix(uSkyHorizon, vec3(1.0), 0.60), vec3(0.14, 0.20, 0.32), uNightMix);
-      col = mix(col, cCol, cm * (0.52 - 0.28 * uNightMix));
+    // Midnight Woods: subtle procedural Milky Way FBM band + multi-brightness twinkling starfield!
+    if (uNightMix > 0.05 && dir.y > 0.04) {
+      float mwN = cloudFbm(dir.xz * 2.4 + vec2(3.1, -1.7));
+      float mwBand = smoothstep(0.45, 0.85, mwN) * smoothstep(0.06, 0.45, dir.y) * (1.0 - abs(dir.x - dir.z * 0.6));
+      col += vec3(0.07, 0.10, 0.18) * max(0.0, mwBand) * uNightMix;
+
+      vec2 sp = floor((dir.xz / (dir.y + 0.35)) * 135.0);
+      float r = hash21(sp);
+      if (r > 0.985) {
+        float tw = 0.62 + 0.38 * sin(uTime * 3.2 + r * 110.0);
+        vec3 starTint = mix(vec3(0.82, 0.90, 1.0), vec3(1.0, 0.92, 0.78), fract(r * 47.3));
+        col += starTint * uNightMix * tw * smoothstep(0.04, 0.22, dir.y);
+      }
     }
 
-    if (uNightMix > 0.05 && dir.y > 0.05) {
-      vec2 sp = floor((dir.xz / (dir.y + 0.35)) * 120.0);
-      float r = hash21(sp);
-      if (r > 0.986) {
-        float tw = 0.65 + 0.35 * sin(uTime * 3.0 + r * 95.0);
-        col += vec3(0.85, 0.92, 1.0) * uNightMix * tw * smoothstep(0.05, 0.22, dir.y);
-      }
+    // Domain-Warped Volumetric Cumulus Clouds + High-Altitude Cirrus Streaks with Sun Silver-Lining!
+    if (dir.y > 0.025) {
+      vec2 baseP = dir.xz / (dir.y + 0.22);
+      vec2 drift = vec2(uTime * 0.0085, uTime * 0.0032);
+      vec2 cp = baseP * 1.15 + drift;
+
+      // Subtle domain warp for organic curling cumulus edges
+      vec2 cWarp = vec2(vnoise(cp * 1.3 + vec2(4.2, -2.1)), vnoise(cp * 1.3 + vec2(-3.8, 6.4))) - 0.5;
+      float density = cloudFbm(cp + cWarp * 0.42);
+      // Sample offset toward the sun for directional self-shadowing & sunlit golden cloud rims!
+      float sunOcc = cloudFbm(cp + cWarp * 0.42 + sunD.xz * 0.14);
+      float lit = clamp(0.55 + (density - sunOcc) * 3.6 + pow(sunDot, 5.0) * 0.38, 0.0, 1.0);
+
+      float horizonFade = smoothstep(0.025, 0.24, dir.y);
+      float cm = smoothstep(0.49, 0.77, density) * horizonFade;
+
+      // High-altitude wispy cirrus streaks drifting slightly faster above cumulus layer
+      vec2 cirP = baseP * vec2(0.75, 2.15) + drift * 1.65 + vec2(5.2, -3.4);
+      float cir = smoothstep(0.58, 0.84, cloudFbm(cirP)) * horizonFade * 0.34;
+
+      vec3 dayBase = mix(uSkyTop * 0.72 + vec3(0.18), uSkyHorizon * 0.92, 0.55);
+      vec3 dayLit  = mix(vec3(1.0, 0.98, 0.95), uSunColor * 1.18, 0.48);
+      vec3 cloudDay = mix(dayBase, dayLit, lit);
+      // Silver lining edge glow when clouds pass near sun!
+      cloudDay += uSunColor * pow(sunDot, 10.0) * (1.0 - cm * 0.55) * 0.55;
+
+      vec3 cloudNight = mix(vec3(0.07, 0.10, 0.17), vec3(0.19, 0.25, 0.38), lit);
+      vec3 cCol = mix(cloudDay, cloudNight, uNightMix);
+
+      col = mix(col, mix(uSkyHorizon, vec3(1.0), 0.72) * (1.0 - 0.72 * uNightMix), cir * (1.0 - cm * 0.7));
+      col = mix(col, cCol, cm * (0.78 - 0.32 * uNightMix));
     }
 
     gl_FragColor = vec4(col, 1.0);

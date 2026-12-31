@@ -179,11 +179,11 @@ window.Timberline = window.Timberline || {};
   ];
 
   function riverCenterX(z) {
-    return 150 + Math.sin(z * 0.0085) * 65 + Math.cos(z * 0.0048) * 32;
+    return 150 + Math.sin(z * 0.0085) * 65 + Math.cos(z * 0.0048) * 32 + M.simplex2D(z * 0.0032, 4.7) * 18;
   }
 
   function riverHalfWidth(z) {
-    return 13.5 + Math.sin(z * 0.018 + 1.2) * 2.8;
+    return 13.5 + Math.sin(z * 0.018 + 1.2) * 2.4 + M.simplex2D(z * 0.011, -8.3) * 2.2;
   }
 
   class ForestWorld {
@@ -542,12 +542,21 @@ window.Timberline = window.Timberline || {};
       };
     }
 
-    // Raw natural heightfield (before bridges & ramps)
-    getRawTerrainHeight(x, z) {
-      // Rolling Pacific Northwest valley hills (safely above WATER_Y except inside carved creek channel)
-      const n1 = M.fbm2D(x * 0.0028 + 11.3, z * 0.0028 - 7.1, 3);
-      const n2 = M.fbm2D(x * 0.0095 - 4.2, z * 0.0095 + 9.4, 2);
-      let h = 1.65 + n1 * 24.0 + (n2 - 0.5) * 4.2;
+    // Raw natural heightfield (Domain-Warped Simplex Valley, Ridged Foothills & Procedural Motocross Trail Relief!)
+    getRawTerrainHeight(x, z, preRoad) {
+      // 1. Sweeping Pacific Northwest valley topology via domain-warped Simplex FBM
+      const valley = M.warpedFbm2D(x * 0.0023 + 4.2, z * 0.0023 - 2.9, 4, 0.58);
+      // 2. Sculpted alpine ridges & rocky spurs via Musgrave ridged multifractal noise
+      const ridges = M.ridgedFbm2D(x * 0.0048 - 1.7, z * 0.0048 + 6.3, 3, 2.08, 0.52);
+      const ridgeBlend = M.smoothstep(0.38, 0.84, valley);
+      // 3. Organic mid-frequency rolling forest hills & micro-relief
+      const roll = M.simplex2D(x * 0.014 + 2.1, z * 0.014 - 5.4) * 1.45
+                 + M.simplex2D(x * 0.035 - 7.3, z * 0.035 + 3.1) * 0.42;
+
+      const road = preRoad || this.queryRoad(x, z);
+      const onTrack = 1 - M.smoothstep(road.halfW - 1.0, road.halfW + 7.5, road.dist);
+
+      let h = 1.45 + valley * 22.5 + ridges * 7.8 * ridgeBlend + roll * (1.0 - onTrack * 0.72);
 
       // Keep Basecamp Start/Finish straightaway & showcase clearing smoothly flat & welcoming!
       const dBase = Math.hypot(x * 1.15, (z - 15) * 0.45);
@@ -559,12 +568,37 @@ window.Timberline = window.Timberline || {};
       const stuntFlat = 1 - M.smoothstep(28, 60, dStunt);
       h = M.lerp(h, 2.5, stuntFlat * 0.78);
 
-      // Sculpt scenic valley for Redwood Creek
+      // 4. Procedural Motocross Trail Relief (natural outer dirt berms, gravel chatter & rhythm whoops!)
       const rx = riverCenterX(z);
       const rw = riverHalfWidth(z);
       const distRiv = Math.abs(x - rx);
-      if (distRiv < rw * 2.5) {
-        const carve = 1 - M.smoothstep(rw * 0.58, rw * 2.35, distRiv);
+      const awayFromWater = M.smoothstep(rw * 1.8, rw * 3.0, distRiv);
+      const trailReliefFade = (1.0 - baseFlat) * awayFromWater;
+      if (trailReliefFade > 0.02 && road.dist < road.halfW + 3.8) {
+        const edgeNorm = road.dist / Math.max(1.0, road.halfW);
+        // Smooth raised dirt berm along the outer shoulder of the track (catches bikes leaning wide!)
+        const berm = Math.exp(-Math.pow((edgeNorm - 1.04) * 3.6, 2.0));
+        if (road.kind === 'dirt') {
+          // Patchy motocross rhythm-whoop sections driven by low-frequency Simplex noise!
+          const whoopMask = M.smoothstep(0.50, 0.76, M.fbmSimplex2D(x * 0.011 + 3.4, z * 0.011 - 6.1, 2));
+          const along = x * road.dirX + z * road.dirZ;
+          const warp = M.simplex2D(x * 0.028, z * 0.028) * 2.4;
+          const whoops = Math.sin(along * 0.46 + warp) * 0.14 * whoopMask;
+          const ruts = M.simplex2D(x * 0.085 - 4.1, z * 0.085 + 2.7) * 0.12;
+          const core = 1 - M.smoothstep(0.75, 1.15, edgeNorm);
+          h += ((whoops + ruts) * core + berm * 0.36) * trailReliefFade;
+        } else if (road.kind === 'main') {
+          // Subtle packed-gravel road crown + fine surface ripple + outer dirt berm
+          const core = 1 - M.smoothstep(0.72, 1.10, edgeNorm);
+          const chatter = M.simplex2D(x * 0.075 + 9.1, z * 0.075 - 3.3) * 0.07;
+          h += (chatter * core + berm * 0.28) * trailReliefFade;
+        }
+      }
+
+      // 5. Sculpt scenic valley for Redwood Creek with organic bank undulation
+      if (distRiv < rw * 2.6) {
+        const bankJitter = M.simplex2D(x * 0.045, z * 0.045) * 2.2;
+        const carve = 1 - M.smoothstep(rw * 0.56, rw * 2.38, Math.max(0, distRiv + bankJitter));
         // Shallow rocky splash fords wherever the Backcountry Dirt Rally crosses the creek!
         let fordBlend = 0;
         for (let i = 0; i < this.fords.length; i++) {
@@ -576,12 +610,13 @@ window.Timberline = window.Timberline || {};
         h = M.lerp(h, bedDepth, carve);
       }
 
-      // Scenic Mountain Rim encircling the expanded 1.24 km valley
+      // 6. Dramatic Ridged Multifractal Mountain Rim encircling the expanded 1.24 km valley!
       const edgeDist = Math.max(Math.abs(x), Math.abs(z));
-      if (edgeDist > WORLD_HALF - 85) {
-        const rimT = M.smoothstep(WORLD_HALF - 85, WORLD_HALF + 32, edgeDist);
-        const rimNoise = 0.72 + 0.58 * M.noise2D(x * 0.02, z * 0.02);
-        h += rimT * rimT * 62.0 * rimNoise;
+      if (edgeDist > WORLD_HALF - 90) {
+        const rimT = M.smoothstep(WORLD_HALF - 90, WORLD_HALF + 32, edgeDist);
+        const rimRidge = M.ridgedFbm2D(x * 0.0082 + 12.4, z * 0.0082 - 8.7, 4, 2.08, 0.54);
+        const rimWarp = M.warpedFbm2D(x * 0.0045 - 3.2, z * 0.0045 + 5.1, 3, 0.5);
+        h += rimT * rimT * (44.0 + 46.0 * rimRidge + 18.0 * rimWarp);
       }
 
       return h;
@@ -589,10 +624,10 @@ window.Timberline = window.Timberline || {};
 
     // Complete drivable ground height (terrain + bridges + jump ramps)
     getSurfaceInfo(x, z) {
-      let h = this.getRawTerrainHeight(x, z);
+      const road = this.queryRoad(x, z);
+      let h = this.getRawTerrainHeight(x, z, road);
       let surface = 'grass';
 
-      const road = this.queryRoad(x, z);
       if (road.dist < road.halfW) {
         surface = road.kind === 'main' ? 'road' : 'dirt';
       } else if (road.dist < road.halfW + 3.4) {
@@ -744,28 +779,46 @@ window.Timberline = window.Timberline || {};
         const y = this.getRawTerrainHeight(x, z);
         if (y < WATER_Y + 0.48) return false;
 
+        // Noise-driven ecological clustering: coherent Pacific NW groves instead of uniform scatter!
+        const groveN = M.warpedFbm2D(x * 0.0052 + 7.1, z * 0.0052 - 4.3, 3, 0.65);
+        const moistN = M.fbmSimplex2D(x * 0.0044 - 9.2, z * 0.0044 + 3.8, 3);
+        const distRiv = Math.abs(x - riverCenterX(z));
+        const nearRiver = distRiv < 95 ? 1.0 - distRiv / 95 : 0.0;
+        const wetness = M.clamp(moistN * 0.72 + nearRiver * 0.55 - M.smoothstep(14, 30, y) * 0.35, 0, 1);
+
         let type = 'pine';
         let colR = 0.50 * scale;
-        let finalScale = scale;
-        if (x > 95 && speciesRoll < 0.38) {
+        // Old-growth trees grow taller in denser grove cores!
+        const ecoScale = scale * (0.86 + groveN * 0.34);
+        let finalScale = ecoScale;
+
+        if (wetness > 0.45 && speciesRoll < 0.60) {
           type = 'redwood';
-          finalScale = scale * 1.12;
+          finalScale = ecoScale * 1.12;
           colR = 0.85 * finalScale;
-        } else if (x < -45 && z > 20 && speciesRoll < 0.56) {
-          type = 'birch';
-          finalScale = scale * 0.98;
-          colR = 0.36 * finalScale;
-        } else if (speciesRoll < 0.60) {
+        } else if (y > 18.0 && speciesRoll < 0.78) {
           type = 'pine';
-          finalScale = scale * 1.08;
+          finalScale = ecoScale * 1.06;
           colR = 0.48 * finalScale;
-        } else if (speciesRoll < 0.84) {
+        } else if (groveN > 0.57 && speciesRoll < 0.62) {
           type = 'maple';
-          finalScale = scale * 1.04;
+          finalScale = ecoScale * 1.04;
+          colR = 0.52 * finalScale;
+        } else if (wetness > 0.44 && groveN < 0.46 && speciesRoll < 0.58) {
+          type = 'birch';
+          finalScale = ecoScale * 0.98;
+          colR = 0.36 * finalScale;
+        } else if (speciesRoll < 0.58) {
+          type = 'pine';
+          finalScale = ecoScale * 1.08;
+          colR = 0.48 * finalScale;
+        } else if (speciesRoll < 0.82) {
+          type = 'maple';
+          finalScale = ecoScale * 1.04;
           colR = 0.52 * finalScale;
         } else {
           type = 'birch';
-          finalScale = scale * 0.96;
+          finalScale = ecoScale * 0.96;
           colR = 0.36 * finalScale;
         }
 
@@ -824,13 +877,16 @@ window.Timberline = window.Timberline || {};
       placeAlongRoad(this.mainRoadPoints, 1, 12.2, 24.0);
       placeAlongRoad(this.dirtTrailPoints, 2, 11.2, 22.0);
 
-      // 1C. Broad valley & alpine hillside forest fill (~2,200 total multi-species trees!)
+      // 1C. Broad valley & alpine hillside forest fill with noise-carved sunlit meadows (~2,200 total trees!)
       let attempts = 0;
-      while (placedTrees < 2200 && attempts < 9000) {
+      while (placedTrees < 2200 && attempts < 11000) {
         attempts++;
         const x = (rng() * 2 - 1) * (WORLD_HALF - 22);
         const z = (rng() * 2 - 1) * (WORLD_HALF - 22);
         if (!canPlaceTree(x, z, 3.8)) continue;
+        // Natural meadow clearings where warped noise dips low!
+        const canopyMask = M.warpedFbm2D(x * 0.0068 - 2.3, z * 0.0068 + 8.4, 2, 0.55);
+        if (canopyMask < 0.29 && rng() < 0.82) continue;
         if (addStyledTree(x, z, rng(), 0.80 + rng() * 0.78, placedTrees + 1)) placedTrees++;
       }
 

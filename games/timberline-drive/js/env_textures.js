@@ -19,13 +19,14 @@ function finalizeTex(canvas, repeat, isColor) {
   return tex;
 }
 
-// Tileable smooth value noise on independent integer X/Y periods (100% mathematically seamless!)
+// Tileable C2-continuous Quintic value noise on independent integer X/Y periods (100% seamless!)
 function tileNoiseXY(x, y, px, py, seed) {
   const fx = x * px, fy = y * py;
   const ix = Math.floor(fx), iy = Math.floor(fy);
   const tx = fx - ix, ty = fy - iy;
-  const ux = tx * tx * (3 - 2 * tx);
-  const uy = ty * ty * (3 - 2 * ty);
+  // Quintic fade curve (6t^5 - 15t^4 + 10t^3): zero derivative creases in bump/normal maps!
+  const ux = tx * tx * tx * (tx * (tx * 6 - 15) + 10);
+  const uy = ty * ty * ty * (ty * (ty * 6 - 15) + 10);
   const h = (a, b) => M.hash2(((a % px) + px) % px + seed * 37, ((b % py) + py) % py + seed * 91);
   return M.lerp(M.lerp(h(ix, iy), h(ix + 1, iy), ux), M.lerp(h(ix, iy + 1), h(ix + 1, iy + 1), ux), uy);
 }
@@ -46,6 +47,49 @@ function tileFbm(u, v, basePeriod, octaves, seed) {
   return tileFbmXY(u, v, basePeriod, basePeriod, octaves, seed);
 }
 
+// Seamless domain-warped FBM on unit torus [0, 1)^2
+function tileWarpedFbm(u, v, period, octaves, seed, warpAmp) {
+  const wx = (tileFbm(u, v, period, 2, seed + 101) - 0.5) * warpAmp;
+  const wy = (tileFbm(u, v, period, 2, seed + 211) - 0.5) * warpAmp;
+  return tileFbm(((u + wx) % 1 + 1) % 1, ((v + wy) % 1 + 1) % 1, period, octaves, seed);
+}
+
+// Fast precomputed 2D Tileable Cellular / Worley sampler on unit torus [0, 1)^2!
+function createTileWorley(period, seed) {
+  const n = period * period;
+  const ptsX = new Float32Array(n);
+  const ptsY = new Float32Array(n);
+  for (let cy = 0; cy < period; cy++) {
+    for (let cx = 0; cx < period; cx++) {
+      const i = cy * period + cx;
+      ptsX[i] = M.hash2(cx + seed * 19, cy + seed * 53);
+      ptsY[i] = M.hash2(cx + seed * 71 + 131, cy + seed * 29 + 47);
+    }
+  }
+  return function sample(u, v) {
+    const fx = u * period, fy = v * period;
+    const ix = Math.floor(fx), iy = Math.floor(fy);
+    let f1 = 9.0, f2 = 9.0;
+    for (let dy = -1; dy <= 1; dy++) {
+      const cy = iy + dy;
+      const wy = ((cy % period) + period) % period;
+      const row = wy * period;
+      for (let dx = -1; dx <= 1; dx++) {
+        const cx = ix + dx;
+        const wx = ((cx % period) + period) % period;
+        const idx = row + wx;
+        const ddx = fx - (cx + ptsX[idx]);
+        const ddy = fy - (cy + ptsY[idx]);
+        const d2 = ddx * ddx + ddy * ddy;
+        if (d2 < f1) { f2 = f1; f1 = d2; }
+        else if (d2 < f2) { f2 = d2; }
+      }
+    }
+    const d1 = Math.sqrt(f1), d2 = Math.sqrt(f2);
+    return { f1: d1 < 1 ? d1 : 1, edge: (d2 - d1) < 1 ? (d2 - d1) : 1 };
+  };
+}
+
 // =========================================================================
 // 1. SEAMLESS TERRAIN PBR TEXTURES (Forest Moss/Needles, Gravel Road, Granite, Pebbles)
 // =========================================================================
@@ -60,20 +104,20 @@ function createForestFloorTextures() {
     const v = y / sz;
     for (let x = 0; x < sz; x++) {
       const u = x / sz;
-      const n1 = tileFbm(u, v, 8, 4, 11);
+      const n1 = tileWarpedFbm(u, v, 6, 4, 11, 0.14);
       const n2 = tileFbm(u, v, 24, 3, 29);
-      const mossPatch = M.smoothstep(0.35, 0.72, n1);
-      const soilPatch = M.smoothstep(0.62, 0.85, tileFbm(u, v, 6, 3, 53));
+      const mossPatch = M.smoothstep(0.32, 0.72, n1);
+      const soilPatch = M.smoothstep(0.58, 0.84, tileWarpedFbm(u, v, 5, 3, 53, 0.12));
 
-      // Rich organic woodland moss + deep soil + sunlit clover greens
-      let r = M.lerp(44, 68, mossPatch) + (n2 - 0.5) * 26;
-      let g = M.lerp(72, 116, mossPatch) + (n2 - 0.5) * 34;
-      let b = M.lerp(32, 46, mossPatch) + (n2 - 0.5) * 18;
+      // Rich organic domain-warped woodland moss + deep soil + sunlit clover greens
+      let r = M.lerp(42, 66, mossPatch) + (n2 - 0.5) * 28;
+      let g = M.lerp(70, 118, mossPatch) + (n2 - 0.5) * 36;
+      let b = M.lerp(30, 44, mossPatch) + (n2 - 0.5) * 18;
 
       // Blend warm pine-needle forest humus pockets
-      r = M.lerp(r, 82 + n2 * 22, soilPatch * 0.58);
-      g = M.lerp(g, 64 + n2 * 18, soilPatch * 0.58);
-      b = M.lerp(b, 40 + n2 * 12, soilPatch * 0.58);
+      r = M.lerp(r, 84 + n2 * 24, soilPatch * 0.62);
+      g = M.lerp(g, 64 + n2 * 18, soilPatch * 0.62);
+      b = M.lerp(b, 38 + n2 * 12, soilPatch * 0.62);
 
       const idx = (y * sz + x) * 4;
       d[idx] = M.clamp(r, 0, 255);
@@ -81,7 +125,7 @@ function createForestFloorTextures() {
       d[idx + 2] = M.clamp(b, 0, 255);
       d[idx + 3] = 255;
 
-      const bv = M.clamp(110 + (n2 - 0.5) * 120 + mossPatch * 30, 0, 255);
+      const bv = M.clamp(108 + (n2 - 0.5) * 130 + mossPatch * 34 - soilPatch * 22, 0, 255);
       bd[idx] = bd[idx + 1] = bd[idx + 2] = bv;
       bd[idx + 3] = 255;
     }
@@ -122,20 +166,23 @@ function createGravelRoadTextures() {
   const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
   const d = img.data, bd = bimg.data;
 
+  const gravelWorley = createTileWorley(24, 149);
   for (let y = 0; y < sz; y++) {
     const v = y / sz;
     for (let x = 0; x < sz; x++) {
       const u = x / sz;
-      const n1 = tileFbm(u, v, 8, 4, 101);
+      const n1 = tileWarpedFbm(u, v, 7, 4, 101, 0.12);
       const n2 = tileFbm(u, v, 32, 3, 211);
-      const base = 98 + (n1 - 0.5) * 38 + (n2 - 0.5) * 32;
+      const wCell = gravelWorley(u, v);
+      const grit = (1.0 - wCell.f1) * 26.0;
+      const base = 92 + (n1 - 0.5) * 40 + (n2 - 0.5) * 26 + grit * 0.55;
       const idx = (y * sz + x) * 4;
-      d[idx] = M.clamp(base * 1.12, 0, 255);
+      d[idx] = M.clamp(base * 1.13, 0, 255);
       d[idx + 1] = M.clamp(base * 0.98, 0, 255);
-      d[idx + 2] = M.clamp(base * 0.80, 0, 255);
+      d[idx + 2] = M.clamp(base * 0.79, 0, 255);
       d[idx + 3] = 255;
 
-      const bv = M.clamp(128 + (n2 - 0.5) * 145, 0, 255);
+      const bv = M.clamp(116 + (n2 - 0.5) * 125 + grit * 1.4, 0, 255);
       bd[idx] = bd[idx + 1] = bd[idx + 2] = bv;
       bd[idx + 3] = 255;
     }
@@ -171,30 +218,35 @@ function createGraniteRockTextures() {
   const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
   const d = img.data, bd = bimg.data;
 
+  const rockWorley = createTileWorley(6, 389);
   for (let y = 0; y < sz; y++) {
     const v = y / sz;
     for (let x = 0; x < sz; x++) {
       const u = x / sz;
-      // Seamless stratified granite cliff face + fine mineral grain + narrow sharp fracture veins
-      const warp = tileFbmXY(u, v, 4, 4, 3, 281) * 0.12;
-      const strata = tileFbmXY(u, (v + warp) % 1, 5, 14, 4, 307);
-      const ridge = 1.0 - Math.abs(tileFbmXY(u, v, 8, 8, 3, 353) * 2.0 - 1.0);
+      // Seamless stratified alpine granite cliff: sheared geological strata + ridged ledges + subtle sparse cracks!
+      const warpX = (tileFbmXY(u, v, 4, 4, 3, 281) - 0.5) * 0.22;
+      const warpY = (tileFbmXY(u, v, 4, 6, 3, 293) - 0.5) * 0.18;
+      const wu = ((u + warpX) % 1 + 1) % 1;
+      const wv = ((v + warpY) % 1 + 1) % 1;
+      const strata = tileFbmXY(wu, wv, 4, 16, 4, 307);
+      const ridge = 1.0 - Math.abs(tileFbmXY(wu, wv, 7, 10, 3, 353) * 2.0 - 1.0);
+      const wPlate = rockWorley(wu, ((v * 2.0 + warpY) % 1 + 1) % 1);
       const grain = tileFbm(u, v, 36, 3, 409);
       const mica = tileFbm(u, v, 96, 2, 461);
-      // Subtle narrow fracture vein without unnatural dark contour rings
-      const cVal = Math.abs(tileFbmXY(u, v, 6, 10, 3, 521) - 0.5);
-      const crack = M.smoothstep(0.006, 0.028, cVal);
+      // Sparse natural cliff fissures (modulated by strata so it NEVER looks like cobblestone!)
+      const fissureMask = M.smoothstep(0.42, 0.72, tileFbm(u, v, 5, 2, 521));
+      const crack = M.lerp(1.0, M.smoothstep(0.015, 0.085, wPlate.edge), fissureMask * 0.58);
 
-      const base = 82 + (strata - 0.5) * 62 + (ridge - 0.5) * 48 + (grain - 0.5) * 42 + (mica - 0.5) * 26;
-      const lum = base * (0.78 + 0.22 * crack);
-      const warm = (strata - 0.5) * 14;
+      const base = 78 + (strata - 0.5) * 64 + (ridge - 0.5) * 52 + (1.0 - wPlate.f1) * 14 + (grain - 0.5) * 42 + (mica - 0.5) * 28;
+      const lum = base * (0.76 + 0.24 * crack);
+      const warm = (strata - 0.5) * 18;
       const idx = (y * sz + x) * 4;
       d[idx] = M.clamp(lum * 1.03 + warm, 0, 255);
       d[idx + 1] = M.clamp(lum * 1.01 + warm * 0.5, 0, 255);
       d[idx + 2] = M.clamp(lum * 0.96 - warm * 0.4, 0, 255);
       d[idx + 3] = 255;
 
-      const bv = M.clamp((110 + (strata - 0.5) * 90 + (ridge - 0.5) * 80 + (grain - 0.5) * 55) * (0.25 + 0.75 * crack), 0, 255);
+      const bv = M.clamp((108 + (strata - 0.5) * 92 + (ridge - 0.5) * 82 + (grain - 0.5) * 56) * (0.35 + 0.65 * crack), 0, 255);
       bd[idx] = bd[idx + 1] = bd[idx + 2] = bv;
       bd[idx + 3] = 255;
     }
@@ -624,13 +676,15 @@ function createWaterNormalTexture() {
   const d = img.data;
 
   const hGrid = new Float32Array(sz * sz);
+  const waterWorley = createTileWorley(12, 991);
   for (let y = 0; y < sz; y++) {
     for (let x = 0; x < sz; x++) {
       const u = x / sz, v = y / sz;
-      hGrid[y * sz + x] =
-        tileFbm(u, v, 6, 3, 941) * 0.65 +
-        Math.sin(u * M.TWO_PI * 4 + v * M.TWO_PI * 2) * 0.12 +
-        Math.cos(v * M.TWO_PI * 5 - u * M.TWO_PI * 3) * 0.10;
+      // Domain-warped anisotropic mountain-creek current ripples + fine cellular eddies!
+      const flow = tileWarpedFbm(u, v, 6, 4, 941, 0.16);
+      const crossRip = tileFbmXY(u, v, 10, 5, 3, 977);
+      const eddy = waterWorley(u, v).f1;
+      hGrid[y * sz + x] = flow * 0.58 + crossRip * 0.28 + eddy * 0.18;
     }
   }
   for (let y = 0; y < sz; y++) {

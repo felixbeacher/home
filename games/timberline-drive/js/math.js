@@ -83,6 +83,146 @@ window.Timberline = window.Timberline || {};
     return val / norm;
   }
 
+  // =========================================================================
+  // TRUE PROCEDURAL NOISE SUITE (2D Simplex, Rotated FBM, Ridged Multifractal,
+  // Domain-Warped FBM & Cellular Worley Noise — fast & zero-allocation!)
+  // =========================================================================
+  const _F2 = 0.5 * (Math.sqrt(3.0) - 1.0);
+  const _G2 = (3.0 - Math.sqrt(3.0)) / 6.0;
+  const _GRAD2_X = new Float32Array([1, -1, 1, -1, 1, -1, 0, 0, 0.7071, -0.7071, 0.7071, -0.7071]);
+  const _GRAD2_Y = new Float32Array([0, 0, 1, 1, -1, -1, 1, -1, 0.7071, 0.7071, -0.7071, -0.7071]);
+  const _PERM = new Uint8Array(512);
+  const _PERM12 = new Uint8Array(512);
+  (function initSimplexTables() {
+    const p = new Uint8Array(256);
+    for (let i = 0; i < 256; i++) p[i] = i;
+    const rng = createRNG(13372026);
+    for (let i = 255; i > 0; i--) {
+      const j = (rng() * (i + 1)) | 0;
+      const tmp = p[i]; p[i] = p[j]; p[j] = tmp;
+    }
+    for (let i = 0; i < 512; i++) {
+      _PERM[i] = p[i & 255];
+      _PERM12[i] = _PERM[i] % 12;
+    }
+  })();
+
+  // Isotropic 2D Simplex gradient noise in [-1, 1]
+  function simplex2D(xin, yin) {
+    let n0 = 0, n1 = 0, n2 = 0;
+    const s = (xin + yin) * _F2;
+    const i = Math.floor(xin + s);
+    const j = Math.floor(yin + s);
+    const t = (i + j) * _G2;
+    const x0 = xin - (i - t);
+    const y0 = yin - (j - t);
+
+    let i1, j1;
+    if (x0 > y0) { i1 = 1; j1 = 0; }
+    else { i1 = 0; j1 = 1; }
+
+    const x1 = x0 - i1 + _G2;
+    const y1 = y0 - j1 + _G2;
+    const x2 = x0 - 1.0 + 2.0 * _G2;
+    const y2 = y0 - 1.0 + 2.0 * _G2;
+
+    const ii = i & 255;
+    const jj = j & 255;
+
+    let t0 = 0.5 - x0 * x0 - y0 * y0;
+    if (t0 > 0) {
+      t0 *= t0;
+      const gi0 = _PERM12[ii + _PERM[jj]];
+      n0 = t0 * t0 * (_GRAD2_X[gi0] * x0 + _GRAD2_Y[gi0] * y0);
+    }
+
+    let t1 = 0.5 - x1 * x1 - y1 * y1;
+    if (t1 > 0) {
+      t1 *= t1;
+      const gi1 = _PERM12[ii + i1 + _PERM[jj + j1]];
+      n1 = t1 * t1 * (_GRAD2_X[gi1] * x1 + _GRAD2_Y[gi1] * y1);
+    }
+
+    let t2 = 0.5 - x2 * x2 - y2 * y2;
+    if (t2 > 0) {
+      t2 *= t2;
+      const gi2 = _PERM12[ii + 1 + _PERM[jj + 1]];
+      n2 = t2 * t2 * (_GRAD2_X[gi2] * x2 + _GRAD2_Y[gi2] * y2);
+    }
+
+    return clamp(68.5 * (n0 + n1 + n2), -1.0, 1.0);
+  }
+
+  // Octave-rotated Simplex FBM in [0, 1] (eliminates axis-aligned artifacts!)
+  function fbmSimplex2D(x, z, octaves, lacunarity, gain) {
+    const oct = octaves || 4;
+    const lac = lacunarity || 2.02;
+    const g = gain || 0.5;
+    let sum = 0;
+    let amp = 0.5;
+    let norm = 0;
+    let px = x, pz = z;
+    for (let i = 0; i < oct; i++) {
+      sum += amp * (simplex2D(px, pz) * 0.5 + 0.5);
+      norm += amp;
+      // Rotate domain by (0.8, 0.6) each octave for isotropic natural formations
+      const nx = (0.8 * px - 0.6 * pz) * lac + 17.3;
+      const nz = (0.6 * px + 0.8 * pz) * lac - 11.7;
+      px = nx; pz = nz;
+      amp *= g;
+    }
+    return clamp(sum / norm, 0, 1);
+  }
+
+  // Musgrave Ridged Multifractal Noise in [0, 1] (sharp alpine ridges & eroded peaks!)
+  function ridgedFbm2D(x, z, octaves, lacunarity, gain) {
+    const oct = octaves || 4;
+    const lac = lacunarity || 2.08;
+    const g = gain || 0.5;
+    let sum = 0;
+    let amp = 0.5;
+    let weight = 1.0;
+    let norm = 0;
+    let px = x, pz = z;
+    for (let i = 0; i < oct; i++) {
+      let sig = 1.0 - Math.abs(simplex2D(px, pz));
+      sig = sig * sig * weight;
+      weight = clamp(sig * 1.85, 0.0, 1.0);
+      sum += sig * amp;
+      norm += amp;
+      const nx = (0.8 * px - 0.6 * pz) * lac + 23.1;
+      const nz = (0.6 * px + 0.8 * pz) * lac + 9.4;
+      px = nx; pz = nz;
+      amp *= g;
+    }
+    return clamp(sum / norm, 0, 1);
+  }
+
+  // Domain-Warped Simplex FBM in [0, 1] (sweeping natural valley folds & forest biome clusters!)
+  function warpedFbm2D(x, z, octaves, warpAmp) {
+    const wa = warpAmp !== undefined ? warpAmp : 0.65;
+    const wx = simplex2D(x * 0.75 + 5.2, z * 0.75 + 1.3);
+    const wz = simplex2D(x * 0.75 - 3.7, z * 0.75 + 8.9);
+    return fbmSimplex2D(x + wx * wa, z + wz * wa, octaves || 4, 2.02, 0.5);
+  }
+
+  // Cellular / Worley 2D distance (F1 in [0, 1]) for stone cells, cracks & rocky clumping
+  function worley2D(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    let minD2 = 8.0;
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const cx = ix + dx, cz = iz + dz;
+        const rx = cx + hash2(cx, cz);
+        const rz = cz + hash2(cx + 193, cz - 71);
+        const ddx = x - rx, ddz = z - rz;
+        const d2 = ddx * ddx + ddz * ddz;
+        if (d2 < minD2) minD2 = d2;
+      }
+    }
+    return clamp(Math.sqrt(minD2), 0, 1);
+  }
+
   // Color helpers
   function hexToRgb(hex) {
     const h = hex.replace('#', '');
@@ -324,6 +464,7 @@ window.Timberline = window.Timberline || {};
     PI, TWO_PI, DEG2RAD,
     clamp, lerp, smoothstep, damp, angleWrap, dampAngle,
     createRNG, hash2, noise2D, fbm2D,
+    simplex2D, fbmSimplex2D, ridgedFbm2D, warpedFbm2D, worley2D,
     hexToRgb, rgbScale, rgbMix,
     v3, v3Add, v3Sub, v3Scale, v3Dot, v3Cross, v3Len, v3Norm,
     mat4Create, mat4Identity, mat4Multiply, mat4Perspective, mat4LookAt,
