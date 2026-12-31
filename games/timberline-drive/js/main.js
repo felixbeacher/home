@@ -7,13 +7,13 @@ window.Timberline = window.Timberline || {};
   const M = T.Math;
   const V = T.Vehicles;
 
-  const CAM_MODES = ['Chase', 'Far Chase', 'Hood Cam', 'Cinematic'];
+  const CAM_MODES = ['Chase', 'Far Chase', 'Helmet Cam', 'Cinematic'];
 
   class TimberlineGame {
     constructor() {
       this.canvas = document.getElementById('game-canvas');
       this.saveData = V.loadSaveData();
-      this.cfg = Object.assign(V.createDefaultConfig('monster'), this.saveData.active);
+      this.cfg = Object.assign(V.createDefaultConfig('enduro450'), this.saveData.active);
       this.stats = V.computeEffectiveStats(this.cfg);
 
       this.world = new T.ForestWorld();
@@ -43,13 +43,13 @@ window.Timberline = window.Timberline || {};
         onFinish: (results) => this._handleRaceFinish(results)
       });
 
-      // Camera state
-      this.camPos = [7.5, 4.0, 5.5];
-      this.camTarget = [0, 1.8, -4];
-      this.camFov = 54;
-      this.orbitYaw = 0.68;
-      this.orbitPitch = 0.24;
-      this.orbitDist = 8.4;
+      // Camera state (framed snugly for dirt bike & rider in showroom!)
+      this.camPos = [4.0, 2.2, 3.2];
+      this.camTarget = [0, 1.15, -4];
+      this.camFov = 50;
+      this.orbitYaw = 0.78;
+      this.orbitPitch = 0.22;
+      this.orbitDist = 4.6;
       this.dragging = false;
       this.lastMouseX = 0;
       this.lastMouseY = 0;
@@ -65,18 +65,17 @@ window.Timberline = window.Timberline || {};
         handbrake: false, boost: false
       };
 
-      // Build UI controller
+      // Build UI controller (Pure Forest Dirt Bike Racing — no Free Roam!)
       this.ui = new T.UIController({
-        onStartDrive: (startRace) => this.enterDriving(startRace),
+        onStartDrive: () => this.enterDriving(),
         onOpenGarage: () => this.enterGarage(),
         onSelectVehicle: (vid) => this.selectVehicle(vid),
         onSelectTrack: (tid) => this.selectTrack(tid),
-        onRaceAgain: () => this.enterDriving(true),
+        onRaceAgain: () => this.enterDriving(),
         onNextTrack: () => this.startNextTrack(),
         onUpdateConfig: (patch, skipMesh) => this.updateConfig(patch, skipMesh),
         onCycleBiome: () => this.cycleBiome(),
         onCycleCamera: () => this.cycleCamera(),
-        onToggleMode: () => this.toggleRaceMode(),
         onToggleLights: () => this.toggleLights(),
         onResetCar: () => this.resetCar(),
         onHorn: () => T.Audio.playHorn(this.cfg.vehicleId),
@@ -96,10 +95,10 @@ window.Timberline = window.Timberline || {};
       this._bindInputs();
       this._syncUI();
 
-      // Preload rival GLB vehicle models quietly so the 6-car starting grid appears instantaneously!
+      // Preload all 5 dirt bike GLB models quietly so the 6-bike starting grid appears instantaneously!
       setTimeout(() => {
         if (this.renderer.preloadOpponentModels) {
-          this.renderer.preloadOpponentModels(['sports', 'rally', 'muscle', 'buggy', 'monster', 'suv'].map((id) => V.getVehicleById(id)));
+          this.renderer.preloadOpponentModels(V.VEHICLES);
         }
       }, 900);
 
@@ -170,13 +169,12 @@ window.Timberline = window.Timberline || {};
     }
 
     selectVehicle(vehicleId) {
-      const plate = this.cfg.plateText || 'TIMBER-1';
+      const plate = this.cfg.plateText || 'MX-47';
       this.cfg = V.createDefaultConfig(vehicleId);
       this.cfg.plateText = plate;
       this._rebuildCarMeshes();
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
-      const distMap = { monster: 9.4, muscle: 8.6, suv: 8.0, expedition: 8.4, rally: 7.4, sports: 7.4, buggy: 7.6 };
-      this.orbitDist = distMap[vehicleId] || 8.0;
+      this.orbitDist = 4.6;
     }
 
     updateConfig(patch, skipMesh) {
@@ -217,7 +215,7 @@ window.Timberline = window.Timberline || {};
       this.cfg = V.randomizeConfig(null);
       this._rebuildCarMeshes();
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
-      this.orbitDist = this.cfg.vehicleId === 'monster' ? 9.4 : 7.8;
+      this.orbitDist = 4.6;
     }
 
     resetBuildToStock() {
@@ -241,25 +239,22 @@ window.Timberline = window.Timberline || {};
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
     }
 
-    enterDriving(startRace) {
+    enterDriving() {
       T.Audio.init();
       this.inGarage = false;
       this.ui.hideRaceResults();
       this.ui.showCountdown('', false);
       this.ui.setWrongWay(false);
 
-      if (startRace) {
-        this.race.startRace(this.selectedTrackId, this.physics, this.cfg, this.stats);
-        // Snap camera immediately behind starting grid slot so rivals & checkered arch are framed cleanly!
-        const s = this.physics.state;
-        this.camPos = [s.pos[0], s.pos[1] + 4.2, s.pos[2] - 9.2];
-        this.camTarget = [s.pos[0], s.pos[1] + 1.8, s.pos[2] + 12.0];
-        this.ui.showStuntToast(this.race.track.name.toUpperCase() + ' · 6 CARS!', 0, '#34d399');
-      } else {
-        this.race.stopRace();
-      }
+      // Always launch directly into a full 6-bike forest dirt bike race!
+      this.race.startRace(this.selectedTrackId, this.physics, this.cfg, this.stats);
+      const s = this.physics.state;
+      this.camPos = [s.pos[0], s.pos[1] + 2.8, s.pos[2] - 6.2];
+      this.camTarget = [s.pos[0], s.pos[1] + 1.4, s.pos[2] + 11.0];
+      this.ui.showStuntToast(this.race.track.name.toUpperCase() + ' · 6 BIKES!', 0, '#34d399');
+
       this.ui.setMode(false);
-      this.ui.updateModeLabel(this.race.active);
+      this.ui.updateModeLabel(true);
       this.ui.updateLightsState(this._areHeadlightsOn());
       this.canvas.focus();
     }
@@ -270,16 +265,18 @@ window.Timberline = window.Timberline || {};
       this.ui.showCountdown('', false);
       this.ui.hideRaceResults();
       this.ui.setWrongWay(false);
-      // Gently park vehicle in place or return to scenic clearing if submerged/tilted
+      // Park dirt bike upright at Basecamp clearing for customizer showcase
       const s = this.physics.state;
       s.vel = [0, 0, 0];
       s.yawRate = 0;
+      s.bodyRoll = 0;
+      s.bodyPitch = 0;
       if (s.surface === 'water' || !s.grounded) {
         this.physics.resetToClearing();
       }
-      this.orbitYaw = s.yaw + 0.72;
+      this.orbitYaw = s.yaw + 0.78;
       this.orbitPitch = 0.22;
-      this.orbitDist = this.cfg.vehicleId === 'monster' ? 9.4 : 7.8;
+      this.orbitDist = 4.6;
       this.ui.setMode(true);
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
     }
@@ -299,17 +296,8 @@ window.Timberline = window.Timberline || {};
       this.ui.updateCameraLabel(CAM_MODES[this.camModeIdx]);
     }
 
-    toggleRaceMode() {
-      if (this.race.active) {
-        this.race.stopRace();
-        this.ui.showCountdown('', false);
-        this.ui.hideRaceResults();
-        this.ui.setWrongWay(false);
-        this.ui.updateModeLabel(false);
-        this.ui.showStuntToast('FREE ROAM MODE', 0, '#fbbf24');
-      } else {
-        this.enterDriving(true);
-      }
+    restartRace() {
+      this.enterDriving();
     }
 
     toggleLights() {
@@ -345,14 +333,14 @@ window.Timberline = window.Timberline || {};
 
         if (e.repeat) return;
         if (code === 'KeyG') {
-          if (this.inGarage) this.enterDriving(true);
+          if (this.inGarage) this.enterDriving();
           else this.enterGarage();
         } else if (code === 'KeyT') {
           this.cycleBiome();
         } else if (code === 'KeyC' && !this.inGarage) {
           this.cycleCamera();
         } else if (code === 'KeyM' && !this.inGarage) {
-          this.toggleRaceMode();
+          this.restartRace();
         } else if (code === 'KeyR' && !this.inGarage) {
           this.resetCar();
         } else if (code === 'KeyL') {
@@ -401,7 +389,7 @@ window.Timberline = window.Timberline || {};
       this.canvas.addEventListener('wheel', (e) => {
         if (!this.inGarage && this.camModeIdx !== 3) return;
         e.preventDefault();
-        this.orbitDist = M.clamp(this.orbitDist + e.deltaY * 0.006, 4.6, 14.5);
+        this.orbitDist = M.clamp(this.orbitDist + e.deltaY * 0.004, 3.0, 9.5);
       }, { passive: false });
 
       window.addEventListener('resize', () => {
@@ -433,8 +421,8 @@ window.Timberline = window.Timberline || {};
           lookCenter[2] + Math.cos(this.orbitYaw) * horiz
         ];
 
-        // Shift target slightly right on screen on wide displays so the car centers nicely left of the drawer!
-        const drawerShift = window.innerWidth > 900 ? 1.35 : 0.0;
+        // Shift target slightly right on screen on wide displays so the dirt bike centers left of the drawer!
+        const drawerShift = window.innerWidth > 900 ? 0.85 : 0.0;
         const viewFwd = M.v3Norm(M.v3Sub(lookCenter, desiredPos));
         const viewRight = M.v3Norm(M.v3Cross(viewFwd, [0, 1, 0]));
         const framedTarget = M.v3Add(lookCenter, M.v3Scale(viewRight, drawerShift));
@@ -463,52 +451,53 @@ window.Timberline = window.Timberline || {};
       ] : [0, 0, 0];
 
       if (mode === 0 || mode === 1) {
-        // Chase / Far Chase
-        const backDist = (mode === 0 ? 7.8 : 11.2) + (this.cfg.vehicleId === 'monster' ? 1.8 : 0) + (s.boosting ? 1.1 : 0);
-        const camH = (mode === 0 ? 3.3 : 4.9) + (this.cfg.vehicleId === 'monster' ? 1.0 : 0);
+        // Dynamic Dirt Bike Chase / Far Chase cameras!
+        const backDist = (mode === 0 ? 5.2 : 7.8) + (s.boosting ? 0.9 : 0);
+        const camH = (mode === 0 ? 2.45 : 3.55);
 
-        // Follow velocity blended with heading so drifts show sexy three-quarter side profile!
+        // Follow velocity blended with heading so berm slides & corner leans look ultra-dynamic!
         const speedHoriz = Math.hypot(s.vel[0], s.vel[2]);
         let followDir = [s.forward[0], 0, s.forward[2]];
         if (speedHoriz > 5.0 && (s.vel[0] * s.forward[0] + s.vel[2] * s.forward[2]) > 0) {
           const vDir = [s.vel[0] / speedHoriz, 0, s.vel[2] / speedHoriz];
           followDir = M.v3Norm([
-            M.lerp(followDir[0], vDir[0], 0.38),
+            M.lerp(followDir[0], vDir[0], 0.36),
             0,
-            M.lerp(followDir[2], vDir[2], 0.38)
+            M.lerp(followDir[2], vDir[2], 0.36)
           ]);
         }
 
         const desiredX = s.pos[0] - followDir[0] * backDist;
         const desiredZ = s.pos[2] - followDir[2] * backDist;
         const terrainAtCam = this.world.getGroundHeight(desiredX, desiredZ);
-        const desiredY = Math.max(s.pos[1] + camH, terrainAtCam + 1.4);
+        const desiredY = Math.max(s.pos[1] + camH, terrainAtCam + 1.25);
 
         this.camPos = [
-          M.damp(this.camPos[0], desiredX, 7.5, dt) + shake[0],
-          M.damp(this.camPos[1], desiredY, 6.5, dt) + shake[1],
-          M.damp(this.camPos[2], desiredZ, 7.5, dt) + shake[2]
+          M.damp(this.camPos[0], desiredX, 8.2, dt) + shake[0],
+          M.damp(this.camPos[1], desiredY, 7.0, dt) + shake[1],
+          M.damp(this.camPos[2], desiredZ, 8.2, dt) + shake[2]
         ];
         const tTarget = [
-          s.pos[0] + s.forward[0] * 4.2,
-          s.pos[1] + carH * 0.85,
-          s.pos[2] + s.forward[2] * 4.2
+          s.pos[0] + s.forward[0] * 4.5,
+          s.pos[1] + 1.35,
+          s.pos[2] + s.forward[2] * 4.5
         ];
         this.camTarget = [
           M.damp(this.camTarget[0], tTarget[0], 14, dt),
           M.damp(this.camTarget[1], tTarget[1], 12, dt),
           M.damp(this.camTarget[2], tTarget[2], 14, dt)
         ];
-        const targetFov = (mode === 0 ? 58 : 62) + M.clamp(s.speed / 55, 0, 1) * 10 + (s.boosting ? 7 : 0);
+        const targetFov = (mode === 0 ? 60 : 64) + M.clamp(s.speed / 55, 0, 1) * 11 + (s.boosting ? 7 : 0);
         this.camFov = M.damp(this.camFov, targetFov, 6, dt);
 
       } else if (mode === 2) {
-        // Hood / Driver Cam looking over real sculpted hood & blower!
-        const eyeY = (this.stats.anchors ? this.stats.anchors.hoodTopY : 1.2) + 0.46 + Math.max(0, this.stats.liftOffset || 0);
-        const p = M.v3Add(s.pos, M.v3Add(M.v3Scale(s.up, eyeY), M.v3Scale(s.forward, 0.35)));
-        this.camPos = M.v3Add(p, M.v3Scale(shake, 0.35));
-        this.camTarget = M.v3Add(p, M.v3Add(M.v3Scale(s.forward, 18), M.v3Scale(s.up, -0.45)));
-        this.camFov = M.damp(this.camFov, 68 + (s.boosting ? 8 : 0), 8, dt);
+        // First-Person Motocross Helmet Cam looking right over the handlebars & front fender!
+        const a = this.stats.anchors || { barY: 1.44, barZ: 0.40 };
+        const eyeY = a.barY + 0.34 + Math.max(0, this.stats.liftOffset || 0);
+        const p = M.v3Add(s.pos, M.v3Add(M.v3Scale(s.up, eyeY), M.v3Scale(s.forward, a.barZ + 0.14)));
+        this.camPos = M.v3Add(p, M.v3Scale(shake, 0.30));
+        this.camTarget = M.v3Add(p, M.v3Add(M.v3Scale(s.forward, 18), M.v3Scale(s.up, -0.55)));
+        this.camFov = M.damp(this.camFov, 70 + (s.boosting ? 8 : 0), 8, dt);
 
       } else {
         // Cinematic Interactive Orbit Cam while driving!

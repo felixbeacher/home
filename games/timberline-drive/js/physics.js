@@ -133,11 +133,11 @@ window.Timberline = window.Timberline || {};
       const hFwd = [Math.sin(s.yaw), 0, Math.cos(s.yaw)];
       const hLeft = [Math.cos(s.yaw), 0, -Math.sin(s.yaw)];
 
-      // Sample ground at center & 4 wheel corners
+      // Sample ground at bike center & front/rear + lateral footprint (safe non-zero half-width for 2-wheel bike!)
       const centerInfo = this.world.getSurfaceInfo(s.pos[0], s.pos[2]);
       const groundH = centerInfo.height;
-      const wb = stats.wheelbaseHalf;
-      const tr = stats.trackHalf;
+      const wb = Math.max(0.65, stats.wheelbaseHalf);
+      const tr = Math.max(0.45, stats.trackHalf);
 
       const corners = [
         [s.pos[0] + hLeft[0] * tr + hFwd[0] * wb, s.pos[2] + hLeft[2] * tr + hFwd[2] * wb], // FL
@@ -251,12 +251,12 @@ window.Timberline = window.Timberline || {};
           vFwd *= Math.max(0, 1 - dt * 1.45);
         }
 
-        // Responsive arcade-sim yaw steering
+        // Nimble dirt bike yaw steering & cornering
         const turnDir = vFwd >= -0.4 ? 1 : -1;
-        const speedTurnFactor = M.smoothstep(0.3, 4.5, speedAbs);
-        const driftTurnBoost = handbrake ? 1.38 : (1.0 + stats.driftBias * 0.16);
-        const targetYawRate = steerInput * turnDir * speedTurnFactor * (2.55 - M.clamp(speedAbs / 85, 0, 0.9)) * driftTurnBoost;
-        s.yawRate = M.damp(s.yawRate, targetYawRate, handbrake ? 7.5 : 10.5, dt);
+        const speedTurnFactor = M.smoothstep(0.3, 4.2, speedAbs);
+        const driftTurnBoost = handbrake ? 1.42 : (1.0 + stats.driftBias * 0.18);
+        const targetYawRate = steerInput * turnDir * speedTurnFactor * (2.82 - M.clamp(speedAbs / 88, 0, 0.92)) * driftTurnBoost;
+        s.yawRate = M.damp(s.yawRate, targetYawRate, handbrake ? 7.8 : 11.2, dt);
         s.yaw = M.angleWrap(s.yaw + s.yawRate * dt);
 
         // Recompute heading basis after yaw update
@@ -307,11 +307,13 @@ window.Timberline = window.Timberline || {};
           s.driftScore = 0;
         }
 
-        // Body roll (lean out of turns) & pitch (squat under accel/boost, dive under brake)
-        const targetRoll = M.clamp(-s.yawRate * speedAbs * 0.0042 * (0.65 + stats.suspensionTravel), -0.18, 0.18);
-        const targetPitch = M.clamp(-throttle * (s.boosting ? 0.095 : 0.05) * (0.6 + stats.suspensionTravel), -0.12, 0.11);
-        s.bodyRoll = M.damp(s.bodyRoll, targetRoll, 9, dt);
-        s.bodyPitch = M.damp(s.bodyPitch, targetPitch, 9, dt);
+        // Authentic Dirt Bike Lean INTO turns (up to ~33 deg bank!) + Wheelie Pitch under Nitro/Hard Throttle!
+        const targetLean = M.clamp(s.yawRate * speedAbs * 0.0175, -0.58, 0.58);
+        const wheelieBoost = (throttle > 0 && s.boosting && speedAbs > 6) ? -0.18 : (throttle > 0 && speedAbs < 32 ? -0.075 : 0);
+        const brakeDive = throttle < 0 && vFwd > 2 ? 0.085 : 0;
+        const targetPitch = M.clamp(wheelieBoost + brakeDive, -0.22, 0.12);
+        s.bodyRoll = M.damp(s.bodyRoll, targetLean, 9.5, dt);
+        s.bodyPitch = M.damp(s.bodyPitch, targetPitch, 8.5, dt);
 
       } else {
         // AIRBORNE 3D PARABOLIC FLIGHT!
@@ -434,7 +436,7 @@ window.Timberline = window.Timberline || {};
               s.cameraShake = 0.25;
               s.nitro = Math.min(100, s.nitro + 14);
               T.Audio.playLogCrush();
-              this._pushEvent('MONSTER LOG CRUSH', 250, '#fb923c');
+              this._pushEvent('ENDURO LOG HOP', 250, '#fb923c');
               for (let k = 0; k < 8; k++) {
                 this.renderer.spawnParticle(
                   s.pos[0] + (Math.random() - 0.5) * 2.0, s.pos[1] + 0.3, s.pos[2] + (Math.random() - 0.5) * 2.0,
@@ -531,7 +533,7 @@ window.Timberline = window.Timberline || {};
 
     _handleTreeAndBoulderCollisions(stats) {
       const s = this.state;
-      const carR = Math.max(stats.bodyWidth * 0.55, 1.25);
+      const carR = Math.max(stats.bodyWidth * 0.52, 0.62);
       const cols = this.world.colliders;
       for (let i = 0; i < cols.length; i++) {
         const c = cols[i];
@@ -583,90 +585,77 @@ window.Timberline = window.Timberline || {};
 
     _emitVehicleEffects(dt, stats, cfg, signedFwd) {
       const s = this.state;
-      const tr = stats.trackHalf;
       const wb = stats.wheelbaseHalf;
 
-      // Rear wheel world contact positions
-      const rWheels = [
-        [
-          s.pos[0] + s.left[0] * tr - s.forward[0] * wb,
-          s.pos[1] + s.left[1] * tr - s.forward[1] * wb,
-          s.pos[2] + s.left[2] * tr - s.forward[2] * wb
-        ],
-        [
-          s.pos[0] - s.left[0] * tr - s.forward[0] * wb,
-          s.pos[1] - s.left[1] * tr - s.forward[1] * wb,
-          s.pos[2] - s.left[2] * tr - s.forward[2] * wb
-        ]
+      // Single-track rear knobby tire ground contact position!
+      const rearWheel = [
+        s.pos[0] - s.forward[0] * wb,
+        s.pos[1] - s.forward[1] * wb,
+        s.pos[2] - s.forward[2] * wb
       ];
 
-      // Tire Skidmarks when drifting on road/dirt/grass
+      // Single-track knobby skidmark when sliding through forest berms
       if (s.grounded && s.drifting && s.surface !== 'water') {
-        for (let i = 0; i < 2; i++) {
-          const prev = s.prevRearWheelPos[i];
-          const cur = rWheels[i];
-          if (prev) {
-            this.renderer.addSkidmark(prev[0], prev[1], prev[2], cur[0], cur[1], cur[2], stats.wheelWidth * 0.85, s.surface);
-          }
-          s.prevRearWheelPos[i] = cur;
+        const prev = s.prevRearWheelPos[0];
+        if (prev) {
+          this.renderer.addSkidmark(prev[0], prev[1], prev[2], rearWheel[0], rearWheel[1], rearWheel[2], 0.24, s.surface);
         }
+        s.prevRearWheelPos[0] = rearWheel;
       } else {
         s.prevRearWheelPos[0] = null;
-        s.prevRearWheelPos[1] = null;
       }
 
-      // Surface dust / mud / water splash roostertails!
+      // Single-track Dirt Roostertail / Creek Splash spray behind rear knobby!
       if (s.grounded && s.speed > 4.0) {
-        const spawnProb = (s.surface === 'water' ? 38 : (s.drifting ? 34 : 14)) * dt;
+        const spawnProb = (s.surface === 'water' ? 42 : (s.drifting ? 38 : 18)) * dt;
         if (Math.random() < spawnProb) {
-          const rw = rWheels[Math.random() < 0.5 ? 0 : 1];
+          const rw = rearWheel;
           if (s.surface === 'water') {
             this.renderer.spawnParticle(
-              rw[0], rw[1] + 0.25, rw[2],
-              -s.forward[0] * 3 + (Math.random() - 0.5) * 4,
-              2.6 + Math.random() * 3.8 + s.speed * 0.08,
-              -s.forward[2] * 3 + (Math.random() - 0.5) * 4,
-              0.28, 0.55, 0.52, 11.5, [0.78, 0.94, 0.98], 0.12
+              rw[0], rw[1] + 0.22, rw[2],
+              -s.forward[0] * 3.5 + (Math.random() - 0.5) * 3.2,
+              2.8 + Math.random() * 4.0 + s.speed * 0.08,
+              -s.forward[2] * 3.5 + (Math.random() - 0.5) * 3.2,
+              0.24, 0.52, 0.50, 11.5, [0.78, 0.94, 0.98], 0.12
             );
           } else {
             const dustCol = s.surface === 'grass'
               ? [0.36, 0.44, 0.24]
-              : (s.surface === 'road' && s.drifting ? [0.78, 0.78, 0.76] : [0.58, 0.47, 0.34]);
+              : (s.surface === 'road' && s.drifting ? [0.74, 0.72, 0.68] : [0.58, 0.46, 0.32]);
             this.renderer.spawnParticle(
-              rw[0], rw[1] + 0.2, rw[2],
-              -s.forward[0] * (1.8 + Math.random() * 2) + (Math.random() - 0.5) * 2.2,
-              0.8 + Math.random() * 1.6,
-              -s.forward[2] * (1.8 + Math.random() * 2) + (Math.random() - 0.5) * 2.2,
-              s.drifting ? 0.38 : 0.26, 0.85, 0.58, 0.6, dustCol, 0
+              rw[0], rw[1] + 0.18, rw[2],
+              -s.forward[0] * (2.6 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.8,
+              1.1 + Math.random() * 1.9,
+              -s.forward[2] * (2.6 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.8,
+              s.drifting ? 0.34 : 0.22, 0.75, 0.56, 1.4, dustCol, 0
             );
           }
         }
       }
 
-      // Fiery Nitro Boost Exhaust Flames!
+      // Fiery Nitro Exhaust Backfire Flames from dirt bike silencer pipe!
       if (s.boosting && Math.random() < dt * 55) {
-        const a = stats.anchors || { exhaustY: 0.6, exhaustZ: -2.2, roofY: 2.0, roofZ: -0.4, roofW: 1.4 };
+        const a = stats.anchors || { exhaustX: -0.18, exhaustY: 0.86, exhaustZ: -0.82 };
         const liftY = Math.max(0, stats.liftOffset || 0);
-        const isStacks = cfg.exhaust === 'stacks' || (cfg.vehicleId === 'monster' && cfg.exhaust === 'stock');
-        const exhOffZ = isStacks ? (a.roofZ - 0.65) : a.exhaustZ;
-        const exhOffY = (isStacks ? (a.roofY + 0.55) : a.exhaustY) + liftY;
-        const sideX = (Math.random() < 0.5 ? 1 : -1) * (isStacks ? a.roofW * 0.52 : 0.50);
+        const sideX = (cfg.exhaust === 'dual_high') ? (Math.random() < 0.5 ? a.exhaustX : -a.exhaustX) : a.exhaustX;
+        const exhOffY = a.exhaustY + liftY;
+        const exhOffZ = a.exhaustZ;
 
         const ex = s.pos[0] + s.left[0] * sideX + s.up[0] * exhOffY + s.forward[0] * exhOffZ;
         const ey = s.pos[1] + s.left[1] * sideX + s.up[1] * exhOffY + s.forward[1] * exhOffZ;
         const ez = s.pos[2] + s.left[2] * sideX + s.up[2] * exhOffY + s.forward[2] * exhOffZ;
 
-        const dirX = isStacks ? s.up[0] * 4 - s.forward[0] * 3 : -s.forward[0] * 9;
-        const dirY = isStacks ? s.up[1] * 7 : -s.forward[1] * 6 + 0.6;
-        const dirZ = isStacks ? s.up[2] * 4 - s.forward[2] * 3 : -s.forward[2] * 9;
+        const dirX = -s.forward[0] * 9;
+        const dirY = -s.forward[1] * 6 + 0.8;
+        const dirZ = -s.forward[2] * 9;
         const flameCol = Math.random() < 0.55 ? [0.18, 0.78, 1.0] : [1.0, 0.62, 0.12];
 
         this.renderer.spawnParticle(
           ex, ey, ez,
-          s.vel[0] * 0.45 + dirX + (Math.random() - 0.5) * 1.4,
-          s.vel[1] * 0.3 + dirY + (Math.random() - 0.5) * 1.0,
-          s.vel[2] * 0.45 + dirZ + (Math.random() - 0.5) * 1.4,
-          0.26, -0.14, 0.24, -1.0, flameCol, 1.55
+          s.vel[0] * 0.45 + dirX + (Math.random() - 0.5) * 1.0,
+          s.vel[1] * 0.3 + dirY + (Math.random() - 0.5) * 0.8,
+          s.vel[2] * 0.45 + dirZ + (Math.random() - 0.5) * 1.0,
+          0.19, -0.11, 0.22, -1.0, flameCol, 1.55
         );
       }
     }

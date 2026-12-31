@@ -22,13 +22,12 @@ window.Timberline = window.Timberline || {};
         if (el) el.addEventListener('click', fn);
       };
 
-      bindClick('btn-drive-roam', () => { T.Audio.playUIClick(660); this.cb.onStartDrive(false); });
-      bindClick('btn-drive-race', () => { T.Audio.playUIClick(720); this.cb.onStartDrive(true); });
+      bindClick('btn-drive-race', () => { T.Audio.playUIClick(720); this.cb.onStartDrive(); });
       bindClick('btn-open-garage', () => { T.Audio.playUIClick(520); this.cb.onOpenGarage(); });
+      bindClick('btn-restart-race', () => { T.Audio.playUIClick(680); if (this.cb.onRaceAgain) this.cb.onRaceAgain(); });
       bindClick('btn-cycle-biome', () => { T.Audio.playUIClick(580); this.cb.onCycleBiome(); });
       bindClick('btn-garage-biome', () => { T.Audio.playUIClick(580); this.cb.onCycleBiome(); });
       bindClick('btn-cycle-cam', () => { T.Audio.playUIClick(540); this.cb.onCycleCamera(); });
-      bindClick('btn-toggle-mode', () => { T.Audio.playUIClick(620); this.cb.onToggleMode(); });
       bindClick('btn-toggle-lights', () => { T.Audio.playUIClick(560); this.cb.onToggleLights(); });
       bindClick('btn-reset-car', () => { T.Audio.playUIClick(460); this.cb.onResetCar(); });
       bindClick('btn-horn', () => { this.cb.onHorn(); });
@@ -39,7 +38,6 @@ window.Timberline = window.Timberline || {};
       bindClick('btn-race-again', () => { T.Audio.playUIClick(720); if (this.cb.onRaceAgain) this.cb.onRaceAgain(); });
       bindClick('btn-next-track', () => { T.Audio.playUIClick(680); if (this.cb.onNextTrack) this.cb.onNextTrack(); });
       bindClick('btn-results-garage', () => { T.Audio.playUIClick(520); this.hideRaceResults(); this.cb.onOpenGarage(); });
-      bindClick('btn-results-roam', () => { T.Audio.playUIClick(600); this.hideRaceResults(); this.cb.onStartDrive(false); });
 
       // Garage Race Track selector pills
       document.querySelectorAll('#track-selector .track-pill').forEach((btn) => {
@@ -112,8 +110,6 @@ window.Timberline = window.Timberline || {};
     }
 
     updateModeLabel(raceActive) {
-      const el = document.getElementById('mode-label-hud');
-      if (el) el.textContent = raceActive ? 'Race Mode' : 'Free Roam';
       const raceBox = document.getElementById('race-panel');
       if (raceBox) raceBox.classList.toggle('hidden', !raceActive);
     }
@@ -351,7 +347,7 @@ window.Timberline = window.Timberline || {};
     }
 
     _renderVehiclesTab(body, cfg) {
-      const sec = this._makeSection(body, 'Choose Your Vehicle Class');
+      const sec = this._makeSection(body, 'Choose Your Dirt Bike');
       const grid = document.createElement('div');
       grid.className = 'vehicle-grid';
 
@@ -376,83 +372,79 @@ window.Timberline = window.Timberline || {};
     }
 
     _renderPaintTab(body, cfg) {
-      const s1 = this._makeSection(body, 'Primary Body Paint');
+      const s1 = this._makeSection(body, 'Plastics & Tank Paint');
       this._makeSwatches(s1, V.PALETTES.primary, cfg.primaryColor, (c) => this.cb.onUpdateConfig({ primaryColor: c }), true);
 
-      const s2 = this._makeSection(body, 'Secondary Accent & Stripes');
+      const s2 = this._makeSection(body, 'Graphics & Rider Accent');
       this._makeSwatches(s2, V.PALETTES.accent, cfg.accentColor, (c) => this.cb.onUpdateConfig({ accentColor: c }), true);
 
-      const s3 = this._makeSection(body, 'Paint Finish');
+      const s3 = this._makeSection(body, 'Plastics Finish');
       this._makePillGrid(s3, V.OPTIONS.finish, cfg.finish, (id) => this.cb.onUpdateConfig({ finish: id }));
 
-      const s4 = this._makeSection(body, 'Livery & Graphics');
+      const s4 = this._makeSection(body, 'Motocross Graphics Kit');
       this._makePillGrid(s4, V.OPTIONS.livery, cfg.livery, (id) => this.cb.onUpdateConfig({ livery: id }));
     }
 
     _renderWheelsTab(body, cfg) {
-      const s1 = this._makeSection(body, 'Rim Design');
+      const s1 = this._makeSection(body, 'Wheel Rim Style');
       this._makePillGrid(s1, V.OPTIONS.rimStyle, cfg.rimStyle, (id) => this.cb.onUpdateConfig({ rimStyle: id }));
 
-      const s2 = this._makeSection(body, 'Rim Finish Color');
+      const s2 = this._makeSection(body, 'Anodized Rim Color');
       this._makeSwatches(s2, V.PALETTES.rims, cfg.rimColor, (c) => this.cb.onUpdateConfig({ rimColor: c }), true);
 
-      const s3 = this._makeSection(body, 'Stance & Lift Kit');
-      this._makeSlider(s3, 'Tire Size', 0.78, 1.45, 0.02, cfg.wheelScale || 1.0,
+      const s3 = this._makeSection(body, 'Knobby Tires & Fork Setup');
+      this._makeSlider(s3, 'Knobby Tire Size', 0.88, 1.18, 0.02, cfg.wheelScale || 1.0,
         (v) => Math.round(v * 100) + '%',
         (v) => this.cb.onUpdateConfig({ wheelScale: v }));
 
-      this._makeSlider(s3, 'Suspension Lift', -0.20, 0.72, 0.02, cfg.liftOffset || 0.0,
+      this._makeSlider(s3, 'Fork & Shock Ride Height', -0.08, 0.24, 0.02, cfg.liftOffset || 0.0,
         (v) => (v >= 0 ? '+' : '') + Math.round(v * 100) + ' cm',
         (v) => this.cb.onUpdateConfig({ liftOffset: v }));
-
-      this._makeSlider(s3, 'Wheel Track / Widebody', 0.88, 1.28, 0.02, cfg.stanceWidth || 1.0,
-        (v) => Math.round(v * 100) + '%',
-        (v) => this.cb.onUpdateConfig({ stanceWidth: v }));
     }
 
     _renderBodyTab(body, cfg) {
-      const s1 = this._makeSection(body, 'Rear Spoiler / Wing');
-      this._makePillGrid(s1, V.OPTIONS.spoiler, cfg.spoiler, (id) => this.cb.onUpdateConfig({ spoiler: id }));
+      const s1 = this._makeSection(body, 'Handlebar & Front Gear');
+      this._makePillGrid(s1, V.OPTIONS.frontGear, cfg.frontGear, (id) => this.cb.onUpdateConfig({ frontGear: id }));
 
-      const s2 = this._makeSection(body, 'Roof Gear & Forest Equipment');
-      this._makePillGrid(s2, V.OPTIONS.roofGear, cfg.roofGear, (id) => this.cb.onUpdateConfig({ roofGear: id }));
+      const s2 = this._makeSection(body, 'Rider Helmet & Goggles');
+      this._makePillGrid(s2, V.OPTIONS.helmetStyle, cfg.helmetStyle, (id) => this.cb.onUpdateConfig({ helmetStyle: id }));
 
-      const s3 = this._makeSection(body, 'Front Bumper & Armor');
-      this._makePillGrid(s3, V.OPTIONS.bumper, cfg.bumper, (id) => this.cb.onUpdateConfig({ bumper: id }));
+      const s3 = this._makeSection(body, 'Exhaust Pipe');
+      this._makePillGrid(s3, V.OPTIONS.exhaust, cfg.exhaust, (id) => this.cb.onUpdateConfig({ exhaust: id }));
 
-      const s4 = this._makeSection(body, 'Engine & Exhaust');
-      this._makePillGrid(s4, V.OPTIONS.exhaust, cfg.exhaust, (id) => this.cb.onUpdateConfig({ exhaust: id }));
+      const s4 = this._makeSection(body, 'Tail & Frame Gear');
+      this._makePillGrid(s4, V.OPTIONS.rearGear, cfg.rearGear, (id) => this.cb.onUpdateConfig({ rearGear: id }));
 
-      const s5 = this._makeSection(body, 'Neon Underglow');
+      const s5 = this._makeSection(body, 'Frame Underglow');
       this._makeSwatches(s5, V.PALETTES.underglow, cfg.underglow || 'none', (c) => this.cb.onUpdateConfig({ underglow: c }), false);
     }
 
     _renderTuneTab(body, cfg, saveData) {
-      const s1 = this._makeSection(body, 'Engine Performance Upgrade');
+      const s1 = this._makeSection(body, 'Engine Performance Tune');
       this._makePillGrid(s1, V.OPTIONS.engineTier, cfg.engineTier || 0, (id) => this.cb.onUpdateConfig({ engineTier: id }));
 
-      const s2 = this._makeSection(body, 'Chassis Handling Setup');
-      this._makeSlider(s2, 'Suspension Softness', 0, 1, 0.05, cfg.suspensionTune !== undefined ? cfg.suspensionTune : 0.5,
-        (v) => v < 0.35 ? 'Stiff Track' : (v > 0.65 ? 'Plush Off-Road' : 'Balanced'),
+      const s2 = this._makeSection(body, 'Suspension & Berm Handling');
+      this._makeSlider(s2, 'Fork & Shock Damping', 0, 1, 0.05, cfg.suspensionTune !== undefined ? cfg.suspensionTune : 0.5,
+        (v) => v < 0.35 ? 'Stiff MX Track' : (v > 0.65 ? 'Plush Enduro' : 'Balanced'),
         (v) => this.cb.onUpdateConfig({ suspensionTune: v }));
 
-      this._makeSlider(s2, 'Grip vs. Drift Bias', 0, 1, 0.05, cfg.driftBias !== undefined ? cfg.driftBias : 0.45,
-        (v) => v < 0.35 ? 'Max Grip' : (v > 0.65 ? 'Drift Spec' : 'Balanced'),
+      this._makeSlider(s2, 'Grip vs. Berm Slide', 0, 1, 0.05, cfg.driftBias !== undefined ? cfg.driftBias : 0.45,
+        (v) => v < 0.35 ? 'Rail Grip' : (v > 0.65 ? 'Flat-Track Slide' : 'Balanced'),
         (v) => this.cb.onUpdateConfig({ driftBias: v }));
 
-      const s3 = this._makeSection(body, 'Custom License Plate');
+      const s3 = this._makeSection(body, 'Rider Race Number');
       const inp = document.createElement('input');
       inp.type = 'text';
       inp.maxLength = 10;
       inp.className = 'plate-input';
-      inp.value = cfg.plateText || 'TIMBER-1';
-      inp.placeholder = 'FOREST-1';
+      inp.value = cfg.plateText || 'MX-47';
+      inp.placeholder = 'MX-47';
       inp.addEventListener('input', (e) => {
         this.cb.onUpdateConfig({ plateText: e.target.value.toUpperCase() }, true);
       });
       s3.appendChild(inp);
 
-      const s4 = this._makeSection(body, 'Saved Garage Presets');
+      const s4 = this._makeSection(body, 'Saved Bike Presets');
       const slotList = document.createElement('div');
       slotList.className = 'preset-list';
       for (let i = 0; i < 3; i++) {

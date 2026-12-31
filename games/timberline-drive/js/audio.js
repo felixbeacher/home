@@ -131,15 +131,13 @@ window.Timberline = window.Timberline || {};
 
     setVehicleProfile(vehicleId, engineTier) {
       const profiles = {
-        monster:    { baseFreq: 38, maxFreq: 135, wave: 'sawtooth', detune: 14 },
-        sports:     { baseFreq: 76, maxFreq: 310, wave: 'sawtooth', detune: 5 },
-        rally:      { baseFreq: 66, maxFreq: 260, wave: 'sawtooth', detune: 9 },
-        suv:        { baseFreq: 48, maxFreq: 165, wave: 'triangle', detune: 10 },
-        expedition: { baseFreq: 46, maxFreq: 160, wave: 'triangle', detune: 11 },
-        buggy:      { baseFreq: 62, maxFreq: 245, wave: 'sawtooth', detune: 12 },
-        muscle:     { baseFreq: 42, maxFreq: 175, wave: 'sawtooth', detune: 16 }
+        enduro450:    { baseFreq: 68,  maxFreq: 265, wave: 'sawtooth', detune: 11 },
+        mx450:        { baseFreq: 78,  maxFreq: 315, wave: 'sawtooth', detune: 9  },
+        mx250:        { baseFreq: 108, maxFreq: 420, wave: 'sawtooth', detune: 15 },
+        scrambler750: { baseFreq: 54,  maxFreq: 215, wave: 'sawtooth', detune: 16 },
+        rally650:     { baseFreq: 62,  maxFreq: 248, wave: 'sawtooth', detune: 10 }
       };
-      const p = profiles[vehicleId] || profiles.sports;
+      const p = profiles[vehicleId] || profiles.enduro450;
       const tierBoost = 1 + (engineTier || 0) * 0.08;
       this.currentProfile = {
         baseFreq: p.baseFreq * tierBoost,
@@ -282,15 +280,13 @@ window.Timberline = window.Timberline || {};
       if (!this.started || !this.ctx || this.muted) return;
       const now = this.ctx.currentTime;
       const chords = {
-        monster:    [155, 196],
-        muscle:     [196, 247],
-        suv:        [261, 329],
-        expedition: [246, 311],
-        rally:      [392, 494],
-        buggy:      [440, 554],
-        sports:     [415, 523]
+        enduro450:    [440, 554],
+        mx450:        [494, 622],
+        mx250:        [587, 740],
+        scrambler750: [330, 415],
+        rally650:     [392, 494]
       };
-      const freqs = chords[vehicleId] || [330, 415];
+      const freqs = chords[vehicleId] || [440, 554];
       freqs.forEach((f) => {
         const osc = this.ctx.createOscillator();
         const flt = this.ctx.createBiquadFilter();

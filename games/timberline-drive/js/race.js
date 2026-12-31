@@ -8,22 +8,22 @@ window.Timberline = window.Timberline || {};
   const V = T.Vehicles;
 
   const RIVAL_ROSTER = [
-    { id: 'ai_1', name: 'VEX',    vehicleId: 'sports',     color: '#2563eb', skill: 1.015, laneBias: -2.4, aggr: 0.85 },
-    { id: 'ai_2', name: 'KIRA',   vehicleId: 'rally',      color: '#eab308', skill: 0.982, laneBias:  2.2, aggr: 0.72 },
-    { id: 'ai_3', name: 'DIESEL', vehicleId: 'muscle',     color: '#10b981', skill: 0.952, laneBias: -1.2, aggr: 0.65 },
-    { id: 'ai_4', name: 'BLAZE',  vehicleId: 'buggy',      color: '#f97316', skill: 0.922, laneBias:  2.8, aggr: 0.78 },
-    { id: 'ai_5', name: 'REX',    vehicleId: 'monster',    color: '#9333ea', skill: 0.892, laneBias: -2.8, aggr: 0.58 }
+    { id: 'ai_1', name: 'VEX',    vehicleId: 'mx450',        color: '#2563eb', skill: 1.015, laneBias: -2.2, aggr: 0.85 },
+    { id: 'ai_2', name: 'KIRA',   vehicleId: 'mx250',        color: '#22c55e', skill: 0.985, laneBias:  2.0, aggr: 0.78 },
+    { id: 'ai_3', name: 'BLAZE',  vehicleId: 'enduro450',    color: '#f97316', skill: 0.955, laneBias: -1.1, aggr: 0.72 },
+    { id: 'ai_4', name: 'DAKAR',  vehicleId: 'rally650',     color: '#dc2626', skill: 0.925, laneBias:  2.5, aggr: 0.65 },
+    { id: 'ai_5', name: 'DUKE',   vehicleId: 'scrambler750', color: '#eab308', skill: 0.895, laneBias: -2.5, aggr: 0.60 }
   ];
 
-  // Staggered 2x3 starting grid behind the Start/Finish Arch at (0, 22)
-  // Player starts in P4 (Row 2 Right) so 3 rival cars roar directly in front!
+  // Staggered 2x3 motocross starting grid behind the Start/Finish Arch at (0, 22)
+  // Player starts in P4 (Row 2 Right) so 3 rival dirt bikes roar directly in front!
   const GRID_SLOTS = [
-    { x: -3.2, z:  12.5 }, // P1 (AI)
-    { x:  3.2, z:   9.5 }, // P2 (AI)
-    { x: -3.2, z:   3.8 }, // P3 (AI)
-    { x:  3.2, z:   0.8 }, // P4 (PLAYER)
-    { x: -3.2, z:  -5.0 }, // P5 (AI)
-    { x:  3.2, z:  -8.0 }  // P6 (AI)
+    { x: -2.2, z:  13.0 }, // P1 (AI)
+    { x:  2.2, z:  10.5 }, // P2 (AI)
+    { x: -2.2, z:   5.5 }, // P3 (AI)
+    { x:  2.2, z:   3.0 }, // P4 (PLAYER)
+    { x: -2.2, z:  -2.0 }, // P5 (AI)
+    { x:  2.2, z:  -4.5 }  // P6 (AI)
   ];
 
   class RaceManager {
@@ -123,14 +123,11 @@ window.Timberline = window.Timberline || {};
       ps.driftTimer = 0;
       ps.prevRearWheelPos = [null, null];
 
-      // Spawn 5 real 3D AI opponent racers on the remaining grid slots (P1, P2, P3, P5, P6)!
+      // Spawn 5 real 3D AI opponent dirt bike riders on the remaining grid slots (P1, P2, P3, P5, P6)!
       const aiSlotIndices = [0, 1, 2, 4, 5];
-      const isDirt = track.roadKey === 'dirt';
       this.aiRacers = RIVAL_ROSTER.map((prof, idx) => {
         const slot = GRID_SLOTS[aiSlotIndices[idx]];
-        // On Dirt Rally swap Supercar rival to rugged 4x4 Jeep so the off-road grid feels authentic!
-        let vid = prof.vehicleId;
-        if (isDirt && vid === 'sports') vid = 'suv';
+        const vid = prof.vehicleId;
         const vehDef = V.getVehicleById(vid);
         const gy = this.world.getGroundHeight(slot.x, slot.z);
 
@@ -409,11 +406,11 @@ window.Timberline = window.Timberline || {};
       ai.yaw = M.angleWrap(ai.yaw + yawDiff * Math.min(1, dt * 8.5));
       ai.steerAngle = M.damp(ai.steerAngle, M.clamp(yawDiff * 1.4, -0.45, 0.45), 10, dt);
 
-      // Terrain pitch & roll alignment from 4 wheel contact points
+      // Terrain pitch & roll alignment from front/rear + lateral footprint (safe non-zero half-width for 2-wheel bike!)
       const hFwd = [Math.sin(ai.yaw), 0, Math.cos(ai.yaw)];
       const hLeft = [Math.cos(ai.yaw), 0, -Math.sin(ai.yaw)];
-      const wb = ai.vehDef.geom.wheelbaseHalf;
-      const tr = ai.vehDef.geom.trackHalf;
+      const wb = Math.max(0.65, ai.vehDef.geom.wheelbaseHalf);
+      const tr = Math.max(0.45, ai.vehDef.geom.trackHalf);
       const hF = this.world.getGroundHeight(nx + hFwd[0] * wb, nz + hFwd[2] * wb);
       const hB = this.world.getGroundHeight(nx - hFwd[0] * wb, nz - hFwd[2] * wb);
       const hL = this.world.getGroundHeight(nx + hLeft[0] * tr, nz + hLeft[2] * tr);
@@ -429,10 +426,10 @@ window.Timberline = window.Timberline || {};
       ai.left = M.v3Norm(M.v3Cross(ai.up, hFwd));
       ai.forward = M.v3Cross(ai.left, ai.up);
 
-      // Wheel rotation & cornering body roll
+      // Wheel rotation & authentic motorcycle cornering lean INTO turns!
       ai.wheelSpin += (ai.speed / Math.max(0.3, ai.vehDef.geom.wheelRadius)) * dt;
-      ai.bodyRoll = M.damp(ai.bodyRoll, M.clamp(-yawDiff * ai.speed * 0.012, -0.14, 0.14), 8, dt);
-      ai.bodyPitch = M.damp(ai.bodyPitch, M.clamp((ai.speed - targetSpeed) * 0.004, -0.06, 0.06), 8, dt);
+      ai.bodyRoll = M.damp(ai.bodyRoll, M.clamp(yawDiff * ai.speed * 0.032, -0.52, 0.52), 8.5, dt);
+      ai.bodyPitch = M.damp(ai.bodyPitch, M.clamp((ai.speed - targetSpeed) * 0.005, -0.10, 0.08), 8, dt);
 
       // Emit realistic dust & river splash particles when rival is near the player!
       const distToPlayer = Math.hypot(nx - playerPos[0], nz - playerPos[2]);
@@ -462,7 +459,7 @@ window.Timberline = window.Timberline || {};
         const dz = ps.pos[2] - ai.pos[2];
         const dy = Math.abs(ps.pos[1] - ai.pos[1]);
         if (dy > 2.4) continue;
-        const minDist = (ai.vehicleId === 'monster' || playerStats.vehicle.id === 'monster') ? 3.15 : 2.65;
+        const minDist = 1.48;
         const dSq = dx * dx + dz * dz;
         if (dSq < minDist * minDist && dSq > 1e-4) {
           const d = Math.sqrt(dSq);
