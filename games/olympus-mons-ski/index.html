@@ -29,7 +29,14 @@ kbd{display:inline-block;min-width:26px;text-align:center;padding:2px 7px;border
 #fuelWrap{height:12px;background:rgba(255,255,255,.14);border:1px solid rgba(255,178,107,.65);border-radius:7px;overflow:hidden;margin-top:5px}
 #fuelBar{height:100%;width:100%;background:linear-gradient(90deg,#ff7a26,#ffd24d)}
 #profileBox{top:14px;right:14px;text-align:center;max-width:min(340px,42vw)}#profile{width:100%;height:auto}
-#map{width:132px;height:132px}
+#mapBox{right:14px;bottom:86px;text-align:center;padding:7px 9px 5px}#mapBox .grp{margin:0 0 3px}
+#map{width:148px;height:148px}
+#hud.minimal #mapBox{bottom:76px;padding:5px 6px 3px}#hud.minimal #map{width:104px;height:104px}
+#briefPanel{z-index:12}#briefPanel .card{max-width:680px}
+#briefTitle{font-size:34px}#briefObjective{font-size:18px;line-height:1.55}
+#briefHow{line-height:1.65;font-size:15.5px}#briefKeys{line-height:2.0;font-size:14.5px;margin:12px 0}
+.briefWin{border:1px solid rgba(125,255,212,.55);border-radius:10px;padding:10px 14px;background:rgba(8,34,28,.5)}
+
 #msg{top:15%;left:50%;transform:translateX(-50%);font-size:30px;font-weight:700;color:#ffd9ae;text-shadow:0 2px 14px #000;text-align:center;background:none;border:none;width:min(900px,94vw)}
 #guide{top:86px;left:50%;transform:translateX(-50%);text-align:center;font-size:16px;font-weight:700;color:#b8ffe9;display:none;white-space:nowrap}
 #guideArrow{display:inline-block;font-size:24px;line-height:1;color:#7dffd4;text-shadow:0 0 12px rgba(125,255,212,.8);transition:transform .08s linear}
@@ -43,14 +50,15 @@ summary{cursor:pointer;font-weight:700;color:#ffb26b;letter-spacing:.08em;paddin
 button.setbtn{padding:3px 9px;font-size:12.5px}
 input[type=range]{accent-color:#ff8c3a;vertical-align:middle;width:150px}
 #objective{font-size:17px;margin:2px 0 10px}
-#hud.minimal #profileBox{display:none!important}
+#hud.minimal #profileBox{display:none!important} /* minimap stays: it lives in #mapBox, not the profile box */
 #hud.minimal #stats{min-width:215px;font-size:13.5px;padding:6px 10px}
-@media(max-width:900px){h1{font-size:30px}#profileBox{display:none}#stats{min-width:210px;font-size:13px}}
+@media(max-width:900px){h1{font-size:30px}#profileBox{display:none}#stats{min-width:210px;font-size:13px}#mapBox{right:8px;bottom:118px}#map{width:96px;height:96px}#hud.minimal #map{width:88px;height:88px}}
 </style></head><body>
 <div id="game"></div><div id="contam"></div><canvas id="bloomEdge"></canvas>
 <div id="hud">
  <div class="box" id="stats"></div>
- <div class="box" id="profileBox"><div class="grp" style="margin:0">TRUE PROFILE · CALDERA → PLAINS</div><canvas id="profile" width="300" height="92"></canvas><canvas id="map" width="150" height="150"></canvas><div class="small" id="profLabel"></div></div>
+ <div class="box" id="profileBox"><div class="grp" style="margin:0">TRUE PROFILE · CALDERA → PLAINS</div><canvas id="profile" width="300" height="92"></canvas><div class="small" id="profLabel"></div></div>
+ <div class="box" id="mapBox"><div class="grp">MINI MAP · N ↑</div><canvas id="map" width="150" height="150"></canvas><div class="small" id="mapLabel">white dot = you</div></div>
  <div class="box" id="msg"></div>
  <div class="box" id="guide"><span id="guideArrow">↑</span> <span id="guideText"></span></div>
  <div class="box" id="keys"></div>
@@ -59,7 +67,7 @@ input[type=range]{accent-color:#ff8c3a;vertical-align:middle;width:150px}
 <div class="panel" id="menu"><div class="card">
 <div class="sub">CURIOSITY CABINET · GAM—012 · THARSIS, MARS</div>
 <h1>OLYMPUS MONS SKI</h1>
-<p id="objective"><b>Outrun the black Bloom, cleanse the beacons, reach the plains</b> — or free-roam the whole 21.3 km volcano and jetpack back up. A/D carve · W tuck · hold SHIFT jetpack · SPACE jump · Q/E spin in the air.</p>
+<p id="objective"><b>Outrun the black Bloom, cleanse the beacons, reach the plains</b> — or free-roam the whole 21.3 km volcano. Skiing is the fast way down; the jetpack is a slow climb-and-rescue tool. A/D carve · W tuck · hold SHIFT jetpack (slow) · SPACE jump · Q/E spin in the air.</p>
 <div id="modeBtns">
 <button id="quickBtn" class="hero bloom">▶ Quick Start</button><br>
 <button data-mode="bloom" class="hero bloom">▶ THE BLOOM — black mould challenge</button>
@@ -77,6 +85,7 @@ input[type=range]{accent-color:#ff8c3a;vertical-align:middle;width:150px}
 Route (Bloom / Descent / Challenge) <span id="routeBtns"></span> <span id="routeDesc"></span><br>
 Mouse steering <span id="mouseBtns"></span> <span class="small">(keyboard always wins)</span><br>
 HUD <span id="hudBtns"></span> <span class="small">(V toggles in game; H hides keys)</span><br>
+Mini map <span id="mapBtns"></span> <span class="small">(N toggles in game; on by default, also in minimal HUD)</span><br>
 Motion <span id="motionBtns"></span> <span class="small">(reduced = no camera shake / FOV surge)</span><br>
 Volume <input type="range" id="volSlider" min="0" max="100" step="1"> <span id="volLabel"></span> <span class="small">(M mute, remembered)</span><br>
 Graphics <span id="gfxBtns"></span></p>
@@ -85,6 +94,17 @@ Graphics <span id="gfxBtns"></span></p>
 <p class="small"><b>Veridical terrain.</b> An analytic radial profile fitted to published NASA / USGS MOLA dimensions: summit <b>21.287 km</b> above datum, <b>~600 km</b> wide, caldera complex ~60×80 km and up to 3.2 km deep, flanks sloping only <b>~4–5°</b>, basal escarpment up to <b>8 km</b>, surrounding plains. The HUD profile graph is true-proportions; the round map shows the whole edifice.</p>
 <p class="small"><b>Disclosed compression.</b> Distance is compressed <b>50:1</b> and height exaggerated <b>×2.5</b> so the gentle flank can be skied; altitude, slope and radius readouts show represented real values. Mars gravity <b>3.71 m/s²</b>, pressure ~0.6 kPa, butterscotch dust sky. Skiing and the jetpack are fiction — the surface is dust, rock and frost. Sources: NASA Mars facts; USGS MOLA topography.</p>
 </details>
+</div></div>
+<div class="panel hidden" id="briefPanel"><div class="card">
+<div class="sub">MISSION BRIEFING · OLYMPUS MONS</div>
+<h1 id="briefTitle">THE BLOOM</h1>
+<p id="briefObjective"></p>
+<div id="briefHow"></div>
+<p class="briefWin" id="briefWin"></p>
+<div id="briefKeys"></div>
+<p class="small" id="briefMeta"></p>
+<button id="briefStart" class="hero bloom">▶ Start</button><button id="briefBack" class="alt">← Back to menu</button>
+<p class="small">Press <kbd>Enter</kbd> to start · <kbd>Esc</kbd> for menu. Restarting with <kbd>R</kbd> skips this briefing.</p>
 </div></div>
 <div class="panel hidden" id="endPanel"><div class="card" style="max-width:560px;text-align:center">
 <h1 id="endTitle" style="font-size:34px">BASE STATION</h1><p id="endText"></p>
@@ -100,7 +120,9 @@ const PROFILE=[[0,18.1],[28,18.3],[38,21.2],[48,21.3],[70,20.6],[110,18.7],[160,
 const R_START=46,R_FINISH=312,DIST_SCALE=50,VERT_EXAG=2.5,MARS_G=3.71;
 const START_R=R_START*1000/DIST_SCALE, FINISH_R=R_FINISH*1000/DIST_SCALE, WORLD_R=7300, WARN_R=6950;
 const BASE={x:0,z:-6500}, RIM={x:0,z:-START_R};
-const MAX_SPEED=72, JET_MAX_SPEED=80; // m/s game speed = 259 / 288 km/h
+const MAX_SPEED=72, JET_MAX_SPEED=28; // ski tuck 259 km/h; jetpack capped 101 km/h -- a slow climb/rescue tool, never the fast way down
+const JET_FUEL_DRAIN=22,JET_CLIMB_MAX=6.5; // ~4.5 s burn, gentle climb
+function jetCapFor(slopeAlong){return clamp(JET_MAX_SPEED-Math.max(0,(slopeAlong||0)-0.55)*22,7,JET_MAX_SPEED);}
 function elevAt(r){if(r<=0)return PROFILE[0][1];
   for(let i=1;i<PROFILE.length;i++){if(r<=PROFILE[i][0]){const a=PROFILE[i-1],b=PROFILE[i];return a[1]+(b[1]-a[1])*(r-a[0])/(b[0]-a[0]);}}
   return 0;}
@@ -125,6 +147,27 @@ function terrainY(x,z){
   return y;
 }
 function terrainGrad(x,z){const d=7;return{x:(terrainY(x+d,z)-terrainY(x-d,z))/(2*d),z:(terrainY(x,z+d)-terrainY(x,z-d))/(2*d)};}
+/* Ski contact plane: sample the analytic terrain under BOTH skis (tip, waist,
+   tail) and fit the plane the ski soles rest on. Root cause of the old sinking:
+   the skier origin was placed at terrainY(centre) minus a crouch offset, while
+   the ski soles already sit 1-4 cm below the origin and the body only matched
+   half the slope and none of the cross-slope -- so on rolls and side slopes
+   one ski buried itself. Here y is the highest plane that keeps every sampled
+   point of both skis at or above the ground, with full pitch + roll alignment. */
+function skiGround(x,z,heading){
+  const fx=Math.sin(heading),fz=Math.cos(heading);       // forward
+  const rx=-Math.cos(heading),rz=Math.sin(heading);      // screen-right
+  const grad=terrainGrad(x,z);
+  const slopeAlong=grad.x*fx+grad.z*fz, slopeRight=grad.x*rx+grad.z*rz;
+  let y=-1e9;
+  for(const u of[-0.19,0,0.19])for(const v of[-0.85,-0.35,0.25,0.85]){
+    const sx=x+rx*u+fx*v,sz=z+rz*u+fz*v;
+    const need=terrainY(sx,sz)-(slopeRight*u+slopeAlong*v);
+    if(need>y)y=need;
+  }
+  return{y:y+0.035,pitch:Math.atan(slopeAlong),roll:-Math.atan(slopeRight),
+    slopeAlong:slopeAlong,slopeRight:slopeRight};
+}
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
@@ -134,6 +177,8 @@ let features=[],ramps=[],devilMesh=null,devilMesh2=null,devilData=[],finishArch=
 let mode='free',state='menu',keys={},mouseSteer=0,mouseSmooth=0,mouseDown=false,camMode=0,countT=0,bootError='';
 let keysVisible=store.get('omsKeysVisible')!=='0',hudT=0,guideTarget=null;
 let hudMinimal=store.get('omsHudMinimal')==='1',reducedMotion=store.get('omsReducedMotion')==='1';
+let mapVisible=store.get('omsMapVisible')!=='0'; // mini map ON by default, incl. minimal HUD
+let briefMode=null,briefInstant=false;
 let volume=parseFloat(store.get('omsVolume'));if(isNaN(volume))volume=0.8;volume=clamp(volume,0,1);
 const CHALLENGE_NEED=8;
 function challengeScore(){return P.beacon*1000+Math.max(0,Math.round(1800-P.time*8))+P.trickScore;}
@@ -144,7 +189,8 @@ function resetPlayer(atBase){
   const hvx=rs?Math.sin(rs.theta)*24:0,hvz=atBase?0:(rs?-Math.cos(rs.theta)*24:-24);
   P={x:sx,z:sz,y:terrainY(sx,sz),vy:0,vx:hvx,vz:hvz,heading:atBase?0:(rs?rs.heading:Math.PI),speed:atBase?0:24,
      air:false,jet:false,fuel:100,time:0,gate:0,beacon:0,crashes:0,finished:false,lean:0,landT:0,phase:0,warned:false,
-     edge:0,boostT:0,boosts:0,rockCd:0,rampCd:0,steerVis:0,airT:0,spin:0,spinVis:0,grab:0,trickScore:0,tricks:0,splits:[]};
+     edge:0,boostT:0,boosts:0,rockCd:0,rampCd:0,steerVis:0,airT:0,spin:0,spinVis:0,grab:0,trickScore:0,tricks:0,splits:[],dustAcc:0,dustEmitted:0,groundY:0};
+  P.y=skiGround(P.x,P.z,P.heading).y;P.groundY=P.y;
 }
 resetPlayer(false);
 const GATE_R=[];for(let i=1;i<=24;i++)GATE_R.push(56+i*10.2);
@@ -269,8 +315,8 @@ function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.
   if(THREE.sRGBEncoding!==undefined)t.encoding=THREE.sRGBEncoding;return t;}
 /* Graphics tiers actually scale texture size, shadow resolution, anisotropy
    and particle counts (chosen at build; pixel ratio/shadows apply live). */
-function qProfile(){return quality==='Performance'?{tex:256,shadow:1024,aniso:2,spray:90}:
-  quality==='Balanced'?{tex:512,shadow:1536,aniso:4,spray:130}:{tex:1024,shadow:2048,aniso:8,spray:180};}
+function qProfile(){return quality==='Performance'?{tex:512,shadow:1024,aniso:4,spray:120}:
+  quality==='Balanced'?{tex:1024,shadow:1536,aniso:8,spray:200}:{tex:2048,shadow:2048,aniso:16,spray:300};}
 function seeded(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return s/2147483647;};}
 /* Multi-scale Martian regolith: pale warm base (multiplies vertex colour),
    large dust blotches, wind ripples, pebbles with lit/shadow sides, grains,
@@ -410,7 +456,7 @@ function init(){
   requestAnimationFrame(loop);
 }
 function buildTerrain(){
-  const SIZE=14800,SEG=quality==='Performance'?210:quality==='Balanced'?280:340;
+  const SIZE=14800,SEG=quality==='Performance'?240:quality==='Balanced'?380:500; // ~30 m vertex spacing on High
   const geo=new THREE.PlaneGeometry(SIZE,SIZE,SEG,SEG);geo.rotateX(-Math.PI/2);
   const pos=geo.attributes.position,colors=[];
   const cRust=new THREE.Color(0x9a4a26),cDark=new THREE.Color(0x5e2c18),cFrost=new THREE.Color(0xe8ddcf),
@@ -438,8 +484,8 @@ function buildTerrain(){
   }
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
   const tex=regolithTexture(qProfile().tex);
-  tex.repeat.set(200,200);
-  const terrainMat=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:1.15,roughness:0.96,metalness:0});
+  tex.repeat.set(330,330); // ~45 m tile: finer regolith grain at ski height
+  const terrainMat=new THREE.MeshStandardMaterial({vertexColors:true,map:tex,bumpMap:tex,bumpScale:1.6,roughness:0.96,metalness:0});
   // THE BLOOM: glossy black mould injected into the terrain shader so it hugs
   // the veridical surface exactly. Front + branching tongues + meteor patches,
   // violet rim, cellular texture, cleansed holes around beacons.
@@ -463,10 +509,17 @@ function buildTerrain(){
             smoothstep(0.10,0.55,slopeF)*(0.42+0.36*strata));
           float camD=distance(cameraPosition,vBloomWp);
           float detailFade=1.0-smoothstep(260.0,1500.0,camD);
-          float micro=bNoise(vBloomWp.xz*0.55)*0.55+bNoise(vBloomWp.xz*2.3)*0.45;
-          diffuseColor.rgb*=1.0+(micro-0.5)*0.34*detailFade;
-          float sparkle=step(0.997,bHash(floor(vBloomWp.xz*7.0)))*detailFade;
-          diffuseColor.rgb+=vec3(0.09,0.08,0.07)*sparkle;
+          float micro=bNoise(vBloomWp.xz*0.35)*0.34+bNoise(vBloomWp.xz*1.4)*0.30
+                     +bNoise(vBloomWp.xz*5.5)*0.22+bNoise(vBloomWp.xz*16.0)*0.14;
+          diffuseColor.rgb*=1.0+(micro-0.5)*0.42*detailFade;
+          // wind ripples: fine lit/shadow stripes that stream past at speed
+          float ripple=sin(dot(vBloomWp.xz,vec2(0.83,0.55))*2.6+bNoise(vBloomWp.xz*0.08)*7.0);
+          diffuseColor.rgb*=1.0+ripple*0.055*detailFade;
+          // pebble speckle + frost sparkle, near field only
+          float peb=bHash(floor(vBloomWp.xz*3.1));
+          diffuseColor.rgb*=1.0+(step(0.93,peb)*0.20-step(peb,0.07)*0.22)*detailFade;
+          float sparkle=step(0.996,bHash(floor(vBloomWp.xz*9.0)))*detailFade;
+          diffuseColor.rgb+=vec3(0.10,0.09,0.08)*sparkle;
         }
         if(uBloomOn>0.5){
           float br=length(vBloomWp.xz);
@@ -564,7 +617,7 @@ function buildTerrain(){
 }
 /* ===== Realistic EVA skier (Three r128-safe geometries only) ===== */
 function suitTexture(){
-  return canvasTex(512,512,(g,w,h)=>{
+  return canvasTex(1024,1024,(g,w,h)=>{
     g.fillStyle='#ece5d6';g.fillRect(0,0,w,h);
     // woven fabric: fine cross-hatch
     for(let y=0;y<h;y+=3){g.fillStyle='rgba(120,110,95,'+(0.05+((y/3)%2)*0.05)+')';g.fillRect(0,y,w,1);}
@@ -628,19 +681,19 @@ function faceTexture(){
    0.35 m helmet (ratio 5.4), legs ~half of height, narrow torso. r128-safe only. */
 function buildSkier(){
   skier=new THREE.Group();skiParts={fingers:[]};
-  const SEG=quality==='Performance'?12:quality==='Balanced'?16:22;
+  const SEG=quality==='Performance'?14:quality==='Balanced'?20:30;
   const suitTex=suitTexture();
   const env=envMap()||null;
-  const suit=new THREE.MeshStandardMaterial({map:suitTex,bumpMap:suitTex,bumpScale:0.35,roughness:0.86,metalness:0.0,envMap:env,envMapIntensity:0.18});
+  const suit=new THREE.MeshStandardMaterial({map:suitTex,bumpMap:suitTex,bumpScale:0.55,roughness:0.82,metalness:0.0,envMap:env,envMapIntensity:0.28});
   const suitPlain=new THREE.MeshStandardMaterial({color:0xe9e1cf,roughness:0.84,metalness:0.0,envMap:env,envMapIntensity:0.15});
-  const hard=new THREE.MeshStandardMaterial({map:suitTex,color:0xf5efe2,roughness:0.38,metalness:0.08,envMap:env,envMapIntensity:0.55});
+  const hard=new THREE.MeshStandardMaterial({map:suitTex,color:0xf5efe2,roughness:0.30,metalness:0.10,envMap:env,envMapIntensity:0.75});
   const accent=new THREE.MeshStandardMaterial({color:0xc94e24,roughness:0.5,metalness:0.12,envMap:env,envMapIntensity:0.4});
   const dark=new THREE.MeshStandardMaterial({color:0x23272e,roughness:0.46,metalness:0.5,envMap:env,envMapIntensity:0.6});
   const rubber=new THREE.MeshStandardMaterial({color:0x17191d,roughness:0.94,metalness:0.0});
   const metal=new THREE.MeshStandardMaterial({color:0xa8b0b8,roughness:0.26,metalness:0.9,envMap:env,envMapIntensity:0.9});
   const brushed=new THREE.MeshStandardMaterial({color:0x8d959d,roughness:0.44,metalness:0.82,envMap:env,envMapIntensity:0.7});
   const visorMat=new THREE.MeshStandardMaterial({map:visorTexture(),color:0xffc266,roughness:0.06,
-    metalness:0.92,transparent:true,opacity:0.80,emissive:0x2a1400,emissiveIntensity:0.55,envMap:env,envMapIntensity:1.25});
+    metalness:0.95,transparent:true,opacity:0.78,emissive:0x2a1400,emissiveIntensity:0.55,envMap:env,envMapIntensity:1.6});
   const faceMat=new THREE.MeshStandardMaterial({map:faceTexture(),roughness:0.85,metalness:0});
   const add=(geo,mat,x,y,z,parent)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;(parent||skier).add(m);return m;};
   const ball=(r,mat,x,y,z,parent,sx,sy,sz)=>{const m=add(new THREE.SphereGeometry(r,SEG,Math.max(8,SEG-6)),mat,x,y,z,parent);
@@ -758,6 +811,13 @@ function buildSkier(){
   add(new THREE.BoxGeometry(0.075,0.05,0.06),dark,0.13,0.20,0.0,skiParts.head);   // helmet camera
   ball(0.016,new THREE.MeshBasicMaterial({color:0x88ccff}),0.13,0.20,0.035,skiParts.head).castShadow=false;
 
+  [-0.185,0.185].forEach(x=>{ // helmet comms pods + sunshade lip
+    add(new THREE.CylinderGeometry(0.045,0.05,0.07,SEG),dark,x,0.02,0,skiParts.head).rotation.z=Math.PI/2;
+    ball(0.018,new THREE.MeshBasicMaterial({color:0x7dffd4}),x*1.06,0.02,0.045,skiParts.head).castShadow=false;});
+  const shade=add(new THREE.BoxGeometry(0.26,0.018,0.11),accent,0,0.165,0.13,skiParts.head);
+  shade.rotation.x=-0.28;
+  add(new THREE.BoxGeometry(0.30,0.07,0.05),brushed,0,0.285,0.225,skiParts.torso); // hose manifold
+  [-0.09,0,0.09].forEach(x=>add(new THREE.CylinderGeometry(0.020,0.020,0.045,10),metal,x,0.285,0.26,skiParts.torso).rotation.x=Math.PI/2);
   /* Arms: shoulder -> upper arm -> elbow pad -> forearm -> fingered glove + pole.
      side=-1 is local -x = anatomical RIGHT; side=+1 anatomical LEFT. */
   function buildArm(side){
@@ -812,7 +872,7 @@ function buildSkier(){
     add(new THREE.BoxGeometry(0.12,0.032,0.31),dark,0,-0.075,0.03,boot);     // sole
     add(new THREE.BoxGeometry(0.12,0.05,0.07),dark,0,-0.045,-0.115,boot);    // heel
     const ski=new THREE.Group();ski.position.set(0,-0.098,0.02);boot.add(ski);
-    const skiTex=canvasTex(64,256,(g,w,h)=>{g.fillStyle='#20242c';g.fillRect(0,0,w,h);
+    const skiTex=canvasTex(128,512,(g,w,h)=>{g.fillStyle='#20242c';g.fillRect(0,0,w,h);
       g.fillStyle='#ff7a26';g.fillRect(7,0,9,h);g.fillRect(w-16,0,9,h);
       g.fillStyle='#ffe9d2';g.font='bold 17px sans-serif';g.save();g.translate(39,214);
       g.rotate(-Math.PI/2);g.fillText('OLYMPUS',0,0);g.restore();});
@@ -985,7 +1045,8 @@ function buildRouteFeatures(){
                    type==='devil'?side*88:side*40;
       const th=theta+offset/dist;
       const x=Math.sin(th)*dist,z=-Math.cos(th)*dist;
-      const f={route:rk,type:type,x:x,z:z,dist:dist,theta:th,offset:offset};
+      const f={route:rk,type:type,x:x,z:z,dist:dist,theta:th,offset:offset,
+        heading:Math.PI-th,dirX:Math.sin(th),dirZ:-Math.cos(th)}; // downhill = radially outward
       features.push(f);
       if(type==='frost')frost.push(f);
       else if(type==='ramp'){rampList.push(f);ramps.push(f);}
@@ -1023,10 +1084,30 @@ function buildRouteFeatures(){
       depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1}),
     frost,f=>{V.set(f.x,terrainY(f.x,f.z)+0.4,f.z);E.set(0,-f.theta,0);Q.setFromEuler(E);S.set(1,1,1);});
   const basaltTex=basaltTexture(Math.min(512,qProfile().tex));
-  const rampMesh=inst(new THREE.BoxGeometry(15,1.7,22),
+  // Lava ramp wedge: LOW approach edge at local -z (uphill side, met first),
+  // surface curving up to a steep LIP at local +z. Local +z is rotated to the
+  // downhill/outward heading (rotation.y = PI-theta), so the lip faces the
+  // direction of travel on every route. (The old box had rotation.y=-theta,
+  // which pointed its raised end uphill -- ramps were backwards.)
+  const rampGeo=(()=>{const prof=[[-11,0.02],[-6,0.38],[0,1.05],[6,2.05],[9.5,2.95],[11,3.55]];
+    const W=7.5,pos=[],uv=[],idx=[];
+    const quad=(a,b,c,d,u0,u1)=>{const base=pos.length/3;
+      [a,b,c,d].forEach(v=>pos.push(v[0],v[1],v[2]));
+      uv.push(u0,0,u1,0,u1,1,u0,1);idx.push(base,base+1,base+2,base,base+2,base+3);};
+    for(let i=0;i<prof.length-1;i++){const [z0,y0]=prof[i],[z1,y1]=prof[i+1];
+      quad([-W,y0,z0],[W,y0,z0],[W,y1,z1],[-W,y1,z1],0,1);          // riding surface
+      quad([-W,-0.5,z0],[-W,y0,z0],[-W,y1,z1],[-W,-0.5,z1],0,0.3); // left cheek
+      quad([W,-0.5,z1],[W,y1,z1],[W,y0,z0],[W,-0.5,z0],0.7,1);}   // right cheek
+    quad([-W,-0.5,11],[W,-0.5,11],[W,3.55,11],[-W,3.55,11],0,1);   // lip back face
+    quad([W,-0.5,-11],[-W,-0.5,-11],[-W,0.02,-11],[W,0.02,-11],0,1);
+    const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeVertexNormals();return g;})();
+  const rampMesh=inst(rampGeo,
     new THREE.MeshStandardMaterial({map:basaltTex,bumpMap:basaltTex,bumpScale:0.6,color:0xa87a5e,
-      emissive:0xff6a1e,emissiveMap:basaltTex,emissiveIntensity:0.34,roughness:0.92,flatShading:true}),
-    rampList,f=>{V.set(f.x,terrainY(f.x,f.z)+0.75,f.z);E.set(-0.30,-f.theta,0,'YXZ');Q.setFromEuler(E);S.set(1,1,1);});
+      emissive:0xff6a1e,emissiveMap:basaltTex,emissiveIntensity:0.34,roughness:0.92,flatShading:true,side:THREE.DoubleSide}),
+    rampList,f=>{V.set(f.x,terrainY(f.x,f.z)+0.05,f.z);E.set(0,f.heading,0);Q.setFromEuler(E);S.set(1,1,1);});
   if(rampMesh)rampMesh.castShadow=true;
   const bankPts=[];
   bankList.forEach(f=>{[-17,17].forEach(lat=>{
@@ -1167,6 +1248,46 @@ function updateSpray(dt){
     const sc=s.scale.x+u.grow*dt;s.scale.set(sc,sc,1);
     s.material.opacity=u.baseOp*clamp(u.life/u.max,0,1);});
 }
+/* Continuous regolith dust trail behind the skis: rate/size/opacity scale with
+   speed, carve, brake, landing and jetpack wash near the ground. Soft sprites,
+   terrain-coloured, pooled with the spray system; quality tiers cap the pool. */
+function dustTrailRate(steer,brake){
+  if(!P||P.speed<4)return 0;
+  const heightAbove=P.y-(P.groundY||terrainY(P.x,P.z));
+  if(P.air&&!(P.jet&&heightAbove<14))return 0;
+  let rate=clamp((P.speed-4)*0.55,0,34);                    // cruising plume
+  rate+=Math.abs(steer||0)*clamp(P.speed*0.55,0,30);        // carve roost
+  if(brake)rate+=26;                                        // snowplough cloud
+  if(P.jet)rate+=clamp(30-heightAbove*1.6,6,30);            // jetpack wash
+  if(P.landT>0)rate+=40;                                    // landing burst tail
+  return quality==='Performance'?rate*0.55:quality==='Balanced'?rate*0.8:rate;
+}
+function emitDustTrail(dt,steer,brake){
+  const rate=dustTrailRate(steer,brake);
+  if(rate<=0){P.dustAcc=0;return 0;}
+  P.dustAcc+=rate*dt;
+  let n=Math.floor(P.dustAcc);P.dustAcc-=n;
+  const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
+  const rx=-Math.cos(P.heading),rz=Math.sin(P.heading);
+  const inBloom=mode==='bloom'&&B&&B.infected;
+  const cols=inBloom?[0x2a1038,0x4a1f66,0x1a0a26]:[0xe8b088,0xd89a68,0xf0d0a8,0xc98a5a];
+  for(let i=0;i<n;i++){
+    const side=(i%2?1:-1)*(0.14+Math.random()*0.10);       // both skis
+    const back=0.75+Math.random()*0.5;
+    const px=P.x+rx*side-fx*back,pz=P.z+rz*side-fz*back;
+    const py=terrainY(px,pz)+0.16+Math.random()*0.22;
+    const kick=clamp(P.speed*0.16,1.5,9)+(brake?3:0);
+    spawnSpray(px,py,pz,
+      -P.vx*0.20+rx*side*kick*0.55+(Math.random()-0.5)*1.6,
+      0.9+Math.random()*1.7+(P.jet?1.6:0),
+      -P.vz*0.20+rz*side*kick*0.55+(Math.random()-0.5)*1.6,
+      0.85+Math.random()*0.85,                         // life: lingers behind
+      0.9+clamp(P.speed/38,0,1.7)+Math.random()*0.7,   // size grows with speed
+      cols[i%cols.length],0.30+clamp(P.speed/160,0,0.28));
+    P.dustEmitted++;
+  }
+  return n;
+}
 /* Audio */
 let AC=null,muted=store.get('omsMuted')==='1',windGain=null,jetGain=null,bloomGain=null,droneGain=null,carveGain=null,masterGain=null,padGain=null;
 function silenceAudio(){[windGain,jetGain,bloomGain,droneGain,carveGain,padGain].forEach(g=>{if(g)g.gain.value=0;});}
@@ -1199,12 +1320,12 @@ function beep(fr,dur,vol){dur=dur||0.14;vol=vol||0.16;if(!AC||muted)return;
 /* Controls UI */
 const KEYS_HTML={
  hud:'<span class="grp">DRIVE</span><kbd>A</kbd> carve left <kbd>D</kbd> carve right <kbd>W</kbd> tuck <kbd>S</kbd> brake'+
-     '<span class="grp">JETPACK</span>hold <kbd>SHIFT</kbd> booster — climb uphill <kbd>SPACE</kbd> jump'+
+      '<span class="grp">JETPACK</span>hold <kbd>SHIFT</kbd> slow climb/rescue — skiing is faster <kbd>SPACE</kbd> jump'+
      '<span class="grp">AIR</span><kbd>Q</kbd>/<kbd>E</kbd> spin <kbd>F</kbd> grab — land clean for edge charge'+
-     '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>V</kbd> HUD <kbd>M</kbd> mute <kbd>H</kbd> keys',
+      '<span class="grp">GAME</span><kbd>P</kbd> pause <kbd>R</kbd> restart <kbd>V</kbd> HUD <kbd>N</kbd> map <kbd>M</kbd> mute <kbd>H</kbd> keys',
  menu:'<div class="grp">1 · CARVE ANYWHERE</div><kbd>A</kbd> / <kbd>←</kbd> carve left &nbsp; <kbd>D</kbd> / <kbd>→</kbd> carve right<br>'+
        '<div class="grp">2 · SPEED</div><kbd>W</kbd> / <kbd>↑</kbd> tuck — up to ~260 km/h, but steering slows &nbsp; <kbd>S</kbd> / <kbd>↓</kbd> snowplough brake<br>Hard carving scrubs a little speed but charges the <b>edge meter</b> — full meter fires a boost. Lava ramps launch you; rocks deflect instead of stopping you.<br>'+
-      '<div class="grp">3 · BOOSTER JETPACK</div>Hold <kbd>SHIFT</kbd> to thrust forward and up — climb the flank, caldera wall and escarpment. Watch the fuel bar; it refills on the ground, fastest at base and beacons.<br>'+
+       '<div class="grp">3 · JETPACK — SLOW RESCUE TOOL</div>Hold <kbd>SHIFT</kbd> to climb slowly uphill or escape trouble. It tops out near <b>100 km/h</b>, far slower than tucking at ~260 km/h, burns its fuel in about 4–5 seconds and refills slowly on the ground — so skiing downhill is always faster, and jetpacking out of the Bloom is a costly last resort, not an escape button. Lava ramps face downhill: ride the low edge up to the lip.<br>'+
       '<kbd>SPACE</kbd> jump · in the air <kbd>Q</kbd> spin left, <kbd>E</kbd> spin right, hold <kbd>F</kbd> to grab — finish the spin and land clean for trick points and edge charge; land mid-spin and you stumble. Air steering is stronger than on the ground.<br>'+
        '<kbd>P</kbd> pause · <kbd>R</kbd> instant restart (no countdown) · <kbd>T</kbd> rim · <kbd>B</kbd> base · <kbd>C</kbd> camera · <kbd>V</kbd> full/minimal HUD · <kbd>M</kbd> mute · <kbd>H</kbd> hide/show keys<br>Mouse steering, HUD, motion, volume and graphics are in “Route, difficulty &amp; settings” below. Keyboard always wins.'
 };
@@ -1233,6 +1354,13 @@ function buildDiff(){const el=$('diffBtns');if(!el)return;el.innerHTML='';
   Object.keys(DIFF).forEach(k=>{const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='12.5px';b.textContent=(k===bloomDiff?'● ':'')+DIFF[k].label;
     b.onclick=()=>{bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();showBest();buildQuick();};el.appendChild(b);});}
 function applyHudMode(){$('hud').classList.toggle('minimal',hudMinimal);}
+function applyMapVisible(){const el=$('mapBox');if(el)el.style.display=mapVisible?'block':'none';}
+function buildMapBtns(){const el=$('mapBtns');if(!el)return;el.innerHTML='';
+  [[true,'Mini map on'],[false,'Mini map off']].forEach(([k,label])=>{
+    const b=document.createElement('button');b.className='alt setbtn';
+    b.textContent=((k===mapVisible)?'● ':'')+label;
+    b.onclick=()=>{mapVisible=k;store.set('omsMapVisible',k?'1':'0');applyMapVisible();buildMapBtns();hudT=1;};
+    el.appendChild(b);});}
 function buildHudBtns(){const el=$('hudBtns');if(!el)return;el.innerHTML='';
   [[false,'Full HUD'],[true,'Minimal HUD']].forEach(([k,label])=>{
     const b=document.createElement('button');b.className='alt setbtn';
@@ -1251,11 +1379,60 @@ function buildVolume(){const sl=$('volSlider'),lb=$('volLabel');if(!sl)return;
     if(lb)lb.textContent=Math.round(volume*100)+'%';
     if(masterGain&&!muted)masterGain.gain.value=volume;};}
 const MODE_LABEL={bloom:'THE BLOOM',free:'Free Roam',descent:'Descent',challenge:'Challenge'};
+const BRIEFINGS={
+ bloom:{title:'THE BLOOM — black mould challenge',
+  objective:'<b>Outrun the black mould spreading out of the caldera, cleanse the beacons, and reach the plains alive.</b>',
+  how:'Ski downhill ahead of the glossy black front — watch the <b>mini map</b> (bottom right) and the gap readout. '+
+   'Follow the ◆ arrow to each <b>sample beacon</b> and ski through it to cleanse it: every cleanse pushes the Bloom back, slows it, refills jetpack fuel and repairs your suit. '+
+   'Chain cleanses within 16 seconds for combo multipliers. The <b>solid black edge is exactly the damaging edge</b>; faint violet filaments are warnings only. '+
+   'Meteors seed new patches ahead of you — avoid the red ring. If you end up in the mould, hold <b>SHIFT</b> to jetpack out — but it is slow and thirsty, so skiing clear is usually better.',
+  win:'<b>Win:</b> reach the plains with at least <b>6 of 14 beacons cleansed</b>. &nbsp;<b>Lose:</b> suit integrity hits 0% in the mould.'},
+ free:{title:'FREE ROAM — anywhere',
+  objective:'<b>Explore the whole 21.3 km volcano. No timer, no mould, no losing.</b>',
+  how:'Ski the caldera floor and rim, descend any flank in any direction, cross the escarpment and roam the plains. '+
+   'Hold <b>SHIFT</b> to jetpack slowly back uphill — fuel refills on the ground, and skiing down is far faster. Hit lava ramps lip-first downhill for air, spin with <b>Q/E</b> and grab with <b>F</b>, land clean for edge charge. '+
+   'The <b>mini map</b> (bottom right) shows the caldera, escarpment ring, base and your heading. Press <b>T</b> for the caldera rim or <b>B</b> for base station if you get stuck.',
+  win:'<b>Objective:</b> whatever you like — find the base domes, launch the escarpment, or ski a full summit-to-plains line.'},
+ descent:{title:'DESCENT — timed gates + ghost',
+  objective:'<b>Ski from the caldera rim to the plains as fast as you can, through all 24 gates.</b>',
+  how:'Follow the ▲ arrow to the next gate pair and ski between the flags. <b>Missing a gate adds 3 seconds.</b> '+
+   'Tuck with <b>W</b> for speed (steering slows), carve hard to charge the edge meter for a boost. The jetpack is slow — a rescue tool, not a shortcut. '+
+   'Your best run on each route is saved as a <b>translucent ghost</b> with split times at every gate: race yourself. The <b>mini map</b> shows your line down the mountain.',
+  win:'<b>Win:</b> cross the finish arch on the plains. Beat your ghost to set a new best time for the route.'},
+ challenge:{title:'CHALLENGE — sample beacons',
+  objective:'<b>Collect the sample beacons scattered down the flank and reach the plains.</b>',
+  how:'Follow the ◆ arrow from beacon to beacon and ski through each glowing sample to collect it — fuel refills at every one. '+
+   'Beacons swing wide of the fall line, so plan your carves and jetpack climbs. The <b>mini map</b> (bottom right) shows the remaining beacons and your heading. '+
+   'Tricks in the air add to your score.',
+  win:'<b>Win:</b> reach the plains with at least <b>8 of 14 beacons</b>. Score rewards beacons, speed and tricks.'}};
+function briefingHTML(m){const b=BRIEFINGS[m]||BRIEFINGS.free;return b;}
+function showBriefing(m,instant){
+  if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
+  briefMode=m;briefInstant=!!instant;state='brief';silenceAudio();
+  const b=briefingHTML(m);
+  $('briefTitle').textContent=b.title;
+  $('briefObjective').innerHTML=b.objective;
+  $('briefHow').innerHTML=b.how;
+  $('briefWin').innerHTML=b.win;
+  $('briefKeys').innerHTML=
+   '<span class="grp">DRIVE</span> <kbd>A</kbd> carve left · <kbd>D</kbd> carve right · <kbd>W</kbd> tuck · <kbd>S</kbd> brake<br>'+
+   '<span class="grp">JETPACK</span> hold <kbd>SHIFT</kbd> boost / climb · <kbd>SPACE</kbd> jump · <kbd>Q</kbd>/<kbd>E</kbd> spin · <kbd>F</kbd> grab<br>'+
+   '<span class="grp">GAME</span> <kbd>P</kbd> pause · <kbd>R</kbd> restart · <kbd>V</kbd> HUD · <kbd>N</kbd> mini map · <kbd>M</kbd> mute';
+  $('briefMeta').textContent='Route: '+ROUTES[routeChoice].label+' — '+ROUTES[routeChoice].desc+
+    (m==='bloom'?' · Difficulty: '+DIFF[bloomDiff].label:'')+
+    (instant?' · Quick Start: no countdown':' · short countdown, then GO');
+  $('briefStart').textContent='▶ Start — '+MODE_LABEL[m];
+  $('briefStart').className='hero'+(m==='bloom'?' bloom':'');
+  $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');
+  $('briefPanel').classList.remove('hidden');
+  const bs=$('briefStart');if(bs&&bs.focus)bs.focus();
+}
+function hideBriefing(){$('briefPanel').classList.add('hidden');briefMode=null;}
 function buildQuick(){const b=$('quickBtn');if(!b)return;
   const m=store.get('omsMode')||'bloom';
   b.textContent='▶ Quick Start — '+(MODE_LABEL[m]||'THE BLOOM')+' · '+ROUTES[routeChoice].label+
     (m==='bloom'?' · '+DIFF[bloomDiff].label:'')+' (instant, no countdown)';
-  b.onclick=()=>startRun(MODE_LABEL[m]?m:'bloom',true);}
+  b.onclick=()=>showBriefing(MODE_LABEL[m]?m:'bloom',true);}
 const GFX=['Auto','High','Balanced','Performance'];
 function buildGfx(){$('gfxBtns').innerHTML='';GFX.forEach(q=>{const b=document.createElement('button');b.className='alt setbtn';;b.style.fontSize='13px';b.textContent=(q===quality?'● ':'')+q;
   b.onclick=()=>{quality=q;store.set('omsQuality',q);applyQuality();buildGfx();};$('gfxBtns').appendChild(b);});}
@@ -1271,7 +1448,7 @@ function applyQuality(){if(!renderer)return;
   if(devilMesh2)devilMesh2.visible=quality!=='Performance';
   if(scene)scene.fog.far=quality==='Performance'?9000:11500;
 }
-buildGfx();buildDiff();buildRoute();buildMouse();buildHudBtns();buildMotionBtns();buildVolume();buildQuick();showBest();applyKeysVisible();applyHudMode();
+buildGfx();buildDiff();buildRoute();buildMouse();buildHudBtns();buildMapBtns();buildMotionBtns();buildVolume();buildQuick();showBest();applyKeysVisible();applyHudMode();applyMapVisible();
 {const lastMode=store.get('omsMode');
  document.querySelectorAll('#modeBtns button').forEach(b=>{
    if(b.dataset.mode===lastMode)b.style.outline='2px solid #7dffd4';});}
@@ -1281,7 +1458,7 @@ function teleport(where){
   if(mode==='bloom'){msg('Teleport offline — outrun the Bloom',1600);beep(180,0.18,0.14);return;}
   if(where==='rim'){P.x=RIM.x;P.z=RIM.z;P.heading=Math.PI;P.vx=0;P.vz=-20;P.speed=20;msg('Caldera rim · 21.3 km',1500);}
   else{P.x=BASE.x;P.z=BASE.z+190;P.heading=0;P.vx=0;P.vz=0;P.speed=0;P.fuel=100;msg('Base station · fuel full',1500);}
-  P.y=terrainY(P.x,P.z);P.vy=0;P.air=false;beep(760,0.14,0.12);
+  P.y=skiGround(P.x,P.z,P.heading).y;P.vy=0;P.air=false;beep(760,0.14,0.12);
 }
 addEventListener('keydown',e=>{
   keys[e.code]=true;
@@ -1292,6 +1469,9 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV'){hudMinimal=!hudMinimal;store.set('omsHudMinimal',hudMinimal?'1':'0');
     applyHudMode();buildHudBtns();msg(hudMinimal?'Minimal HUD':'Full HUD',900);hudT=1;}
   if(e.code==='KeyH'){keysVisible=!keysVisible;store.set('omsKeysVisible',keysVisible?'1':'0');applyKeysVisible();}
+  if(e.code==='KeyN'){mapVisible=!mapVisible;store.set('omsMapVisible',mapVisible?'1':'0');applyMapVisible();buildMapBtns();msg(mapVisible?'Mini map on':'Mini map off',900);hudT=1;}
+  if(state==='brief'&&e.code==='Enter'){const m=briefMode||'free',inst=briefInstant;hideBriefing();startRun(m,inst);}
+  if(state==='brief'&&e.code==='Escape'){$('briefBack').onclick();}
   if(e.code==='KeyC'&&state==='play'){camMode=(camMode+1)%3;msg(['Chase camera','Low camera','Helmet camera'][camMode],900);}
   if(e.code==='KeyT'&&(state==='play'||state==='pause'))teleport('rim');
   if(e.code==='KeyB'&&(state==='play'||state==='pause'))teleport('base');
@@ -1310,9 +1490,11 @@ function msg(t,ms){ms=ms||1600;const el=$('msg');if(el)el.textContent=t;clearTim
   msgTimer=setTimeout(()=>{if(el)el.textContent='';},ms);}
 function togglePause(){if(state==='play'){state='pause';silenceAudio();msg('PAUSED — P to resume',100000);}
   else if(state==='pause'){state='play';msg('',10);}}
-document.querySelectorAll('#modeBtns button').forEach(b=>b.onclick=()=>startRun(b.dataset.mode));
+document.querySelectorAll('#modeBtns button').forEach(b=>{if(b.dataset.mode)b.onclick=()=>showBriefing(b.dataset.mode,false);});
+$('briefStart').onclick=()=>{const m=briefMode||'free',inst=briefInstant;hideBriefing();startRun(m,inst);};
+$('briefBack').onclick=()=>{hideBriefing();state='menu';$('menu').classList.remove('hidden');$('hud').style.display='none';silenceAudio();menuBloom();showBest();buildQuick();};
 $('againBtn').onclick=()=>startRun(mode,true);
-$('menuBtn').onclick=()=>{state='menu';$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');
+$('menuBtn').onclick=()=>{state='menu';hideBriefing();$('endPanel').classList.add('hidden');$('menu').classList.remove('hidden');
   $('hud').style.display='none';$('contam').style.opacity=0;silenceAudio();menuBloom();showBest();buildQuick();};
 function startRun(m,instant){
   if(bootError||!renderer||!scene||!skier){showBootError(bootError||'The 3D scene did not finish loading.');return;}
@@ -1332,7 +1514,7 @@ function startRun(m,instant){
   if(mode==='bloom')resetBloom();
   else if(BLOOM_U)BLOOM_U.uBloomOn.value=0;
   $('contam').style.opacity=0;
-  $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');$('hud').style.display='block';
+  $('menu').classList.add('hidden');$('endPanel').classList.add('hidden');hideBriefing();$('hud').style.display='block';applyMapVisible();hudT=1;updateHUD();
   if(instant){state='play';countT=0;
     msg(mode==='bloom'?'THE BLOOM IS COMING — '+ROUTES[currentRoute].label+' · cleanse 6 beacons, reach the plains':mode==='descent'&&ghostData?'GO! '+ROUTES[currentRoute].label+' · race your ghost':'GO! '+ROUTES[currentRoute].label,2200);beep(880,0.2,0.18);}
   else{state='count';countT=mode==='free'?1.2:2.4;}
@@ -1385,7 +1567,8 @@ function step(dt){
   const grip=P.air?0.35:7.5, latDecay=Math.exp(-grip*dt);
   latX*=latDecay;latZ*=latDecay;
   const grad=terrainGrad(P.x,P.z), slopeAlong=grad.x*fx+grad.z*fz;
-  let accel=-MARS_G*7.2*slopeAlong;                    // faster: strong slope pull at compression scale
+  const heightAbove0=P.y-terrainY(P.x,P.z);
+  let accel=(!P.air||heightAbove0<4)?-MARS_G*7.2*slopeAlong:0; // slope pull on snow, not in flight
   if(tuck&&!P.air)accel+=3.4;
   if(!P.air)accel-=Math.sign(fwd)*steer*steer*clamp(Math.abs(fwd)/50,0,1.4)*1.7; // hard carve scrubs speed
   // Edge charge: clean hard carving builds the meter; full meter fires a boost.
@@ -1402,20 +1585,23 @@ function step(dt){
   if(brake&&fwd<2)accel-=2.2;                          // snowplough can stop / creep back
   fwd+=accel*dt;
   P.jet=!!(jetKey&&P.fuel>0);
+  const jetCap=jetCapFor(slopeAlong);
   if(P.jet){
-    P.fuel=Math.max(0,P.fuel-16*dt);
-    fwd+=19*dt;                                        // booster thrust along heading
-    P.vy+=13.5*dt;                                     // lift: beats Mars gravity, climbs uphill
-    if(!P.air){P.air=true;P.vy=Math.max(P.vy,3.2);}
-    P.vy=Math.min(P.vy,13);
+    P.fuel=Math.max(0,P.fuel-JET_FUEL_DRAIN*dt);       // ~4.5 s burn: a rescue, not a vehicle
+    if(fwd<jetCap)fwd+=6.5*dt;                         // weak forward thrust only
+    fwd-=fwd*0.16*dt;                                  // jetpack drag: skiing is faster
+    if(fwd>jetCap)fwd=jetCap+(fwd-jetCap)*Math.exp(-1.9*dt); // excess ski speed bleeds off
+    P.vy+=10.5*dt;                                     // lift-led: net of Mars gravity below
+    if(!P.air){P.air=true;P.vy=Math.max(P.vy,2.2);}
+    P.vy=Math.min(P.vy,JET_CLIMB_MAX);                 // gentle 6.5 m/s climb
     const bx=P.x-fx*0.5,bz=P.z-fz*0.5;
     spawnSpray(bx,P.y+0.55,bz,-fx*16+(Math.random()-0.5)*3,-7,-fz*16+(Math.random()-0.5)*3,0.42,1.15,0xffa63d,0.75);
     spawnSpray(bx,P.y+0.35,bz,-fx*9,-4.5,-fz*9,0.9,1.7,0xd8c8b8,0.34);
   }else{
     const nearBase=Math.hypot(P.x-BASE.x,P.z-BASE.z)<260;
-    P.fuel=Math.min(100,P.fuel+(nearBase?55:P.air?3.5:17)*dt);
+    P.fuel=Math.min(100,P.fuel+(nearBase?45:P.air?1.5:10)*dt); // slow refill: land and ski
   }
-  fwd=clamp(fwd,-14,P.jet?JET_MAX_SPEED:P.boostT>0?78:MAX_SPEED);
+  fwd=clamp(fwd,-14,P.jet?Math.max(jetCap,fwd):P.boostT>0?78:MAX_SPEED); // jet cap applied via drag above
   P.vx=fx*fwd+latX;P.vz=fz*fwd+latZ;
   P.speed=Math.hypot(P.vx,P.vz);
   P.x+=P.vx*dt;P.z+=P.vz*dt;
@@ -1425,16 +1611,17 @@ function step(dt){
   if(gr>WORLD_R){const s=WORLD_R/gr;P.x*=s;P.z*=s;
     const ox=P.x/WORLD_R,oz=P.z/WORLD_R,out=P.vx*ox+P.vz*oz;
     if(out>0){P.vx-=out*ox;P.vz-=out*oz;}}
-  const ground=terrainY(P.x,P.z);
+  const contact=skiGround(P.x,P.z,P.heading),ground=contact.y;P.groundY=ground;
   if(P.air){
-    if(!P.jet)P.vy-=MARS_G*2.15*dt;
+    P.vy-=MARS_G*2.15*dt; // gravity always; jetpack lift nets ~+2.5 m/s^2
     P.y+=P.vy*dt;
     const ceil=ground+95;
     if(P.y>ceil){P.y=ceil;P.vy=Math.min(P.vy,0);}
+    if(P.jet&&P.y<ground){P.y=ground;P.vy=Math.max(P.vy,1.6);} // skim up the face, never inside it
     if(P.y<=ground&&P.vy<=0){
       const hard=P.vy<-13;P.y=ground;P.air=false;P.vy=0;P.landT=0.32;
       beep(hard?120:180,0.1,0.08);
-      for(let i=0;i<10;i++)spawnSpray(P.x,P.y+0.25,P.z,(Math.random()-0.5)*9,2.2,(Math.random()-0.5)*9,0.7,1.5,0xe8b088,0.5);
+      for(let i=0;i<18;i++)spawnSpray(P.x+(Math.random()-0.5)*1.6,P.y+0.25,P.z+(Math.random()-0.5)*1.6,(Math.random()-0.5)*10-P.vx*0.15,2.4,(Math.random()-0.5)*10-P.vz*0.15,0.95,1.9,0xe8b088,0.55);
       // Trick landing quality: completed spins + grabs pay out; mid-spin stumbles.
       const rotations=Math.abs(P.spin)/(Math.PI*2);
       const mod=Math.abs(P.spin)%(Math.PI*2);
@@ -1460,8 +1647,11 @@ function step(dt){
     if(prevY-ground>2.6&&P.speed>18){P.air=true;P.vy=1.2;} // launch off rolls / escarpment
   }
   if(!P.air&&P.rampCd<=0&&P.speed>16)for(const rp of ramps){
-    const dx=rp.x-P.x,dz=rp.z-P.z;
-    if(dx*dx+dz*dz<121){ // within 11 m of a lava ramp: launch
+    const dx=P.x-rp.x,dz=P.z-rp.z;
+    const along=dx*rp.dirX+dz*rp.dirZ;              // +ve past centre toward the lip
+    const lat=dx*Math.cos(rp.theta)+dz*Math.sin(rp.theta);
+    const downhillDot=(P.vx*rp.dirX+P.vz*rp.dirZ)/Math.max(1,P.speed);
+    if(along>-3&&along<13&&Math.abs(lat)<9&&downhillDot>0.55){ // riding up the wedge, lip ahead: launch
       P.air=true;P.vy=Math.min(12,6+P.speed*0.09);P.rampCd=2.5;
       P.edge=Math.min(100,P.edge+18);beep(520,0.16,0.12);
       msg('Lava ramp — air!',1100);
@@ -1470,7 +1660,8 @@ function step(dt){
       break;}
   }
   P.landT=Math.max(0,P.landT-dt);
-  // Carve / brake spray
+  // Continuous dust trail behind both skis (+ extra carve roost)
+  emitDustTrail(dt,steer,brake);
   if(!P.air&&P.speed>13&&(Math.abs(steer)>0.2||brake)){
     const side=steer>0?1:-1; // spray flies to the outside of the turn
     spawnSpray(P.x+fz*side*0.5,P.y+0.22,P.z-fx*side*0.5,
@@ -1609,7 +1800,7 @@ function stepBloom(dt,rKm){
   if(B.infected){
     const drain=D.drain*(heightAbove>7?0.3:1); // jetpack height = thinner spores
     B.integrity-=drain*dt;
-    if(B.warnT<=0){B.warnT=2.6;msg('⚠ IN THE BLOOM — suit integrity falling · SHIFT to jetpack out',2200);beep(240,0.25,0.18);}
+    if(B.warnT<=0){B.warnT=2.6;msg('⚠ IN THE BLOOM — suit integrity falling · ski clear, or SHIFT to jetpack out slowly',2200);beep(240,0.25,0.18);}
   }else{
     B.integrity=Math.min(100,B.integrity+1.1*dt);
     const gap=bloomGapKm(P.x,P.z);
@@ -1728,7 +1919,11 @@ function drawProfile(){
     g.fillStyle='#d9b8ff';g.font='10px Georgia';g.fillText('BLOOM',8,20);}
   g.fillStyle='#7dffd4';g.beginPath();g.arc(x,y,4,0,7);g.fill();
   g.fillStyle='#ffe9d2';g.font='10px Georgia';g.fillText('caldera',8,14);g.fillText('escarpment',196,52);g.fillText('plains',262,80);
-  // round free-roam map
+  $('profLabel').textContent='radius '+r.toFixed(0)+' km · altitude '+elevAt(r).toFixed(1)+' km';
+}
+function drawMap(){
+  if(!mapVisible)return;
+  // round mini map: whole edifice, always available (full + minimal HUD)
   const m=$('map'),mg=m.getContext('2d');mg.clearRect(0,0,150,150);
   const ring=(rkm,col)=>{mg.strokeStyle=col;mg.beginPath();mg.arc(75,75,rkm*20/WORLD_R*70,0,7);mg.stroke();};
   ring(312,'rgba(255,217,174,.35)');ring(296,'rgba(255,140,60,.8)');ring(48,'rgba(255,217,174,.8)');ring(40,'rgba(125,255,212,.55)');
@@ -1749,8 +1944,16 @@ function drawProfile(){
   mg.fillStyle='#fff';mg.beginPath();mg.arc(75+P.x/WORLD_R*70,75+P.z/WORLD_R*70,4,0,7);mg.fill();
   mg.strokeStyle='#fff';mg.beginPath();mg.moveTo(75+P.x/WORLD_R*70,75+P.z/WORLD_R*70);
   mg.lineTo(75+(P.x+Math.sin(P.heading)*420)/WORLD_R*70,75+(P.z+Math.cos(P.heading)*420)/WORLD_R*70);mg.stroke();
+  // route objectives in every mode, so the map always orients you
+  if(mode==='descent'){mg.fillStyle='rgba(255,178,107,.9)';
+    for(let i=0;i<GATE_R.length;i+=2){const gp=gatePos(i);
+      mg.fillRect(74+gp.x/WORLD_R*70,74+gp.z/WORLD_R*70,2.4,2.4);}}
+  if(mode!=='bloom'){beacons.forEach(b=>{if(b.visible){mg.fillStyle='#7dffd4';
+    mg.fillRect(73.5+b.position.x/WORLD_R*70,73.5+b.position.z/WORLD_R*70,3,3);}});}
+  const fp=routeFinish();mg.strokeStyle='#ffd24d';mg.beginPath();
+  mg.arc(75+fp.x/WORLD_R*70,75+fp.z/WORLD_R*70,4,0,7);mg.stroke();
   mg.fillStyle='#ffe9d2';mg.font='10px Georgia';mg.fillText('N',72,12);mg.fillText('base',58,143);
-  $('profLabel').textContent='radius '+r.toFixed(0)+' km · white dot = you';
+  const ml=$('mapLabel');if(ml)ml.textContent='radius '+radiusKm(P.x,P.z).toFixed(0)+' km · white dot = you';
 }
 function compass(){
   let deg=Math.atan2(Math.sin(P.heading),-Math.cos(P.heading))*180/Math.PI;if(deg<0)deg+=360;
@@ -1775,6 +1978,7 @@ function updateHUD(){
       (P.trickScore?' · tricks +'+P.trickScore:'')+'</span>';
     $('contam').style.opacity=mode==='bloom'&&B
       ?Math.max(B.infected?0.92:0,bloomIntensity()*0.62,B.integrity<35?0.5:0):0;
+    drawMap(); // mini map stays in minimal HUD
     return;
   }
   const r=radiusKm(P.x,P.z),alt=elevAt(r),slope=trueSlopeDeg(r);
@@ -1795,8 +1999,8 @@ function updateHUD(){
     '<div id="edgeWrap"><div id="edgeBar" style="width:'+Math.round(clamp(P.edge,0,100))+'%"></div></div>'+
     '<span class="small">edge charge '+Math.round(P.edge)+'%'+(P.boostT>0?' · <b style="color:#7dffd4;font-size:13px">BOOST</b>':' · carve hard to charge')+'</span>'+
     '<div id="fuelWrap"><div id="fuelBar" style="width:'+Math.round(P.fuel)+'%"></div></div>'+
-    '<span class="small">jetpack fuel '+Math.round(P.fuel)+'% · −63°C · 0.6 kPa · g 3.71</span>';
-  drawProfile();
+    '<span class="small">jetpack fuel '+Math.round(P.fuel)+'% · slow climb tool · −63°C · g 3.71</span>';
+  drawProfile();drawMap();
   $('contam').style.opacity=mode==='bloom'&&B
     ?Math.max(B.infected?0.92:0,bloomIntensity()*0.62,B.integrity<35?0.5:0):0;
 }
@@ -1807,11 +2011,17 @@ function poseSkier(now,dt){
   let crouch=tuck?0.62:brake?0.34:0.22+speedF*0.14;
   if(P.air)crouch=P.jet?0.16:0.46;
   if(P.landT>0)crouch+=P.landT*0.95;                       // landing absorption
-  skier.scale.set(0.95,0.95,0.95);
-  skier.position.set(P.x,P.y+0.06-crouch*0.10,P.z);
-  skier.rotation.y=P.heading+(P.spinVis||0);skier.rotation.z=P.lean;      // lean>0 = into a screen-right turn
-  const grad=terrainGrad(P.x,P.z);
-  skier.rotation.x=clamp(-(grad.x*Math.sin(P.heading)+grad.z*Math.cos(P.heading))*0.5,-0.38,0.38);
+  skier.scale.set(0.97,0.97,0.97);
+  // Ski soles rest on the contact plane: compensate the crouch FK drop instead
+  // of subtracting it (that subtraction was the visible sinking), and align
+  // fully to pitch + cross-slope roll, not half the slope and no roll.
+  const contact=skiGround(P.x,P.z,P.heading);
+  const airLift=P.air?Math.max(0,P.y-contact.y):0;
+  skier.position.set(P.x,contact.y+airLift+0.055+crouch*0.045,P.z);
+  skier.rotation.order='YXZ';
+  skier.rotation.y=P.heading+(P.spinVis||0);
+  skier.rotation.x=clamp(-contact.pitch,-0.62,0.62)+(P.jet?-0.06:0);
+  skier.rotation.z=clamp(contact.roll,-0.55,0.55)+P.lean; // lean>0 = into a screen-right turn
   // weight shift: hips move inside the turn (local -x is screen-right), pelvis angulates
   skiParts.hips.position.y=0.98-crouch*0.20;
   skiParts.hips.position.x=-P.lean*0.085;
@@ -1898,7 +2108,7 @@ function loop(now){
     const t=now*0.00005;
     camPos=new THREE.Vector3(Math.sin(t)*70,terrainY(0,-START_R)+20,-START_R+165+Math.cos(t)*22);
     look=new THREE.Vector3(0,terrainY(0,-START_R-240)+3,-START_R-300);
-    P.x=0;P.z=-START_R;P.y=terrainY(0,-START_R);P.heading=Math.PI+0.25;P.speed=0;poseSkier(now,dt);
+    P.x=0;P.z=-START_R;P.heading=Math.PI+0.25;P.y=skiGround(P.x,P.z,P.heading).y;P.speed=0;poseSkier(now,dt);
     skier.visible=true;
   }else if(state==='finish'){ // camera swings round the skier under the arch
     skier.visible=true;
@@ -1920,13 +2130,13 @@ function loop(now){
   const shake=reducedMotion?0:(P.jet?0.05:clamp((P.speed-46)/500,0,0.045))+(mode==='bloom'&&B?B.shake*0.14:0);
   if(shake>0&&state==='play'){camPos.x+=(Math.random()-0.5)*shake;camPos.y+=(Math.random()-0.5)*shake;}
   camera.position.lerp(camPos,state==='menu'?0.035:state==='finish'?0.09:0.2);camera.lookAt(look);
-  const targetFov=reducedMotion?68:64+clamp(P.speed/72,0,1)*15+(P.jet?3:0)+(P.boostT>0?4:0);
+  const targetFov=reducedMotion?68:64+clamp(P.speed/72,0,1)*15+(P.jet?1:0)+(P.boostT>0?4:0);
   if(Math.abs(camera.fov-targetFov)>0.05){camera.fov=lerp(camera.fov,targetFov,Math.min(1,dt*4));camera.updateProjectionMatrix();}
   if(scene.userData.sun){const s=scene.userData.sun;
     s.position.set(P.x-420,P.y+560,P.z-320);s.target.position.set(P.x,P.y,P.z);}
   if(scene.userData.sky)scene.userData.sky.position.copy(camera.position);
   if(scene.userData.phobos)scene.userData.phobos.rotation.y+=dt*0.004;
-  if(skiParts.contact){const gy=terrainY(P.x,P.z),above=clamp(P.y-gy,0,26);
+  if(skiParts.contact){const gy=skiGround(P.x,P.z,P.heading).y,above=clamp(P.y-gy,0,26);
     skiParts.contact.position.set(P.x,gy+0.07,P.z);
     skiParts.contact.rotation.z=-P.heading;
     skiParts.contact.material.opacity=clamp(0.85-above*0.03,0.12,0.85);
@@ -1954,7 +2164,9 @@ try{
 }catch(e){showBootError(e.message);}
 window.__OMS={PROFILE,elevAt,trueSlopeDeg,radiusKm,terrainY,START_R,FINISH_R,WORLD_R,MAX_SPEED,JET_MAX_SPEED,
   get P(){return P;},get state(){return state;},get mode(){return mode;},get skiParts(){return skiParts;},
-  startRun,step,teleport,poseSkier,compass,setKey:(c,v)=>keys[c]=v,
+  startRun,step,teleport,poseSkier,compass,setKey:(c,v)=>keys[c]=v,skiGround,terrainGrad,emitDustTrail,dustTrailRate,drawMap,drawProfile,showBriefing,hideBriefing,BRIEFINGS,applyMapVisible,
+  get mapVisible(){return mapVisible;},setMapVisible:v=>{mapVisible=!!v;store.set('omsMapVisible',v?'1':'0');applyMapVisible();buildMapBtns();},
+  get briefMode(){return briefMode;},get spray(){return spray;},jetCapFor,JET_FUEL_DRAIN,JET_CLIMB_MAX,
   get bloom(){return B;},get bloomDiff(){return bloomDiff;},
   setBloomDiff:k=>{if(DIFF[k]){bloomDiff=k;store.set('omsBloomDiff',k);buildDiff();}},
   infectedAt,bloomGapKm,bloomEdgeKm,tongueKm,resetBloom,stepBloom,DIFF,BLOOM_NEED,
