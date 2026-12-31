@@ -635,11 +635,14 @@ window.Timberline = window.Timberline || {};
 
       // Fiery Nitro Exhaust Backfire Flames from dirt bike silencer pipe!
       if (s.boosting && Math.random() < dt * 55) {
-        const a = stats.anchors || { exhaustX: -0.18, exhaustY: 0.86, exhaustZ: -0.82 };
+        const a = stats.anchors || {};
+        const exX = a.exhaustX !== undefined ? a.exhaustX : -0.18;
+        const exY = a.exhaustY !== undefined ? a.exhaustY : 0.86;
+        const exZ = a.exhaustZ !== undefined ? a.exhaustZ : -0.82;
         const liftY = Math.max(0, stats.liftOffset || 0);
-        const sideX = (cfg.exhaust === 'dual_high') ? (Math.random() < 0.5 ? a.exhaustX : -a.exhaustX) : a.exhaustX;
-        const exhOffY = a.exhaustY + liftY;
-        const exhOffZ = a.exhaustZ;
+        const sideX = (cfg.vehicleId === 'scrambler750') ? (Math.random() < 0.5 ? exX : -exX) : exX;
+        const exhOffY = exY + liftY;
+        const exhOffZ = exZ;
 
         const ex = s.pos[0] + s.left[0] * sideX + s.up[0] * exhOffY + s.forward[0] * exhOffZ;
         const ey = s.pos[1] + s.left[1] * sideX + s.up[1] * exhOffY + s.forward[1] * exhOffZ;

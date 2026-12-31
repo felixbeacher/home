@@ -23,10 +23,9 @@ window.Timberline = window.Timberline || {};
         rimColor: '#f97316',
         wheelScale: 1.0,
         liftOffset: 0.0,
-        frontGear: 'handguards',
-        rearGear: 'none',
-        helmetStyle: 'mx_pro',
-        exhaust: 'titanium',
+        riderSuit: 'mx_pro',
+        helmetStyle: 'team_mx',
+        headlightMode: 'enduro_led',
         underglow: 'none',
         engineTier: 1,
         suspensionTune: 0.65,
@@ -42,12 +41,11 @@ window.Timberline = window.Timberline || {};
         roofHeight: 1.72
       },
       anchors: {
-        seatY: 1.12, seatZ: -0.22,
-        pegY: 0.44, pegZ: -0.10, pegX: 0.24,
-        barY: 1.46, barZ: 0.40, barW: 0.42,
-        frontY: 1.38, frontZ: 0.56,
-        tailY: 1.18, tailZ: -0.96,
-        exhaustX: -0.18, exhaustY: 0.86, exhaustZ: -0.78,
+        seatY: 1.27, seatZ: -0.34,
+        pegY: 0.54, pegZ: -0.10, pegX: 0.27,
+        barY: 1.65, barZ: 0.30, barW: 0.44,
+        frontY: 1.40, frontZ: 0.62,
+        tailY: 1.20, tailZ: -0.96,
         underY: 0.42,
         twoToneY: 0.98
       },
@@ -78,10 +76,9 @@ window.Timberline = window.Timberline || {};
         rimColor: '#eab308',
         wheelScale: 1.0,
         liftOffset: 0.0,
-        frontGear: 'aero_plate',
-        rearGear: 'number_fin',
-        helmetStyle: 'mx_pro',
-        exhaust: 'titanium',
+        riderSuit: 'mx_pro',
+        helmetStyle: 'white_mx',
+        headlightMode: 'stock',
         underglow: 'none',
         engineTier: 2,
         suspensionTune: 0.35,
@@ -97,12 +94,11 @@ window.Timberline = window.Timberline || {};
         roofHeight: 1.70
       },
       anchors: {
-        seatY: 1.10, seatZ: -0.22,
-        pegY: 0.43, pegZ: -0.10, pegX: 0.24,
-        barY: 1.44, barZ: 0.38, barW: 0.42,
-        frontY: 1.36, frontZ: 0.54,
-        tailY: 1.16, tailZ: -0.96,
-        exhaustX: -0.17, exhaustY: 0.85, exhaustZ: -0.78,
+        seatY: 1.30, seatZ: -0.34,
+        pegY: 0.54, pegZ: -0.10, pegX: 0.27,
+        barY: 1.64, barZ: 0.22, barW: 0.41,
+        frontY: 1.38, frontZ: 0.58,
+        tailY: 1.18, tailZ: -0.96,
         underY: 0.40,
         twoToneY: 0.96
       },
@@ -133,10 +129,9 @@ window.Timberline = window.Timberline || {};
         rimColor: '#22c55e',
         wheelScale: 1.0,
         liftOffset: 0.0,
-        frontGear: 'handguards',
-        rearGear: 'whip_flag',
-        helmetStyle: 'carbon',
-        exhaust: 'megaphone',
+        riderSuit: 'mx_pro',
+        helmetStyle: 'black_stealth',
+        headlightMode: 'enduro_led',
         underglow: '#22ff66',
         engineTier: 2,
         suspensionTune: 0.42,
@@ -152,12 +147,11 @@ window.Timberline = window.Timberline || {};
         roofHeight: 1.76
       },
       anchors: {
-        seatY: 1.12, seatZ: -0.22,
-        pegY: 0.44, pegZ: -0.10, pegX: 0.24,
-        barY: 1.48, barZ: 0.40, barW: 0.42,
-        frontY: 1.40, frontZ: 0.56,
-        tailY: 1.18, tailZ: -0.96,
-        exhaustX: -0.17, exhaustY: 0.88, exhaustZ: -0.78,
+        seatY: 1.32, seatZ: -0.34,
+        pegY: 0.56, pegZ: -0.10, pegX: 0.27,
+        barY: 1.70, barZ: 0.24, barW: 0.40,
+        frontY: 1.42, frontZ: 0.60,
+        tailY: 1.22, tailZ: -0.96,
         underY: 0.42,
         twoToneY: 0.98
       },
@@ -184,14 +178,13 @@ window.Timberline = window.Timberline || {};
         accentColor: '#f59f00',
         finish: 'matte',
         livery: 'twotone',
-        rimStyle: 'gold_excel',
+        rimStyle: 'stock',
         rimColor: '#cbd5e1',
         wheelScale: 1.0,
         liftOffset: 0.0,
-        frontGear: 'led_bar',
-        rearGear: 'tool_bag',
-        helmetStyle: 'stealth',
-        exhaust: 'dual_high',
+        riderSuit: 'rally_pro',
+        helmetStyle: 'black_stealth',
+        headlightMode: 'rally_amber',
         underglow: 'none',
         engineTier: 1,
         suspensionTune: 0.58,
@@ -207,12 +200,11 @@ window.Timberline = window.Timberline || {};
         roofHeight: 1.50
       },
       anchors: {
-        seatY: 1.00, seatZ: -0.24,
-        pegY: 0.42, pegZ: -0.08, pegX: 0.25,
-        barY: 1.32, barZ: 0.36, barW: 0.43,
-        frontY: 1.18, frontZ: 0.58,
-        tailY: 1.04, tailZ: -0.92,
-        exhaustX: -0.20, exhaustY: 0.76, exhaustZ: -0.74,
+        seatY: 1.07, seatZ: -0.34,
+        pegY: 0.44, pegZ: -0.08, pegX: 0.26,
+        barY: 1.45, barZ: 0.29, barW: 0.39,
+        frontY: 1.24, frontZ: 0.62,
+        tailY: 1.06, tailZ: -0.92,
         underY: 0.36,
         twoToneY: 0.88
       },
@@ -239,14 +231,13 @@ window.Timberline = window.Timberline || {};
         accentColor: '#facc15',
         finish: 'gloss',
         livery: 'rally',
-        rimStyle: 'beadlock',
+        rimStyle: 'gold_excel',
         rimColor: '#eab308',
         wheelScale: 1.0,
         liftOffset: 0.0,
-        frontGear: 'rally_tower',
-        rearGear: 'tool_bag',
-        helmetStyle: 'gold_visor',
-        exhaust: 'carbon',
+        riderSuit: 'rally_pro',
+        helmetStyle: 'gold_carbon',
+        headlightMode: 'rally_amber',
         underglow: 'none',
         engineTier: 2,
         suspensionTune: 0.62,
@@ -262,12 +253,11 @@ window.Timberline = window.Timberline || {};
         roofHeight: 1.84
       },
       anchors: {
-        seatY: 1.08, seatZ: -0.20,
-        pegY: 0.42, pegZ: -0.06, pegX: 0.26,
-        barY: 1.44, barZ: 0.36, barW: 0.45,
-        frontY: 1.46, frontZ: 0.58,
-        tailY: 1.12, tailZ: -0.94,
-        exhaustX: -0.21, exhaustY: 0.74, exhaustZ: -0.74,
+        seatY: 1.15, seatZ: -0.30,
+        pegY: 0.46, pegZ: -0.06, pegX: 0.28,
+        barY: 1.61, barZ: 0.38, barW: 0.44,
+        frontY: 1.48, frontZ: 0.62,
+        tailY: 1.16, tailZ: -0.94,
         underY: 0.38,
         twoToneY: 0.94
       },
@@ -344,36 +334,25 @@ window.Timberline = window.Timberline || {};
       { id: 'flames', label: 'Blaze Flames' }
     ],
     rimStyle: [
-      { id: 'anodized', label: 'Factory Anodized' },
-      { id: 'gold_excel', label: 'Pro Spoke Ring' },
-      { id: 'beadlock', label: 'Beadlock Trail' },
+      { id: 'stock', label: 'Factory Spokes' },
+      { id: 'anodized', label: 'Anodized Ring' },
+      { id: 'gold_excel', label: 'Pro Excel Rim' },
       { id: 'neon_tape', label: 'Racing Rim Tape' }
     ],
-    frontGear: [
-      { id: 'none', label: 'Clean Bars' },
-      { id: 'handguards', label: 'Barkbusters' },
-      { id: 'led_bar', label: 'Enduro LED Bar' },
-      { id: 'rally_tower', label: 'Dakar Nav Tower' },
-      { id: 'aero_plate', label: 'Pro Number Plate' }
-    ],
-    rearGear: [
-      { id: 'none', label: 'Clean MX Tail' },
-      { id: 'number_fin', label: 'Aero Tail Fin' },
-      { id: 'tool_bag', label: 'Enduro Tail Pack' },
-      { id: 'whip_flag', label: 'Dune Whip Flag' }
+    riderSuit: [
+      { id: 'mx_pro', label: 'Pro Motocross Kit' },
+      { id: 'rally_pro', label: 'Full-Face Rally Suit' }
     ],
     helmetStyle: [
-      { id: 'mx_pro', label: 'Team MX Helmet' },
-      { id: 'carbon', label: 'Carbon Pro' },
-      { id: 'gold_visor', label: 'Gold Mirror Visor' },
-      { id: 'stealth', label: 'Matte Stealth' }
+      { id: 'team_mx', label: 'Team Factory Helmet' },
+      { id: 'white_mx', label: 'White Pro MX' },
+      { id: 'black_stealth', label: 'Stealth Full-Face' },
+      { id: 'gold_carbon', label: 'Gold Chrome Pro' }
     ],
-    exhaust: [
-      { id: 'stock', label: 'Stock Muffler' },
-      { id: 'titanium', label: 'Pro Titanium Pipe' },
-      { id: 'carbon', label: 'Carbon Slip-On' },
-      { id: 'dual_high', label: 'Twin Scrambler' },
-      { id: 'megaphone', label: 'Factory 2T Cone' }
+    headlightMode: [
+      { id: 'stock', label: 'Trail Lamp' },
+      { id: 'enduro_led', label: 'Enduro High-Beam' },
+      { id: 'rally_amber', label: 'Dakar Fog Amber' }
     ],
     engineTier: [
       { id: 0, label: 'Stock Engine' },
@@ -439,7 +418,8 @@ window.Timberline = window.Timberline || {};
       clearance,
       canCrushLogs: true, // Dirt bikes hop & clear fallen forest logs with MX suspension!
       jumpBoost: b.jumpBoost * (1 + tier * 0.03),
-      hasLightbar: cfg.frontGear === 'led_bar' || cfg.frontGear === 'rally_tower',
+      hasLightbar: cfg.headlightMode === 'enduro_led' || cfg.headlightMode === 'rally_amber',
+      headlightColor: cfg.headlightMode === 'rally_amber' ? 0xffcf5c : 0xfff6e0,
       uiStats: {
         speed: uiSpeed,
         accel: uiAccel,
@@ -464,10 +444,9 @@ window.Timberline = window.Timberline || {};
       rimColor: pick(PALETTES.rims).hex,
       wheelScale: +(0.92 + Math.random() * 0.22).toFixed(2),
       liftOffset: +(-0.04 + Math.random() * 0.20).toFixed(2),
-      frontGear: pick(OPTIONS.frontGear).id,
-      rearGear: pick(OPTIONS.rearGear).id,
+      riderSuit: pick(OPTIONS.riderSuit).id,
       helmetStyle: pick(OPTIONS.helmetStyle).id,
-      exhaust: pick(OPTIONS.exhaust).id,
+      headlightMode: pick(OPTIONS.headlightMode).id,
       underglow: Math.random() < 0.35 ? pick(PALETTES.underglow).id : 'none',
       engineTier: Math.floor(Math.random() * 4),
       suspensionTune: +(0.25 + Math.random() * 0.60).toFixed(2),
@@ -481,9 +460,15 @@ window.Timberline = window.Timberline || {};
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.active) {
-          // Ensure saved vehicleId is valid dirt bike
+          // Ensure saved vehicleId is valid dirt bike & backfill real-model gear defaults
           if (!VEHICLES.some((v) => v.id === parsed.active.vehicleId)) {
             parsed.active = createDefaultConfig('enduro450');
+          } else {
+            const def = createDefaultConfig(parsed.active.vehicleId);
+            if (!OPTIONS.riderSuit.some((o) => o.id === parsed.active.riderSuit)) parsed.active.riderSuit = def.riderSuit;
+            if (!OPTIONS.helmetStyle.some((o) => o.id === parsed.active.helmetStyle)) parsed.active.helmetStyle = def.helmetStyle;
+            if (!OPTIONS.headlightMode.some((o) => o.id === parsed.active.headlightMode)) parsed.active.headlightMode = def.headlightMode;
+            if (!OPTIONS.rimStyle.some((o) => o.id === parsed.active.rimStyle)) parsed.active.rimStyle = def.rimStyle;
           }
           parsed.bestTracks = parsed.bestTracks || {};
           return parsed;

@@ -403,20 +403,17 @@ window.Timberline = window.Timberline || {};
     }
 
     _renderBodyTab(body, cfg) {
-      const s1 = this._makeSection(body, 'Handlebar & Front Gear');
-      this._makePillGrid(s1, V.OPTIONS.frontGear, cfg.frontGear, (id) => this.cb.onUpdateConfig({ frontGear: id }));
+      const s1 = this._makeSection(body, '3D Rider Suit Kit');
+      this._makePillGrid(s1, V.OPTIONS.riderSuit, cfg.riderSuit || 'mx_pro', (id) => this.cb.onUpdateConfig({ riderSuit: id }));
 
-      const s2 = this._makeSection(body, 'Rider Helmet & Goggles');
-      this._makePillGrid(s2, V.OPTIONS.helmetStyle, cfg.helmetStyle, (id) => this.cb.onUpdateConfig({ helmetStyle: id }));
+      const s2 = this._makeSection(body, '3D Helmet Model');
+      this._makePillGrid(s2, V.OPTIONS.helmetStyle, cfg.helmetStyle || 'team_mx', (id) => this.cb.onUpdateConfig({ helmetStyle: id }));
 
-      const s3 = this._makeSection(body, 'Exhaust Pipe');
-      this._makePillGrid(s3, V.OPTIONS.exhaust, cfg.exhaust, (id) => this.cb.onUpdateConfig({ exhaust: id }));
+      const s3 = this._makeSection(body, 'Headlight Beam Mode');
+      this._makePillGrid(s3, V.OPTIONS.headlightMode, cfg.headlightMode || 'stock', (id) => this.cb.onUpdateConfig({ headlightMode: id }));
 
-      const s4 = this._makeSection(body, 'Tail & Frame Gear');
-      this._makePillGrid(s4, V.OPTIONS.rearGear, cfg.rearGear, (id) => this.cb.onUpdateConfig({ rearGear: id }));
-
-      const s5 = this._makeSection(body, 'Frame Underglow');
-      this._makeSwatches(s5, V.PALETTES.underglow, cfg.underglow || 'none', (c) => this.cb.onUpdateConfig({ underglow: c }), false);
+      const s4 = this._makeSection(body, 'Frame Underglow');
+      this._makeSwatches(s4, V.PALETTES.underglow, cfg.underglow || 'none', (c) => this.cb.onUpdateConfig({ underglow: c }), false);
     }
 
     _renderTuneTab(body, cfg, saveData) {

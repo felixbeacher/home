@@ -11,6 +11,7 @@ import {
   buildUnderstory,
   buildWorldStructures
 } from './forest_builder.js';
+import { RealWorldModels } from './real_world_models.js';
 
 const T = (window.Timberline = window.Timberline || {});
 const M = T.Math;
@@ -280,10 +281,12 @@ class ThreeRenderer {
     this.bikeLeanGroup = new THREE.Group();
     this.carChassisGroup = new THREE.Group();
     this.carAccessoriesGroup = new THREE.Group();
+    this.carRiderGroup = new THREE.Group();
     this.carLiftGroup = new THREE.Group();
     this.carRoot.add(this.bikeLeanGroup);
     this.bikeLeanGroup.add(this.carChassisGroup);
     this.carChassisGroup.add(this.carAccessoriesGroup);
+    this.carChassisGroup.add(this.carRiderGroup);
     this.bikeLeanGroup.add(this.carLiftGroup);
     this.scene.add(this.carRoot);
 
@@ -292,8 +295,13 @@ class ThreeRenderer {
     this.carWheelBasePos = [];
     this.carWheelRimCaps = [];
 
-    // Asset caches (lazy-loaded once per vehicle)
+    // Asset caches (lazy-loaded once per vehicle & real 3D riders/helmets)
     this.vehicleCache = {};
+    this.riderCache = {};
+    this.riderLoading = {};
+    this.helmetCache = {};
+    this.helmetLoading = {};
+    this._riderTokenSeq = 0;
     this.activeVehicleId = null;
     this.loadingVehicleId = null;
     this.lastRepaintKey = '';
@@ -306,10 +314,11 @@ class ThreeRenderer {
     this.aiGroup = new THREE.Group();
     this.scene.add(this.aiGroup);
 
-    // Realistic Forest, Terrain & Animated Wind/Water handles
+    // Realistic Forest, Terrain, Real World GLB Props & Animated Wind/Water handles
     this.windUniforms = { uTime: { value: 0.0 } };
     this.terrainUniforms = null;
     this.forestTrees = null;
+    this.realWorldModels = null;
     this.understory = null;
     this.waterNormalTex = null;
     this.envTextures = null;
@@ -325,6 +334,9 @@ class ThreeRenderer {
     this.checkpointMesh = null;
     this.nextCheckpointMesh = null;
     this.waterMesh = null;
+
+    // Preload real 3D CC0 posed riders & swappable helmets immediately!
+    this._preloadRiderAssets();
 
     // 3D Particles & Atmospheric Motes (InstancedMesh for blazing performance!)
     this._initParticles();
@@ -500,37 +512,41 @@ class ThreeRenderer {
     // 2. Panoramic Snow-Dusted Alpine Mountain Ring
     this.scene.add(buildMountainRing(this.envTextures));
 
-    // 3. Multi-Species Botanical 3D Forest (Pine, Giant Redwood, Maple, Silver Birch with wind & dappled shadows)
+    // 3. Instant Lightweight Forest Trees (seamlessly swapped out the instant real 3D CC0 tree GLBs finish loading!)
     this.forestTrees = buildForestTrees(world, this.envTextures, this.windUniforms);
     this.scene.add(this.forestTrees.group);
 
-    // 4. Lush Understory (3D Arching Sword-Ferns, Swaying Meadow Grass/Wildflowers & Moss-Capped Granite Boulders)
+    // 4. Lush Understory (Swaying 3D Arching Sword-Ferns & Meadow Grass/Wildflowers)
     this.understory = buildUnderstory(world, this.envTextures, this.windUniforms);
     this.scene.add(this.understory.group);
 
-    // 5. Textured Timber Structures (Bridges, Stunt Ramps, Notched-Log Ranger Lodge, Arch, Campfire, Logs & Creek)
+    // 5. Timber Bridges, Stunt Ramps, Checkered Start/Finish Gantry, Posts & Flowing Redwood Creek
     const structures = buildWorldStructures(world, this.envTextures);
     this.waterMesh = structures.waterMesh;
     this.waterNormalTex = structures.waterNormalTex;
     this.scene.add(structures.group);
 
-    // 6. Smashable Weathered-Timber Wooden Crates
-    const crateGeo = new THREE.BoxGeometry(1.25, 1.25, 1.25);
-    const crateMat = new THREE.MeshStandardMaterial({
-      map: this.envTextures.woodPlank.map,
-      bumpMap: this.envTextures.woodPlank.bump,
-      bumpScale: 0.16,
-      color: 0xd9b382,
-      roughness: 0.85,
-      metalness: 0.04
-    });
-    this.crateMeshes = world.crates.map((cr) => {
-      const m = new THREE.Mesh(crateGeo, crateMat);
-      m.position.set(cr.x, cr.y, cr.z);
-      m.castShadow = true;
-      m.receiveShadow = true;
-      this.scene.add(m);
-      return m;
+    // 6. Real CC0 3D World Models: Log Cabin, Campfire, Tents, Picnic Tables, Boulders, Logs, Stumps, Crates, Flags, Hay Bales & 5 Real 3D Tree Species!
+    this.crateMeshes = [];
+    this.realWorldModels = new RealWorldModels(this.scene, world, this.windUniforms, {
+      onCratesReady: (realCrateMeshes) => {
+        this.crateMeshes = realCrateMeshes;
+      },
+      onTreesReady: () => {
+        // Seamlessly remove fallback procedural trees once all 5 real sculpted CC0 3D tree species are live!
+        if (this.forestTrees && this.forestTrees.group) {
+          this.scene.remove(this.forestTrees.group);
+          this.forestTrees.group.traverse((o) => {
+            if (o.geometry) o.geometry.dispose();
+            if (o.material) o.material.dispose();
+          });
+          this.forestTrees = null;
+        }
+        // Apply current biome grading to real 3D trees immediately!
+        if (this._lastBiomeObj && this.realWorldModels) {
+          this.realWorldModels.applyBiome(this._lastBiomeObj);
+        }
+      }
     });
 
     // Ensure initial biome tints apply cleanly on first frame
@@ -730,15 +746,9 @@ class ThreeRenderer {
 
     // Swap scene nodes if switching vehicle class
     if (this.activeVehicleId !== vid) {
-      // Detach old chassis & wheels (keep cached!)
-      while (this.carChassisGroup.children.length > 0) {
-        const ch = this.carChassisGroup.children[0];
-        if (ch === this.carAccessoriesGroup) break;
-        this.carChassisGroup.remove(ch);
-      }
-      // Keep carAccessoriesGroup inside carChassisGroup
+      // Keep carAccessoriesGroup & carRiderGroup inside carChassisGroup
       this.carChassisGroup.children.slice().forEach((c) => {
-        if (c !== this.carAccessoriesGroup) this.carChassisGroup.remove(c);
+        if (c !== this.carAccessoriesGroup && c !== this.carRiderGroup) this.carChassisGroup.remove(c);
       });
       for (const p of this.carWheelPivots) this.bikeLeanGroup.remove(p);
       this.carWheelPivots = [];
@@ -823,9 +833,10 @@ class ThreeRenderer {
       );
     }
 
-    // 3. Rebuild Articulated Motocross Rider, Modular Dirt Bike Gear & Custom Rim Rings!
+    // 3. Rebuild Real 3D Posed Rider, Swappable Real 3D Helmet & Clean Rim Rings!
     const accKey = [
-      vid, cfg.frontGear, cfg.rearGear, cfg.helmetStyle, cfg.exhaust, cfg.underglow,
+      vid, cfg.riderSuit || 'mx_pro', cfg.helmetStyle || 'team_mx',
+      cfg.headlightMode || 'stock', cfg.underglow || 'none',
       cfg.accentColor, cfg.primaryColor, cfg.rimStyle, cfg.rimColor,
       liftOff.toFixed(2), wScale.toFixed(2)
     ].join('|');
@@ -841,142 +852,195 @@ class ThreeRenderer {
       const c = grp.children[0];
       grp.remove(c);
       c.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material && !o.material._shared) o.material.dispose();
+        if (o.geometry && !o.geometry._shared) o.geometry.dispose();
+        if (o.material && !o.material._shared) {
+          if (o.material.map && o.material.map._owned) o.material.map.dispose();
+          o.material.dispose();
+        }
       });
     }
   }
 
-  // Build an articulated PBR 3D Motocross Rider seated naturally on the dirt bike!
-  _buildMotocrossRider(parent, a, primaryHex, accentHex, helmetStyle) {
-    const rider = new THREE.Group();
-    const jerseyMat = new THREE.MeshStandardMaterial({ color: primaryHex || '#f97316', roughness: 0.62, metalness: 0.08 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: accentHex || '#111827', roughness: 0.45, metalness: 0.22 });
-    const pantMat = new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.72, metalness: 0.05 });
-    const bootMat = new THREE.MeshStandardMaterial({ color: 0x11151a, roughness: 0.55, metalness: 0.20 });
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.65 });
+  // =========================================================================
+  // REAL CC0 3D POSED MOTOCROSS & RALLY RIDERS + SWAPPABLE REAL 3D HELMETS
+  // =========================================================================
+  _preloadRiderAssets() {
+    this._ensureRiderTemplate('mx_pro', () => {});
+    this._ensureRiderTemplate('rally_pro', () => {});
+    this._ensureHelmetTemplate('white_mx', () => {});
+    this._ensureHelmetTemplate('black_stealth', () => {});
+  }
 
-    const isCarbon = helmetStyle === 'carbon';
-    const isStealth = helmetStyle === 'stealth';
-    const isGold = helmetStyle === 'gold_visor';
-    const helmMat = new THREE.MeshPhysicalMaterial({
-      color: isCarbon ? 0x1c2128 : (isStealth ? 0x22272e : (primaryHex || '#f97316')),
-      roughness: isStealth ? 0.72 : 0.16,
-      metalness: isCarbon ? 0.45 : 0.22,
-      clearcoat: isStealth ? 0.0 : 1.0,
-      clearcoatRoughness: 0.06
-    });
-    const goggleMat = new THREE.MeshPhysicalMaterial({
-      color: isGold ? 0xffd028 : 0x12d8ff,
-      metalness: 0.92,
-      roughness: 0.08,
-      clearcoat: 1.0,
-      emissive: isGold ? 0x5c3e00 : 0x05283a,
-      emissiveIntensity: 0.45
-    });
-
-    const addLimb = (p0, p1, r0, r1, mat) => {
-      const v0 = new THREE.Vector3(...p0), v1 = new THREE.Vector3(...p1);
-      const dir = new THREE.Vector3().subVectors(v1, v0);
-      const len = dir.length();
-      if (len < 1e-4) return;
-      const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 10), mat);
-      m.position.copy(v0).addScaledVector(dir, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      m.castShadow = true;
-      rider.add(m);
-    };
-
-    const hipY = a.seatY + 0.08;
-    const hipZ = a.seatZ - 0.06;
-    const chestY = hipY + 0.52;
-    const chestZ = hipZ + 0.24;
-
-    // Pelvis & athletic forward-leaning torso + chest protector armor
-    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.26), pantMat);
-    hips.position.set(0, hipY, hipZ);
-    hips.castShadow = true;
-    rider.add(hips);
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.24), jerseyMat);
-    torso.position.set(0, (hipY + chestY) * 0.5 + 0.02, (hipZ + chestZ) * 0.5);
-    torso.rotation.x = 0.46; // Aggressive MX attack lean forward over tank!
-    torso.castShadow = true;
-    rider.add(torso);
-
-    const armor = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.30, 0.27), trimMat);
-    armor.position.set(0, chestY - 0.08, chestZ - 0.02);
-    armor.rotation.x = 0.46;
-    armor.castShadow = true;
-    rider.add(armor);
-
-    // Legs (thighs gripping shrouds, knees, shin guards & MX boots on footpegs!)
-    for (const sx of [-1, 1]) {
-      const hipP = [sx * 0.14, hipY, hipZ + 0.02];
-      const kneeP = [sx * (a.pegX + 0.03), a.seatY - 0.16, a.pegZ + 0.24];
-      const pegP = [sx * a.pegX, a.pegY + 0.06, a.pegZ];
-      addLimb(hipP, kneeP, 0.095, 0.078, pantMat);
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 8), trimMat);
-      knee.position.set(...kneeP);
-      rider.add(knee);
-      addLimb(kneeP, pegP, 0.074, 0.066, bootMat);
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.24), bootMat);
-      boot.position.set(sx * a.pegX, a.pegY + 0.04, a.pegZ + 0.06);
-      boot.castShadow = true;
-      rider.add(boot);
+  _ensureRiderTemplate(suitId, onReady) {
+    const key = suitId === 'rally_pro' ? 'rally_pro' : 'mx_pro';
+    if (this.riderCache[key]) {
+      onReady(this.riderCache[key]);
+      return;
     }
-
-    // Arms reaching cleanly from shoulders through bent elbows onto handlebar grips!
-    for (const sx of [-1, 1]) {
-      const shP = [sx * 0.22, chestY + 0.04, chestZ + 0.02];
-      const gripP = [sx * a.barW, a.barY, a.barZ];
-      const elbP = [sx * (a.barW * 0.88 + 0.04), (shP[1] + gripP[1]) * 0.5 - 0.06, (shP[2] + gripP[2]) * 0.5 - 0.06];
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.082, 8, 8), jerseyMat);
-      sh.position.set(...shP);
-      rider.add(sh);
-      addLimb(shP, elbP, 0.066, 0.056, jerseyMat);
-      addLimb(elbP, gripP, 0.054, 0.044, jerseyMat);
-      const glove = new THREE.Mesh(new THREE.SphereGeometry(0.058, 8, 8), gloveMat);
-      glove.position.set(...gripP);
-      rider.add(glove);
+    if (!this.riderLoading[key]) {
+      this.riderLoading[key] = [onReady];
+      const file = key === 'rally_pro' ? 'assets/models/rally_rider.glb' : 'assets/models/mx_rider.glb';
+      const paintKey = key === 'rally_pro'
+        ? { hueCenter: 215, hueSpread: 44, minSat: 0.24, minVal: 0.16, maxVal: 0.98 }
+        : { hueCenter: 135, hueSpread: 46, minSat: 0.24, minVal: 0.16, maxVal: 0.98 };
+      this.loader.load(file, (gltf) => {
+        const root = gltf.scene;
+        let origMat = null;
+        root.traverse((o) => {
+          if (o.isMesh) {
+            if (o.geometry) o.geometry._shared = true;
+            if (!origMat) origMat = o.material;
+          }
+        });
+        const tpl = {
+          key,
+          bodyNode: root.getObjectByName('body') || root.children[0],
+          helmetNode: root.getObjectByName('helmet') || null,
+          origMat,
+          paintKey
+        };
+        this.riderCache[key] = tpl;
+        const cbs = this.riderLoading[key] || [];
+        delete this.riderLoading[key];
+        cbs.forEach((fn) => fn(tpl));
+      }, undefined, (err) => {
+        console.warn('Real rider GLB load failed:', file, err);
+        delete this.riderLoading[key];
+      });
+    } else {
+      this.riderLoading[key].push(onReady);
     }
+  }
 
-    // Detailed Motocross Helmet (shell + chin guard + peak visor + mirrored MX goggles!)
-    const headY = chestY + 0.26;
-    const headZ = chestZ + 0.12;
-    const helmetG = new THREE.Group();
-    helmetG.position.set(0, headY, headZ);
-    helmetG.rotation.x = 0.14;
+  _ensureHelmetTemplate(styleKey, onReady) {
+    const key = styleKey === 'black_stealth' ? 'black_stealth' : 'white_mx';
+    if (this.helmetCache[key]) {
+      onReady(this.helmetCache[key]);
+      return;
+    }
+    if (!this.helmetLoading[key]) {
+      this.helmetLoading[key] = [onReady];
+      const file = key === 'black_stealth' ? 'assets/models/helmet_black.glb' : 'assets/models/helmet_mx_white.glb';
+      this.loader.load(file, (gltf) => {
+        const root = gltf.scene;
+        let origMat = null;
+        root.traverse((o) => {
+          if (o.isMesh) {
+            if (o.geometry) o.geometry._shared = true;
+            if (!origMat) origMat = o.material;
+          }
+        });
+        const tpl = { key, root, origMat };
+        this.helmetCache[key] = tpl;
+        const cbs = this.helmetLoading[key] || [];
+        delete this.helmetLoading[key];
+        cbs.forEach((fn) => fn(tpl));
+      }, undefined, (err) => {
+        console.warn('Real helmet GLB load failed:', file, err);
+        delete this.helmetLoading[key];
+      });
+    } else {
+      this.helmetLoading[key].push(onReady);
+    }
+  }
 
-    const shell = new THREE.Mesh(new THREE.SphereGeometry(0.175, 14, 12), helmMat);
-    shell.scale.set(0.94, 1.02, 1.12);
-    shell.castShadow = true;
-    helmetG.add(shell);
+  _attachRealRider(parent, a, suitId, primaryHex, helmetStyle) {
+    const token = ++this._riderTokenSeq;
+    parent.userData._riderToken = token;
 
-    // Pointed motocross chin guard
-    const chin = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.11, 0.22), helmMat);
-    chin.position.set(0, -0.075, 0.12);
-    chin.rotation.x = 0.25;
-    helmetG.add(chin);
+    this._ensureRiderTemplate(suitId, (tpl) => {
+      if (parent.userData._riderToken !== token) return;
 
-    // Extended MX peak sun visor
-    const peak = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.025, 0.22), trimMat);
-    peak.position.set(0, 0.135, 0.14);
-    peak.rotation.x = -0.18;
-    helmetG.add(peak);
+      const buildWithHelmet = (extHelmetTpl) => {
+        if (parent.userData._riderToken !== token) return;
+        this._clearGroup(parent);
 
-    // Mirrored MX goggles + strap
-    const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.085, 0.09), goggleMat);
-    goggles.position.set(0, 0.02, 0.15);
-    helmetG.add(goggles);
-    const strap = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.018, 6, 16), trimMat);
-    strap.rotation.x = Math.PI * 0.5;
-    strap.position.set(0, 0.02, -0.01);
-    helmetG.add(strap);
+        const riderRoot = new THREE.Group();
+        riderRoot.position.set(0, a.seatY, a.seatZ);
 
-    rider.add(helmetG);
-    parent.add(rider);
-    return rider;
+        // Live team-colored jersey/pants repaint on real sculpted rider PBR texture!
+        const paintData = extractPaintData(tpl.origMat ? tpl.origMat.map : null, tpl.paintKey);
+        if (paintData) {
+          repaintCarCanvas(paintData, primaryHex || '#f97316');
+          paintData.paintTex._owned = true;
+        }
+        const riderMat = new THREE.MeshStandardMaterial({
+          map: paintData ? paintData.paintTex : (tpl.origMat ? tpl.origMat.map : null),
+          normalMap: tpl.origMat ? tpl.origMat.normalMap : null,
+          normalScale: new THREE.Vector2(0.85, 0.85),
+          roughnessMap: tpl.origMat ? tpl.origMat.roughnessMap : null,
+          metalnessMap: tpl.origMat ? tpl.origMat.metalnessMap : null,
+          roughness: 0.68,
+          metalness: 0.14
+        });
+
+        const bodyClone = tpl.bodyNode.clone(true);
+        bodyClone.traverse((o) => {
+          if (o.isMesh) {
+            o.material = riderMat;
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        riderRoot.add(bodyClone);
+
+        // Native sculpted helmet OR swapped real CC0 3D helmet at exact head pivot!
+        const helmPos = tpl.helmetNode ? tpl.helmetNode.position : new THREE.Vector3(0, 0.76, 0.34);
+        if (!extHelmetTpl && tpl.helmetNode) {
+          const hClone = tpl.helmetNode.clone(true);
+          const hMat = new THREE.MeshPhysicalMaterial({
+            map: riderMat.map,
+            normalMap: riderMat.normalMap,
+            roughnessMap: riderMat.roughnessMap,
+            roughness: 0.22,
+            metalness: 0.20,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06
+          });
+          hClone.traverse((o) => {
+            if (o.isMesh) {
+              o.material = hMat;
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          riderRoot.add(hClone);
+        } else if (extHelmetTpl) {
+          const hClone = extHelmetTpl.root.clone(true);
+          hClone.position.copy(helmPos);
+          const isGold = helmetStyle === 'gold_carbon';
+          const hMat = new THREE.MeshPhysicalMaterial({
+            map: extHelmetTpl.origMat ? extHelmetTpl.origMat.map : null,
+            normalMap: extHelmetTpl.origMat ? extHelmetTpl.origMat.normalMap : null,
+            roughnessMap: extHelmetTpl.origMat ? extHelmetTpl.origMat.roughnessMap : null,
+            color: isGold ? new THREE.Color(0xffc838) : new THREE.Color(0xffffff),
+            metalness: isGold ? 0.90 : (helmetStyle === 'black_stealth' ? 0.35 : 0.14),
+            roughness: isGold ? 0.14 : (helmetStyle === 'black_stealth' ? 0.18 : 0.20),
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.05,
+            iridescence: isGold ? 0.55 : 0.0,
+            envMapIntensity: isGold ? 1.85 : 1.3
+          });
+          hClone.traverse((o) => {
+            if (o.isMesh) {
+              o.material = hMat;
+              o.castShadow = true;
+              o.receiveShadow = true;
+            }
+          });
+          riderRoot.add(hClone);
+        }
+
+        parent.add(riderRoot);
+      };
+
+      const wantSwap = helmetStyle === 'white_mx' || helmetStyle === 'black_stealth' || helmetStyle === 'gold_carbon';
+      if (wantSwap) {
+        this._ensureHelmetTemplate(helmetStyle === 'black_stealth' ? 'black_stealth' : 'white_mx', buildWithHelmet);
+      } else {
+        buildWithHelmet(null);
+      }
+    });
   }
 
   _rebuildAccessories(cfg, stats, vehDef) {
@@ -984,141 +1048,53 @@ class ThreeRenderer {
     this._clearGroup(this.carLiftGroup);
 
     const a = vehDef.anchors;
-    const grp = this.carAccessoriesGroup;
 
-    const accentMat = new THREE.MeshPhysicalMaterial({ color: cfg.accentColor || '#f59f00', metalness: 0.45, roughness: 0.25, clearcoat: 0.8 });
-    const paintMat = new THREE.MeshPhysicalMaterial({ color: cfg.primaryColor || '#f97316', metalness: 0.45, roughness: 0.25, clearcoat: 0.9 });
-    const carbonMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, metalness: 0.35, roughness: 0.38 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe6edf5, metalness: 0.96, roughness: 0.08 });
-    const tiMat = new THREE.MeshStandardMaterial({ color: 0x9bb2c9, metalness: 0.92, roughness: 0.18 });
-    const ledMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff8dc, emissiveIntensity: 2.3 });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2222, emissive: 0xff1111, emissiveIntensity: 1.4 });
+    // --- A. REAL SCULPTED CC0 3D POSED MOTOCROSS / RALLY RIDER + SWAPPABLE REAL 3D HELMET! ---
+    this._attachRealRider(
+      this.carRiderGroup,
+      a,
+      cfg.riderSuit || 'mx_pro',
+      cfg.primaryColor,
+      cfg.helmetStyle || 'team_mx'
+    );
 
-    const addBox = (parent, x, y, z, sx, sy, sz, mat, rx, ry, rz) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
-      m.position.set(x, y, z);
-      if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
-      m.castShadow = true;
-      parent.add(m);
-      return m;
-    };
-
-    const addTube = (parent, p0, p1, r0, r1, mat) => {
-      const v0 = new THREE.Vector3(...p0), v1 = new THREE.Vector3(...p1);
-      const dir = new THREE.Vector3().subVectors(v1, v0);
-      const len = dir.length();
-      if (len < 1e-4) return;
-      const geo = new THREE.CylinderGeometry(r1, r0, len, 10);
-      const m = new THREE.Mesh(geo, mat);
-      m.position.copy(v0).addScaledVector(dir, 0.5);
-      m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-      m.castShadow = true;
-      parent.add(m);
-      return m;
-    };
-
-    // --- A. ARTICULATED 3D MOTOCROSS RIDER (Team Jersey + Helmet + Goggles!) ---
-    this._buildMotocrossRider(grp, a, cfg.primaryColor, cfg.accentColor, cfg.helmetStyle || 'mx_pro');
-
-    // Subtle crisp tail brake-light LED
-    addBox(grp, 0, a.tailY - 0.04, a.tailZ, 0.14, 0.05, 0.05, tailMat);
-
-    // --- B. CUSTOM ANODIZED / EXCEL RIM RINGS ON BOTH SPINNING KNOBBY WHEELS ---
-    const rimMat = new THREE.MeshStandardMaterial({
-      color: cfg.rimColor || '#eab308',
-      metalness: cfg.rimStyle === 'neon_tape' ? 0.15 : 0.85,
-      roughness: cfg.rimStyle === 'neon_tape' ? 0.30 : 0.20,
-      emissive: cfg.rimStyle === 'neon_tape' ? (cfg.rimColor || '#22c55e') : 0x000000,
-      emissiveIntensity: cfg.rimStyle === 'neon_tape' ? 0.65 : 0.0
-    });
+    // --- B. OPTIONAL SLEEK ANODIZED RIM RINGS (Leave stock factory GLB spoke rims 100% pure on 'stock'!) ---
+    const rimStyle = cfg.rimStyle || 'stock';
     const baseR = vehDef.geom.wheelRadius;
     for (let i = 0; i < this.carWheelRimCaps.length; i++) {
       const capGrp = this.carWheelRimCaps[i];
       this._clearGroup(capGrp);
-      const rr = baseR * 0.68;
-      // Mount anodized rim rings on BOTH sides of the narrow MX wheel!
+      if (rimStyle === 'stock') continue;
+
+      const rimMat = new THREE.MeshStandardMaterial({
+        color: cfg.rimColor || '#eab308',
+        metalness: rimStyle === 'neon_tape' ? 0.15 : 0.88,
+        roughness: rimStyle === 'neon_tape' ? 0.28 : 0.18,
+        emissive: rimStyle === 'neon_tape' ? (cfg.rimColor || '#22c55e') : 0x000000,
+        emissiveIntensity: rimStyle === 'neon_tape' ? 0.72 : 0.0
+      });
+      const hubMat = new THREE.MeshStandardMaterial({
+        color: cfg.accentColor || '#f59f00',
+        metalness: 0.85,
+        roughness: 0.22
+      });
+
+      const rr = baseR * 0.69;
       for (const side of [-1, 1]) {
-        const ox = side * 0.068;
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, baseR * 0.036, 8, 24), rimMat);
+        const ox = side * 0.066;
+        const tubeR = rimStyle === 'neon_tape' ? baseR * 0.022 : baseR * 0.032;
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(rr, tubeR, 10, 28), rimMat);
         ring.rotation.y = Math.PI * 0.5;
         ring.position.x = ox;
         capGrp.add(ring);
 
-        // Anodized billet axle hub
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.20, rr * 0.20, 0.04, 10), accentMat);
-        hub.rotation.z = Math.PI * 0.5;
-        hub.position.x = ox + side * 0.01;
-        capGrp.add(hub);
-
-        if (cfg.rimStyle === 'beadlock') {
-          for (let b = 0; b < 8; b++) {
-            const ang = (b / 8) * M.TWO_PI;
-            addBox(capGrp, ox + side * 0.014, Math.cos(ang) * rr * 1.02, Math.sin(ang) * rr * 1.02, 0.02, 0.035, 0.035, accentMat);
-          }
-        } else if (cfg.rimStyle === 'gold_excel') {
-          for (let s = 0; s < 6; s++) {
-            const ang = (s / 6) * M.TWO_PI;
-            addTube(capGrp, [ox, Math.cos(ang) * rr * 0.20, Math.sin(ang) * rr * 0.20], [ox, Math.cos(ang) * rr * 0.96, Math.sin(ang) * rr * 0.96], 0.012, 0.010, chromeMat);
-          }
+        if (rimStyle === 'gold_excel') {
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.18, rr * 0.18, 0.032, 14), hubMat);
+          hub.rotation.z = Math.PI * 0.5;
+          hub.position.x = ox + side * 0.008;
+          capGrp.add(hub);
         }
       }
-    }
-
-    // --- C. HANDLEBAR & FRONT END GEAR ---
-    const fg = cfg.frontGear || 'none';
-    if (fg === 'handguards') {
-      for (const sx of [-1, 1]) {
-        addBox(grp, sx * (a.barW + 0.04), a.barY + 0.01, a.barZ + 0.08, 0.16, 0.09, 0.04, paintMat, 0, sx * 0.28, 0);
-        addTube(grp, [sx * (a.barW - 0.08), a.barY, a.barZ], [sx * (a.barW + 0.09), a.barY, a.barZ + 0.07], 0.014, 0.014, carbonMat);
-      }
-    } else if (fg === 'led_bar') {
-      addBox(grp, 0, a.frontY + 0.02, a.frontZ + 0.05, 0.34, 0.11, 0.10, carbonMat);
-      addBox(grp, 0, a.frontY + 0.02, a.frontZ + 0.105, 0.28, 0.07, 0.03, ledMat);
-    } else if (fg === 'rally_tower') {
-      addBox(grp, 0, a.frontY + 0.16, a.frontZ + 0.06, 0.30, 0.36, 0.05, carbonMat, -0.32, 0, 0);
-      for (const sx of [-0.08, 0.08]) {
-        const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 12), ledMat);
-        lamp.rotation.x = Math.PI * 0.5;
-        lamp.position.set(sx, a.frontY + 0.04, a.frontZ + 0.10);
-        grp.add(lamp);
-      }
-    } else if (fg === 'aero_plate') {
-      addBox(grp, 0, a.frontY + 0.04, a.frontZ + 0.04, 0.30, 0.30, 0.04, accentMat, -0.28, 0, 0);
-      addBox(grp, 0, a.frontY + 0.04, a.frontZ + 0.065, 0.10, 0.24, 0.02, paintMat, -0.28, 0, 0);
-    }
-
-    // --- D. TAIL & FRAME EXTRAS ---
-    const rg = cfg.rearGear || 'none';
-    if (rg === 'number_fin') {
-      addBox(grp, 0, a.tailY + 0.08, a.tailZ + 0.08, 0.04, 0.18, 0.34, accentMat, -0.22, 0, 0);
-    } else if (rg === 'tool_bag') {
-      addBox(grp, 0, a.tailY + 0.08, a.tailZ + 0.18, 0.24, 0.13, 0.28, carbonMat);
-      addBox(grp, 0, a.tailY + 0.15, a.tailZ + 0.18, 0.25, 0.025, 0.08, accentMat);
-    } else if (rg === 'whip_flag') {
-      addTube(grp, [0.08, a.tailY, a.tailZ + 0.06], [0.10, a.tailY + 1.15, a.tailZ - 0.18], 0.012, 0.008, chromeMat);
-      addBox(grp, 0.10, a.tailY + 1.05, a.tailZ - 0.30, 0.02, 0.18, 0.28, paintMat);
-    }
-
-    // --- E. CUSTOM MOTOCROSS EXHAUST PIPES ---
-    const exh = cfg.exhaust || 'stock';
-    if (exh === 'titanium') {
-      addTube(grp, [a.exhaustX, a.exhaustY - 0.10, a.exhaustZ + 0.38], [a.exhaustX - 0.02, a.exhaustY + 0.06, a.exhaustZ - 0.14], 0.048, 0.056, tiMat);
-      addTube(grp, [a.exhaustX - 0.02, a.exhaustY + 0.06, a.exhaustZ - 0.14], [a.exhaustX - 0.02, a.exhaustY + 0.09, a.exhaustZ - 0.22], 0.040, 0.032, carbonMat);
-    } else if (exh === 'carbon') {
-      addTube(grp, [a.exhaustX, a.exhaustY - 0.08, a.exhaustZ + 0.34], [a.exhaustX - 0.02, a.exhaustY + 0.06, a.exhaustZ - 0.16], 0.052, 0.056, carbonMat);
-      addTube(grp, [a.exhaustX - 0.02, a.exhaustY + 0.06, a.exhaustZ - 0.16], [a.exhaustX - 0.02, a.exhaustY + 0.08, a.exhaustZ - 0.22], 0.046, 0.034, chromeMat);
-    } else if (exh === 'dual_high') {
-      for (const sx of [-1, 1]) {
-        addTube(grp, [sx * Math.abs(a.exhaustX), a.exhaustY - 0.06, a.exhaustZ + 0.38], [sx * (Math.abs(a.exhaustX) + 0.02), a.exhaustY + 0.08, a.exhaustZ - 0.14], 0.044, 0.052, chromeMat);
-      }
-    } else if (exh === 'megaphone') {
-      addTube(grp, [a.exhaustX, a.exhaustY - 0.12, a.exhaustZ + 0.42], [a.exhaustX - 0.03, a.exhaustY + 0.08, a.exhaustZ - 0.18], 0.034, 0.072, accentMat);
-    }
-
-    // --- F. UNDER-FRAME NEON ACCENT ---
-    if (cfg.underglow && cfg.underglow !== 'none') {
-      const neonMat = new THREE.MeshBasicMaterial({ color: cfg.underglow });
-      addBox(grp, 0, a.underY, -0.05, 0.18, 0.04, 0.92, neonMat);
     }
   }
 
@@ -1260,17 +1236,13 @@ class ThreeRenderer {
       });
       chassisGroup.add(chassisClone);
 
-      // Articulated 3D Motocross Rider seated on each rival dirt bike!
+      // Real sculpted CC0 3D Posed Motocross / Rally Rider seated on each rival dirt bike!
       const a = tpl.vehDef.anchors;
-      this._buildMotocrossRider(chassisGroup, a, ai.color, '#111827', 'mx_pro');
-
-      // Emissive taillight & front LED lamp so rival dirt bikes pop at dusk & Midnight Woods!
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
-      tl.position.set(0, a.tailY - 0.04, a.tailZ);
-      chassisGroup.add(tl);
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff6d6 }));
-      hl.position.set(0, a.frontY, a.frontZ + 0.05);
-      chassisGroup.add(hl);
+      const aiRiderGroup = new THREE.Group();
+      chassisGroup.add(aiRiderGroup);
+      const isRallyBike = ai.vehicleId === 'scrambler750' || ai.vehicleId === 'rally650';
+      const aiHelmet = ai.id === 'ai_1' ? 'white_mx' : (ai.id === 'ai_3' ? 'black_stealth' : (ai.id === 'ai_4' ? 'gold_carbon' : 'team_mx'));
+      this._attachRealRider(aiRiderGroup, a, isRallyBike ? 'rally_pro' : 'mx_pro', ai.color, aiHelmet);
 
       // Clone front & rear spinning & steering knobby dirt bike wheels inside leanGroup!
       for (const k of ['f', 'r']) {
@@ -1522,6 +1494,7 @@ class ThreeRenderer {
     // Biome Atmosphere, Fog, Sun & PMREM Environment Map Reflections!
     if (this.lastBiomeId !== biome.id) {
       this.lastBiomeId = biome.id;
+      this._lastBiomeObj = biome;
       this.scene.environment = this._buildEnvMap(biome);
       this.scene.fog.color.setRGB(...biome.fogColor);
       this.scene.fog.density = biome.fogDensity * 1.12;
@@ -1537,11 +1510,13 @@ class ThreeRenderer {
       this.skyUniforms.uNightMix.value = biome.nightMix;
       if (this.terrainUniforms) this.terrainUniforms.uAutumnMix.value = biome.autumnMix;
       if (this.forestTrees) this.forestTrees.applyBiomeFoliageColors(biome);
+      if (this.realWorldModels) this.realWorldModels.applyBiome(biome);
       if (this.understory) this.understory.applyBiomeUnderstoryColors(biome);
     }
     const animTime = time % 628.3185;
     this.skyUniforms.uTime.value = animTime;
     this.windUniforms.uTime.value = animTime;
+    if (this.realWorldModels) this.realWorldModels.updateVisibility(camPos);
 
     // Move shadow-casting directional sun frustum smoothly with the player's car!
     const sx = biome.sunDir[0] * 55, sy = biome.sunDir[1] * 55, sz = biome.sunDir[2] * 55;
@@ -1549,9 +1524,10 @@ class ThreeRenderer {
     this.sunLight.target.position.set(carState.pos[0], carState.pos[1], carState.pos[2]);
     this.sunLight.target.updateMatrixWorld();
 
-    // Dynamic Car Headlight, Neon Underglow & Campfire Lights
+    // Dynamic Dirt Bike Headlight, Neon Underglow & Campfire Lights
     if (headlightsOn) {
       const reach = stats.hasLightbar ? 11.5 : 8.5;
+      this.headlight.color.setHex(stats.headlightColor || 0xfff4d4);
       this.headlight.position.set(
         carState.pos[0] + carState.forward[0] * reach,
         carState.pos[1] + 2.4,
