@@ -39,9 +39,21 @@
           </div>
           <h1 id="garage-car-name">Titan Crusher</h1>
           <p id="garage-car-tagline">Towering suspension &amp; giant lugs — crushes logs and hills effortlessly.</p>
+          <div class="track-picker-label">SELECT RACE CIRCUIT</div>
+          <div id="track-selector" class="track-selector">
+            <button type="button" class="track-pill active" data-track="grand_gp">
+              <strong>Grand Prix</strong><span>2 Laps · 9.0 km</span>
+            </button>
+            <button type="button" class="track-pill" data-track="dirt_rally">
+              <strong>Dirt Rally</strong><span>2 Laps · 5.7 km</span>
+            </button>
+            <button type="button" class="track-pill" data-track="grand_sprint">
+              <strong>Canyon Sprint</strong><span>1 Lap · 4.5 km</span>
+            </button>
+          </div>
           <div class="cta-row">
-            <button id="btn-drive-roam" type="button" class="cta-primary">DRIVE FOREST</button>
-            <button id="btn-drive-race" type="button" class="cta-secondary">TRAIL RALLY</button>
+            <button id="btn-drive-race" type="button" class="cta-primary">START RACE</button>
+            <button id="btn-drive-roam" type="button" class="cta-secondary">FREE ROAM</button>
           </div>
         </div>
       </div>
@@ -101,13 +113,20 @@
           </div>
 
           <div id="race-panel" class="hud-card hidden">
+            <div class="race-pos-box" id="race-pos-box">
+              <div id="race-pos">4TH</div>
+              <div class="race-pos-total">/ 6</div>
+            </div>
             <div class="compass-ring">
               <div id="race-compass-arrow"></div>
             </div>
             <div class="race-meta">
-              <div id="race-cp">Gate 1 / 12</div>
-              <div id="race-time">00:00.0</div>
-              <div id="race-best">Best --:--</div>
+              <div id="race-track-name">Timberline Grand Prix</div>
+              <div id="race-cp">LAP 1/2 · Gate 1/28</div>
+              <div class="race-time-row">
+                <span id="race-time">00:00.0</span>
+                <span id="race-best">Best --:--</span>
+              </div>
             </div>
           </div>
         </div>
@@ -126,6 +145,28 @@
       </div>
 
       <div id="stunt-feed"></div>
+      <div id="race-countdown" class="hidden">3</div>
+      <div id="wrong-way-banner" class="hidden">WRONG WAY — TURN AROUND</div>
+
+      <!-- Race Finish Podium Modal -->
+      <div id="race-results-modal" class="hidden">
+        <div class="results-card">
+          <div id="results-kicker" class="results-kicker">TIMBERLINE GRAND PRIX · COMPLETE</div>
+          <div id="results-rank-title" class="results-rank-title">1ST PLACE!</div>
+          <div id="results-summary-row" class="results-summary-row">
+            <div><span>TOTAL TIME</span><strong id="res-total-time">00:00.0</strong></div>
+            <div><span>BEST LAP</span><strong id="res-best-lap">00:00.0</strong></div>
+            <div><span>RECORD</span><strong id="res-record">--:--</strong></div>
+          </div>
+          <div id="results-standings" class="results-standings"></div>
+          <div class="results-actions">
+            <button id="btn-race-again" type="button" class="cta-primary">RACE AGAIN</button>
+            <button id="btn-next-track" type="button" class="cta-secondary">NEXT TRACK</button>
+            <button id="btn-results-garage" type="button" class="top-pill">Garage</button>
+            <button id="btn-results-roam" type="button" class="top-pill">Free Roam</button>
+          </div>
+        </div>
+      </div>
 
       <div class="touch-controls">
         <div class="touch-group">
@@ -180,6 +221,7 @@
   <script src="js/world.js"></script>
   <script type="module" src="js/renderer_three.js"></script>
   <script src="js/physics.js"></script>
+  <script src="js/race.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/main.js"></script>
 </body>

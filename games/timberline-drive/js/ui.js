@@ -36,6 +36,18 @@ window.Timberline = window.Timberline || {};
       bindClick('btn-garage-mute', () => { this.cb.onToggleMute(); });
       bindClick('btn-randomize', () => { T.Audio.playUIClick(740); this.cb.onRandomize(); });
       bindClick('btn-reset-build', () => { T.Audio.playUIClick(440); this.cb.onResetBuild(); });
+      bindClick('btn-race-again', () => { T.Audio.playUIClick(720); if (this.cb.onRaceAgain) this.cb.onRaceAgain(); });
+      bindClick('btn-next-track', () => { T.Audio.playUIClick(680); if (this.cb.onNextTrack) this.cb.onNextTrack(); });
+      bindClick('btn-results-garage', () => { T.Audio.playUIClick(520); this.hideRaceResults(); this.cb.onOpenGarage(); });
+      bindClick('btn-results-roam', () => { T.Audio.playUIClick(600); this.hideRaceResults(); this.cb.onStartDrive(false); });
+
+      // Garage Race Track selector pills
+      document.querySelectorAll('#track-selector .track-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          T.Audio.playUIClick(660);
+          if (this.cb.onSelectTrack) this.cb.onSelectTrack(btn.dataset.track);
+        });
+      });
 
       // Garage tab buttons
       document.querySelectorAll('.garage-tab-btn').forEach((btn) => {
@@ -101,9 +113,93 @@ window.Timberline = window.Timberline || {};
 
     updateModeLabel(raceActive) {
       const el = document.getElementById('mode-label-hud');
-      if (el) el.textContent = raceActive ? 'Trail Race' : 'Free Roam';
+      if (el) el.textContent = raceActive ? 'Race Mode' : 'Free Roam';
       const raceBox = document.getElementById('race-panel');
       if (raceBox) raceBox.classList.toggle('hidden', !raceActive);
+    }
+
+    updateTrackSelector(trackId) {
+      document.querySelectorAll('#track-selector .track-pill').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.track === trackId);
+      });
+    }
+
+    showCountdown(text, isGo) {
+      const el = document.getElementById('race-countdown');
+      if (!el) return;
+      if (!text) {
+        el.classList.add('hidden');
+        el.classList.remove('go');
+        return;
+      }
+      el.textContent = text;
+      el.classList.toggle('go', !!isGo);
+      el.classList.remove('hidden');
+      // Retrigger pop animation cleanly
+      el.style.animation = 'none';
+      void el.offsetWidth;
+      el.style.animation = '';
+    }
+
+    setWrongWay(show) {
+      const el = document.getElementById('wrong-way-banner');
+      if (el) el.classList.toggle('hidden', !show);
+    }
+
+    _ordinal(n) {
+      const s = ['TH', 'ST', 'ND', 'RD'];
+      const v = n % 100;
+      return n + (s[(v - 20) % 10] || s[v] || s[0]);
+    }
+
+    showRaceResults(results, playerCfg, playerStats, bestRecord, isNewRecord) {
+      const modal = document.getElementById('race-results-modal');
+      if (!modal || !results) return;
+      const kicker = document.getElementById('results-kicker');
+      const title = document.getElementById('results-rank-title');
+      const tot = document.getElementById('res-total-time');
+      const best = document.getElementById('res-best-lap');
+      const rec = document.getElementById('res-record');
+      const list = document.getElementById('results-standings');
+
+      const medal = results.rank === 1 ? '🏆 ' : (results.rank === 2 ? '🥈 ' : (results.rank === 3 ? '🥉 ' : ''));
+      if (kicker) kicker.textContent = results.trackName + (isNewRecord ? ' · NEW TRACK RECORD!' : ' · FINISH');
+      if (title) {
+        title.textContent = medal + this._ordinal(results.rank) + ' PLACE!';
+        title.style.color = results.rank === 1 ? '#fde047' : (results.rank <= 3 ? '#6ee7b7' : '#e2e8f0');
+      }
+      if (tot) tot.textContent = this._formatTime(results.totalTime);
+      if (best) best.textContent = this._formatTime(results.bestLap);
+      if (rec) rec.textContent = bestRecord ? this._formatTime(bestRecord) : '--:--';
+
+      if (list) {
+        list.innerHTML = '';
+        const leaderTime = results.standings[0] ? results.standings[0].finishTime : results.totalTime;
+        results.standings.forEach((row, idx) => {
+          const el = document.createElement('div');
+          el.className = 'res-row' + (row.isPlayer ? ' is-player' : '');
+          const name = row.isPlayer ? ((playerCfg.plateText || 'YOU') + ' (YOU)') : row.name;
+          const veh = row.isPlayer ? playerStats.vehicle.name : row.vehicleName;
+          const col = row.isPlayer ? playerCfg.primaryColor : row.color;
+          const timeStr = idx === 0
+            ? this._formatTime(row.finishTime)
+            : ('+' + Math.max(0.1, row.finishTime - leaderTime).toFixed(1) + 's');
+          el.innerHTML =
+            '<div class="res-left">' +
+              '<span class="res-pos">' + (idx + 1) + '.</span>' +
+              '<span class="res-dot" style="background:' + col + '"></span>' +
+              '<span>' + name + ' <span class="res-veh">· ' + veh + '</span></span>' +
+            '</div>' +
+            '<span class="res-time">' + timeStr + '</span>';
+          list.appendChild(el);
+        });
+      }
+      modal.classList.remove('hidden');
+    }
+
+    hideRaceResults() {
+      const modal = document.getElementById('race-results-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     updateLightsState(on) {
@@ -443,24 +539,40 @@ window.Timberline = window.Timberline || {};
         }
       }
 
-      if (game.raceActive) {
+      if (game.race && game.race.active) {
+        const race = game.race;
+        const track = race.track;
+        const posEl = document.getElementById('race-pos');
+        const posBox = document.getElementById('race-pos-box');
+        const trackEl = document.getElementById('race-track-name');
         const cpEl = document.getElementById('race-cp');
         const timeEl = document.getElementById('race-time');
         const bestEl = document.getElementById('race-best');
         const arrowEl = document.getElementById('race-compass-arrow');
 
-        const total = game.world.checkpoints.length;
-        if (cpEl) cpEl.textContent = 'Gate ' + (game.raceCheckpoint + 1) + ' / ' + total;
-        if (timeEl) timeEl.textContent = this._formatTime(game.raceTimer);
-        if (bestEl) bestEl.textContent = game.saveData.bestLap ? 'Best ' + this._formatTime(game.saveData.bestLap) : 'Best --:--';
+        const total = track.checkpoints.length;
+        if (posEl) posEl.textContent = this._ordinal(race.playerRank);
+        if (posBox) posBox.dataset.rank = String(race.playerRank);
+        if (trackEl) trackEl.textContent = track.shortName + ' · ' + track.kmLabel;
+        if (cpEl) {
+          const lapShown = Math.min(track.laps, race.playerLap + 1);
+          cpEl.textContent = 'LAP ' + lapShown + '/' + track.laps + ' · Gate ' + (race.playerCheckpoint + 1) + '/' + total;
+        }
+        if (timeEl) timeEl.textContent = this._formatTime(race.raceTime);
+        const bestRec = game.saveData.bestTracks && game.saveData.bestTracks[track.id];
+        if (bestEl) bestEl.textContent = bestRec ? 'Best ' + this._formatTime(bestRec) : 'Best --:--';
 
-        // Directional compass arrow pointing relative to car heading!
+        this.setWrongWay(race.wrongWay && race.phase === 'racing');
+
+        // Directional compass arrow pointing cleanly to next checkpoint gate!
         if (arrowEl) {
-          const cp = game.world.checkpoints[game.raceCheckpoint % total];
+          const cp = track.checkpoints[race.playerCheckpoint % total];
           const toTargetYaw = Math.atan2(cp.x - carState.pos[0], cp.z - carState.pos[2]);
           const relAngle = T.Math.angleWrap(carState.yaw - toTargetYaw);
           arrowEl.style.transform = 'rotate(' + (relAngle * 180 / Math.PI).toFixed(1) + 'deg)';
         }
+      } else {
+        this.setWrongWay(false);
       }
 
       this._drawMinimap(carState, game);
@@ -515,30 +627,33 @@ window.Timberline = window.Timberline || {};
       const toX = (wx) => half - wx * scale;
       const toY = (wz) => half - wz * scale;
 
-      // River ribbon
+      // River ribbon (single source of truth from world.js!)
       ctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
-      for (let z = -T.WORLD_HALF; z <= T.WORLD_HALF; z += 16) {
-        const rx = 72 + Math.sin(z * 0.015) * 34 + Math.cos(z * 0.008) * 16;
+      for (let z = -T.WORLD_HALF; z <= T.WORLD_HALF; z += 24) {
+        const rx = T.riverCenterX(z);
         if (z === -T.WORLD_HALF) ctx.moveTo(toX(rx), toY(z));
         else ctx.lineTo(toX(rx), toY(z));
       }
       ctx.stroke();
 
-      // Dirt rally shortcut
-      ctx.strokeStyle = 'rgba(180, 130, 82, 0.75)';
-      ctx.lineWidth = 3;
+      const activeKey = (game.race && game.race.active) ? game.race.track.roadKey : null;
+
+      // Backcountry Dirt Rally Loop (2.85 km)
+      ctx.strokeStyle = activeKey === 'dirt' ? 'rgba(251, 191, 36, 0.92)' : 'rgba(180, 130, 82, 0.60)';
+      ctx.lineWidth = activeKey === 'dirt' ? 3.5 : 2.2;
       ctx.beginPath();
       game.world.dirtTrailPoints.forEach((p, idx) => {
         if (idx === 0) ctx.moveTo(toX(p[0]), toY(p[1]));
         else ctx.lineTo(toX(p[0]), toY(p[1]));
       });
+      ctx.closePath();
       ctx.stroke();
 
-      // Main closed forest road loop
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-      ctx.lineWidth = 4;
+      // Main Grand Circuit Loop (4.5 km)
+      ctx.strokeStyle = activeKey === 'dirt' ? 'rgba(203, 213, 225, 0.40)' : 'rgba(241, 245, 249, 0.86)';
+      ctx.lineWidth = activeKey === 'dirt' ? 2.2 : 3.5;
       ctx.beginPath();
       game.world.mainRoadPoints.forEach((p, idx) => {
         if (idx === 0) ctx.moveTo(toX(p[0]), toY(p[1]));
@@ -550,27 +665,41 @@ window.Timberline = window.Timberline || {};
       // Stunt jump ramps (amber dots)
       ctx.fillStyle = '#f59f00';
       game.world.ramps.forEach((rm) => {
-        ctx.fillRect(toX(rm.x) - 2.5, toY(rm.z) - 2.5, 5, 5);
+        ctx.fillRect(toX(rm.x) - 2, toY(rm.z) - 2, 4, 4);
       });
 
-      // Basecamp dot
+      // Start/Finish Arch marker
       ctx.fillStyle = '#fb923c';
       ctx.beginPath();
-      ctx.arc(toX(-14), toY(12), 3.2, 0, Math.PI * 2);
+      ctx.arc(toX(0), toY(22), 3.0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Active Checkpoint Gate marker
-      if (game.raceActive && game.world.checkpoints.length > 0) {
-        const cp = game.world.checkpoints[game.raceCheckpoint % game.world.checkpoints.length];
-        ctx.strokeStyle = '#34d399';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(toX(cp.x), toY(cp.z), 6.5, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#34d399';
-        ctx.beginPath();
-        ctx.arc(toX(cp.x), toY(cp.z), 3, 0, Math.PI * 2);
-        ctx.fill();
+      // Active Checkpoint Gate marker & AI Rival Racer Dots!
+      if (game.race && game.race.active) {
+        const cps = game.race.track.checkpoints;
+        if (cps.length > 0) {
+          const cp = cps[game.race.playerCheckpoint % cps.length];
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(toX(cp.x), toY(cp.z), 6.0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#34d399';
+          ctx.beginPath();
+          ctx.arc(toX(cp.x), toY(cp.z), 2.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Colored dots for all 5 AI Opponent Racers!
+        for (const ai of game.race.aiRacers) {
+          const ax = toX(ai.pos[0]), ay = toY(ai.pos[2]);
+          ctx.fillStyle = ai.color || '#38bdf8';
+          ctx.strokeStyle = '#0b1410';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(ax, ay, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
 
       // Player car directional chevron

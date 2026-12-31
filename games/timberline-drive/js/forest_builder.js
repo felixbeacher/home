@@ -47,8 +47,8 @@ function mergeGeometries(geos) {
 // 1. SMOOTH HIGH-RES MULTI-LAYER SPLAT PBR TERRAIN + ALPINE MOUNTAIN RING
 // =========================================================================
 export function buildTerrainMesh(world, tex) {
-  const segs = 210;
-  const extent = T.WORLD_HALF + 28;
+  const segs = 270;
+  const extent = T.WORLD_HALF + 45;
   const step = (extent * 2) / segs;
   const side = segs + 1;
   const vertCount = side * side;
@@ -75,26 +75,26 @@ export function buildTerrainMesh(world, tex) {
 
       const road = world.queryRoad(x, z);
       let mainW = 0, dirtW = 0, edgeRatio = 1.0;
-      if (road.dist < road.halfW + 3.8) {
-        const core = 1 - M.smoothstep(road.halfW - 1.2, road.halfW + 2.8, road.dist);
+      if (road.dist < road.halfW + 4.2) {
+        const core = 1 - M.smoothstep(road.halfW - 1.2, road.halfW + 3.0, road.dist);
         edgeRatio = M.clamp(road.dist / Math.max(1.0, road.halfW), 0, 1);
         if (road.kind === 'main') mainW = core;
         else dirtW = core;
       }
       // Basecamp gravel clearing around (0, 0)
-      const dBase = Math.hypot(x, z + 2);
-      if (dBase < 18.5) {
-        const bCore = 1 - M.smoothstep(10.5, 18.5, dBase);
+      const dBase = Math.hypot(x, z - 2);
+      if (dBase < 22.0) {
+        const bCore = 1 - M.smoothstep(12.0, 22.0, dBase);
         dirtW = Math.max(dirtW, bCore * 0.85);
       }
 
-      // Riverbank pebble & wet sand splat
-      const rx = 72 + Math.sin(z * 0.015) * 34 + Math.cos(z * 0.008) * 16;
-      const rw = 10.5 + Math.sin(z * 0.025 + 1.2) * 2.2;
+      // Riverbank pebble & wet sand splat (single source of truth from world.js!)
+      const rx = T.riverCenterX(z);
+      const rw = T.riverHalfWidth(z);
       const distRiv = Math.abs(x - rx);
       let rivW = 0;
-      if (distRiv < rw * 1.9 && h < T.WATER_Y + 1.25) {
-        rivW = (1 - M.smoothstep(rw * 0.9, rw * 1.9, distRiv)) * (1 - M.smoothstep(T.WATER_Y + 0.1, T.WATER_Y + 1.25, h));
+      if (distRiv < rw * 1.9 && h < T.WATER_Y + 1.35) {
+        rivW = (1 - M.smoothstep(rw * 0.9, rw * 1.9, distRiv)) * (1 - M.smoothstep(T.WATER_Y + 0.1, T.WATER_Y + 1.35, h));
       }
 
       splat[i * 4] = mainW;
@@ -260,11 +260,12 @@ export function buildTerrainMesh(world, tex) {
   return { mesh, uniforms: terrainUniforms };
 }
 
-// Distant Majestic Snow-Dusted Alpine Mountain Peak Ring encircling the valley!
+// Distant Majestic Snow-Dusted Alpine Mountain Peak Ring encircling the expanded valley!
 export function buildMountainRing(tex) {
-  const segsR = 96;
+  const segsR = 112;
   const rings = 5;
-  const radii = [310, 345, 395, 445, 485];
+  const r0 = T.WORLD_HALF + 32;
+  const radii = [r0, r0 + 75, r0 + 165, r0 + 255, r0 + 325];
   const vertCount = (segsR + 1) * rings;
   const pos = new Float32Array(vertCount * 3);
   const col = new Float32Array(vertCount * 3);
@@ -278,23 +279,23 @@ export function buildMountainRing(tex) {
       const z = Math.sin(a) * rad;
       const n1 = M.fbm2D(Math.cos(a) * 2.4 + 4.1, Math.sin(a) * 2.4 - 2.3, 4);
       const n2 = M.fbm2D(Math.cos(a) * 6.5 - 1.7, Math.sin(a) * 6.5 + 3.9, 3);
-      let y = 12;
-      if (r === 0) y = 8 + n1 * 18;
-      else if (r === 1) y = 26 + n1 * 48 + n2 * 14;
-      else if (r === 2) y = 46 + n1 * 76 + n2 * 24;
-      else if (r === 3) y = 32 + n1 * 54 + n2 * 14;
-      else y = -15;
+      let y = 16;
+      if (r === 0) y = 12 + n1 * 28;
+      else if (r === 1) y = 42 + n1 * 72 + n2 * 22;
+      else if (r === 2) y = 78 + n1 * 120 + n2 * 36;
+      else if (r === 3) y = 52 + n1 * 84 + n2 * 22;
+      else y = -20;
 
       const idx = r * (segsR + 1) + i;
       pos[idx * 3] = x;
       pos[idx * 3 + 1] = y;
       pos[idx * 3 + 2] = z;
-      uv[idx * 2] = (i / segsR) * 18;
-      uv[idx * 2 + 1] = r * 1.5;
+      uv[idx * 2] = (i / segsR) * 26;
+      uv[idx * 2 + 1] = r * 2.0;
 
       // Alpine linear color gradient: pine-dark foothills -> rugged slate granite -> sunlit alpine snow caps!
-      const snow = M.smoothstep(68, 96, y + (n2 - 0.5) * 18);
-      const treeline = M.smoothstep(22, 46, y);
+      const snow = M.smoothstep(105, 148, y + (n2 - 0.5) * 26);
+      const treeline = M.smoothstep(32, 68, y);
       let cr = M.lerp(0.038, 0.13, treeline);
       let cg = M.lerp(0.088, 0.15, treeline);
       let cb = M.lerp(0.044, 0.18, treeline);
@@ -693,24 +694,24 @@ export function buildUnderstory(world, tex, windUniforms) {
   const { mat: fernMat } = createFoliageMaterial(tex.fernFrond, windUniforms, 0.16);
 
   const fernSpots = [];
-  // Cluster ferns generously around tree bases & shady clearings!
+  // Cluster ~2,400 ferns generously around tree bases across both long race corridors!
   for (let i = 0; i < world.treeInstances.length; i++) {
     const tr = world.treeInstances[i];
-    if (Math.hypot(tr.x, tr.z) > 250) continue;
-    const nAround = (Math.hypot(tr.x, tr.z) < 95) ? 3 : 2;
+    if (Math.hypot(tr.x, tr.z) > T.WORLD_HALF - 35) continue;
+    const nAround = (i < 1100) ? 2 : 1;
     for (let k = 0; k < nAround; k++) {
       const a = rng() * M.TWO_PI;
-      const d = 1.6 + rng() * 5.2;
+      const d = 1.6 + rng() * 5.8;
       const fx = tr.x + Math.cos(a) * d;
       const fz = tr.z + Math.sin(a) * d;
       const road = world.queryRoad(fx, fz);
-      if (road.dist < road.halfW + 1.4) continue;
+      if (road.dist < road.halfW + 1.5) continue;
       const fy = world.getRawTerrainHeight(fx, fz);
       if (fy < T.WATER_Y + 0.25) continue;
-      fernSpots.push({ x: fx, y: fy - 0.04, z: fz, s: 0.72 + rng() * 0.78, yaw: rng() * M.TWO_PI, tint: rng() });
-      if (fernSpots.length >= 1450) break;
+      fernSpots.push({ x: fx, y: fy - 0.04, z: fz, s: 0.75 + rng() * 0.80, yaw: rng() * M.TWO_PI, tint: rng() });
+      if (fernSpots.length >= 2400) break;
     }
-    if (fernSpots.length >= 1450) break;
+    if (fernSpots.length >= 2400) break;
   }
 
   const fernInst = new THREE.InstancedMesh(fernGeo, fernMat, fernSpots.length);
@@ -743,36 +744,40 @@ export function buildUnderstory(world, tex, windUniforms) {
   const { mat: grassMat } = createFoliageMaterial(tex.grassTuft, windUniforms, 0.22);
 
   const grassSpots = [];
-  // Edge both sides of the main road & dirt shortcut organically!
-  for (let i = 0; i < world.mainRoadPoints.length; i++) {
-    const p = world.mainRoadPoints[i];
-    const pn = world.mainRoadPoints[(i + 1) % world.mainRoadPoints.length];
-    const dx = pn[0] - p[0], dz = pn[1] - p[1];
-    const l = Math.hypot(dx, dz) || 1;
-    const sx = -dz / l, sz = dx / l;
-    for (const side of [-1, 1]) {
-      for (let m = 0; m < 2; m++) {
-        const off = 7.8 + rng() * 6.5;
-        const gx = p[0] + sx * side * off + (rng() - 0.5) * 3.0;
-        const gz = p[1] + sz * side * off + (rng() - 0.5) * 3.0;
+  // Edge both sides of the Grand Circuit & Backcountry Dirt Rally organically!
+  const edgeGrassAlong = (pts, offMin) => {
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const pn = pts[(i + 1) % pts.length];
+      const dx = pn[0] - p[0], dz = pn[1] - p[1];
+      const l = Math.hypot(dx, dz) || 1;
+      const sx = -dz / l, sz = dx / l;
+      for (const side of [-1, 1]) {
+        const off = offMin + rng() * 7.5;
+        const gx = p[0] + sx * side * off + (rng() - 0.5) * 3.5;
+        const gz = p[1] + sz * side * off + (rng() - 0.5) * 3.5;
+        const road = world.queryRoad(gx, gz);
+        if (road.dist < road.halfW + 0.8) continue;
         const gy = world.getRawTerrainHeight(gx, gz);
         if (gy < T.WATER_Y + 0.30) continue;
-        grassSpots.push({ x: gx, y: gy - 0.04, z: gz, s: 0.72 + rng() * 0.75, yaw: rng() * M.TWO_PI, tint: rng() });
+        grassSpots.push({ x: gx, y: gy - 0.04, z: gz, s: 0.74 + rng() * 0.78, yaw: rng() * M.TWO_PI, tint: rng() });
       }
     }
-  }
-  // Fill meadows & clearings
+  };
+  edgeGrassAlong(world.mainRoadPoints, 9.2);
+  edgeGrassAlong(world.dirtTrailPoints, 8.2);
+  // Fill meadows & clearings across the expanded valley
   let tries = 0;
-  while (grassSpots.length < 1350 && tries < 3600) {
+  while (grassSpots.length < 2400 && tries < 5000) {
     tries++;
-    const gx = (rng() * 2 - 1) * 220;
-    const gz = (rng() * 2 - 1) * 220;
-    if (Math.hypot(gx, gz + 2) < 15) continue;
+    const gx = (rng() * 2 - 1) * (T.WORLD_HALF - 45);
+    const gz = (rng() * 2 - 1) * (T.WORLD_HALF - 45);
+    if (Math.hypot(gx, gz - 2) < 18) continue;
     const road = world.queryRoad(gx, gz);
     if (road.dist < road.halfW + 1.2) continue;
     const gy = world.getRawTerrainHeight(gx, gz);
     if (gy < T.WATER_Y + 0.25) continue;
-    grassSpots.push({ x: gx, y: gy - 0.04, z: gz, s: 0.75 + rng() * 0.82, yaw: rng() * M.TWO_PI, tint: rng() });
+    grassSpots.push({ x: gx, y: gy - 0.04, z: gz, s: 0.75 + rng() * 0.85, yaw: rng() * M.TWO_PI, tint: rng() });
   }
 
   const grassInst = new THREE.InstancedMesh(grassGeo, grassMat, grassSpots.length);
@@ -932,16 +937,16 @@ export function buildWorldStructures(world, tex) {
     bg.position.set(br.x, 0, br.z);
     bg.rotation.y = br.yaw;
 
-    const halfL = br.length * 0.5 + 3.0;
+    const halfL = br.length * 0.5 + 4.0;
     const halfW = br.width * 0.5;
-    const planks = 22;
+    const planks = 26;
     const plankLen = (halfL * 2) / planks;
 
     for (let i = 0; i < planks; i++) {
       const t = -1 + ((i + 0.5) / planks) * 2;
       const pz = t * halfL;
-      const py = br.deckY + Math.cos(Math.abs(t) * M.PI * 0.5) * 0.65;
-      const slope = -Math.sin(t * M.PI * 0.5) * (M.PI * 0.5 * 0.65 / halfL);
+      const py = br.deckY + Math.cos(Math.abs(t) * M.PI * 0.5) * 0.78;
+      const slope = -Math.sin(t * M.PI * 0.5) * (M.PI * 0.5 * 0.78 / halfL);
 
       const plank = new THREE.Mesh(new THREE.BoxGeometry(br.width, 0.28, plankLen * 0.94), woodMat);
       plank.position.set(0, py - 0.14, pz);
@@ -1009,29 +1014,79 @@ export function buildWorldStructures(world, tex) {
     group.add(rg);
   }
 
-  // 3. TIMBERLINE BASECAMP: Welcome Arch, Notched-Log Ranger Lodge & Stone Campfire!
-  const archY = world.getRawTerrainHeight(0, 20);
+  // 3. TIMBERLINE RACEWAY START/FINISH GANTRY, RANGER LODGE & CAMPFIRE!
+  const archY = world.getRawTerrainHeight(0, 22);
   const archG = new THREE.Group();
-  archG.position.set(0, archY, 20);
-  for (const sx of [-8.6, 8.6]) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 7.6, 10), darkWoodMat);
-    col.position.set(sx, 3.6, 0);
+  archG.position.set(0, archY, 22);
+  for (const sx of [-10.8, 10.8]) {
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 8.6, 10), darkWoodMat);
+    col.position.set(sx, 4.1, 0);
     col.castShadow = true;
     archG.add(col);
   }
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 19.2, 10), darkWoodMat);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 23.6, 10), darkWoodMat);
   beam.rotation.z = Math.PI * 0.5;
-  beam.position.set(0, 7.1, 0);
+  beam.position.set(0, 8.0, 0);
   beam.castShadow = true;
   archG.add(beam);
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.45, 0.36), woodMat);
-  sign.position.set(0, 6.2, 0);
+
+  // Crisp checkered racing START / FINISH overhead banner texture!
+  const banC = document.createElement('canvas');
+  banC.width = 512; banC.height = 128;
+  const bCtx = banC.getContext('2d');
+  bCtx.fillStyle = '#0f1b14';
+  bCtx.fillRect(0, 0, 512, 128);
+  // Checkered border strips top & bottom
+  const sq = 16;
+  for (let x = 0; x < 512; x += sq) {
+    for (const row of [0, 112]) {
+      bCtx.fillStyle = (((x / sq) + (row ? 1 : 0)) % 2 === 0) ? '#f8fafc' : '#111827';
+      bCtx.fillRect(x, row, sq, sq);
+    }
+  }
+  bCtx.fillStyle = '#22c55e';
+  bCtx.fillRect(0, 16, 512, 6);
+  bCtx.fillRect(0, 106, 512, 6);
+  bCtx.fillStyle = '#ffffff';
+  bCtx.font = '900 40px system-ui, sans-serif';
+  bCtx.textAlign = 'center';
+  bCtx.textBaseline = 'middle';
+  bCtx.fillText('TIMBERLINE RACEWAY', 256, 54);
+  bCtx.fillStyle = '#fbbf24';
+  bCtx.font = '800 22px system-ui, sans-serif';
+  bCtx.fillText('START  /  FINISH', 256, 88);
+  const banTex = new THREE.CanvasTexture(banC);
+  banTex.colorSpace = THREE.SRGBColorSpace;
+  const banMat = new THREE.MeshStandardMaterial({ map: banTex, roughness: 0.45, emissive: 0x102818, emissiveIntensity: 0.45 });
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(16.4, 2.2, 0.42), [darkWoodMat, darkWoodMat, darkWoodMat, darkWoodMat, banMat, banMat]);
+  sign.position.set(0, 6.75, 0);
   sign.castShadow = true;
   archG.add(sign);
+
+  // Painted checkered start/finish strip flush across the road beneath the gantry!
+  const lineC = document.createElement('canvas');
+  lineC.width = 256; lineC.height = 64;
+  const lCtx = lineC.getContext('2d');
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 16; c++) {
+      lCtx.fillStyle = ((r + c) % 2 === 0) ? '#f8fafc' : '#18181b';
+      lCtx.fillRect(c * 16, r * 32, 16, 32);
+    }
+  }
+  const lineTex = new THREE.CanvasTexture(lineC);
+  lineTex.colorSpace = THREE.SRGBColorSpace;
+  const finishStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(16.8, 2.2),
+    new THREE.MeshStandardMaterial({ map: lineTex, roughness: 0.85, polygonOffset: true, polygonOffsetFactor: -2 })
+  );
+  finishStrip.rotation.x = -Math.PI * 0.5;
+  finishStrip.position.set(0, 0.08, 0);
+  finishStrip.receiveShadow = true;
+  archG.add(finishStrip);
   group.add(archG);
 
-  // Cozy Notched-Log Ranger Lodge at (-24, 4)
-  const cx = -24, cz = 4;
+  // Cozy Notched-Log Ranger Lodge at (-26, 4)
+  const cx = -26, cz = 4;
   const cy = world.getRawTerrainHeight(cx, cz);
   const lodge = new THREE.Group();
   lodge.position.set(cx, cy, cz);
@@ -1132,21 +1187,21 @@ export function buildWorldStructures(world, tex) {
     group.add(logG);
   }
 
-  // 5. ROADSIDE TIMBER REFLECTOR POSTS
+  // 5. ROADSIDE TIMBER REFLECTOR POSTS along the 4.5 km Grand Circuit!
   const postMat = darkWoodMat;
   const reflMat = new THREE.MeshStandardMaterial({ color: 0xffb703, emissive: 0xf59f00, emissiveIntensity: 1.2 });
   const pts = world.mainRoadPoints;
   const postPositions = [];
-  for (let i = 0; i < pts.length; i += 6) {
+  for (let i = 0; i < pts.length; i += 8) {
     const p = pts[i], pn = pts[(i + 1) % pts.length];
     const dx = pn[0] - p[0], dz = pn[1] - p[1];
     const l = Math.hypot(dx, dz) || 1;
     const sx = -dz / l, sz = dx / l;
     for (const sgn of [-1, 1]) {
-      const px = p[0] + sx * sgn * 8.8;
-      const pz = p[1] + sz * sgn * 8.8;
+      const px = p[0] + sx * sgn * 10.2;
+      const pz = p[1] + sz * sgn * 10.2;
       const py = world.getRawTerrainHeight(px, pz);
-      if (py < T.WATER_Y + 0.4 || Math.hypot(px, pz) < 22) continue;
+      if (py < T.WATER_Y + 0.45 || Math.hypot(px, pz - 4) < 26) continue;
       postPositions.push([px, py, pz]);
     }
   }
@@ -1172,17 +1227,17 @@ export function buildWorldStructures(world, tex) {
   group.add(postInst);
   group.add(reflInst);
 
-  // 6. REALISTIC ANIMATED FLOWING REDWOOD CREEK WATER!
-  const waterSegs = 120;
-  const extent = T.WORLD_HALF + 25;
+  // 6. REALISTIC ANIMATED FLOWING REDWOOD CREEK WATER (single source of truth from world.js!)
+  const waterSegs = 220;
+  const extent = T.WORLD_HALF + 40;
   const wPos = [], wUv = [], wIdx = [];
   for (let i = 0; i <= waterSegs; i++) {
     const t = i / waterSegs;
     const z = -extent + t * (extent * 2);
-    const cx = 72 + Math.sin(z * 0.015) * 34 + Math.cos(z * 0.008) * 16;
-    const rw = (10.5 + Math.sin(z * 0.025 + 1.2) * 2.2) * 1.55;
-    wPos.push(cx - rw, T.WATER_Y, z, cx + rw, T.WATER_Y, z);
-    wUv.push(0, t * 42, 2.2, t * 42);
+    const rcx = T.riverCenterX(z);
+    const rw = T.riverHalfWidth(z) * 1.62;
+    wPos.push(rcx - rw, T.WATER_Y, z, rcx + rw, T.WATER_Y, z);
+    wUv.push(0, t * 88, 2.5, t * 88);
     if (i < waterSegs) {
       const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
       wIdx.push(a, c, d, a, d, b);

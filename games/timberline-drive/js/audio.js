@@ -308,6 +308,46 @@ window.Timberline = window.Timberline || {};
       });
     }
 
+    playCountdownBeep(isGo) {
+      this.init();
+      if (!this.started || !this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const freqs = isGo ? [523.25, 659.25, 1046.5] : [440];
+      const dur = isGo ? 0.48 : 0.20;
+      freqs.forEach((f) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = isGo ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(isGo ? 0.22 : 0.24, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(g); g.connect(this.master);
+        osc.start(now); osc.stop(now + dur + 0.02);
+      });
+    }
+
+    playRaceFinish(rank) {
+      this.init();
+      if (!this.started || !this.ctx || this.muted) return;
+      const now = this.ctx.currentTime;
+      const notes = rank <= 3
+        ? [523.25, 659.25, 783.99, 1046.5, 1318.5]
+        : [440.0, 523.25, 659.25];
+      notes.forEach((freq, i) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'triangle';
+        const t0 = now + i * 0.09;
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.001, t0);
+        g.gain.linearRampToValueAtTime(0.24, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.55);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t0); osc.stop(t0 + 0.58);
+      });
+    }
+
     playUIClick(pitch) {
       this.init();
       if (!this.started || !this.ctx || this.muted) return;

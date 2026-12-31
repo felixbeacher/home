@@ -26,11 +26,22 @@ window.Timberline = window.Timberline || {};
       this.biomeIdx = 0;
       this.camModeIdx = 0;
       this.manualLights = false;
-      this.raceActive = false;
-      this.raceCheckpoint = 0;
-      this.raceTimer = 0;
+      this.selectedTrackId = 'grand_gp';
+      this.saveData.bestTracks = this.saveData.bestTracks || {};
       this.score = 0;
       this.time = 0;
+
+      // Full 6-Car Forest Race Manager
+      this.race = new T.RaceManager(this.world, this.renderer, {
+        onCountdown: (txt, isGo) => {
+          if (this.ui) this.ui.showCountdown(txt, isGo);
+        },
+        onToast: (label, pts, color) => {
+          this.score += pts || 0;
+          if (this.ui) this.ui.showStuntToast(label, pts, color);
+        },
+        onFinish: (results) => this._handleRaceFinish(results)
+      });
 
       // Camera state
       this.camPos = [7.5, 4.0, 5.5];
@@ -59,6 +70,9 @@ window.Timberline = window.Timberline || {};
         onStartDrive: (startRace) => this.enterDriving(startRace),
         onOpenGarage: () => this.enterGarage(),
         onSelectVehicle: (vid) => this.selectVehicle(vid),
+        onSelectTrack: (tid) => this.selectTrack(tid),
+        onRaceAgain: () => this.enterDriving(true),
+        onNextTrack: () => this.startNextTrack(),
         onUpdateConfig: (patch, skipMesh) => this.updateConfig(patch, skipMesh),
         onCycleBiome: () => this.cycleBiome(),
         onCycleCamera: () => this.cycleCamera(),
@@ -81,6 +95,13 @@ window.Timberline = window.Timberline || {};
       this._rebuildCarMeshes();
       this._bindInputs();
       this._syncUI();
+
+      // Preload rival GLB vehicle models quietly so the 6-car starting grid appears instantaneously!
+      setTimeout(() => {
+        if (this.renderer.preloadOpponentModels) {
+          this.renderer.preloadOpponentModels(['sports', 'rally', 'muscle', 'buggy', 'monster', 'suv'].map((id) => V.getVehicleById(id)));
+        }
+      }, 900);
 
       this.lastFrameTime = performance.now();
       requestAnimationFrame((t) => this._loop(t));
@@ -109,10 +130,39 @@ window.Timberline = window.Timberline || {};
       this.ui.setMode(this.inGarage);
       this.ui.updateBiomeLabel(T.BIOMES[this.biomeIdx].name);
       this.ui.updateCameraLabel(CAM_MODES[this.camModeIdx]);
-      this.ui.updateModeLabel(this.raceActive);
+      this.ui.updateModeLabel(this.race.active);
+      this.ui.updateTrackSelector(this.selectedTrackId);
       this.ui.updateLightsState(this._areHeadlightsOn());
       this.ui.updateMuteState(T.Audio.muted);
       this.ui.renderGarage(this.cfg, this.stats, this.saveData);
+    }
+
+    selectTrack(trackId) {
+      if (!this.world.tracks[trackId]) return;
+      this.selectedTrackId = trackId;
+      this.race.selectTrack(trackId);
+      this.ui.updateTrackSelector(trackId);
+    }
+
+    startNextTrack() {
+      const ids = T.RACE_TRACKS.map((t) => t.id);
+      const nextId = ids[(ids.indexOf(this.selectedTrackId) + 1) % ids.length];
+      this.selectTrack(nextId);
+      this.enterDriving(true);
+    }
+
+    _handleRaceFinish(results) {
+      const tid = results.trackId;
+      const prevBest = this.saveData.bestTracks[tid];
+      const isNewRec = !prevBest || results.totalTime < prevBest;
+      if (isNewRec) {
+        this.saveData.bestTracks[tid] = results.totalTime;
+        V.persistSaveData(this.saveData);
+      }
+      const rankBonus = [2500, 1600, 1000, 600, 400, 250][Math.min(5, results.rank - 1)];
+      this.score += rankBonus;
+      this.ui.setWrongWay(false);
+      this.ui.showRaceResults(results, this.cfg, this.stats, this.saveData.bestTracks[tid], isNewRec);
     }
 
     _areHeadlightsOn() {
@@ -194,21 +244,32 @@ window.Timberline = window.Timberline || {};
     enterDriving(startRace) {
       T.Audio.init();
       this.inGarage = false;
-      this.raceActive = !!startRace;
-      if (this.raceActive) {
-        this.physics.resetToClearing();
-        this.raceCheckpoint = 0;
-        this.raceTimer = 0;
-        this.ui.showStuntToast('TRAIL RALLY STARTED!', 0, '#34d399');
+      this.ui.hideRaceResults();
+      this.ui.showCountdown('', false);
+      this.ui.setWrongWay(false);
+
+      if (startRace) {
+        this.race.startRace(this.selectedTrackId, this.physics, this.cfg, this.stats);
+        // Snap camera immediately behind starting grid slot so rivals & checkered arch are framed cleanly!
+        const s = this.physics.state;
+        this.camPos = [s.pos[0], s.pos[1] + 4.2, s.pos[2] - 9.2];
+        this.camTarget = [s.pos[0], s.pos[1] + 1.8, s.pos[2] + 12.0];
+        this.ui.showStuntToast(this.race.track.name.toUpperCase() + ' · 6 CARS!', 0, '#34d399');
+      } else {
+        this.race.stopRace();
       }
       this.ui.setMode(false);
-      this.ui.updateModeLabel(this.raceActive);
+      this.ui.updateModeLabel(this.race.active);
       this.ui.updateLightsState(this._areHeadlightsOn());
       this.canvas.focus();
     }
 
     enterGarage() {
       this.inGarage = true;
+      this.race.stopRace();
+      this.ui.showCountdown('', false);
+      this.ui.hideRaceResults();
+      this.ui.setWrongWay(false);
       // Gently park vehicle in place or return to scenic clearing if submerged/tilted
       const s = this.physics.state;
       s.vel = [0, 0, 0];
@@ -239,15 +300,16 @@ window.Timberline = window.Timberline || {};
     }
 
     toggleRaceMode() {
-      this.raceActive = !this.raceActive;
-      if (this.raceActive) {
-        this.raceCheckpoint = 0;
-        this.raceTimer = 0;
-        this.ui.showStuntToast('TRAIL RALLY ACTIVE!', 0, '#34d399');
-      } else {
+      if (this.race.active) {
+        this.race.stopRace();
+        this.ui.showCountdown('', false);
+        this.ui.hideRaceResults();
+        this.ui.setWrongWay(false);
+        this.ui.updateModeLabel(false);
         this.ui.showStuntToast('FREE ROAM MODE', 0, '#fbbf24');
+      } else {
+        this.enterDriving(true);
       }
-      this.ui.updateModeLabel(this.raceActive);
     }
 
     toggleLights() {
@@ -256,8 +318,8 @@ window.Timberline = window.Timberline || {};
     }
 
     resetCar() {
-      this.physics.resetToNearestRoad();
-      this.ui.showStuntToast('RESET TO ROAD', 0, '#cbd5e1');
+      this.physics.resetToNearestRoad(this.race.active ? this.race.track : null);
+      this.ui.showStuntToast('RESET TO TRACK', 0, '#cbd5e1');
     }
 
     toggleMute() {
@@ -283,7 +345,7 @@ window.Timberline = window.Timberline || {};
 
         if (e.repeat) return;
         if (code === 'KeyG') {
-          if (this.inGarage) this.enterDriving(this.raceActive);
+          if (this.inGarage) this.enterDriving(true);
           else this.enterGarage();
         } else if (code === 'KeyT') {
           this.cycleBiome();
@@ -345,49 +407,6 @@ window.Timberline = window.Timberline || {};
       window.addEventListener('resize', () => {
         if (this.renderer) this.renderer.resize();
       });
-    }
-
-    _updateCheckpoints(dt) {
-      if (!this.raceActive || this.inGarage) return;
-      this.raceTimer += dt;
-      const cps = this.world.checkpoints;
-      if (cps.length === 0) return;
-
-      const cp = cps[this.raceCheckpoint % cps.length];
-      const s = this.physics.state;
-      const dist = Math.hypot(s.pos[0] - cp.x, s.pos[2] - cp.z);
-
-      if (dist < cp.radius) {
-        const isLapFinish = (this.raceCheckpoint === cps.length - 1);
-        T.Audio.playCheckpoint(isLapFinish);
-        this.score += isLapFinish ? 1000 : 300;
-        s.nitro = Math.min(100, s.nitro + 30);
-
-        // Celebratory emerald/gold burst!
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * M.TWO_PI;
-          this.renderer.spawnParticle(
-            cp.x + Math.cos(a) * 3.5, cp.y + 3.0, cp.z + Math.sin(a) * 3.5,
-            Math.cos(a) * 5, 4 + Math.random() * 4, Math.sin(a) * 5,
-            0.28, -0.08, 0.85, 6.0, k % 2 === 0 ? [0.18, 0.96, 0.62] : [1.0, 0.82, 0.2], 1.4
-          );
-        }
-
-        if (isLapFinish) {
-          const lapTime = this.raceTimer;
-          const isBest = !this.saveData.bestLap || lapTime < this.saveData.bestLap;
-          if (isBest) {
-            this.saveData.bestLap = lapTime;
-            V.persistSaveData(this.saveData);
-          }
-          this.ui.showStuntToast(isBest ? 'NEW BEST LAP!' : 'LAP COMPLETE!', 1000, '#34d399');
-          this.raceCheckpoint = 0;
-          this.raceTimer = 0;
-        } else {
-          this.raceCheckpoint++;
-          this.ui.showStuntToast('CHECKPOINT ' + this.raceCheckpoint + '/' + cps.length, 300, '#34d399');
-        }
-      }
     }
 
     _updateCamera(dt) {
@@ -526,13 +545,14 @@ window.Timberline = window.Timberline || {};
       };
 
       if (!this.inGarage) {
-        this.physics.step(dt, mergedInput, this.stats, this.cfg, this.time);
+        const launchHold = this.race.isLaunchLocked();
+        this.physics.step(dt, mergedInput, this.stats, this.cfg, this.time, launchHold);
         const events = this.physics.consumeEvents();
         for (const ev of events) {
           this.score += ev.points || 0;
           this.ui.showStuntToast(ev.label, ev.points, ev.color);
         }
-        this._updateCheckpoints(dt);
+        this.race.step(dt, this.physics, this.stats, this.cfg, this.time);
         this.ui.updateHUD(this.physics.state, this.stats, this.cfg, this);
       }
 
@@ -555,8 +575,9 @@ window.Timberline = window.Timberline || {};
         stats: this.stats,
         world: this.world,
         headlightsOn: this._areHeadlightsOn(),
-        activeCheckpointIdx: this.raceCheckpoint,
-        raceActive: this.raceActive && !this.inGarage
+        activeCheckpointIdx: this.race.playerCheckpoint,
+        raceActive: this.race.active && !this.inGarage,
+        aiRacers: this.race.aiRacers
       });
 
       requestAnimationFrame((t) => this._loop(t));

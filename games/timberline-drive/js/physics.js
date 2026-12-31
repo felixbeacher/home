@@ -69,14 +69,20 @@ window.Timberline = window.Timberline || {};
       s.prevRearWheelPos = [null, null];
     }
 
-    resetToNearestRoad() {
+    resetToNearestRoad(activeTrack) {
       const s = this.state;
-      const road = this.world.queryRoad(s.pos[0], s.pos[2]);
-      const rx = road.cx, rz = road.cz;
+      let rx, rz, dirX, dirZ;
+      if (activeTrack) {
+        const proj = this.world.projectOnTrack(activeTrack, s.pos[0], s.pos[2]);
+        rx = proj.cx; rz = proj.cz; dirX = proj.dirX; dirZ = proj.dirZ;
+      } else {
+        const road = this.world.queryRoad(s.pos[0], s.pos[2]);
+        rx = road.cx; rz = road.cz; dirX = road.dirX; dirZ = road.dirZ;
+      }
       const ry = this.world.getGroundHeight(rx, rz);
       s.pos = [rx, ry + 0.35, rz];
       s.vel = [0, 0, 0];
-      s.yaw = Math.atan2(road.dirX, road.dirZ);
+      s.yaw = Math.atan2(dirX, dirZ);
       s.yawRate = 0;
       s.up = [0, 1, 0];
       s.forward = [Math.sin(s.yaw), 0, Math.cos(s.yaw)];
@@ -98,12 +104,25 @@ window.Timberline = window.Timberline || {};
       return out;
     }
 
-    step(dt, input, stats, cfg, time) {
+    step(dt, input, stats, cfg, time, launchHold) {
       const s = this.state;
       dt = Math.min(dt, 0.045);
 
       const throttle = (input.up ? 1 : 0) - (input.down ? 1 : 0);
       const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+
+      // Starting-grid launch control during 3-2-1 countdown: let engine rev & squat without rolling early!
+      if (launchHold) {
+        s.vel[0] = 0; s.vel[1] = 0; s.vel[2] = 0;
+        s.speed = 0; s.speedKmh = 0;
+        s.steerAngle = M.damp(s.steerAngle, steerInput * 0.42, 10, dt);
+        const revTarget = throttle > 0 ? (0.78 + 0.14 * Math.sin(time * 28)) : 0.16;
+        s.rpmNorm = M.damp(s.rpmNorm, revTarget, 10, dt);
+        s.bodyPitch = M.damp(s.bodyPitch, throttle > 0 ? -0.028 : 0, 10, dt);
+        s.boosting = false;
+        return;
+      }
+
       const handbrake = !!input.handbrake;
       const wantBoost = !!input.boost && s.nitro > 2 && throttle >= 0;
 

@@ -220,7 +220,7 @@ class ThreeRenderer {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xd9c29e, 0.0036);
 
-    this.camera = new THREE.PerspectiveCamera(54, 1, 0.25, 650);
+    this.camera = new THREE.PerspectiveCamera(54, 1, 0.25, 1450);
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envCache = {};
     this.lastBiomeId = null;
@@ -234,7 +234,7 @@ class ThreeRenderer {
       uNightMix: { value: 0.0 },
       uTime: { value: 0.0 }
     };
-    const skyGeo = new THREE.SphereGeometry(500, 32, 18);
+    const skyGeo = new THREE.SphereGeometry(1150, 32, 18);
     const skyMat = new THREE.ShaderMaterial({
       vertexShader: SKY_VS,
       fragmentShader: SKY_FS,
@@ -290,12 +290,19 @@ class ThreeRenderer {
     this.carWheelBasePos = [];
     this.carWheelRimCaps = [];
 
-    // Asset caches (lazy-loaded once per vehicle / tree)
+    // Asset caches (lazy-loaded once per vehicle)
     this.vehicleCache = {};
     this.activeVehicleId = null;
     this.loadingVehicleId = null;
     this.lastRepaintKey = '';
     this.lastAccKey = '';
+
+    // Real 3D GLB AI Rival Racers cache & live scene nodes
+    this.aiTemplates = {};
+    this.aiLoading = {};
+    this.aiMeshes = {};
+    this.aiGroup = new THREE.Group();
+    this.scene.add(this.aiGroup);
 
     // Realistic Forest, Terrain & Animated Wind/Water handles
     this.windUniforms = { uTime: { value: 0.0 } };
@@ -314,6 +321,7 @@ class ThreeRenderer {
     // Dynamic world meshes
     this.crateMeshes = [];
     this.checkpointMesh = null;
+    this.nextCheckpointMesh = null;
     this.waterMesh = null;
 
     // 3D Particles & Atmospheric Motes (InstancedMesh for blazing performance!)
@@ -359,32 +367,47 @@ class ThreeRenderer {
   }
 
   _initSharedWorldMeshes() {
-    // Glowing Trail Rally Checkpoint Gate
+    // 1. Bright Glowing Active Race Checkpoint Gate (wide enough for 2-wide overtaking!)
     const g = new THREE.Group();
     const postMat = new THREE.MeshStandardMaterial({ color: 0x2c353d, metalness: 0.5, roughness: 0.4 });
-    const glowMat = new THREE.MeshStandardMaterial({ color: 0x22f59d, emissive: 0x16d983, emissiveIntensity: 1.6, roughness: 0.2 });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc82e, emissive: 0xd99b00, emissiveIntensity: 0.8, metalness: 0.7, roughness: 0.25 });
+    const glowMat = new THREE.MeshStandardMaterial({ color: 0x22f59d, emissive: 0x16d983, emissiveIntensity: 1.75, roughness: 0.2 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xffc82e, emissive: 0xd99b00, emissiveIntensity: 0.9, metalness: 0.7, roughness: 0.25 });
 
-    const pGeo = new THREE.CylinderGeometry(0.28, 0.34, 7.6, 12);
-    const gGeo = new THREE.CylinderGeometry(0.38, 0.38, 3.2, 12);
-    for (const sx of [-6.5, 6.5]) {
+    const pGeo = new THREE.CylinderGeometry(0.32, 0.38, 8.6, 12);
+    const gGeo = new THREE.CylinderGeometry(0.42, 0.42, 3.8, 12);
+    for (const sx of [-8.4, 8.4]) {
       const p = new THREE.Mesh(pGeo, postMat);
-      p.position.set(sx, 3.8, 0);
+      p.position.set(sx, 4.3, 0);
       p.castShadow = true;
       g.add(p);
       const gl = new THREE.Mesh(gGeo, glowMat);
-      gl.position.set(sx, 4.2, 0);
+      gl.position.set(sx, 4.8, 0);
       g.add(gl);
     }
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.65, 0.42), glowMat);
-    bar.position.set(0, 7.2, 0);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.72, 0.44), glowMat);
+    bar.position.set(0, 8.2, 0);
     g.add(bar);
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.36, 0.50), goldMat);
-    crown.position.set(0, 7.75, 0);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.42, 0.54), goldMat);
+    crown.position.set(0, 8.8, 0);
     g.add(crown);
     g.visible = false;
     this.checkpointMesh = g;
     this.scene.add(g);
+
+    // 2. Translucent Upcoming Next-Gate Guide Beacon (lets racers read fast upcoming corners!)
+    const ng = new THREE.Group();
+    const nextMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.42 });
+    for (const sx of [-8.4, 8.4]) {
+      const np = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 7.6, 8), nextMat);
+      np.position.set(sx, 3.8, 0);
+      ng.add(np);
+    }
+    const nbar = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.42, 0.32), nextMat);
+    nbar.position.set(0, 7.4, 0);
+    ng.add(nbar);
+    ng.visible = false;
+    this.nextCheckpointMesh = ng;
+    this.scene.add(ng);
   }
 
   _initParticles() {
@@ -1085,6 +1108,233 @@ class ThreeRenderer {
   // Legacy method stub for compatibility with main.js
   setCarMeshes() {}
 
+  preloadOpponentModels(vehDefs) {
+    if (!vehDefs) return;
+    for (const vd of vehDefs) {
+      if (vd) this._ensureAITemplate(vd, () => {});
+    }
+  }
+
+  // =========================================================================
+  // REAL 3D GLB AI OPPONENT RACE VEHICLES (Repainted Clones + Spinning Wheels + Badges!)
+  // =========================================================================
+  _ensureAITemplate(vehDef, onReady) {
+    const vid = vehDef.id;
+    if (this.aiTemplates[vid]) {
+      onReady(this.aiTemplates[vid]);
+      return;
+    }
+    if (!this.aiLoading[vid]) {
+      this.aiLoading[vid] = [onReady];
+      this.loader.load(vehDef.modelFile, (gltf) => {
+        const root = gltf.scene;
+        const chassisNode = root.getObjectByName('chassis') || root.children[0];
+        const wheelNodes = {
+          fl: root.getObjectByName('wheel_fl'),
+          fr: root.getObjectByName('wheel_fr'),
+          rl: root.getObjectByName('wheel_rl'),
+          rr: root.getObjectByName('wheel_rr')
+        };
+        let origMat = null;
+        root.traverse((o) => { if (o.isMesh && !origMat) origMat = o.material; });
+        const wheelMat = new THREE.MeshStandardMaterial({
+          map: origMat ? origMat.map : null,
+          normalMap: origMat ? origMat.normalMap : null,
+          roughnessMap: origMat ? origMat.roughnessMap : null,
+          metalnessMap: origMat ? origMat.metalnessMap : null,
+          roughness: 0.72,
+          metalness: 0.22
+        });
+        const tpl = { vehDef, chassisNode, wheelNodes, origMat, wheelMat };
+        this.aiTemplates[vid] = tpl;
+        const cbs = this.aiLoading[vid] || [];
+        delete this.aiLoading[vid];
+        cbs.forEach((fn) => fn(tpl));
+      }, undefined, (err) => {
+        console.warn('AI GLB load failed:', vehDef.modelFile, err);
+        delete this.aiLoading[vid];
+      });
+    } else {
+      this.aiLoading[vid].push(onReady);
+    }
+  }
+
+  _makeRivalBadge(name, colorHex, rank) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 72;
+    const ctx = c.getContext('2d');
+    const draw = (rNum) => {
+      ctx.clearRect(0, 0, 256, 72);
+      ctx.fillStyle = 'rgba(10, 18, 14, 0.82)';
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(14, 10, 228, 52, 26);
+      else ctx.rect(14, 10, 228, 52);
+      ctx.fill();
+      ctx.strokeStyle = colorHex || '#38bdf8';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.fillStyle = colorHex || '#38bdf8';
+      ctx.beginPath(); ctx.arc(44, 36, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0b1410';
+      ctx.font = '900 18px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('P' + rNum, 44, 37);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '800 24px system-ui, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(name, 68, 37);
+    };
+    draw(rank || 1);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+    sp.scale.set(3.2, 0.9, 1);
+    return { sprite: sp, tex, draw, lastRank: rank || 1 };
+  }
+
+  _createAIRacerSlot(ai) {
+    const root = new THREE.Group();
+    const chassisGroup = new THREE.Group();
+    root.add(chassisGroup);
+    const badge = this._makeRivalBadge(ai.name, ai.color, ai.rank);
+    badge.sprite.position.set(0, (ai.vehDef.geom.roofHeight || 1.8) + 1.15, 0);
+    root.add(badge.sprite);
+    this.aiGroup.add(root);
+
+    const slot = {
+      id: ai.id,
+      key: ai.vehicleId + '|' + ai.color,
+      root,
+      chassisGroup,
+      wheelPivots: [],
+      wheelSpinners: [],
+      wheelFront: [],
+      badge,
+      loaded: false
+    };
+    this.aiMeshes[ai.id] = slot;
+
+    this._ensureAITemplate(ai.vehDef, (tpl) => {
+      if (this.aiMeshes[ai.id] !== slot) return;
+      const paintData = extractPaintData(tpl.origMat ? tpl.origMat.map : null, tpl.vehDef.paintKey);
+      if (paintData) repaintCarCanvas(paintData, ai.color);
+
+      const bodyMat = new THREE.MeshPhysicalMaterial({
+        map: paintData ? paintData.paintTex : (tpl.origMat ? tpl.origMat.map : null),
+        normalMap: tpl.origMat ? tpl.origMat.normalMap : null,
+        normalScale: new THREE.Vector2(0.75, 0.75),
+        roughnessMap: tpl.origMat ? tpl.origMat.roughnessMap : null,
+        metalnessMap: tpl.origMat ? tpl.origMat.metalnessMap : null,
+        metalness: 0.48,
+        roughness: 0.22,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.06,
+        envMapIntensity: 1.25
+      });
+
+      const chassisClone = tpl.chassisNode.clone(true);
+      chassisClone.traverse((o) => {
+        if (o.isMesh) {
+          o.material = bodyMat;
+          o.castShadow = true;
+          o.receiveShadow = true;
+        }
+      });
+      chassisGroup.add(chassisClone);
+
+      // Emissive taillights & headlights so rivals pop dramatically in dusk & Midnight Woods!
+      const a = tpl.vehDef.anchors;
+      const tailMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+      const headMat = new THREE.MeshBasicMaterial({ color: 0xfff6d6 });
+      for (const sx of [-1, 1]) {
+        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.14, 0.08), tailMat);
+        tl.position.set(sx * a.bodyW * 0.34, a.rearY + 0.12, a.rearZ - 0.02);
+        chassisGroup.add(tl);
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.08), headMat);
+        hl.position.set(sx * a.bodyW * 0.34, a.frontY + 0.14, a.frontZ + 0.02);
+        chassisGroup.add(hl);
+      }
+
+      // Clone all 4 real spinning & steering GLB wheels
+      for (const k of ['fl', 'fr', 'rl', 'rr']) {
+        const wn = tpl.wheelNodes[k];
+        if (!wn) continue;
+        const wClone = wn.clone(true);
+        const basePos = wn.position.clone();
+        wClone.position.set(0, 0, 0);
+        wClone.traverse((o) => {
+          if (o.isMesh) {
+            o.material = tpl.wheelMat;
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        const pivot = new THREE.Group();
+        const spinner = new THREE.Group();
+        spinner.add(wClone);
+        pivot.add(spinner);
+        pivot.position.copy(basePos);
+        root.add(pivot);
+        slot.wheelPivots.push(pivot);
+        slot.wheelSpinners.push(spinner);
+        slot.wheelFront.push(k === 'fl' || k === 'fr');
+      }
+      slot.loaded = true;
+    });
+
+    return slot;
+  }
+
+  _syncAIRacers(aiRacers, showRacers) {
+    if (!showRacers || !aiRacers || aiRacers.length === 0) {
+      this.aiGroup.visible = false;
+      return;
+    }
+    this.aiGroup.visible = true;
+    const seen = new Set();
+
+    for (let i = 0; i < aiRacers.length; i++) {
+      const ai = aiRacers[i];
+      seen.add(ai.id);
+      const wantKey = ai.vehicleId + '|' + ai.color;
+      let slot = this.aiMeshes[ai.id];
+      if (!slot || slot.key !== wantKey) {
+        if (slot) {
+          this.aiGroup.remove(slot.root);
+          delete this.aiMeshes[ai.id];
+        }
+        slot = this._createAIRacerSlot(ai);
+      }
+      slot.root.visible = true;
+
+      this._tmpMat4.set(
+        ai.left[0], ai.up[0], ai.forward[0], 0,
+        ai.left[1], ai.up[1], ai.forward[1], 0,
+        ai.left[2], ai.up[2], ai.forward[2], 0,
+        0, 0, 0, 1
+      );
+      slot.root.position.set(ai.pos[0], ai.pos[1], ai.pos[2]);
+      slot.root.quaternion.setFromRotationMatrix(this._tmpMat4);
+      slot.chassisGroup.rotation.set(ai.bodyPitch || 0, 0, -(ai.bodyRoll || 0));
+
+      for (let w = 0; w < slot.wheelPivots.length; w++) {
+        slot.wheelPivots[w].rotation.y = slot.wheelFront[w] ? ai.steerAngle : 0;
+        slot.wheelSpinners[w].rotation.x = ai.wheelSpin;
+      }
+
+      if (slot.badge && slot.badge.lastRank !== ai.rank) {
+        slot.badge.lastRank = ai.rank;
+        slot.badge.draw(ai.rank);
+        slot.badge.tex.needsUpdate = true;
+      }
+    }
+
+    // Hide any stale slots not in current race
+    for (const [id, slot] of Object.entries(this.aiMeshes)) {
+      if (!seen.has(id)) slot.root.visible = false;
+    }
+  }
+
   // =========================================================================
   // PARTICLES & SKIDMARKS API (COMPATIBLE WITH physics.js)
   // =========================================================================
@@ -1341,17 +1591,28 @@ class ThreeRenderer {
       m.rotation.set(cr.rx, cr.ry, cr.rz);
     }
 
-    // Update Active Trail Rally Checkpoint Gate
+    // Update Active & Upcoming Next Race Checkpoint Gates
     if (this.checkpointMesh) {
       if (raceActive && world.checkpoints.length > 0) {
-        const cp = world.checkpoints[activeCheckpointIdx % world.checkpoints.length];
+        const n = world.checkpoints.length;
+        const cp = world.checkpoints[activeCheckpointIdx % n];
         this.checkpointMesh.visible = true;
         this.checkpointMesh.position.set(cp.x, cp.y, cp.z);
         this.checkpointMesh.rotation.set(0, cp.yaw, 0);
+        if (this.nextCheckpointMesh) {
+          const cpNext = world.checkpoints[(activeCheckpointIdx + 1) % n];
+          this.nextCheckpointMesh.visible = true;
+          this.nextCheckpointMesh.position.set(cpNext.x, cpNext.y, cpNext.z);
+          this.nextCheckpointMesh.rotation.set(0, cpNext.yaw, 0);
+        }
       } else {
         this.checkpointMesh.visible = false;
+        if (this.nextCheckpointMesh) this.nextCheckpointMesh.visible = false;
       }
     }
+
+    // Sync Real 3D GLB AI Rival Race Vehicles!
+    this._syncAIRacers(sceneState.aiRacers, raceActive);
 
     // Flowing animated ripples along Redwood Creek
     if (this.waterNormalTex) {
