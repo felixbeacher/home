@@ -880,8 +880,11 @@
       // Gentle unhurried vertical float opposite slow downstrokes
       bodyGroup.position.y = -s * currentFlapAmp * 0.065 + thermalWave * 0.025 * glideBlend;
 
-      // Silky, unhurried regal banking into turns
-      const targetBank = Math.max(-0.76, Math.min(0.76, -turnRate * 0.68));
+      // Silky, unhurried regal banking into turns.
+      // Sign: turnRate > 0 is a left turn (yaw increases, forward veers screen-left).
+      // The bird faces -Z with its left wing at -X, so a positive rotation.z drops
+      // the left wing and raises the right — i.e. banks left, into the turn.
+      const targetBank = Math.max(-0.76, Math.min(0.76, turnRate * 0.68));
       currentBank += (targetBank - currentBank) * Math.min(1, dt * 4.4);
       bodyGroup.rotation.z = currentBank;
 

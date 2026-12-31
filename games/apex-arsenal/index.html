@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>Apex Arsenal — Combat Racing</title>
+<title>Apex Predator — Combat Racing</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -352,6 +352,8 @@
   #specialDesc { margin-top:7px; font-size:14px; font-weight:700; line-height:1.35; color:#ffd7ea;
     background:rgba(255,46,158,.14); border:2px solid rgba(255,158,203,.55); padding:6px 10px; }
   #specialDesc b { color:#ff9ecb; letter-spacing:1px; }
+  #trackDesc { margin-top:6px; font-size:14px; font-weight:600; line-height:1.35; color:#a8e6f5; }
+  #trackRow .segBtn { font-size:14px; letter-spacing:.5px; }
   #carDesc { margin-top:8px; font-size:14.5px; font-weight:600; line-height:1.35; color:#dbe6ff;
     border-left:6px solid #ffd23e; padding:2px 0 2px 10px; min-height:32px; }
   #skinGrid { display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
@@ -633,9 +635,9 @@
 <div class="overlay" id="startOverlay">
   <div class="garagePanel" id="garagePanel">
     <div class="garageHead">
-      <div class="garageKicker">APEX ARSENAL · 爆走</div>
+      <div class="garageKicker">APEX PREDATOR · 爆走</div>
       <div class="garageTitle">THE GARAGE</div>
-      <div class="garageSub">Choose your machine. Pick a skin. Then cause trouble.</div>
+      <div class="garageSub">Choose your machine. Pick a track. Then cause trouble.</div>
     </div>
     <div class="segRow modeRow" role="group" aria-label="Race mode">
       <button class="segBtn sel" id="quickModeBtn">QUICK RACE</button>
@@ -653,6 +655,12 @@
       <button class="segBtn sel" id="mode1Btn">1 PLAYER</button>
       <button class="segBtn" id="mode2Btn">2 PLAYERS · SPLIT</button>
     </div>
+    <div class="secLabel"><span>CHOOSE YOUR TRACK</span></div>
+    <div class="segRow" id="trackRow" role="group" aria-label="Track">
+      <button class="segBtn sel" id="trackHarbourBtn" type="button">🌇 HARBOUR GP</button>
+      <button class="segBtn" id="trackAquariumBtn" type="button">🦈 ABYSSAL AQUARIUM</button>
+    </div>
+    <div id="trackDesc"></div>
     <div class="segRow" id="playerTabs" role="group" aria-label="Which player is choosing">
       <button class="segBtn sel" id="tabP1">PLAYER 1</button>
       <button class="segBtn" id="tabP2">PLAYER 2</button>
@@ -693,12 +701,12 @@
     <div class="controlsLine kbNote"><b>P1 KEYS</b> — <b>W</b> gas · <b>A</b>/<b>D</b> steer · <b>S</b> brake/reverse · <b>C</b> or <b>V</b> drift/handbrake · <b>F</b> machine guns (watch the heat!) · <b>G</b> rocket launcher · <b>E</b> special · <b>Q</b> flare · <b>L-SHIFT</b> nitro · <b>R</b> reset · <b>M</b> sound on/off<br>
       <b>P2 KEYS</b> — Arrows drive · <b>R-SHIFT</b> drift/handbrake · <b>,</b> machine guns · <b>.</b> rocket launcher · <b>;</b> special · <b>L</b> flare · <b>/</b> nitro · <b>0</b> reset<br>
       Guns overheat if you hold the trigger. When the lock warning flashes, pop a <b>flare</b> or throw a hard drift to break the rocket's tracking. Clean overtakes, near misses and long drifts earn nitro and points.<br>
-      <b>GROUND CUT-THROUGHS:</b> east <b>EAST VALLEY CUT</b> and west <b>WEST VALLEY CUT</b> — both wide, ground-level valley roads with gentle bends, guardrails and room to recover. No flyovers, no leaps: just a shorter line if you drive it cleanly. Smash crate barriers at speed or thread the wide gap. The start-straight jump lane is optional.
+      <b>TRACKS:</b> <b>HARBOUR GP</b> at dusk, or the <b>ABYSSAL AQUARIUM</b> — a glass tunnel past sharks, rays, jellyfish and a whale shark. <b>GROUND CUT-THROUGHS</b> on both: East/West Valley Cuts at the harbour, Reef/Kelp Cuts in the aquarium — wide, ground-level roads with gentle bends and guardrails. No flyovers, no leaps: just a shorter line if you drive it cleanly. Smash crate barriers at speed or thread the wide gap.
       <span id="padStatus">Gamepad: press any pad button to connect — stick steer · RT gas · LT brake · LB drift · RB nitro · X guns · Y rocket · R3 special · L3 flare.</span></div>
     <div class="controlsLine touchNote">Steer with ◀ ▶, hold <b>GAS</b> to drive and <b>DRIFT</b> with steering
       to slide and earn nitro. <b>FIRE</b> guns (they overheat!), <b>ROCKET</b> homing rocket, <b>NITRO</b> boost,
       <b>SPECIAL</b> your car's signature weapon, <b>FLARE</b> decoys an incoming rocket when the lock warning flashes. Two-player needs a PC keyboard or two gamepads.<br>
-      <b>GROUND CUT-THROUGHS:</b> East Valley Cut and West Valley Cut — wide, ground-level valley roads with gentle bends and room to recover. No flyovers or leaps, just a shorter line driven cleanly.</div>
+      <b>TRACKS:</b> Harbour GP, or the Abyssal Aquarium glass tunnel past sharks and rays. Both have wide ground-level cut-throughs with gentle bends and room to recover. No flyovers or leaps, just a shorter line driven cleanly.</div>
   </div>
 </div>
 <div id="garageHint">DRAG TO SPIN · ←→ CAR · ↑↓ SKIN</div>
@@ -1062,26 +1070,146 @@ scene.add(rimLight); scene.add(rimLight.target);
   }
 })();
 
-/* ============================== track definition ============================== */
-var TRACK_PTS = [
-  [0,-150,0],[70,-145,0],[125,-115,2],[150,-60,5],[138,-5,8],[95,28,10],
-  [98,78,7],[135,118,4],[120,168,1],[62,192,0],[5,178,0],[-38,205,2],
-  [-95,188,5],[-128,135,9],[-108,82,12],[-140,38,9],[-152,-18,5],
-  [-118,-62,2],[-128,-112,0],[-72,-148,0]
-];
-var curve = new THREE.CatmullRomCurve3(
-  TRACK_PTS.map(function(p){ return new THREE.Vector3(p[0], p[2], p[1]); }), true, 'catmullrom', 0.55);
+/* ============================== track definition ==============================
+   Two circuits share one physics/AI/lap system: the spline samples,
+   tangents, normals, cut-through routes and ramp of the SELECTED track
+   live in the globals below; setTrack() swaps them and toggles the two
+   scenery groups. Points are [x, z, y]. */
 var N = 900;                       /* spline samples */
 var HALF_W = 8.5;                  /* half track width (m) */
-var samples = [], tangents = [], normals = [];
-for (var i=0;i<N;i++){
-  var u = i/N;
-  samples.push(curve.getPointAt(u));
-  var t = curve.getTangentAt(u); t.y = 0; t.normalize();
-  tangents.push(t);
-  normals.push(new THREE.Vector3(-t.z, 0, t.x));
+var TRACK_DEFS = {
+  harbour: {
+    id:'harbour', name:'HARBOUR GP', icon:'🌇',
+    desc:'Dusk over the harbour city: hills, neon and two wide valley cut-throughs (East Valley Cut, West Valley Cut).',
+    cuts:'EAST + WEST VALLEY CUTS · WIDE GROUND ROUTES',
+    fog:0x5a2f66, fogNear:170, fogFar:980, bg:0x2a1a52,
+    sun:0xffbe78, hemiSky:0xc4d8ff, hemiGround:0x5a3040, amb:0x6666b8,
+    ramp:{ startIdx:47, endIdx:62, lane:-4.3, halfLane:2.7, height:2.1 },
+    pts:[
+      [0,-150,0],[70,-145,0],[125,-115,2],[150,-60,5],[138,-5,8],[95,28,10],
+      [98,78,7],[135,118,4],[120,168,1],[62,192,0],[5,178,0],[-38,205,2],
+      [-95,188,5],[-128,135,9],[-108,82,12],[-140,38,9],[-152,-18,5],
+      [-118,-62,2],[-128,-112,0],[-72,-148,0]
+    ]
+  },
+  aquarium: {
+    id:'aquarium', name:'ABYSSAL AQUARIUM', icon:'🦈',
+    desc:'A glass tunnel through a giant aquarium: whale shark overhead, rays, turtle, jellyfish and fish schools outside the glass. Ground cut-throughs: Reef Cut and Kelp Cut.',
+    cuts:'REEF + KELP CUTS · MIND THE SHARKS (OUTSIDE THE GLASS)',
+    fog:0x06324e, fogNear:55, fogFar:540, bg:0x04263e,
+    sun:0xbfe8ff, hemiSky:0x9fdcff, hemiGround:0x0a3d4a, amb:0x2a6b8f,
+    ramp:{ startIdx:100000, endIdx:100001, lane:0, halfLane:0.01, height:0 },
+    pts:[
+      [0,-140,0],[65,-138,0],[118,-118,1],[148,-72,2],[132,-22,3],[86,2,4],
+      [92,48,5],[140,78,4],[146,128,2],[98,164,1],[42,150,0],[8,182,0],
+      [-48,176,1],[-92,140,3],[-76,92,5],[-118,58,6],[-148,8,4],
+      [-132,-48,2],[-92,-78,1],[-98,-122,0],[-52,-146,0]
+    ]
+  }
+};
+function computeTrackData(def){
+  var c = new THREE.CatmullRomCurve3(
+    def.pts.map(function(p){ return new THREE.Vector3(p[0], p[2], p[1]); }),
+    true, 'catmullrom', 0.55);
+  var smp = [], tan = [], nor = [];
+  for (var i=0;i<N;i++){
+    var u = i/N;
+    smp.push(c.getPointAt(u));
+    var t = c.getTangentAt(u); t.y = 0;
+    if (t.lengthSq() < 0.0001) t.set(0,0,1);
+    t.normalize();
+    tan.push(t);
+    nor.push(new THREE.Vector3(-t.z, 0, t.x));
+  }
+  return { curve:c, samples:smp, tangents:tan, normals:nor,
+           length:c.getLength() };
 }
-var trackLength = curve.getLength();
+var TRACK_DATA = {
+  harbour: computeTrackData(TRACK_DEFS.harbour),
+  aquarium: computeTrackData(TRACK_DEFS.aquarium)
+};
+var currentTrack = 'harbour';
+var curve = TRACK_DATA.harbour.curve;
+var samples = TRACK_DATA.harbour.samples;
+var tangents = TRACK_DATA.harbour.tangents;
+var normals = TRACK_DATA.harbour.normals;
+var trackLength = TRACK_DATA.harbour.length;
+/* scenery groups: everything built for a circuit lives in its group;
+   scene.add is redirected into addTarget while a circuit is built */
+var harbourGroup = new THREE.Group();
+var aquariumGroup = new THREE.Group();
+aquariumGroup.visible = false;
+scene.add(harbourGroup);
+scene.add(aquariumGroup);
+var addTarget = null;
+var _sceneAdd = scene.add.bind(scene);
+scene.add = function(obj){
+  if (addTarget && obj !== harbourGroup && obj !== aquariumGroup)
+    addTarget.add(obj);
+  else
+    _sceneAdd(obj);
+  return scene;
+};
+/* sky, stars, sun disc and clouds belong to the harbour only */
+var harbourSky = scene.children.filter(function(o){
+  return !o.isLight && o !== harbourGroup && o !== aquariumGroup &&
+         o !== sun.target && o !== rimLight.target;
+});
+function applyTrackVisibility(){
+  var inGarage = (typeof state !== 'undefined' && state === 'garage');
+  var showHarbour = inGarage || currentTrack === 'harbour';
+  harbourGroup.visible = showHarbour;
+  harbourSky.forEach(function(o){ o.visible = showHarbour; });
+  aquariumGroup.visible = !inGarage && currentTrack === 'aquarium';
+  var def = TRACK_DEFS[showHarbour ? 'harbour' : 'aquarium'];
+  scene.fog.color.setHex(def.fog);
+  scene.fog.near = def.fogNear;
+  scene.fog.far = def.fogFar;
+  scene.background.setHex(def.bg);
+  document.body.classList.toggle('aquarium',
+    !inGarage && currentTrack === 'aquarium');
+}
+function setTrack(id){
+  if (!TRACK_DEFS[id]) id = 'harbour';
+  currentTrack = id;
+  var data = TRACK_DATA[id];
+  curve = data.curve;
+  samples = data.samples;
+  tangents = data.tangents;
+  normals = data.normals;
+  trackLength = data.length;
+  ROUTES = TRACK_ROUTES[id];
+  MAIN_RAMP = TRACK_DEFS[id].ramp;
+  if (typeof SEG_LEN !== 'undefined') SEG_LEN = trackLength / N;
+  if (typeof mmBounds !== 'undefined' && mmBounds){
+    var minX=1e9,maxX=-1e9,minZ=1e9,maxZ=-1e9;
+    samples.forEach(function(s){
+      minX=Math.min(minX,s.x); maxX=Math.max(maxX,s.x);
+      minZ=Math.min(minZ,s.z); maxZ=Math.max(maxZ,s.z);
+    });
+    mmBounds.minX=minX; mmBounds.maxX=maxX;
+    mmBounds.minZ=minZ; mmBounds.maxZ=maxZ;
+  }
+  if (typeof pickups !== 'undefined')
+    pickups.forEach(function(p){
+    if ((p.track || 'harbour') !== currentTrack) return;
+      p.group.visible = p.active && (p.track || 'harbour') === id;
+    });
+  destructibles.forEach(function(d){
+    if (d.group) d.group.visible = d.active && (d.track || 'harbour') === id;
+  });
+  applyTrackVisibility();
+  if (typeof save !== 'undefined' && save && save.prefs){
+    save.prefs.track = id;
+    if (typeof persistSave === 'function') persistSave();
+  }
+  var hb = document.getElementById('trackHarbourBtn');
+  var ab = document.getElementById('trackAquariumBtn');
+  if (hb) hb.classList.toggle('sel', id === 'harbour');
+  if (ab) ab.classList.toggle('sel', id === 'aquarium');
+  var td = document.getElementById('trackDesc');
+  if (td) td.textContent = TRACK_DEFS[id].desc;
+}
 
 function nearestSample(pos, hint){
   var best = hint, bestD = Infinity;
@@ -1120,8 +1248,8 @@ function groundY(pos, idx){
    continuous steps, so cutting across the infield or reversing over
    the line cannot gain a lap. */
 var CHECKPOINT_SECTOR = 75;              /* 12 sectors per lap */
-var MAIN_RAMP = { startIdx: 47, endIdx: 62, lane: -4.3, halfLane: 2.7, height: 2.1 };
-var ROUTES = [
+var MAIN_RAMP = TRACK_DEFS.harbour.ramp;
+var HARBOUR_ROUTE_DEFS = [
   { id:'east', name:'EAST VALLEY CUT', short:'EAST VALLEY',
     entryIdx:160, exitIdx:290, entrySide:-1, exitSide:-1,
     halfWidth:5.6, speedFactor:0.94, color:0xffd23e, css:'#ffd23e',
@@ -1138,8 +1266,48 @@ var ROUTES = [
             [-92,124,6.8],[-97,106,9.2],[-104,92,10.6]],
     ramp:null, gap:null, brokenRail:null, hazard:null }
 ];
-ROUTES.forEach(function(route){
-  var entry = samples[route.entryIdx], exit = samples[route.exitIdx];
+var AQUARIUM_ROUTE_DEFS = [
+  { id:'reef', name:'REEF CUT', short:'REEF CUT',
+    entryNear:[132,-22], exitNear:[140,78],
+    halfWidth:5.6, speedFactor:0.94, color:0x2ee6c8, css:'#2ee6c8',
+    ground:true,
+    blurb:'Wide ground-level cut past the coral reef, inside the east S-bends.',
+    points:[[128,6,3.2],[126,40,4.2]],
+    ramp:null, gap:null, brokenRail:null, hazard:null },
+  { id:'kelp', name:'KELP CUT', short:'KELP CUT',
+    entryNear:[-92,140], exitNear:[-118,58],
+    halfWidth:5.4, speedFactor:0.92, color:0xffb03a, css:'#ffb03a',
+    ground:true,
+    blurb:'Wide ground-level cut through the kelp forest on the west side.',
+    points:[[-112,112,4.0],[-126,84,5.2]],
+    ramp:null, gap:null, brokenRail:null, hazard:null }
+];
+function buildRoutes(defs, data){
+  var smp = data.samples, nor = data.normals;
+  function nearestIdx(x, z){
+    var best = 0, bestD = Infinity;
+    for (var i=0;i<N;i++){
+      var dx = smp[i].x - x, dz = smp[i].z - z;
+      var d = dx*dx + dz*dz;
+      if (d < bestD){ bestD = d; best = i; }
+    }
+    return best;
+  }
+  return defs.map(function(def){
+    var route = {};
+    Object.keys(def).forEach(function(k2){ route[k2] = def[k2]; });
+    if (route.entryIdx == null) route.entryIdx = nearestIdx(def.entryNear[0], def.entryNear[1]);
+    if (route.exitIdx == null) route.exitIdx = nearestIdx(def.exitNear[0], def.exitNear[1]);
+    if (route.entrySide == null && route.points.length){
+      var ep = route.points[0], es = smp[route.entryIdx], en = nor[route.entryIdx];
+      route.entrySide = Math.sign((ep[0]-es.x)*en.x + (ep[1]-es.z)*en.z) || 1;
+    }
+    if (route.exitSide == null && route.points.length){
+      var xp = route.points[route.points.length-1];
+      var xs = smp[route.exitIdx], xn = nor[route.exitIdx];
+      route.exitSide = Math.sign((xp[0]-xs.x)*xn.x + (xp[1]-xs.z)*xn.z) || 1;
+    }
+    var entry = smp[route.entryIdx], exit = smp[route.exitIdx];
   var ctrl = [entry.clone()];
   route.points.forEach(function(pt){ ctrl.push(new THREE.Vector3(pt[0], pt[2], pt[1])); });
   ctrl.push(exit.clone());
@@ -1147,7 +1315,7 @@ ROUTES.forEach(function(route){
   route.length = route.curve.getLength();
   route.span = route.exitIdx - route.entryIdx;
   if (route.span < 0) route.span += N;
-  route.mainLength = route.span * (trackLength / N);
+  route.mainLength = route.span * (data.length / N);
   var m = Math.max(60, Math.round(route.length / 1.3));
   route.samples = []; route.tangents = []; route.normals = [];
   for (var i=0;i<m;i++){
@@ -1159,8 +1327,15 @@ ROUTES.forEach(function(route){
     route.tangents.push(t);
     route.normals.push(new THREE.Vector3(-t.z, 0, t.x));
   }
-  route.count = m;
-});
+    route.count = m;
+    return route;
+  });
+}
+var TRACK_ROUTES = {
+  harbour: buildRoutes(HARBOUR_ROUTE_DEFS, TRACK_DATA.harbour),
+  aquarium: buildRoutes(AQUARIUM_ROUTE_DEFS, TRACK_DATA.aquarium)
+};
+var ROUTES = TRACK_ROUTES.harbour;
 function routeById(id){
   for (var i=0;i<ROUTES.length;i++) if (ROUTES[i].id === id) return ROUTES[i];
   return null;
@@ -1270,7 +1445,7 @@ var destructibles = [];
 function resetDestructibles(){
   destructibles.forEach(function(d){
     d.active = true; d.timer = 0;
-    if (d.group) d.group.visible = true;
+    if (d.group) d.group.visible = (d.track || 'harbour') === currentTrack;
   });
 }
 function updateDestructibles(dt){
@@ -1283,11 +1458,13 @@ function updateDestructibles(dt){
       racers.forEach(function(car){
         if (car.pos.distanceTo(d.pos) < 13) clear = false;
       });
-    if (clear){ d.active = true; if (d.group) d.group.visible = true; }
+    if (clear){ d.active = true;
+      if (d.group) d.group.visible = (d.track || 'harbour') === currentTrack; }
     else d.timer = 1.5;
   });
 }
 
+addTarget = harbourGroup;
 /* ============================== track meshes ============================== */
 function ribbon(latA, latB, yOff, mat, vScale, skipFn, uRepeat){
   var pos = [], uv = [], idx = [];
@@ -2525,7 +2702,7 @@ function buildingTextures(seed, base, style){
 /* billboards */
 (function(){
   var ads = [
-    ['APEX ARSENAL', '#ff7a1a', '#180b02'],
+    ['APEX PREDATOR', '#ff7a1a', '#180b02'],
     ['NITRO+', '#19b5ff', '#02121e'],
     ['TURBO COLA', '#ff2e63', '#1e0210'],
     ['ROCKET FUEL', '#ffd23e', '#1c1402'],
@@ -3571,7 +3748,7 @@ function buildingTextures(seed, base, style){
     ctx.font = 'italic 900 62px Arial, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffb03a';
-    ctx.fillText('爆走 APEX ARSENAL — HARBOUR GP', w/2, h/2 + 2);
+    ctx.fillText('爆走 APEX PREDATOR — HARBOUR GP', w/2, h/2 + 2);
   });
   var banner = new THREE.Mesh(new THREE.PlaneGeometry((HALF_W+2.6)*2, 2.5),
     toonMat({ map:bannerTex, emissiveMap:bannerTex,
@@ -3684,6 +3861,1027 @@ function buildingTextures(seed, base, style){
      the start straight and the first acceleration path. */
   stand.rotation.y = Math.atan2(tt.z, -tt.x);
   scene.add(stand);
+})();
+
+
+/* ============================== aquarium track ==============================
+   ABYSSAL AQUARIUM: a second circuit through a giant aquarium. The road
+   runs inside a glass tunnel; sharks, a whale shark, rays, a turtle,
+   jellyfish, fish schools and an octopus swim OUTSIDE the glass (in the
+   infield sea and in side tanks), so they are spectacle, never unfair
+   blockers. Two wide ground-level cut-throughs (Reef Cut, Kelp Cut),
+   no flyovers. Built once at startup with the aquarium spline swapped
+   into the globals, into aquariumGroup; setTrack() shows/hides groups. */
+var aquariumStartLights = [];
+function buildAquariumTrack(){
+  var steel = toonMat({ color:0x1d4e5e, roughness:0.35, metalness:0.8 });
+  var darkSteel = toonMat({ color:0x12303e, roughness:0.45, metalness:0.7 });
+  var glassMat = new THREE.MeshPhysicalMaterial({ color:0x9fdcff,
+    transparent:true, opacity:0.15, roughness:0.06, metalness:0,
+    side:THREE.DoubleSide, depthWrite:false, envMapIntensity:1.2 });
+  var waterMat = new THREE.MeshPhysicalMaterial({ color:0x0a6ea8,
+    transparent:true, opacity:0.34, roughness:0.15, metalness:0,
+    side:THREE.DoubleSide, depthWrite:false, envMapIntensity:0.7 });
+
+  function signTex(lines, bg, fg, accent){
+    return canvasTex(512, 192, function(ctx,w,h){
+      ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = accent; ctx.lineWidth = 10; ctx.strokeRect(8,8,w-16,h-16);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      lines.forEach(function(line, i){
+        ctx.font = '900 ' + (i === 0 ? 58 : 40) + 'px "Arial Black", Arial, sans-serif';
+        ctx.lineWidth = 10; ctx.strokeStyle = '#04121e'; ctx.lineJoin = 'round';
+        var y = h/2 + (i - (lines.length-1)/2) * 62;
+        ctx.strokeText(line, w/2, y);
+        ctx.fillStyle = i === 0 ? fg : accent;
+        ctx.fillText(line, w/2, y);
+      });
+    });
+  }
+  function trackSign(idx, side, lat, lines, w2, h2){
+    var s = samples[idx], n = normals[idx], t = tangents[idx];
+    var tex = signTex(lines, '#06283d', '#ffffff', '#2ee6c8');
+    var grp = new THREE.Group();
+    var board = new THREE.Mesh(new THREE.PlaneGeometry(w2, h2),
+      toonMat({ map:tex, emissiveMap:tex, emissive:0xffffff,
+        emissiveIntensity:0.5, side:THREE.DoubleSide }));
+    board.position.y = 3.4;
+    grp.add(board);
+    [-0.38, 0.38].forEach(function(f){
+      var post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.4, 8), steel);
+      post.position.set(f*w2, 1.7, 0.08);
+      grp.add(post);
+    });
+    grp.position.set(s.x + n.x*side*lat, s.y, s.z + n.z*side*lat);
+    grp.rotation.y = Math.atan2(t.x, t.z) + Math.PI;
+    scene.add(grp);
+    return grp;
+  }
+
+  /* ---- seabed with animated caustics ---- */
+  var seabedTex = canvasTex(512,512,function(ctx,w,h){
+    var g = ctx.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,'#0d4a63'); g.addColorStop(0.55,'#0a3d57'); g.addColorStop(1,'#072f47');
+    ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
+    for (var i=0;i<5200;i++){
+      var v = 40 + Math.random()*70;
+      ctx.fillStyle = 'rgba(' + (v*0.6|0) + ',' + (v*1.25|0) + ',' + (v*1.5|0) + ',0.55)';
+      ctx.fillRect(Math.random()*w, Math.random()*h, 2.4, 2.4);
+    }
+    ctx.strokeStyle = 'rgba(140,240,255,0.20)'; ctx.lineWidth = 3;
+    for (var c=0;c<46;c++){
+      ctx.beginPath();
+      ctx.arc(Math.random()*w, Math.random()*h, rand(14,54), rand(0,3), rand(3.4,5.6));
+      ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(200,255,250,0.13)'; ctx.lineWidth = 6;
+    for (var c2=0;c2<26;c2++){
+      ctx.beginPath();
+      ctx.arc(Math.random()*w, Math.random()*h, rand(20,70), rand(0,3), rand(3.4,5.6));
+      ctx.stroke();
+    }
+  });
+  seabedTex.wrapS = seabedTex.wrapT = THREE.RepeatWrapping;
+  seabedTex.repeat.set(26,26);
+  var seabed = new THREE.Mesh(new THREE.CircleGeometry(460, 48),
+    new THREE.MeshStandardMaterial({ map:seabedTex, roughness:0.95,
+      metalness:0.02, envMapIntensity:0.25,
+      emissive:0x06384e, emissiveIntensity:0.35 }));
+  seabed.rotation.x = -Math.PI/2;
+  seabed.position.y = -0.38;
+  seabed.receiveShadow = true;
+  scene.add(seabed);
+  animateScenery(function(t){
+    if (currentTrack !== 'aquarium') return;
+    seabedTex.offset.set(t*0.004, t*0.0028);
+  });
+
+  /* ---- road, runoff, kerbs ---- */
+  var roadTex = canvasTex(512,512,function(ctx,w,h){
+    ctx.fillStyle = '#17384a'; ctx.fillRect(0,0,w,h);
+    for (var i=0;i<7000;i++){
+      var v = 26 + Math.random()*46;
+      ctx.fillStyle = 'rgb(' + (v*0.55|0) + ',' + (v*1.15|0) + ',' + (v*1.45|0) + ')';
+      ctx.fillRect(Math.random()*w, Math.random()*h, 2.2, 2.2);
+    }
+    /* caustic light dancing on the tarmac */
+    ctx.strokeStyle = 'rgba(120,235,255,0.16)'; ctx.lineWidth = 4;
+    for (var c=0;c<34;c++){
+      ctx.beginPath();
+      ctx.arc(Math.random()*w, Math.random()*h, rand(16,60), rand(0,3), rand(3.4,5.8));
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#04121e';
+    ctx.fillRect(w*0.02-3, 0, 15, h); ctx.fillRect(w*0.98-12, 0, 15, h);
+    ctx.fillStyle = '#2ee6c8';
+    ctx.fillRect(w*0.02, 0, 9, h); ctx.fillRect(w*0.98-9, 0, 9, h);
+    ctx.fillStyle = '#04121e'; ctx.fillRect(w/2-8, 14, 16, 158);
+    ctx.fillStyle = '#eafffb'; ctx.fillRect(w/2-5, 18, 10, 150);
+  });
+  roadTex.wrapS = roadTex.wrapT = THREE.RepeatWrapping;
+  ribbon(-HALF_W, HALF_W, 0, new THREE.MeshStandardMaterial({
+    map:roadTex, roughness:0.62, metalness:0.08, envMapIntensity:0.55 }), 14);
+  /* animated caustics sheen over the road */
+  var causticTex = canvasTex(256,256,function(ctx,w,h){
+    ctx.clearRect(0,0,w,h);
+    ctx.strokeStyle = 'rgba(160,245,255,0.55)'; ctx.lineWidth = 3;
+    for (var c=0;c<40;c++){
+      ctx.beginPath();
+      ctx.arc(Math.random()*w, Math.random()*h, rand(12,46), rand(0,3), rand(3.4,5.8));
+      ctx.stroke();
+    }
+  });
+  causticTex.wrapS = causticTex.wrapT = THREE.RepeatWrapping;
+  var causticSheet = ribbon(-HALF_W, HALF_W, 0.035,
+    new THREE.MeshBasicMaterial({ map:causticTex, transparent:true,
+      opacity:0.16, blending:THREE.AdditiveBlending, depthWrite:false }), 11);
+  causticSheet.renderOrder = 2;
+  causticSheet.userData.detailLevel = 1;
+  animateScenery(function(t){
+    if (currentTrack !== 'aquarium') return;
+    causticTex.offset.set(t*0.018, t*0.011);
+  });
+  var sandMat = new THREE.MeshStandardMaterial({ color:0x2a6b74,
+    roughness:0.95, metalness:0, envMapIntensity:0.25 });
+  ribbon(HALF_W - 0.1, HALF_W + 5.5, -0.06, sandMat, 10, null, 0.3);
+  ribbon(-HALF_W - 5.5, -HALF_W + 0.1, -0.06, sandMat, 10, null, 0.3);
+  var kerbTexA = canvasTex(128,256,function(ctx,w,h){
+    ctx.fillStyle = '#0e7d8c'; ctx.fillRect(0,0,w,h/2);
+    ctx.fillStyle = '#eafffb'; ctx.fillRect(0,h/2,w,h/2);
+    ctx.fillStyle = '#04121e'; ctx.fillRect(0,h/2-3,w,6); ctx.fillRect(0,0,w,4);
+  });
+  kerbTexA.wrapS = kerbTexA.wrapT = THREE.RepeatWrapping;
+  var kerbMatA = new THREE.MeshStandardMaterial({ map:kerbTexA,
+    roughness:0.55, metalness:0.05, envMapIntensity:0.55 });
+  ribbon(HALF_W, HALF_W+1.15, 0.015, kerbMatA, 3.2,
+    function(i){ return !!mainGapAt(i, 1); });
+  ribbon(-HALF_W-1.15, -HALF_W, 0.015, kerbMatA, 3.2,
+    function(i){ return !!mainGapAt(i, -1); });
+
+  /* start line */
+  (function(){
+    var tex = canvasTex(256,64,function(ctx,w,h){
+      var s = 32;
+      for (var y=0;y<h/s;y++) for (var x=0;x<w/s;x++){
+        ctx.fillStyle = ((x+y)%2===0) ? '#0a2436' : '#eafffb';
+        ctx.fillRect(x*s, y*s, s, s);
+      }
+    });
+    tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(3,1);
+    var m = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W*2, 3.4),
+      toonMat({ map:tex, roughness:0.85 }));
+    m.rotation.x = -Math.PI/2;
+    var s0 = samples[0], t0 = tangents[0];
+    m.position.set(s0.x, s0.y + 0.02, s0.z);
+    m.rotation.z = Math.atan2(t0.x, t0.z) + Math.PI/2;
+    m.receiveShadow = true;
+    scene.add(m);
+  })();
+
+  /* ---- barriers: main circuit + cut-throughs ---- */
+  (function(){
+    var step = 4, count = Math.floor(N/step)*2 + 420;
+    var geo = new THREE.BoxGeometry(0.55, 1.0, (trackLength/N)*step + 0.15);
+    var mat = new THREE.MeshStandardMaterial({ color:0xffffff,
+      roughness:0.45, metalness:0.2, envMapIntensity:0.65 });
+    var inst = new THREE.InstancedMesh(geo, mat, count);
+    var dummy = new THREE.Object3D();
+    var teal = new THREE.Color(0x0e7d8c), white = new THREE.Color(0xeafffb),
+        coral = new THREE.Color(0xff7a59);
+    var k = 0;
+    for (var side=-1; side<=1; side+=2){
+      for (var i=0;i<N;i+=step){
+        if (mainGapAt(i, side)) continue;
+        var s = samples[i], n = normals[i], t = tangents[i];
+        dummy.position.set(s.x + n.x*side*(HALF_W+1.75), s.y + 0.5,
+                           s.z + n.z*side*(HALF_W+1.75));
+        dummy.rotation.set(0, Math.atan2(t.x, t.z), 0);
+        dummy.updateMatrix();
+        inst.setMatrixAt(k, dummy.matrix);
+        inst.setColorAt(k, ((i/step)|0) % 3 === 2 ? coral :
+          (((i/step)|0) % 2 === 0 ? teal : white));
+        k++;
+      }
+    }
+    ROUTES.forEach(function(route){
+      for (var j=4;j<route.count-4 && k<count-2;j+=3){
+        var tt = j/(route.count-1);
+        var rs = route.samples[j], rn = route.normals[j], rt = route.tangents[j];
+        var wdt = routeWidth(route, tt);
+        [-1,1].forEach(function(sd){
+          if (k >= count) return;
+          dummy.position.set(rs.x + rn.x*sd*(wdt+1.1), rs.y + 0.5,
+                             rs.z + rn.z*sd*(wdt+1.1));
+          dummy.rotation.set(0, Math.atan2(rt.x, rt.z), 0);
+          dummy.updateMatrix();
+          inst.setMatrixAt(k, dummy.matrix);
+          inst.setColorAt(k, (j/3|0) % 2 === 0 ? teal : white);
+          k++;
+        });
+      }
+    });
+    inst.count = k;
+    inst.castShadow = true; inst.receiveShadow = true;
+    scene.add(inst);
+    /* glowing edge markers */
+    var markerGeo = new THREE.BoxGeometry(0.16, 0.12, 0.9);
+    var markers = new THREE.InstancedMesh(markerGeo,
+      new THREE.MeshBasicMaterial({ color:0xffffff }), 220);
+    var mk = 0;
+    var cyan = new THREE.Color(0x2ee6c8), gold = new THREE.Color(0xffd23e);
+    for (var mside=-1; mside<=1; mside+=2){
+      for (var mi=0; mi<N && mk<220; mi+=9){
+        if (mainGapAt(mi, mside)) continue;
+        var ms = samples[mi], mn = normals[mi], mt = tangents[mi];
+        dummy.position.set(ms.x + mn.x*mside*(HALF_W+1.75), ms.y + 1.07,
+                           ms.z + mn.z*mside*(HALF_W+1.75));
+        dummy.rotation.set(0, Math.atan2(mt.x, mt.z), 0);
+        dummy.updateMatrix();
+        markers.setMatrixAt(mk, dummy.matrix);
+        markers.setColorAt(mk, (mi/9) % 3 === 0 ? gold : cyan);
+        mk++;
+      }
+    }
+    markers.count = mk;
+    markers.userData.detailLevel = 1;
+    scene.add(markers);
+  })();
+
+  /* ---- cut-through road decks + glowing edges ---- */
+  ROUTES.forEach(function(route){
+    var m = route.count, pos = [], uv = [], idxArr = [];
+    for (var i=0;i<m;i++){
+      var t = i/(m-1), s = route.samples[i], n = route.normals[i];
+      var wdt = routeWidth(route, t), y = routeDeckY(route, t);
+      pos.push(s.x + n.x*wdt, y + 0.02, s.z + n.z*wdt);
+      pos.push(s.x - n.x*wdt, y + 0.02, s.z - n.z*wdt);
+      var v = t * route.length / 9;
+      uv.push(0, v, 1, v);
+      if (i < m-1){
+        var a = i*2;
+        idxArr.push(a, a+1, a+2, a+1, a+3, a+2);
+      }
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idxArr);
+    g.computeVertexNormals();
+    var deck = new THREE.Mesh(g, new THREE.MeshStandardMaterial({
+      map:roadTex, roughness:0.62, metalness:0.08, envMapIntensity:0.55 }));
+    deck.receiveShadow = true;
+    scene.add(deck);
+    [-1,1].forEach(function(sd){
+      var epos = [], eidx = [];
+      for (var j=0;j<m;j++){
+        var tt = j/(m-1), ss = route.samples[j], nn = route.normals[j];
+        var ww = routeWidth(route, tt), yy = routeDeckY(route, tt);
+        epos.push(ss.x + nn.x*sd*ww, yy + 0.05, ss.z + nn.z*sd*ww);
+        epos.push(ss.x + nn.x*sd*(ww+0.55), yy + 0.05, ss.z + nn.z*sd*(ww+0.55));
+        if (j < m-1){
+          var a2 = j*2;
+          eidx.push(a2, a2+1, a2+2, a2+1, a2+3, a2+2);
+        }
+      }
+      var eg = new THREE.BufferGeometry();
+      eg.setAttribute('position', new THREE.Float32BufferAttribute(epos,3));
+      eg.setIndex(eidx);
+      eg.computeVertexNormals();
+      var edge = new THREE.Mesh(eg, new THREE.MeshBasicMaterial({
+        color:route.color, side:THREE.DoubleSide }));
+      scene.add(edge);
+    });
+    /* entry sign */
+    var eIdx = ((route.entryIdx - 26) % N + N) % N;
+    trackSign(eIdx, route.entrySide, HALF_W + 4.6,
+      [route.short, 'GROUND CUT'], 9, 3.4);
+  });
+
+  /* ---- glass tunnel over the whole circuit + steel ribs ---- */
+  (function(){
+    var R = 13.6, arcSegs = 12, stepI = 3;
+    var pos = [], idxArr = [], rows = 0;
+    for (var i=0;i<=N;i+=stepI){
+      var s = samples[i % N], n = normals[i % N];
+      for (var a=0;a<=arcSegs;a++){
+        var ang = Math.PI * (0.06 + 0.88 * a/arcSegs);
+        var lat = Math.cos(ang) * R;
+        var y = Math.sin(ang) * R;
+        pos.push(s.x + n.x*lat, s.y + 0.15 + y, s.z + n.z*lat);
+      }
+      if (rows > 0){
+        var base = (rows-1)*(arcSegs+1), base2 = rows*(arcSegs+1);
+        for (var b=0;b<arcSegs;b++)
+          idxArr.push(base+b, base2+b, base+b+1, base+b+1, base2+b, base2+b+1);
+      }
+      rows++;
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(idxArr);
+    g.computeVertexNormals();
+    var tunnel = new THREE.Mesh(g, glassMat);
+    tunnel.renderOrder = 9;
+    scene.add(tunnel);
+    var ribGeo = new THREE.TorusGeometry(R, 0.17, 8, 28, Math.PI);
+    var ribCount = Math.floor(N/18);
+    var ribs = new THREE.InstancedMesh(ribGeo, steel, ribCount);
+    var dummy = new THREE.Object3D();
+    var up = new THREE.Vector3(0,1,0);
+    var basis = new THREE.Matrix4();
+    var k = 0;
+    for (var j=0;j<N && k<ribCount;j+=18){
+      var s2 = samples[j], n2 = normals[j], t2 = tangents[j];
+      basis.makeBasis(n2, up, t2);
+      dummy.quaternion.setFromRotationMatrix(basis);
+      dummy.position.set(s2.x, s2.y + 0.15, s2.z);
+      dummy.updateMatrix();
+      ribs.setMatrixAt(k++, dummy.matrix);
+    }
+    ribs.count = k;
+    scene.add(ribs);
+    /* glowing guide strips along the tunnel crown */
+    [-0.45, 0.45].forEach(function(f){
+      var pts = [];
+      for (var i2=0;i2<=N;i2+=12){
+        var s3 = samples[i2 % N], n3 = normals[i2 % N];
+        var ang2 = Math.PI * (0.5 + f*0.5);
+        pts.push(new THREE.Vector3(
+          s3.x + n3.x*Math.cos(ang2)*R, s3.y + 0.15 + Math.sin(ang2)*R,
+          s3.z + n3.z*Math.cos(ang2)*R));
+      }
+      var tube = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 220, 0.09, 6),
+        new THREE.MeshBasicMaterial({ color:0x2ee6c8 }));
+      tube.userData.detailLevel = 1;
+      scene.add(tube);
+    });
+  })();
+
+  /* ---- start gantry ---- */
+  (function(){
+    var s0 = samples[0], t0 = tangents[0];
+    var grp = new THREE.Group();
+    [-1,1].forEach(function(side){
+      var tower = new THREE.Mesh(new THREE.BoxGeometry(1.1, 9.5, 1.1), steel);
+      tower.position.set(side*(HALF_W+2.6), 4.75, 0);
+      tower.castShadow = true;
+      grp.add(tower);
+      var finial = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 10),
+        new THREE.MeshBasicMaterial({ color:0x2ee6c8 }));
+      finial.position.set(side*(HALF_W+2.6), 9.9, 0);
+      grp.add(finial);
+    });
+    var beam = new THREE.Mesh(new THREE.BoxGeometry((HALF_W+2.6)*2+1.2, 0.8, 0.8), steel);
+    beam.position.y = 9.3;
+    grp.add(beam);
+    var bannerTex = canvasTex(1024,128,function(ctx,w,h){
+      ctx.fillStyle = '#06283d'; ctx.fillRect(0,0,w,h);
+      for (var x=0;x<w/32;x++){
+        ctx.fillStyle = x%2 ? '#eafffb' : '#0a2436';
+        ctx.fillRect(x*32, 0, 32, 20); ctx.fillRect(x*32, h-20, 32, 20);
+      }
+      ctx.font = 'italic 900 56px Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#2ee6c8';
+      ctx.fillText('APEX PREDATOR — ABYSSAL AQUARIUM', w/2, h/2 + 2);
+    });
+    var banner = new THREE.Mesh(new THREE.PlaneGeometry((HALF_W+2.6)*2, 2.5),
+      toonMat({ map:bannerTex, emissiveMap:bannerTex, emissive:0xffffff,
+        emissiveIntensity:0.5, side:THREE.DoubleSide }));
+    banner.position.y = 7.7;
+    banner.rotation.y = Math.PI;
+    grp.add(banner);
+    aquariumStartLights = [];
+    for (var li=0; li<3; li++){
+      var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12),
+        toonMat({ color:0x330000, emissive:0x220000, emissiveIntensity:1 }));
+      lamp.position.set((li-1)*1.7, 6.1, 0.5);
+      grp.add(lamp);
+      aquariumStartLights.push(lamp);
+    }
+    grp.position.set(s0.x, s0.y, s0.z);
+    grp.rotation.y = Math.atan2(t0.x, t0.z);
+    scene.add(grp);
+  })();
+
+  /* creature-zone signs */
+  trackSign(120, -1, HALF_W + 4.6, ['SHARK', 'TUNNEL'], 8, 3);
+  trackSign(330, 1, HALF_W + 4.6, ['RAY', 'LAGOON'], 8, 3);
+  trackSign(540, -1, HALF_W + 4.6, ['JELLYFISH', 'DRIFT'], 8, 3);
+  trackSign(720, 1, HALF_W + 4.6, ['WHALE SHARK', 'WATCH'], 8, 3);
+
+  /* ---- rocks, coral, kelp (instanced, clear of the road) ---- */
+  (function(){
+    var dummy = new THREE.Object3D();
+    function scatter(count, minDist){
+      var pts = [], guard = 0;
+      while (pts.length < count && guard++ < count*40){
+        var a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*235;
+        var x = Math.cos(a)*r, z = Math.sin(a)*r + 8;
+        if (distToTrack(x, z) < minDist) continue;
+        pts.push([x, z]);
+      }
+      return pts;
+    }
+    var rockPts = scatter(90, 17);
+    var rocks = new THREE.InstancedMesh(
+      new THREE.DodecahedronGeometry(1, 0),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.95,
+        flatShading:true }), rockPts.length);
+    var rockCols = [new THREE.Color(0x2c5a68), new THREE.Color(0x1f4757),
+                    new THREE.Color(0x3a6b74)];
+    rockPts.forEach(function(p, i){
+      var sc = rand(0.8, 3.4);
+      dummy.position.set(p[0], sc*0.32 - 0.4, p[1]);
+      dummy.rotation.set(rand(0,3), rand(0,3), rand(0,3));
+      dummy.scale.set(sc, sc*rand(0.55,0.9), sc);
+      dummy.updateMatrix();
+      rocks.setMatrixAt(i, dummy.matrix);
+      rocks.setColorAt(i, rockCols[i % rockCols.length]);
+    });
+    rocks.castShadow = true; rocks.receiveShadow = true;
+    scene.add(rocks);
+    var coralPts = scatter(150, 16);
+    var corals = new THREE.InstancedMesh(
+      new THREE.SphereGeometry(0.55, 10, 8),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.7,
+        emissive:0x331111, emissiveIntensity:0.5 }), coralPts.length);
+    var coralCols = [new THREE.Color(0xff7a59), new THREE.Color(0xff5da2),
+                     new THREE.Color(0xffb03a), new THREE.Color(0xb388ff)];
+    coralPts.forEach(function(p, i){
+      var sc = rand(0.5, 1.7);
+      dummy.position.set(p[0], sc*0.4 - 0.35, p[1]);
+      dummy.rotation.set(0, rand(0,3), 0);
+      dummy.scale.set(sc, sc*rand(0.8,1.6), sc);
+      dummy.updateMatrix();
+      corals.setMatrixAt(i, dummy.matrix);
+      corals.setColorAt(i, coralCols[i % coralCols.length]);
+    });
+    scene.add(corals);
+    var kelpPts = scatter(110, 16.5);
+    var kelp = new THREE.InstancedMesh(
+      new THREE.ConeGeometry(0.5, 6, 7),
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.8 }),
+      kelpPts.length);
+    var kelpCols = [new THREE.Color(0x12a35c), new THREE.Color(0x0e7d5c),
+                    new THREE.Color(0x2ee6a8)];
+    kelpPts.forEach(function(p, i){
+      var sc = rand(0.6, 1.5);
+      dummy.position.set(p[0], 3*sc - 0.4, p[1]);
+      dummy.rotation.set(rand(-0.14,0.14), rand(0,3), rand(-0.14,0.14));
+      dummy.scale.set(sc, sc, sc);
+      dummy.updateMatrix();
+      kelp.setMatrixAt(i, dummy.matrix);
+      kelp.setColorAt(i, kelpCols[i % kelpCols.length]);
+    });
+    kelp.userData.detailLevel = 1;
+    scene.add(kelp);
+  })();
+
+  /* ---- side tanks with water, rocks and small swimmers ---- */
+  var tankSwimmers = [];
+  (function(){
+    for (var ti=0; ti<8; ti++){
+      var idx = (ti*113 + 60) % N;
+      var side = ti % 2 ? 1 : -1;
+      var s = samples[idx], n = normals[idx];
+      var cx = s.x + n.x*side*36, cz = s.z + n.z*side*36;
+      if (distToTrack(cx, cz) < 27) continue;
+      var grp = new THREE.Group();
+      grp.position.set(cx, 0, cz);
+      var water = new THREE.Mesh(new THREE.CylinderGeometry(10.6, 10.6, 24, 26, 1, true),
+        waterMat);
+      water.position.y = 11;
+      water.renderOrder = 7;
+      grp.add(water);
+      var glass = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 25, 26, 1, true),
+        glassMat);
+      glass.position.y = 11.5;
+      glass.renderOrder = 9;
+      grp.add(glass);
+      var lid = new THREE.Mesh(new THREE.TorusGeometry(11, 0.45, 10, 36), steel);
+      lid.rotation.x = Math.PI/2;
+      lid.position.y = 24;
+      grp.add(lid);
+      var base = new THREE.Mesh(new THREE.CylinderGeometry(11.8, 12.4, 1.6, 26), darkSteel);
+      base.position.y = 0.4;
+      grp.add(base);
+      for (var r2=0;r2<5;r2++){
+        var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(1.2,2.6), 0),
+          toonMat({ color:0x2c5a68, flatShading:true }));
+        var ra = rand(0, Math.PI*2), rr = rand(2, 7.5);
+        rock.position.set(Math.cos(ra)*rr, rand(0.4,1.4), Math.sin(ra)*rr);
+        rock.rotation.set(rand(0,3), rand(0,3), 0);
+        grp.add(rock);
+        var coral = new THREE.Mesh(new THREE.SphereGeometry(rand(0.5,1), 10, 8),
+          toonMat({ color:[0xff7a59,0xff5da2,0xffb03a][r2 % 3] }));
+        coral.position.set(Math.cos(ra+1)*rr*0.8, rand(1.6,2.6), Math.sin(ra+1)*rr*0.8);
+        coral.scale.y = 1.5;
+        grp.add(coral);
+      }
+      scene.add(grp);
+      tankSwimmers.push({ cx:cx, cz:cz, phase:rand(0,6.28),
+        kind: ti % 3, y: rand(8, 15) });
+    }
+  })();
+
+  /* ================= creatures ================= */
+  function finShapeGeo(len, hgt, thick){
+    var shape = new THREE.Shape();
+    shape.moveTo(len*0.5, 0);
+    shape.lineTo(-len*0.5, 0.02);
+    shape.lineTo(-len*0.62, hgt);
+    shape.quadraticCurveTo(-len*0.05, hgt*0.72, len*0.5, 0);
+    var geo = new THREE.ExtrudeGeometry(shape,
+      { depth:thick, bevelEnabled:false });
+    geo.translate(0, 0, -thick/2);
+    geo.rotateY(-Math.PI/2);
+    return geo;
+  }
+  function buildShark(scale, bodyCol, bellyCol, spotty){
+    var grp = new THREE.Group();
+    var mat = toonMat({ color:bodyCol, roughness:0.55 });
+    if (spotty){
+      var spotTex = canvasTex(256,256,function(ctx,w,h){
+        ctx.fillStyle = '#4a6b7d'; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle = 'rgba(230,245,250,0.85)';
+        for (var i=0;i<340;i++){
+          ctx.beginPath();
+          ctx.arc(Math.random()*w, Math.random()*h, rand(2,5), 0, Math.PI*2);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(220,240,248,0.35)'; ctx.lineWidth = 3;
+        for (var j=0;j<7;j++){
+          ctx.beginPath(); ctx.moveTo(0, j*h/6); ctx.lineTo(w, j*h/6 + 18); ctx.stroke();
+        }
+      });
+      spotTex.wrapS = spotTex.wrapT = THREE.RepeatWrapping;
+      mat = new THREE.MeshStandardMaterial({ map:spotTex, roughness:0.6 });
+    }
+    var bellyMat = toonMat({ color:bellyCol, roughness:0.6 });
+    var body = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), mat);
+    body.scale.set(0.82, 0.8, 3.1);
+    grp.add(body);
+    var belly = new THREE.Mesh(new THREE.SphereGeometry(0.97, 24, 18), bellyMat);
+    belly.scale.set(0.74, 0.72, 2.9);
+    belly.position.y = -0.22;
+    grp.add(belly);
+    var snout = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 16), mat);
+    snout.rotation.x = Math.PI/2;
+    snout.scale.set(1.15, 1, 0.82);
+    snout.position.z = 3.35;
+    grp.add(snout);
+    var dorsal = new THREE.Mesh(finShapeGeo(1.7, 1.25, 0.09), mat);
+    dorsal.position.set(0, 0.62, -0.35);
+    grp.add(dorsal);
+    var tail = new THREE.Group();
+    tail.position.z = -2.9;
+    var caudal = new THREE.Mesh(finShapeGeo(1.5, 1.7, 0.09), mat);
+    caudal.position.set(0, 0.1, -0.75);
+    caudal.rotation.x = 0.5;
+    tail.add(caudal);
+    var caudalLow = new THREE.Mesh(finShapeGeo(1.1, 0.95, 0.09), mat);
+    caudalLow.position.set(0, -0.15, -0.6);
+    caudalLow.rotation.x = Math.PI + 0.55;
+    tail.add(caudalLow);
+    grp.add(tail);
+    [-1,1].forEach(function(side){
+      var pec = new THREE.Mesh(finShapeGeo(1.9, 0.85, 0.08), mat);
+      pec.position.set(side*0.75, -0.35, 1.15);
+      pec.rotation.z = side*1.85;
+      pec.rotation.y = side*0.35;
+      grp.add(pec);
+      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+        new THREE.MeshBasicMaterial({ color:0x04121e }));
+      eye.position.set(side*0.58, 0.18, 3.15);
+      grp.add(eye);
+      for (var gi=0;gi<3;gi++){
+        var gill = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.62, 0.07),
+          toonMat({ color:0x1c3542 }));
+        gill.position.set(side*0.8, -0.05, 2.15 - gi*0.22);
+        gill.rotation.x = 0.25;
+        grp.add(gill);
+      }
+    });
+    /* toothy grin */
+    for (var ti2=0;ti2<7;ti2++){
+      var tooth = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.22, 6),
+        new THREE.MeshBasicMaterial({ color:0xffffff }));
+      tooth.position.set((ti2-3)*0.16, -0.52, 3.72 - Math.abs(ti2-3)*0.07);
+      tooth.rotation.x = Math.PI;
+      grp.add(tooth);
+    }
+    grp.scale.setScalar(scale);
+    return { group:grp, tail:tail };
+  }
+  function orbitCreature(built, cx, cz, radius, y, speed, phase, bobAmp){
+    scene.add(built.group);
+    animateScenery(function(t){
+      if (currentTrack !== 'aquarium') return;
+      var sp = reducedMotion ? speed*0.35 : speed;
+      var a = phase + t*sp;
+      var x = cx + Math.cos(a)*radius, z = cz + Math.sin(a)*radius;
+      var dir = sp >= 0 ? 1 : -1;
+      var tx = -Math.sin(a)*dir, tz = Math.cos(a)*dir;
+      built.group.position.set(x,
+        y + Math.sin(t*0.55 + phase*3)*(bobAmp || 0.7), z);
+      built.group.rotation.y = Math.atan2(tx, tz);
+      built.group.rotation.z = Math.sin(t*0.8 + phase)*0.06;
+      if (built.tail)
+        built.tail.rotation.y = Math.sin(t*(2.1 + Math.abs(sp)*3) + phase*5) *
+          (reducedMotion ? 0.12 : 0.34);
+      if (built.flap)
+        built.flap(Math.sin(t*2.3 + phase*4) * (reducedMotion ? 0.1 : 0.42));
+      if (built.paddle)
+        built.paddle(Math.sin(t*1.7 + phase*3) * (reducedMotion ? 0.08 : 0.5));
+    });
+    return built;
+  }
+  /* whale shark: the giant, high over the infield sea */
+  orbitCreature(buildShark(2.15, 0x4a6b7d, 0xdfeef2, true),
+    0, 4, 40, 17, 0.045, 0.6, 1.1);
+  /* great white on patrol */
+  orbitCreature(buildShark(1.25, 0x5d7d8f, 0xf2f7f9, false),
+    8, -24, 29, 9.5, -0.085, 2.2, 0.8);
+  /* second, smaller shark */
+  var shark2 = orbitCreature(buildShark(0.8, 0x3f6b7d, 0xe8f2f4, false),
+    -18, 66, 24, 12, 0.11, 4.0, 0.7);
+  shark2.group.userData.detailLevel = 1;
+
+  /* manta ray */
+  (function(){
+    var grp = new THREE.Group();
+    var mat = toonMat({ color:0x24384e, roughness:0.55 });
+    var bellyMat = toonMat({ color:0xe8f2f4, roughness:0.6 });
+    var body = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), mat);
+    body.scale.set(1.15, 0.26, 1.5);
+    grp.add(body);
+    var belly = new THREE.Mesh(new THREE.SphereGeometry(0.96, 20, 14), bellyMat);
+    belly.scale.set(1.05, 0.2, 1.38);
+    belly.position.y = -0.1;
+    grp.add(belly);
+    var wings = [];
+    [-1,1].forEach(function(side){
+      var pivot = new THREE.Group();
+      pivot.position.set(side*0.7, 0, 0.1);
+      var wing = new THREE.Mesh(finShapeGeo(2.6, 2.9, 0.07), mat);
+      wing.rotation.z = side > 0 ? -Math.PI/2 + 0.18 : Math.PI/2 - 0.18;
+      wing.rotation.y = side*0.22;
+      wing.position.x = side*0.2;
+      pivot.add(wing);
+      grp.add(pivot);
+      wings.push({ pivot:pivot, side:side });
+      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+        new THREE.MeshBasicMaterial({ color:0x04121e }));
+      eye.position.set(side*0.62, 0.12, 1.28);
+      grp.add(eye);
+    });
+    var tailPts = [];
+    for (var i=0;i<=8;i++)
+      tailPts.push(new THREE.Vector3(Math.sin(i*0.7)*0.24, -i*0.05, -1.4 - i*0.55));
+    var tail = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(tailPts), 24, 0.035, 6), mat);
+    grp.add(tail);
+    grp.scale.setScalar(1.55);
+    var built = { group:grp, flap:function(f){
+      wings.forEach(function(w){ w.pivot.rotation.z = w.side * f; });
+    } };
+    orbitCreature(built, -14, 42, 25, 7.5, 0.09, 1.1, 0.6);
+  })();
+
+  /* sea turtle */
+  (function(){
+    var grp = new THREE.Group();
+    var shellTex = canvasTex(256,256,function(ctx,w,h){
+      ctx.fillStyle = '#2e6b4f'; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = '#173d2c'; ctx.lineWidth = 5;
+      for (var r2=0;r2<6;r2++) for (var c=0;c<6;c++){
+        ctx.beginPath();
+        var cx = c*w/5 + (r2%2)*22, cy = r2*h/5;
+        for (var s2=0;s2<6;s2++){
+          var a = s2/6*Math.PI*2;
+          var px = cx + Math.cos(a)*26, py = cy + Math.sin(a)*26;
+          if (s2===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+        }
+        ctx.closePath(); ctx.stroke();
+        ctx.fillStyle = 'rgba(120,200,150,0.25)'; ctx.fill();
+      }
+    });
+    var shell = new THREE.Mesh(new THREE.SphereGeometry(1, 22, 16),
+      new THREE.MeshStandardMaterial({ map:shellTex, roughness:0.65 }));
+    shell.scale.set(1.25, 0.55, 1.55);
+    grp.add(shell);
+    var skinMat = toonMat({ color:0x4f9b74, roughness:0.65 });
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), skinMat);
+    head.scale.set(0.85, 0.8, 1.25);
+    head.position.set(0, 0.02, 1.75);
+    grp.add(head);
+    [-1,1].forEach(function(side){
+      var eye = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8),
+        new THREE.MeshBasicMaterial({ color:0x04121e }));
+      eye.position.set(side*0.2, 0.14, 2.02);
+      grp.add(eye);
+    });
+    var flippers = [];
+    [[-1,0.95,1],[1,0.95,1],[-1,-1.05,0.7],[1,-1.05,0.7]].forEach(function(f){
+      var pivot = new THREE.Group();
+      pivot.position.set(f[0]*1.05, -0.12, f[1]);
+      var flip = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 10), skinMat);
+      flip.scale.set(1.25*f[2], 0.16, 0.55*f[2]);
+      flip.position.x = f[0]*0.62*f[2];
+      pivot.add(flip);
+      grp.add(pivot);
+      flippers.push({ pivot:pivot, side:f[0], front:f[1] > 0 });
+    });
+    grp.scale.setScalar(1.5);
+    var built = { group:grp, paddle:function(f){
+      flippers.forEach(function(fl){
+        fl.pivot.rotation.z = fl.side * f * (fl.front ? 1 : -0.7);
+      });
+    } };
+    orbitCreature(built, 26, 74, 19, 5.5, -0.07, 3.4, 0.5);
+  })();
+
+  /* jellyfish drift */
+  (function(){
+    var jellies = [];
+    var cols = [0xff9ecb, 0x7ee2ff, 0xb388ff, 0xffc46b];
+    for (var i=0;i<9;i++){
+      var grp = new THREE.Group();
+      var col = cols[i % cols.length];
+      var bellMat = new THREE.MeshPhysicalMaterial({ color:col,
+        transparent:true, opacity:0.55, roughness:0.25,
+        emissive:col, emissiveIntensity:0.55, side:THREE.DoubleSide,
+        depthWrite:false });
+      var bell = new THREE.Mesh(
+        new THREE.SphereGeometry(1, 20, 14, 0, Math.PI*2, 0, Math.PI*0.58), bellMat);
+      bell.renderOrder = 6;
+      grp.add(bell);
+      var tentacles = [];
+      for (var tn=0;tn<7;tn++){
+        var a = tn/7*Math.PI*2;
+        var tent = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.012, 2.6, 5),
+          bellMat);
+        tent.position.set(Math.cos(a)*0.62, -1.25, Math.sin(a)*0.62);
+        grp.add(tent);
+        tentacles.push(tent);
+      }
+      var sc = rand(0.9, 2.0);
+      grp.scale.setScalar(sc);
+      if (i >= 6) grp.userData.detailLevel = 1;
+      scene.add(grp);
+      jellies.push({ grp:grp, bell:bell, tentacles:tentacles,
+        cx:-30 + rand(-16,16), cz:12 + rand(-16,16),
+        y:rand(7,15), phase:rand(0,6.28), sc:sc });
+    }
+    animateScenery(function(t){
+      if (currentTrack !== 'aquarium') return;
+      jellies.forEach(function(j){
+        var pulse = reducedMotion ? 0 : Math.sin(t*1.6 + j.phase)*0.13;
+        j.bell.scale.set(1+pulse, 1-pulse*0.8, 1+pulse);
+        j.grp.position.set(
+          j.cx + Math.sin(t*0.11 + j.phase)*4,
+          j.y + Math.sin(t*0.5 + j.phase*2)*1.3,
+          j.cz + Math.cos(t*0.09 + j.phase)*4);
+        j.tentacles.forEach(function(tent, ti){
+          tent.rotation.x = Math.sin(t*1.3 + j.phase + ti)*0.16;
+          tent.rotation.z = Math.cos(t*1.1 + j.phase + ti*1.3)*0.16;
+        });
+      });
+    });
+  })();
+
+  /* octopus on the rocks */
+  (function(){
+    var grp = new THREE.Group();
+    var mat = toonMat({ color:0xc94f7c, roughness:0.6 });
+    var head = new THREE.Mesh(new THREE.SphereGeometry(1.15, 20, 16), mat);
+    head.scale.set(1, 1.12, 1);
+    head.position.y = 1.5;
+    grp.add(head);
+    [-1,1].forEach(function(side){
+      var eyeW = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10),
+        new THREE.MeshBasicMaterial({ color:0xffffff }));
+      eyeW.position.set(side*0.52, 1.72, 0.95);
+      grp.add(eyeW);
+      var pupil = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8),
+        new THREE.MeshBasicMaterial({ color:0x04121e }));
+      pupil.position.set(side*0.52, 1.72, 1.12);
+      grp.add(pupil);
+    });
+    var arms = [];
+    for (var i=0;i<8;i++){
+      var a = i/8*Math.PI*2;
+      var pivot = new THREE.Group();
+      pivot.position.set(Math.cos(a)*0.8, 0.75, Math.sin(a)*0.8);
+      var arm = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.07, 2.5, 8), mat);
+      arm.position.y = -1.05;
+      arm.rotation.z = Math.cos(a)*0.65;
+      arm.rotation.x = -Math.sin(a)*0.65;
+      pivot.add(arm);
+      grp.add(pivot);
+      arms.push({ pivot:pivot, phase:a });
+    }
+    for (var r2=0;r2<4;r2++){
+      var rock = new THREE.Mesh(new THREE.DodecahedronGeometry(rand(1.4,2.4), 0),
+        toonMat({ color:0x2c5a68, flatShading:true }));
+      var ra = rand(0, Math.PI*2);
+      rock.position.set(Math.cos(ra)*2.6, 0.1, Math.sin(ra)*2.6);
+      grp.add(rock);
+    }
+    grp.position.set(-36, 0.2, -48);
+    grp.rotation.y = 0.7;
+    grp.scale.setScalar(1.35);
+    scene.add(grp);
+    animateScenery(function(t){
+      if (currentTrack !== 'aquarium') return;
+      var amp = reducedMotion ? 0.05 : 0.22;
+      arms.forEach(function(arm){
+        arm.pivot.rotation.x = Math.sin(t*1.4 + arm.phase*2)*amp;
+        arm.pivot.rotation.z = Math.cos(t*1.15 + arm.phase*2)*amp;
+      });
+      head.scale.y = 1.12 + Math.sin(t*0.9)*0.035;
+    });
+  })();
+
+  /* fish schools (instanced) */
+  function fishSchool(cx, cz, radius, y, speed, count, colHex, detail){
+    var geo = new THREE.ConeGeometry(0.16, 0.85, 7);
+    geo.rotateX(Math.PI/2);
+    geo.scale(0.55, 1, 1);
+    var inst = new THREE.InstancedMesh(geo,
+      new THREE.MeshStandardMaterial({ color:0xffffff, roughness:0.4,
+        metalness:0.35, emissive:0x112233, emissiveIntensity:0.6 }), count);
+    var baseCol = new THREE.Color(colHex);
+    var dummy = new THREE.Object3D();
+    var fish = [];
+    for (var i=0;i<count;i++){
+      fish.push({ offA:rand(-0.5,0.5), offR:rand(-4.5,4.5),
+        offY:rand(-2.2,2.2), phase:rand(0,6.28), sc:rand(0.8,1.5) });
+      var c = baseCol.clone();
+      c.offsetHSL(rand(-0.04,0.04), 0, rand(-0.09,0.09));
+      inst.setColorAt(i, c);
+    }
+    if (detail) inst.userData.detailLevel = 1;
+    inst.frustumCulled = false;
+    scene.add(inst);
+    animateScenery(function(t){
+      if (currentTrack !== 'aquarium') return;
+      var sp = reducedMotion ? speed*0.35 : speed;
+      var dir = sp >= 0 ? 1 : -1;
+      fish.forEach(function(f, i){
+        var a = t*sp + f.offA;
+        var r = radius + f.offR;
+        var x = cx + Math.cos(a)*r, z = cz + Math.sin(a)*r;
+        dummy.position.set(x, y + f.offY + Math.sin(t*2 + f.phase)*0.35, z);
+        dummy.rotation.set(0, Math.atan2(-Math.sin(a)*dir, Math.cos(a)*dir) +
+          Math.sin(t*7 + f.phase)*0.16, 0);
+        dummy.scale.setScalar(f.sc);
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+      });
+      inst.instanceMatrix.needsUpdate = true;
+    });
+    return inst;
+  }
+  fishSchool(2, 96, 23, 9, 0.16, 42, 0xffb03a, false);
+  fishSchool(38, -58, 20, 11, -0.19, 36, 0x4dd8ff, true);
+  fishSchool(-52, -96, 17, 8, 0.21, 30, 0xff7ab8, true);
+
+  /* small swimmers inside the side tanks */
+  tankSwimmers.forEach(function(ts){
+    var built;
+    if (ts.kind === 0) built = buildShark(0.42, 0x5d7d8f, 0xf2f7f9, false);
+    else if (ts.kind === 1) built = buildShark(0.34, 0x3f6b7d, 0xe8f2f4, false);
+    else built = buildShark(0.5, 0x4a6b7d, 0xdfeef2, true);
+    orbitCreature(built, ts.cx, ts.cz, 6.2, ts.y,
+      (ts.kind % 2 ? -0.32 : 0.28), ts.phase, 0.5);
+  });
+
+  /* ---- bubbles + light shafts ---- */
+  (function(){
+    var count = 520;
+    var pos = new Float32Array(count*3);
+    var seeds = [];
+    for (var i=0;i<count;i++){
+      var a = Math.random()*Math.PI*2, r = Math.sqrt(Math.random())*225;
+      seeds.push({ x:Math.cos(a)*r, z:Math.sin(a)*r + 8,
+        y:Math.random()*30, spd:rand(1.2,3.2), ph:rand(0,6.28) });
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    var points = new THREE.Points(g, new THREE.PointsMaterial({
+      color:0xcdf4ff, size:0.32, transparent:true, opacity:0.65,
+      depthWrite:false }));
+    points.frustumCulled = false;
+    points.userData.detailLevel = 1;
+    scene.add(points);
+    animateScenery(function(t, dt){
+      if (currentTrack !== 'aquarium') return;
+      var arr = g.attributes.position.array;
+      seeds.forEach(function(sd, i){
+        sd.y += sd.spd * (dt || 0.016) * (reducedMotion ? 0.3 : 1);
+        if (sd.y > 32) sd.y = 0.4;
+        arr[i*3] = sd.x + Math.sin(t*1.4 + sd.ph)*0.5;
+        arr[i*3+1] = sd.y;
+        arr[i*3+2] = sd.z + Math.cos(t*1.1 + sd.ph)*0.5;
+      });
+      g.attributes.position.needsUpdate = true;
+    });
+    var shaftMat = new THREE.MeshBasicMaterial({ color:0x9fe8ff,
+      transparent:true, opacity:0.055, blending:THREE.AdditiveBlending,
+      depthWrite:false, side:THREE.DoubleSide });
+    for (var si=0;si<11;si++){
+      var idx = (si*83 + 30) % N;
+      var s = samples[idx], n = normals[idx];
+      var side = si % 2 ? 1 : -1;
+      var shaft = new THREE.Mesh(new THREE.ConeGeometry(rand(4,7), 44, 12, 1, true),
+        shaftMat);
+      shaft.position.set(s.x + n.x*side*rand(14,24), s.y + 22,
+                         s.z + n.z*side*rand(14,24));
+      shaft.rotation.z = 0.16;
+      shaft.renderOrder = 5;
+      shaft.userData.detailLevel = 1;
+      scene.add(shaft);
+    }
+  })();
+
+  /* ---- smashable treasure crates ---- */
+  (function(){
+    var crateTexA = canvasTex(128,128,function(ctx,w,h){
+      ctx.fillStyle = '#0e5a6b'; ctx.fillRect(0,0,w,h);
+      ctx.strokeStyle = '#ffd23e'; ctx.lineWidth = 8;
+      ctx.strokeRect(8,8,w-16,h-16);
+      ctx.beginPath(); ctx.moveTo(8,8); ctx.lineTo(w-8,h-8);
+      ctx.moveTo(w-8,8); ctx.lineTo(8,h-8); ctx.stroke();
+      ctx.fillStyle = '#2ee6c8';
+      ctx.beginPath(); ctx.arc(w/2,h/2,17,0,Math.PI*2); ctx.fill();
+    });
+    var stripeTexA = canvasTex(256,64,function(ctx,w,h){
+      for (var x=0;x<8;x++){
+        ctx.fillStyle = x%2 ? '#eafffb' : '#0e7d8c';
+        ctx.fillRect(x*w/8, 0, w/8, h);
+      }
+      ctx.strokeStyle = '#04121e'; ctx.lineWidth = 6; ctx.strokeRect(0,0,w,h);
+    });
+    function crateStack(x, y, z, heading, routeId, gapLane){
+      var grp = new THREE.Group();
+      grp.position.set(x, y, z);
+      grp.rotation.y = heading;
+      [[-1.15,0.62,0],[0,0.62,0.25],[1.15,0.62,0],[-0.58,1.82,0.1],[0.58,1.82,0.1]]
+        .forEach(function(cp){
+          var crate = ink(new THREE.Mesh(new THREE.BoxGeometry(1.18,1.18,1.18),
+            toonMat({ map:crateTexA })));
+          crate.position.set(cp[0], cp[1], cp[2]);
+          crate.rotation.y = rand(-0.08,0.08);
+          crate.castShadow = true;
+          grp.add(crate);
+        });
+      var board = ink(new THREE.Mesh(new THREE.BoxGeometry(3.7,0.72,0.18),
+        toonMat({ map:stripeTexA, emissiveMap:stripeTexA, emissive:0xffffff,
+          emissiveIntensity:0.42 })));
+      board.position.set(0, 1.05, 0.78);
+      board.castShadow = true;
+      grp.add(board);
+      scene.add(grp);
+      destructibles.push({ group:grp, pos:new THREE.Vector3(x,y,z),
+        heading:heading, routeId:routeId || 'main', active:true, timer:0,
+        radius:2.35, track:'aquarium', gapLane:gapLane || 0 });
+    }
+    [[210,-5.4],[438,5.4],[664,-5.4],[806,5.2]].forEach(function(spec){
+      var s = samples[spec[0]], n = normals[spec[0]], t = tangents[spec[0]];
+      crateStack(s.x + n.x*spec[1], s.y, s.z + n.z*spec[1],
+        Math.atan2(t.x, t.z), 'main', spec[1] > 0 ? -3.6 : 3.6);
+    });
+    var reef = routeById('reef');
+    if (reef){
+      var ri = Math.round(reef.count*0.52);
+      var rs = reef.samples[ri], rn = reef.normals[ri], rt = reef.tangents[ri];
+      crateStack(rs.x + rn.x*3.4, rs.y, rs.z + rn.z*3.4,
+        Math.atan2(rt.x, rt.z), 'reef', -2.6);
+    }
+  })();
+}
+
+/* build the aquarium once, with its spline swapped into the globals */
+(function(){
+  var keep = { curve:curve, samples:samples, tangents:tangents,
+               normals:normals, trackLength:trackLength, ROUTES:ROUTES,
+               MAIN_RAMP:MAIN_RAMP };
+  curve = TRACK_DATA.aquarium.curve;
+  samples = TRACK_DATA.aquarium.samples;
+  tangents = TRACK_DATA.aquarium.tangents;
+  normals = TRACK_DATA.aquarium.normals;
+  trackLength = TRACK_DATA.aquarium.length;
+  ROUTES = TRACK_ROUTES.aquarium;
+  MAIN_RAMP = TRACK_DEFS.aquarium.ramp;
+  addTarget = aquariumGroup;
+  buildAquariumTrack();
+  addTarget = null;
+  curve = keep.curve; samples = keep.samples; tangents = keep.tangents;
+  normals = keep.normals; trackLength = keep.trackLength;
+  ROUTES = keep.ROUTES; MAIN_RAMP = keep.MAIN_RAMP;
 })();
 
 /* ============================== particle systems ============================== */
@@ -4201,18 +5399,18 @@ function tyreFX(car, dt){
 /* ============================== cars, types & skins ============================== */
 var CAR_TYPES = {
   ronin: {
-    name:'RONIN GT', cls:'BALANCED COUPE', topSpeed:47.5, maxHp:100, mass:1.0,
+    name:'MAKO GT', cls:'BALANCED SHARK COUPE', topSpeed:47.5, maxHp:100, mass:1.0,
     handling:1.0, accel:1.0, gun:1.0, rockets:1,
-    special:{ kind:'emp', icon:'⚡', name:'EMP PULSE', cooldown:9,
-      blurb:'A shockwave that fries nearby rivals: their guns and rockets die, nitro drains and steering goes wobbly for ~2 seconds.' },
-    desc:'The all-rounder. Quick, tidy through corners, twin hood guns and enough armour to trade paint.',
+    special:{ kind:'emp', icon:'📡', name:'SONAR PULSE', cooldown:9,
+      blurb:'A sonar shockwave that fries nearby rivals: their guns and rockets die, nitro drains and steering goes wobbly for ~2 seconds.' },
+    desc:'The all-rounder, reborn as a shark: pointed snout, dorsal fin, gill slits and a toothy splitter. Quick, tidy through corners, twin hood guns, enough armour to trade paint.',
     width:1.98,
     /* body stations: [z, halfWidth, topY, bottomY], rear to nose */
     body:[[-2.42,.72,.80,.34],[-2.36,.90,.90,.24],[-2.15,.96,.94,.19],
           [-1.85,.985,.95,.17],[-1.52,.99,.94,.16],[-1.10,.95,.90,.16],
           [-0.40,.925,.885,.16],[0.30,.93,.885,.16],[0.85,.955,.89,.16],
-          [1.45,.97,.92,.16],[1.90,.95,.86,.17],[2.20,.90,.78,.20],
-          [2.40,.80,.68,.27],[2.48,.62,.60,.36]],
+          [1.45,.97,.92,.16],[1.90,.93,.84,.17],[2.22,.84,.72,.21],
+          [2.44,.68,.58,.29],[2.54,.46,.48,.38]],
     bodyOpts:{ drop:0.13, k:4.2, inset:0.13, bulge:0.012 },
     cabin:[[-1.55,.60,.94,.70],[-1.30,.72,1.08,.70],[-0.95,.775,1.22,.71],
            [-0.45,.79,1.285,.72],[0.05,.785,1.29,.72],[0.45,.77,1.22,.72],
@@ -4222,8 +5420,8 @@ var CAR_TYPES = {
     wheelF:0.335, wheelR:0.355, wheelW:0.30, wheelXF:0.82, wheelXR:0.80,
     frontZ:1.45, rearZ:-1.52,
     wingW:1.85, wingY:1.16, wingZ:-2.22, gunX:0.60, gunY:0.95, gunZ:0.92,
-    podX:0.87, podY:0.97, podZ:-1.58, headX:0.57, headY:0.64, headZ:2.34,
-    tailY:0.79, tailZ:-2.43, grille:{ gw:0.56, y0:0.29, y1:0.50, z:2.475, curve:0.09 },
+    podX:0.87, podY:0.97, podZ:-1.58, headX:0.54, headY:0.60, headZ:2.40,
+    tailY:0.79, tailZ:-2.43, grille:{ gw:0.50, y0:0.27, y1:0.46, z:2.53, curve:0.10 },
     mirrorX:0.78, mirrorY:0.95, mirrorZ:0.70,
     decal:{ z0:-1.02, z1:0.92, y0:0.30, y1:0.74 },
     intake:{ z0:-1.04, z1:-0.80, y0:0.54, y1:0.76 },
@@ -4232,17 +5430,17 @@ var CAR_TYPES = {
     exhaustX:[0.40,0.58], exhaustY:0.29
   },
   kaiju: {
-    name:'KAIJU MUSCLE', cls:'HEAVY BRUISER', topSpeed:45, maxHp:138, mass:1.45,
+    name:'ORCA BRUISER', cls:'HEAVY KILLER WHALE', topSpeed:45, maxHp:138, mass:1.45,
     handling:0.86, accel:0.92, gun:1.18, rockets:2,
-    special:{ kind:'mine', icon:'💣', name:'PROXIMITY MINES', ammo:6,
-      blurb:'Drops a blinking mine behind you. It arms after a second, then blows up on the next rival who gets close. Orange crates refill mines.' },
-    desc:'A supercharged sledgehammer. Slow to turn, hard to kill, and its guns hit like a falling building.',
+    special:{ kind:'mine', icon:'🐡', name:'PUFFER MINES', ammo:6,
+      blurb:'Drops a blinking puffer mine behind you. It arms after a second, then blows up on the next rival who gets close. Orange crates refill mines.' },
+    desc:'A supercharged orca: blunt black-and-white bulk, tall dorsal fin and side pipes like breaching flukes. Slow to turn, hard to kill, guns like a falling building.',
     width:2.06,
     body:[[-2.44,.78,.92,.36],[-2.38,.95,1.00,.26],[-2.10,1.00,1.03,.20],
           [-1.55,1.03,1.04,.18],[-1.00,.99,1.00,.18],[-0.30,.97,.99,.18],
-          [0.40,.98,1.00,.18],[1.00,1.00,1.02,.18],[1.50,1.02,1.03,.18],
-          [1.95,1.00,1.00,.19],[2.25,.96,.94,.23],[2.42,.86,.86,.32],
-          [2.48,.68,.78,.42]],
+          [0.40,.98,1.00,.18],[1.00,1.00,1.02,.18],[1.50,1.04,1.05,.18],
+          [1.95,1.02,1.02,.19],[2.25,.98,.96,.23],[2.42,.88,.88,.32],
+          [2.50,.70,.80,.42]],
     bodyOpts:{ drop:0.12, k:5.0, inset:0.10, bulge:0.010 },
     cabin:[[-1.50,.60,1.02,.86],[-1.25,.72,1.30,.87],[-0.90,.765,1.42,.88],
            [-0.30,.77,1.45,.88],[0.25,.765,1.44,.88],[0.60,.75,1.34,.88],
@@ -4262,17 +5460,17 @@ var CAR_TYPES = {
     exhaustX:[0.44,0.62], exhaustY:0.30
   },
   shogun: {
-    name:'SHOGUN MARAUDER', cls:'ARMOURED WAR WEDGE', topSpeed:44.5, maxHp:120, mass:1.3,
+    name:'HAMMERHEAD', cls:'ARMOURED WAR WEDGE', topSpeed:44.5, maxHp:120, mass:1.3,
     handling:1.14, accel:1.06, gun:0.95, rockets:1,
-    special:{ kind:'oil', icon:'🛢', name:'OIL SLICKS', ammo:6,
-      blurb:'Dumps a glossy oil slick behind you. Anyone who hits it at speed loses all grip and spins. Orange crates refill oil.' },
-    desc:'Ram splitter, blade fins, dark canopy, huge armoured arches. Turns on a coin, shrugs off rockets.',
+    special:{ kind:'oil', icon:'🦑', name:'INK SLICKS', ammo:6,
+      blurb:'Dumps a glossy squid-ink slick behind you. Anyone who hits it at speed loses all grip and spins. Orange crates refill ink.' },
+    desc:'Hammerhead ram plate, blade fins, dark canopy, huge armoured arches. Turns on a coin, shrugs off rockets, hunts in the shallows.',
     width:2.16,
     body:[[-2.50,.78,.86,.34],[-2.44,.98,.96,.24],[-2.15,1.06,1.00,.18],
           [-1.60,1.08,1.02,.16],[-1.00,1.02,.98,.15],[-0.30,.99,.94,.15],
-          [0.40,1.00,.92,.15],[1.00,1.03,.90,.15],[1.50,1.06,.86,.16],
-          [1.95,1.02,.76,.18],[2.30,.94,.64,.24],[2.52,.78,.52,.34],
-          [2.60,.52,.44,.40]],
+          [0.40,1.00,.92,.15],[1.00,1.03,.90,.15],[1.50,1.09,.86,.16],
+          [1.95,1.06,.74,.18],[2.30,.98,.60,.24],[2.52,.80,.48,.34],
+          [2.62,.54,.42,.40]],
     bodyOpts:{ drop:0.16, k:5.5, inset:0.05, bulge:0.008 },
     cabin:[[-1.65,.48,.98,.78],[-1.35,.62,1.18,.80],[-0.95,.70,1.32,.82],
            [-0.40,.72,1.38,.82],[0.10,.71,1.36,.82],[0.55,.67,1.24,.82],
@@ -4292,17 +5490,17 @@ var CAR_TYPES = {
     exhaustX:[0.38,0.56], exhaustY:0.28
   },
   viper: {
-    name:'NEON VIPER', cls:'HYPER WEDGE', topSpeed:51, maxHp:82, mass:0.76,
+    name:'BARRACUDA X', cls:'HYPER WEDGE', topSpeed:51, maxHp:82, mass:0.76,
     handling:0.96, accel:1.13, gun:0.9, rockets:0,
-    special:{ kind:'shield', icon:'🛡', name:'AEGIS SURGE', cooldown:11,
-      blurb:'A crackling energy shield that blocks all damage for 3.5 seconds, plus a surge of nitro to escape in. Perfect for the fragile Viper.' },
-    desc:'A paper-thin missile with a wing. Fastest thing on the grid — just do not let anyone touch it.',
+    special:{ kind:'shield', icon:'🪸', name:'REEF AEGIS', cooldown:11,
+      blurb:'A crackling energy shield that blocks all damage for 3.5 seconds, plus a surge of nitro to escape in. Perfect for the fragile Barracuda.' },
+    desc:'A paper-thin barracuda with a dorsal blade and needle teeth. Fastest thing on the grid — just do not let anyone touch it.',
     width:2.14,
     body:[[-2.48,.80,.78,.30],[-2.42,.98,.86,.20],[-2.05,1.05,.90,.15],
           [-1.55,1.07,.92,.14],[-1.00,.98,.86,.14],[-0.30,.92,.82,.14],
           [0.40,.93,.80,.14],[0.95,.98,.82,.14],[1.50,1.00,.84,.14],
-          [1.95,.96,.74,.15],[2.30,.88,.60,.19],[2.50,.72,.48,.27],
-          [2.56,.50,.42,.34]],
+          [1.98,.92,.70,.15],[2.36,.78,.54,.20],[2.58,.58,.42,.28],
+          [2.66,.38,.36,.36]],
     bodyOpts:{ drop:0.10, k:3.6, inset:0.16, bulge:0.015 },
     cabin:[[-1.70,.50,.88,.66],[-1.35,.62,1.02,.67],[-0.90,.68,1.12,.68],
            [-0.30,.70,1.15,.68],[0.30,.69,1.12,.68],[0.80,.66,1.00,.68],
@@ -4312,8 +5510,8 @@ var CAR_TYPES = {
     wheelF:0.33, wheelR:0.38, wheelW:0.30, wheelXF:0.84, wheelXR:0.85,
     frontZ:1.50, rearZ:-1.55,
     wingW:2.08, wingY:1.30, wingZ:-2.28, gunX:0.64, gunY:0.85, gunZ:1.22,
-    podX:0.93, podY:0.97, podZ:-1.62, headX:0.59, headY:0.52, headZ:2.44,
-    tailY:0.73, tailZ:-2.49, grille:{ gw:0.60, y0:0.24, y1:0.40, z:2.545, curve:0.10 },
+    podX:0.93, podY:0.97, podZ:-1.62, headX:0.52, headY:0.48, headZ:2.52,
+    tailY:0.73, tailZ:-2.49, grille:{ gw:0.50, y0:0.23, y1:0.37, z:2.64, curve:0.11 },
     mirrorX:0.70, mirrorY:0.90, mirrorZ:0.82,
     decal:{ z0:-1.02, z1:0.92, y0:0.26, y1:0.66 },
     intake:{ z0:-1.06, z1:-0.78, y0:0.48, y1:0.70 },
@@ -4322,17 +5520,17 @@ var CAR_TYPES = {
     exhaustX:[0.36,0.52], exhaustY:0.26
   },
   tempest: {
-    name:'TEMPEST X', cls:'TWIN-FIN OVERDRIVE GT', topSpeed:49, maxHp:106, mass:1.08,
+    name:'LEVIATHAN R', cls:'TWIN-FIN OVERDRIVE GT', topSpeed:49, maxHp:106, mass:1.08,
     handling:1.09, accel:1.09, gun:1.03, rockets:1,
-    special:{ kind:'overdrive', icon:'🌩', name:'TEMPEST OVERDRIVE', cooldown:13,
-      blurb:'Four seconds of storm power: higher top speed, planted grip, a nitro surge and a ram that hurts rivals far more than it hurts you.' },
-    desc:'The career prize. Twin dorsal fins, a roof scoop and storm cells in the flanks. Nearly Viper-fast, far tougher, and it turns like it is on rails — until Overdrive turns it into a battering ram.',
+    special:{ kind:'overdrive', icon:'🌊', name:'TIDAL OVERDRIVE', cooldown:13,
+      blurb:'Four seconds of tidal power: higher top speed, planted grip, a nitro surge and a ram that hurts rivals far more than it hurts you.' },
+    desc:'The career prize. Twin dorsal fins, a roof scoop and glowing flank cells like a deep-sea leviathan. Nearly Barracuda-fast, far tougher, turns like it is on rails — until Tidal Overdrive turns it into a battering ram.',
     width:2.12,
     body:[[-2.52,.80,.84,.32],[-2.46,.99,.92,.22],[-2.10,1.06,.96,.16],
           [-1.58,1.08,.98,.15],[-1.00,1.00,.92,.15],[-0.30,.95,.88,.15],
-          [0.40,.96,.87,.15],[0.95,1.01,.89,.15],[1.50,1.03,.90,.15],
-          [1.95,.99,.80,.16],[2.30,.91,.66,.20],[2.52,.74,.52,.28],
-          [2.60,.50,.44,.36]],
+          [0.40,.96,.87,.15],[0.95,1.01,.89,.15],[1.50,1.05,.90,.15],
+          [1.95,1.00,.78,.16],[2.32,.86,.60,.21],[2.56,.66,.48,.29],
+          [2.64,.44,.40,.37]],
     bodyOpts:{ drop:0.11, k:3.9, inset:0.13, bulge:0.014 },
     cabin:[[-1.68,.50,.94,.72],[-1.34,.63,1.10,.73],[-0.90,.70,1.20,.74],
            [-0.30,.72,1.24,.74],[0.30,.71,1.20,.74],[0.80,.68,1.06,.74],
@@ -4342,8 +5540,8 @@ var CAR_TYPES = {
     wheelF:0.345, wheelR:0.395, wheelW:0.34, wheelXF:0.85, wheelXR:0.84,
     frontZ:1.52, rearZ:-1.58,
     wingW:2.04, wingY:1.32, wingZ:-2.32, gunX:0.66, gunY:0.93, gunZ:1.10,
-    podX:0.92, podY:1.04, podZ:-1.62, headX:0.60, headY:0.56, headZ:2.46,
-    tailY:0.80, tailZ:-2.53, grille:{ gw:0.62, y0:0.25, y1:0.43, z:2.58, curve:0.11 },
+    podX:0.92, podY:1.04, podZ:-1.62, headX:0.55, headY:0.52, headZ:2.52,
+    tailY:0.80, tailZ:-2.53, grille:{ gw:0.54, y0:0.24, y1:0.40, z:2.62, curve:0.12 },
     mirrorX:0.72, mirrorY:0.96, mirrorZ:0.80,
     decal:{ z0:-1.04, z1:0.94, y0:0.28, y1:0.72 },
     intake:{ z0:-1.08, z1:-0.80, y0:0.50, y1:0.76 },
@@ -4355,16 +5553,16 @@ var CAR_TYPES = {
 var CAR_ORDER = ['ronin','kaiju','shogun','viper','tempest'];
 
 var SKINS = [
-  { name:'Crimson Ronin', primary:'#e01f3d', accent:'#ffd23e', stripe:'#ffffff', pattern:'bolt' },
-  { name:'Midnight Ink',  primary:'#1b1e3d', accent:'#19d3ff', stripe:'#19d3ff', pattern:'slash' },
-  { name:'Solar Flare',   primary:'#ff7a1a', accent:'#ffe93e', stripe:'#1a1033', pattern:'flame' },
-  { name:'Toxic Venom',   primary:'#12a35c', accent:'#d8ff3e', stripe:'#0c1a12', pattern:'slash' },
-  { name:'Sakura Storm',  primary:'#ff5da2', accent:'#7c4dff', stripe:'#ffffff', pattern:'wave' },
-  { name:'Arctic Ghost',  primary:'#eef4ff', accent:'#19b5ff', stripe:'#12233f', pattern:'checker' },
-  { name:'Royal Violet',  primary:'#6d28d9', accent:'#ff2e9e', stripe:'#ffd23e', pattern:'bolt' },
-  { name:'Carbon Gold',   primary:'#26262f', accent:'#ffb03a', stripe:'#ffb03a', pattern:'checker' },
-  { name:'Ultraviolet',   primary:'#3b0764', accent:'#22d3ee', stripe:'#f0abfc', pattern:'wave' },
-  { name:'Apex Champion', primary:'#111827', accent:'#ffd23e', stripe:'#ff2e63', pattern:'bolt' }
+  { name:'Crimson Mako', primary:'#e01f3d', accent:'#ffd23e', stripe:'#ffffff', pattern:'bolt' },
+  { name:'Midnight Abyss',  primary:'#1b1e3d', accent:'#19d3ff', stripe:'#19d3ff', pattern:'slash' },
+  { name:'Solar Reef',   primary:'#ff7a1a', accent:'#ffe93e', stripe:'#1a1033', pattern:'flame' },
+  { name:'Toxic Kelp',   primary:'#12a35c', accent:'#d8ff3e', stripe:'#0c1a12', pattern:'slash' },
+  { name:'Sakura Jelly',  primary:'#ff5da2', accent:'#7c4dff', stripe:'#ffffff', pattern:'wave' },
+  { name:'Arctic Beluga',  primary:'#eef4ff', accent:'#19b5ff', stripe:'#12233f', pattern:'checker' },
+  { name:'Royal Urchin',  primary:'#6d28d9', accent:'#ff2e9e', stripe:'#ffd23e', pattern:'bolt' },
+  { name:'Obsidian Gold',   primary:'#26262f', accent:'#ffb03a', stripe:'#ffb03a', pattern:'checker' },
+  { name:'Bioluminescent',   primary:'#3b0764', accent:'#22d3ee', stripe:'#f0abfc', pattern:'wave' },
+  { name:'Apex Predator', primary:'#111827', accent:'#ffd23e', stripe:'#ff2e63', pattern:'bolt' }
 ];
 /* garage selection state: one entry per human player */
 var selections = [ { car:'ronin', skin:0 }, { car:'kaiju', skin:2 } ];
@@ -4385,33 +5583,33 @@ var previewAngle = -2.45, previewDragging = false;
 var SAVE_KEY = 'apexArsenal.save';
 var SAVE_VERSION = 1;
 var CAREER_EVENTS = [
-  { id:'rookie', name:'1 · ROOKIE CUP', laps:2, aiSkill:0.90, aiAggro:0.55,
+  { id:'rookie', name:'1 · ROOKIE CUP', track:'harbour', laps:2, aiSkill:0.90, aiAggro:0.55,
     routeRisk:0.8, rockets:'normal', clearText:'Finish in the top 4',
-    desc:'2 laps · gentle rivals · learn the harbour circuit',
+    desc:'2 laps · HARBOUR GP · gentle rivals · learn the harbour circuit',
     clear:function(c){ return c.pos <= 4; } },
-  { id:'shortcut', name:'2 · CUT-THROUGH TRIAL', laps:3, aiSkill:0.94, aiAggro:0.7,
+  { id:'shortcut', name:'2 · CUT-THROUGH TRIAL', track:'aquarium', laps:3, aiSkill:0.94, aiAggro:0.7,
     routeRisk:1.2, rockets:'normal', clearText:'Top 4 and use a ground cut-through twice',
-    desc:'3 laps · rivals use the East & West Valley ground cuts',
+    desc:'3 laps · ABYSSAL AQUARIUM · rivals use the Reef & Kelp ground cuts',
     clear:function(c){ return c.pos <= 4 && c.stats.routeUses >= 2; } },
-  { id:'demolition', name:'3 · DEMOLITION ROUND', laps:3, aiSkill:0.97, aiAggro:1.18,
+  { id:'demolition', name:'3 · DEMOLITION ROUND', track:'harbour', laps:3, aiSkill:0.97, aiAggro:1.18,
     routeRisk:1.0, rockets:'bonus', clearText:'Top 4 and wreck 2 rivals',
-    desc:'3 laps · extra rockets · everyone is hunting',
+    desc:'3 laps · HARBOUR GP · extra rockets · everyone is hunting',
     clear:function(c){ return c.pos <= 4 && c.kills >= 2; } },
-  { id:'norockets', name:'4 · NO-ROCKETS CHALLENGE', laps:3, aiSkill:0.99, aiAggro:0.85,
+  { id:'norockets', name:'4 · NO-ROCKETS CHALLENGE', track:'aquarium', laps:3, aiSkill:0.99, aiAggro:0.85,
     routeRisk:1.05, rockets:'none', clearText:'Finish in the top 3 — guns & specials only',
-    desc:'3 laps · no rockets for anyone · flares still work',
+    desc:'3 laps · ABYSSAL AQUARIUM · no rockets for anyone · flares still work',
     clear:function(c){ return c.pos <= 3 && c.stats.rocketsFired === 0; } },
-  { id:'revenge', name:'5 · REVENGE RIVAL', laps:3, aiSkill:1.0, aiAggro:1.1,
-    routeRisk:1.1, rockets:'normal', clearText:'Finish ahead of VIPER, the Hunter',
-    desc:'3 laps · VIPER is faster, meaner and remembers you',
+  { id:'revenge', name:'5 · REVENGE RIVAL', track:'harbour', laps:3, aiSkill:1.0, aiAggro:1.1,
+    routeRisk:1.1, rockets:'normal', clearText:'Finish ahead of MAKO, the Hunter',
+    desc:'3 laps · HARBOUR GP · MAKO is faster, meaner and remembers you',
     clear:function(c){ return c.pos < c.viperPos; } },
-  { id:'final', name:'6 · APEX CHAMPIONSHIP FINAL', laps:4, aiSkill:1.03, aiAggro:1.22,
+  { id:'final', name:'6 · APEX CHAMPIONSHIP FINAL', track:'aquarium', laps:4, aiSkill:1.03, aiAggro:1.22,
     routeRisk:1.15, rockets:'bonus', clearText:'Win the race',
-    desc:'4 laps · extra rockets · the whole grid at full attack',
+    desc:'4 laps · ABYSSAL AQUARIUM · extra rockets · the whole grid at full attack',
     clear:function(c){ return c.pos === 1; } }
 ];
 var CHALLENGES = [
-  { id:'noRocketWin', name:'Silent Arsenal', xp:150,
+  { id:'noRocketWin', name:'Silent Predator', xp:150,
     desc:'Win any race without firing a rocket',
     test:function(c){ return c.pos === 1 && c.stats.rocketsFired === 0; } },
   { id:'armour50', name:'Untouchable-ish', xp:120,
@@ -4466,7 +5664,8 @@ function defaultSave(){
       shortcuts:0, shortcutsBest:0, cleanLandings:0 },
     prefs: { selections:[{car:'ronin',skin:0},{car:'kaiju',skin:2}],
       garageMode:1, raceMode:'quick', selectedEvent:0,
-      freePlay:false, panelShown:true, muted:false, graphicsQuality:'auto' }
+      freePlay:false, panelShown:true, muted:false, graphicsQuality:'auto',
+      track:'harbour' }
   };
 }
 function num(v, d){ v = Number(v); return isFinite(v) && v >= 0 ? v : (d || 0); }
@@ -4545,6 +5744,7 @@ function sanitizeSave(raw){
     sv.prefs.graphicsQuality =
       GRAPHICS_QUALITIES.indexOf(pr.graphicsQuality) >= 0
         ? pr.graphicsQuality : 'auto';
+    sv.prefs.track = pr.track === 'aquarium' ? 'aquarium' : 'harbour';
   }
   return sv;
 }
@@ -4608,6 +5808,7 @@ function syncSavePrefs(){
   save.prefs.raceMode = raceMode;
   save.prefs.selectedEvent = selectedCareerEvent;
   save.prefs.graphicsQuality = graphicsQuality;
+  save.prefs.track = currentTrack;
   persistSave();
 }
 function levelForXp(xp){ return Math.floor(Math.sqrt(Math.max(xp,0) / 250)) + 1; }
@@ -5589,7 +6790,7 @@ function buildCar(skin, typeId){
         side*1.01, 0.30, -1.36, Math.PI/2);
     });
   } else if (typeId === 'shogun'){
-    /* --- Shogun Marauder: riveted armour, ram, blades --- */
+    /* --- Hammerhead: riveted armour, ram, blades --- */
     /* angled ram plate across the nose, accent cutting edge, low spikes */
     part(carbonMat, rbox(1.72, 0.34, 0.07, 0.03), 0, 0.34, 2.56, 0.42);
     part(accent, new THREE.BoxGeometry(1.72, 0.045, 0.05), 0, 0.20, 2.63, 0.42);
@@ -5696,7 +6897,7 @@ function buildCar(skin, typeId){
     finGeo2.translate(0,0,-0.0175); finGeo2.rotateY(-Math.PI/2);
     part(accent, finGeo2, 0, 0.86, -1.52);
   } else if (typeId === 'tempest'){
-    /* --- Tempest X: twin dorsal fins, roof scoop, storm cells --- */
+    /* --- Leviathan R: twin dorsal fins, roof scoop, glowing flank cells --- */
     [-1,1].forEach(function(side){
       var finShape4 = new THREE.Shape();
       finShape4.moveTo(0.72,0); finShape4.lineTo(-0.92,0.02);
@@ -5729,6 +6930,46 @@ function buildCar(skin, typeId){
     /* central nose blade */
     part(chromeMat, rbox(0.035, 0.20, 0.62, 0.01), 0, 0.34, 2.42, 0.10);
   }
+  /* ---- Apex Predator hardware on every car: dorsal fin, gill slits,
+     pectoral fins and a toothy splitter, sized per machine ---- */
+  (function(){
+    var finScale = typeId === 'kaiju' ? 1.35 : typeId === 'tempest' ? 1.15 :
+                   typeId === 'viper' ? 0.9 : 1.05;
+    var dorsalShape = new THREE.Shape();
+    dorsalShape.moveTo(0.62,0); dorsalShape.lineTo(-0.72,0.02);
+    dorsalShape.lineTo(-0.92,0.52*finScale);
+    dorsalShape.quadraticCurveTo(-0.1,0.4*finScale,0.62,0);
+    var dorsalGeo = new THREE.ExtrudeGeometry(dorsalShape,
+      { depth:0.045, bevelEnabled:true, bevelThickness:0.008,
+        bevelSize:0.008, bevelSegments:2 });
+    dorsalGeo.translate(0,0,-0.0225); dorsalGeo.rotateY(-Math.PI/2);
+    if (typeId !== 'tempest' && typeId !== 'shogun')
+      part(accent, dorsalGeo, 0,
+        topYAt(T.cabin, T.cabinOpts, -0.95, 0) - 0.06, -0.95);
+    [-1,1].forEach(function(side){
+      /* gill slits behind the front wheel */
+      for (var gi=0;gi<3;gi++)
+        part(trimDarkMat, rbox(0.03, 0.34, 0.055, 0.01),
+          side*(sideXAt(T, 0.92 - gi*0.17, 0.58) + 0.012), 0.58,
+          0.92 - gi*0.17, 0.3, 0, side*0.05);
+      /* pectoral fin low on the flank */
+      var pecShape = new THREE.Shape();
+      pecShape.moveTo(0.5,0); pecShape.lineTo(-0.55,0.02);
+      pecShape.lineTo(-0.72,0.34);
+      pecShape.quadraticCurveTo(0,0.22,0.5,0);
+      var pecGeo = new THREE.ExtrudeGeometry(pecShape,
+        { depth:0.035, bevelEnabled:false });
+      pecGeo.translate(0,0,-0.0175); pecGeo.rotateY(-Math.PI/2);
+      part(accent, pecGeo, side*(T.width/2 - 0.06), 0.30, 0.55,
+        0, 0, -side*0.55);
+    });
+    /* teeth along the splitter */
+    for (var ti3=0;ti3<9;ti3++){
+      var tx = (ti3-4)*0.17;
+      part(chromeMat, new THREE.ConeGeometry(0.045, 0.2, 8),
+        tx, 0.16, frontTipZ + 0.02 - Math.abs(tx)*0.1, Math.PI/2 + 0.35);
+    }
+  })();
   if (T.cabin){
     [-1,1].forEach(function(side){
       var fy = T.tailY + 0.03, fz = -1.88;
@@ -5966,9 +7207,9 @@ function rebuildRacer(car, typeId, skinIdx){
    Seven named rivals, each with a readable style. The same fields drive
    target choice, weapon timing, blocking, drift risk, pickup hunting,
    evasion and recovery, so you can learn who does what:
-   VIPER hunts the leader · HAVOC causes chaos · JACKAL picks off the
-   wounded · RONIN races clean · SPECTRE blocks and defends ·
-   BANDIT remembers who hit him · FURY drifts everything. */
+   MAKO hunts the leader · HAVOC causes chaos · PIRANHA picks off the
+   wounded · MARLIN races clean · STINGRAY blocks and defends ·
+   BULLSHARK remembers who hit him · TIGER drifts everything. */
 var PERSONALITIES = {
   hunter:  { label:'THE HUNTER', blurb:'hunts the leader, follows you onto the ground cuts',
     skill:0.985, aggression:0.95, targetMode:'leader', block:0.25, revenge:0.4,
@@ -5980,7 +7221,7 @@ var PERSONALITIES = {
     rocketMin:16, rocketMax:120, gunHeat:82, specialEager:1.0, driftCurve:0.44,
     cornerRisk:1.06, nitroAt:28, pickupSeek:0.55, recovery:0.72, evade:0.85,
     laneRange:5.4, laneEvery:[1.4,3.2], contactAvoid:0.25, routeRisk:0.9 },
-  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded; loves the west repair crate',
+  opportunist:{ label:'THE OPPORTUNIST', blurb:'waits, then finishes the wounded; loves the repair crate',
     skill:0.965, aggression:0.62, targetMode:'weakest', block:0.35, revenge:0.3,
     rocketMin:24, rocketMax:128, gunHeat:64, specialEager:0.6, driftCurve:0.56,
     cornerRisk:1.0, nitroAt:44, pickupSeek:0.95, recovery:0.92, evade:0.8,
@@ -6007,13 +7248,13 @@ var PERSONALITIES = {
     laneRange:5.2, laneEvery:[1.8,4], contactAvoid:0.35, routeRisk:0.86 }
 };
 var RACER_DEFS = [
-  { name:'VIPER',   carType:'viper',  skin:6, persona:'hunter' },
+  { name:'MAKO',    carType:'viper',  skin:6, persona:'hunter' },
   { name:'HAVOC',   carType:'ronin',  skin:4, persona:'chaos' },
-  { name:'JACKAL',  carType:'viper',  skin:1, persona:'opportunist' },
-  { name:'RONIN',   carType:'ronin',  skin:5, persona:'clean' },
-  { name:'SPECTRE', carType:'shogun', skin:3, persona:'blocker' },
-  { name:'BANDIT',  carType:'kaiju',  skin:7, persona:'revenge' },
-  { name:'FURY',    carType:'kaiju',  skin:2, persona:'drifter' },
+  { name:'PIRANHA', carType:'viper',  skin:1, persona:'opportunist' },
+  { name:'MARLIN',  carType:'ronin',  skin:5, persona:'clean' },
+  { name:'STINGRAY',carType:'shogun', skin:3, persona:'blocker' },
+  { name:'BULLSHARK',carType:'kaiju', skin:7, persona:'revenge' },
+  { name:'TIGER',   carType:'kaiju',  skin:2, persona:'drifter' },
   { name:'YOU',     carType:'ronin',  skin:0, persona:null }
 ];
 var racers = RACER_DEFS.map(function(def, i){
@@ -6073,7 +7314,7 @@ function freshStats(){
     cleanShortcuts:0, barriersSmashed:0 };
 }
 var player = racers[racers.length-1];
-var player2 = racers[racers.length-2];   /* FURY becomes Player 2 in split-screen */
+var player2 = racers[racers.length-2];   /* TIGER becomes Player 2 in split-screen */
 var twoPlayer = false;
 function isHuman(car){ return car.human > 0; }
 function pname(car){ return twoPlayer ? ('P' + car.human + ' ') : ''; }
@@ -6170,8 +7411,8 @@ var previewCar = null;
     ctx.textAlign = 'center';
     ctx.font = '900 92px "Arial Black", Arial, sans-serif';
     ctx.lineWidth = 18; ctx.strokeStyle = '#0b0918'; ctx.lineJoin = 'round';
-    ctx.strokeText('APEX ARSENAL', w/2, 152);
-    ctx.fillStyle = '#ffffff'; ctx.fillText('APEX ARSENAL', w/2, 152);
+    ctx.strokeText('APEX PREDATOR', w/2, 152);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('APEX PREDATOR', w/2, 152);
     ctx.font = '900 150px "Arial Black", Arial, sans-serif';
     ctx.lineWidth = 24; ctx.strokeText('GARAGE', w/2, 302);
     ctx.fillStyle = '#ffd23e'; ctx.fillText('GARAGE', w/2, 302);
@@ -6366,7 +7607,7 @@ var PICKUP_TYPES = {
   nitro:  { label:'NITRO FULL', color:0x19b5ff, glyph:'N',  css:'#19b5ff' }
 };
 var pickups = [];
-function addPickup(kind, px, py, pz, routeId){
+function addPickup(kind, px, py, pz, routeId, trackId){
   var def = PICKUP_TYPES[kind];
   var tex = canvasTex(128,128,function(ctx,w,h){
     ctx.fillStyle = '#10142a'; ctx.fillRect(0,0,w,h);
@@ -6397,7 +7638,9 @@ function addPickup(kind, px, py, pz, routeId){
   scene.add(grp);
   pickups.push({ kind: kind, group: grp, crate: crate, ring: ring,
     pos: new THREE.Vector3(px, py, pz), baseY: py, routeId: routeId || 'main',
+    track: trackId || 'harbour',
     active: true, timer: 0, phase: rand(0, Math.PI*2) });
+  grp.visible = (trackId || 'harbour') === currentTrack;
 }
 (function(){
   /* safer basic pickups stay on the main route */
@@ -6427,6 +7670,29 @@ function addPickup(kind, px, py, pz, routeId){
   var js = samples[jumpIdx], jn = normals[jumpIdx];
   addPickup('nitro', js.x + jn.x*MAIN_RAMP.lane, js.y + 3.1,
             js.z + jn.z*MAIN_RAMP.lane, 'main');
+  /* aquarium pickups, placed on its own spline + Reef/Kelp cuts */
+  var aq = TRACK_DATA.aquarium;
+  for (var ai2=0; ai2<15; ai2++){
+    var aidx = 95 + Math.floor(ai2 * (N - 190) / 15);
+    var alane = [-4.6, 0, 4.6][ai2 % 3];
+    var as = aq.samples[aidx], an = aq.normals[aidx];
+    addPickup(kinds[ai2 % 3], as.x + an.x*alane, as.y + 1.25,
+              as.z + an.z*alane, 'main', 'aquarium');
+  }
+  function aqRoutePickup(routeId, kind, t, lat){
+    var route = null;
+    TRACK_ROUTES.aquarium.forEach(function(r){ if (r.id === routeId) route = r; });
+    if (!route) return;
+    var ridx = clamp(Math.round(t*(route.count-1)), 0, route.count-1);
+    var rs = route.samples[ridx], rn = route.normals[ridx];
+    addPickup(kind, rs.x + rn.x*lat, rs.y + 1.25, rs.z + rn.z*lat,
+              routeId, 'aquarium');
+  }
+  aqRoutePickup('reef', 'rocket', 0.40, 0);
+  aqRoutePickup('reef', 'nitro', 0.74, 0.8);
+  aqRoutePickup('kelp', 'repair', 0.36, 0);
+  aqRoutePickup('kelp', 'nitro', 0.78, 0);
+  aqRoutePickup('kelp', 'rocket', 0.93, -0.7);
 })();
 
 /* ============================== weapons pools ============================== */
@@ -6472,7 +7738,7 @@ for (var ri=0; ri<26; ri++){
 }
 var rocketCursor = 0;
 
-/* ---- special-weapon drops: proximity mines (Kaiju) & oil slicks (Shogun) ---- */
+/* ---- special-weapon drops: puffer mines (Orca) & ink slicks (Hammerhead) ---- */
 var minesPool = [], oilPool = [];
 (function(){
   var mineBase = new THREE.CylinderGeometry(0.62, 0.72, 0.22, 14);
@@ -7541,7 +8807,8 @@ function placeOnGrid(){
   fireballs.forEach(function(f){ f.t = 0; f.spr.visible = false; });
   scorchPool.forEach(function(e){ e.age = 99; });
   debrisPool.forEach(function(d){ d.life = 0; });
-  pickups.forEach(function(p){ p.active = true; p.timer = 0; p.group.visible = true; });
+  pickups.forEach(function(p){ p.active = true; p.timer = 0;
+    p.group.visible = (p.track || 'harbour') === currentTrack; });
   resetDestructibles();
   el.killFeed.innerHTML = '';
   playerPrevPos = 8;
@@ -7772,6 +9039,12 @@ function refreshGarageUI(){
     ? 'START EVENT →' : 'START RACE →';
   document.getElementById('careerStartBtn').textContent =
     'START: ' + CAREER_EVENTS[selectedCareerEvent].name.replace(/^\d+ · /, '') + ' →';
+  document.getElementById('trackHarbourBtn').classList.toggle('sel', currentTrack === 'harbour');
+  document.getElementById('trackAquariumBtn').classList.toggle('sel', currentTrack === 'aquarium');
+  document.getElementById('trackDesc').textContent =
+    (raceMode === 'career'
+      ? 'Career event track: ' + TRACK_DEFS[CAREER_EVENTS[selectedCareerEvent].track || 'harbour'].name + '. '
+      : '') + TRACK_DEFS[currentTrack].desc;
   document.getElementById('mode1Btn').classList.toggle('sel', garageMode === 1);
   document.getElementById('mode2Btn').classList.toggle('sel', garageMode === 2);
   var tabs = document.getElementById('playerTabs');
@@ -7822,7 +9095,7 @@ function refreshGarageUI(){
     });
     note.textContent = nextDef
       ? 'Next unlock: ' + unlockName(nextDef) + ' — ' + unlockProgressText(nextDef) + '.'
-      : '★ Every car and livery unlocked. Apex Arsenal complete.';
+      : '★ Every car and livery unlocked. Apex Predator complete.';
     if (raceMode === 'quick' && save.prefs.freePlay)
       note.textContent += ' Free Play is on, so everything is selectable here.';
   }
@@ -7875,6 +9148,12 @@ function chooseSkin(i){
   syncSavePrefs();
   refreshGarageUI();
 }
+function chooseTrack(id){
+  setTrack(id);
+  garageBlip(id === 'aquarium' ? 520 : 760);
+  syncSavePrefs();
+  refreshGarageUI();
+}
 function setGarageMode(m){
   if (raceMode === 'career') m = 1;
   garageMode = m;
@@ -7901,6 +9180,7 @@ function selectCareerEvent(i){
     return;
   }
   selectedCareerEvent = i;
+  if (CAREER_EVENTS[i].track) setTrack(CAREER_EVENTS[i].track);
   garageBlip(840);
   syncSavePrefs();
   refreshGarageUI();
@@ -7934,6 +9214,7 @@ function resetSavedProgress(){
   resetSaveData();
   setGraphicsQuality(save.prefs.graphicsQuality, false);
   raceMode = 'quick'; selectedCareerEvent = 0; garageMode = 1; activePlayer = 0;
+  setTrack('harbour');
   selections = [ {car:'ronin',skin:0}, {car:'kaiju',skin:2} ];
   viewedLockedCar = null; viewedLockedSkin = null;
   sessionBest = { score:0, position:9, time:0, races:0, wins:0 };
@@ -7968,6 +9249,8 @@ document.getElementById('careerStartBtn').addEventListener('click', function(){
   startSelectedRace();
 });
 document.getElementById('resetSaveBtn').addEventListener('click', resetSavedProgress);
+document.getElementById('trackHarbourBtn').addEventListener('click', function(){ chooseTrack('harbour'); });
+document.getElementById('trackAquariumBtn').addEventListener('click', function(){ chooseTrack('aquarium'); });
 document.getElementById('mode1Btn').addEventListener('click', function(){ setGarageMode(1); });
 document.getElementById('mode2Btn').addEventListener('click', function(){ setGarageMode(2); });
 document.getElementById('tabP1').addEventListener('click', function(){ setActivePlayer(0); });
@@ -8017,7 +9300,7 @@ function enterGarage(){
   twoPlayer = false;
   document.body.classList.add('garage');
   document.body.classList.remove('twoP');
-  player.name = 'YOU'; player2.name = 'FURY'; player2.human = 0;
+  player.name = 'YOU'; player2.name = 'TIGER'; player2.human = 0;
   applyTypeStats(player2);
   placeOnGrid();
   racers.forEach(function(car){ car.group.visible = false; });
@@ -8027,6 +9310,7 @@ function enterGarage(){
   clearPanelInput();
   disarmExit();
   updateRaceChrome();
+  applyTrackVisibility();
   refreshGarageUI();
   updateHUD(true);
 }
@@ -8042,13 +9326,13 @@ function startRace(mode, rerollAI, eventDef){
   sanitizeSelections();
   twoPlayer = garageMode === 2 && !currentEvent;
   /* AI difficulty: persona baseline, scaled by the career event.
-     VIPER gets an extra edge in the Revenge Rival round. */
+     MAKO gets an extra edge in the Revenge Rival round. */
   racers.forEach(function(car){
     if (!car.persona) return;
     car.skill = car.persona.skill * (currentEvent ? currentEvent.aiSkill : 1);
     car.aggression = clamp(car.persona.aggression *
       (currentEvent ? currentEvent.aiAggro : 1), 0.08, 1.25);
-    if (currentEvent && currentEvent.id === 'revenge' && car.name === 'VIPER'){
+    if (currentEvent && currentEvent.id === 'revenge' && car.name === 'MAKO'){
       car.skill *= 1.035;
       car.aggression = clamp(car.aggression * 1.25, 0, 1.3);
     }
@@ -8056,7 +9340,7 @@ function startRace(mode, rerollAI, eventDef){
   document.body.classList.remove('garage');
   document.body.classList.toggle('twoP', twoPlayer);
   player.name = twoPlayer ? 'PLAYER 1' : 'YOU';
-  player2.name = twoPlayer ? 'PLAYER 2' : 'FURY';
+  player2.name = twoPlayer ? 'PLAYER 2' : 'TIGER';
   player2.human = twoPlayer ? 2 : 0;
   applySelections(rerollAI !== false);
   if (previewCar) previewCar.visible = false;
@@ -8070,6 +9354,7 @@ function startRace(mode, rerollAI, eventDef){
   placeOnGrid();
   raceTime = 0;
   state = 'countdown';
+  applyTrackVisibility();
   countdownT = 3.6; countdownStage = -1;
   el.startOverlay.classList.add('hidden');
   el.endOverlay.classList.add('hidden');
@@ -8082,13 +9367,14 @@ function startRace(mode, rerollAI, eventDef){
     showMessage(currentEvent.name.replace(/^\d+ · /, ''),
       'CLEAR: ' + currentEvent.clearText.toUpperCase(), 1.6);
   else
-    showMessage('APEX ARSENAL',
-      'EAST + WEST VALLEY CUTS · WIDE GROUND ROUTES', 1.05);
+    showMessage('APEX PREDATOR',
+      TRACK_DEFS[currentTrack].name + ' · ' + TRACK_DEFS[currentTrack].cuts, 1.05);
   focusGame();
 }
 function startCareerEvent(index){
   if (!eventUnlocked(index)) index = Math.max(nextEventIndex(), 0);
   selectedCareerEvent = index;
+  if (CAREER_EVENTS[index].track) setTrack(CAREER_EVENTS[index].track);
   raceMode = 'career';
   eventRecord(CAREER_EVENTS[index].id).attempts++;
   syncSavePrefs();
@@ -8139,7 +9425,9 @@ function finishRace(){
       (pPos < p2Pos ? 'PLAYER 1 TAKES THE BRAGGING RIGHTS' : 'PLAYER 2 TAKES THE BRAGGING RIGHTS');
   } else {
     el.endTitle.textContent = pPos === 1 ? 'VICTORY!' : ordinal(pPos).toUpperCase() + ' PLACE';
-    el.endTag.textContent = pPos === 1 ? 'KING OF THE HARBOUR CIRCUIT'
+    el.endTag.textContent = pPos === 1
+      ? (currentTrack === 'aquarium' ? 'APEX PREDATOR OF THE AQUARIUM'
+                                     : 'KING OF THE HARBOUR CIRCUIT')
       : (player.kills > 0 ? player.kills + (player.kills===1?' WRECK':' WRECKS') + ' INFLICTED' : 'RACE COMPLETE');
   }
   el.resultsTable.innerHTML = '';
@@ -8194,7 +9482,7 @@ function finishRace(){
      Player 1's profile earns in every mode, split-screen included. */
   var pst = player.stats;
   var viperCar = null;
-  sorted.forEach(function(car){ if (car.name === 'VIPER') viperCar = car; });
+  sorted.forEach(function(car){ if (car.name === 'MAKO') viperCar = car; });
   var ctx = { pos:pPos, kills:player.kills, stats:pst,
     hpFrac: clamp(player.hp / Math.max(player.maxHp, 1), 0, 1),
     viperPos: viperCar ? sorted.indexOf(viperCar) + 1 : 9,
@@ -8807,9 +10095,9 @@ function rocketNearMiss(r, car){
 
 /* ============================== special weapons ==============================
    One signature weapon per car, shared by humans and AI:
-   Ronin GT = EMP pulse · Kaiju Muscle = proximity mines ·
-   Shogun Marauder = oil slicks · Neon Viper = Aegis shield surge ·
-   Tempest X = Overdrive ram. */
+   Mako GT = sonar pulse · Orca Bruiser = puffer mines ·
+   Hammerhead = ink slicks · Barracuda X = Reef Aegis shield surge ·
+   Leviathan R = Tidal Overdrive ram. */
 function dropPos(car, back){
   var f = forwardOf(car);
   return new THREE.Vector3(car.pos.x - f.x*back, car.pos.y, car.pos.z - f.z*back);
@@ -8908,7 +10196,7 @@ function useSpecial(car){
     sfx.empZap(car.pos);
     if (isHuman(car)){
       showImpactWord('OVERDRIVE!');
-      showMessage('', pname(car) + 'TEMPEST OVERDRIVE — RAM THEM!', 1.3);
+      showMessage('', pname(car) + 'TIDAL OVERDRIVE — RAM THEM!', 1.3);
     }
   } else if (sp.kind === 'shield'){
     car.specialCd = sp.cooldown;
@@ -9360,7 +10648,7 @@ function collideDestructibles(car){
   if (state !== 'racing' && state !== 'finished') return;
   car.barrierCd = Math.max(0, (car.barrierCd || 0) - 1/120);
   destructibles.forEach(function(d){
-    if (!d.active) return;
+    if (!d.active || (d.track || 'harbour') !== currentTrack) return;
     var dx = car.pos.x - d.pos.x, dz = car.pos.z - d.pos.z;
     var dist = Math.hypot(dx, dz);
     if (dist > d.radius + 0.95) return;
@@ -9547,9 +10835,9 @@ function updateVertical(car, dt, surf, ctrl){
 /* AI route choice: decided once per route per lap, from personality,
    race position, damage, car type and who they are chasing. The
    valley roads are wide and forgiving, so most rivals use them
-   sometimes; HAVOC and FURY take them often, JACKAL especially when
-   wounded and hunting the west repair crate, RONIN and SPECTRE
-   mostly stay on the main route, and VIPER and BANDIT follow their
+   sometimes; HAVOC and TIGER take them often, PIRANHA especially when
+   wounded and hunting the repair crate, MARLIN and STINGRAY
+   mostly stay on the main route, and MAKO and BULLSHARK follow their
    target onto a cut. No teleporting: they drive the entry like
    anyone. */
 function aiDecideRoutes(car, per){
@@ -9624,6 +10912,7 @@ function aiControls(car, dt){
   if (wantPickup){
     for (var pi=0; pi<pickups.length; pi++){
       var p = pickups[pi];
+      if ((p.track || 'harbour') !== currentTrack) continue;
       if (!p.active || p.routeId !== car.routeId) continue;
       var d = p.pos.distanceTo(car.pos);
       if (d < 55 + per.pickupSeek*45){
@@ -9667,7 +10956,8 @@ function aiControls(car, dt){
   /* destructible barriers: thread the gap, unless a chaos/drift
      personality arrives fast enough to smash through on purpose */
   destructibles.forEach(function(d){
-    if (!d.active || d.routeId !== car.routeId) return;
+    if (!d.active || (d.track || 'harbour') !== currentTrack ||
+        d.routeId !== car.routeId) return;
     var aheadDist = d.pos.distanceTo(car.pos);
     if (aheadDist > 46) return;
     var toD = d.pos.clone().sub(car.pos);
@@ -10338,7 +11628,7 @@ function carCollisions(){
           damage(a, dmgAmt, b, mid);
           damage(b, dmgAmt, a, mid);
         }
-        /* Tempest Overdrive ram: one-sided hurt, credited to the rammer */
+        /* Tidal Overdrive ram: one-sided hurt, credited to the rammer */
         var rammer = (a.overdriveTimer || 0) > 0 && !(b.overdriveTimer > 0) ? a
           : (b.overdriveTimer || 0) > 0 && !(a.overdriveTimer > 0) ? b : null;
         if (rammer && closing > 5){
@@ -10346,7 +11636,7 @@ function carCollisions(){
           damage(victim, clamp((closing - 4) * 1.15, 4, 19), rammer, mid);
           applyImpact(victim, victim === b ? nx : -nx, victim === b ? nz : -nz,
             clamp(closing * 0.32, 2, 7), {});
-          if (isHuman(rammer)) eventTag(rammer, 'TEMPEST RAM ON ' + victim.name + '!', 'good');
+          if (isHuman(rammer)) eventTag(rammer, 'TIDAL RAM ON ' + victim.name + '!', 'good');
           if (isHuman(victim)) eventTag(victim, 'RAMMED BY ' + rammer.name + '!', 'bad');
         }
       }
@@ -10585,6 +11875,9 @@ function updateCamera(dt, t){
        their colour and the turntable centre does not blow out. Every
        value here is restored in the race branch below. */
     sun.intensity = 0.3;
+    sun.color.setHex(0xffbe78);
+    hemi.color.setHex(0xc4d8ff); hemi.groundColor.setHex(0x5a3040);
+    amb.color.setHex(0x6666b8); rimLight.color.setHex(0x5fd4ff);
     hemi.intensity = 0.45; amb.intensity = 0.1; rimLight.intensity = 0.16;
     if ('environmentIntensity' in scene) scene.environmentIntensity = 0.2;
     renderer.toneMappingExposure = 0.93;
@@ -10607,8 +11900,20 @@ function updateCamera(dt, t){
     light.target.position.y = car.pos.y;
     light.intensity = 60;
   });
-  sun.intensity = 1.65;
-  hemi.intensity = 0.62; amb.intensity = 0.22; rimLight.intensity = 0.38;
+  var tDef = TRACK_DEFS[currentTrack];
+  sun.color.setHex(tDef.sun);
+  hemi.color.setHex(tDef.hemiSky);
+  hemi.groundColor.setHex(tDef.hemiGround);
+  amb.color.setHex(tDef.amb);
+  if (currentTrack === 'aquarium'){
+    sun.intensity = 1.25;
+    hemi.intensity = 0.85; amb.intensity = 0.34; rimLight.intensity = 0.55;
+    rimLight.color.setHex(0x2ee6c8);
+  } else {
+    sun.intensity = 1.65;
+    hemi.intensity = 0.62; amb.intensity = 0.22; rimLight.intensity = 0.38;
+    rimLight.color.setHex(0x5fd4ff);
+  }
   if ('environmentIntensity' in scene) scene.environmentIntensity = 0.5;
   renderer.toneMappingExposure = QS.exposure;
   if (bloomPass){ bloomPass.strength = QS.bloom;
@@ -10809,7 +12114,8 @@ function mmPoint(x, z){
 function drawMinimap(){
   mm.clearRect(0,0,264,264);
   var mmBg = mm.createRadialGradient(132,110,20,132,132,190);
-  mmBg.addColorStop(0,'rgba(64,44,128,0.55)');
+  mmBg.addColorStop(0, currentTrack === 'aquarium'
+    ? 'rgba(10,90,120,0.60)' : 'rgba(64,44,128,0.55)');
   mmBg.addColorStop(1,'rgba(10,8,30,0.25)');
   mm.fillStyle = mmBg; mm.fillRect(0,0,264,264);
   mm.fillStyle = 'rgba(255,255,255,0.16)';
@@ -10844,11 +12150,13 @@ function drawMinimap(){
     mm.shadowBlur = 0;
     mm.setLineDash([]);
   });
-  /* optional start-straight jump lane as a green dot */
-  var jumpPt = mmPoint(samples[MAIN_RAMP.endIdx].x, samples[MAIN_RAMP.endIdx].z);
-  mm.beginPath(); mm.arc(jumpPt[0], jumpPt[1], 4.2, 0, Math.PI*2);
-  mm.fillStyle = '#3ddc68'; mm.fill();
-  mm.lineWidth = 1.6; mm.strokeStyle = '#0b0918'; mm.stroke();
+  /* optional start-straight jump lane as a green dot (harbour only) */
+  if (MAIN_RAMP.height > 0){
+    var jumpPt = mmPoint(samples[MAIN_RAMP.endIdx].x, samples[MAIN_RAMP.endIdx].z);
+    mm.beginPath(); mm.arc(jumpPt[0], jumpPt[1], 4.2, 0, Math.PI*2);
+    mm.fillStyle = '#3ddc68'; mm.fill();
+    mm.lineWidth = 1.6; mm.strokeStyle = '#0b0918'; mm.stroke();
+  }
   /* start/finish marker */
   var sp3 = mmPoint(samples[0].x, samples[0].z);
   mm.beginPath(); mm.arc(sp3[0], sp3[1], 4.6, 0, Math.PI*2);
@@ -10924,7 +12232,8 @@ function checkTrafficNearMisses(dt){
 
 /* ============================== main loop ============================== */
 function setStartLights(stage){
-  var lamps = window.__startLights || [];
+  var lamps = currentTrack === 'aquarium'
+    ? (aquariumStartLights || []) : (window.__startLights || []);
   lamps.forEach(function(lamp, i){
     if (stage >= 0 && stage < 3 && i <= stage){
       lamp.material.color.setHex(0xff2211);
@@ -11114,6 +12423,7 @@ window.addEventListener('resize', function(){
   }
 });
 
+if (save.prefs.track) setTrack(save.prefs.track);
 placeOnGrid();
 racers.forEach(function(car){ car.group.visible = false; });
 buildGarageUI();
