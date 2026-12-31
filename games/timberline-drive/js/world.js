@@ -579,19 +579,19 @@ window.Timberline = window.Timberline || {};
         // Smooth raised dirt berm along the outer shoulder of the track (catches bikes leaning wide!)
         const berm = Math.exp(-Math.pow((edgeNorm - 1.04) * 3.6, 2.0));
         if (road.kind === 'dirt') {
-          // Patchy motocross rhythm-whoop sections driven by low-frequency Simplex noise!
-          const whoopMask = M.smoothstep(0.50, 0.76, M.fbmSimplex2D(x * 0.011 + 3.4, z * 0.011 - 6.1, 2));
+          // Smooth flowing motocross rhythm rollers driven by low-frequency Simplex noise (no choppy buzz!)
+          const whoopMask = M.smoothstep(0.54, 0.80, M.fbmSimplex2D(x * 0.010 + 3.4, z * 0.010 - 6.1, 2));
           const along = x * road.dirX + z * road.dirZ;
-          const warp = M.simplex2D(x * 0.028, z * 0.028) * 2.4;
-          const whoops = Math.sin(along * 0.46 + warp) * 0.14 * whoopMask;
-          const ruts = M.simplex2D(x * 0.085 - 4.1, z * 0.085 + 2.7) * 0.12;
+          const warp = M.simplex2D(x * 0.018, z * 0.018) * 1.6;
+          const whoops = Math.sin(along * 0.24 + warp) * 0.11 * whoopMask;
+          const ruts = M.simplex2D(x * 0.036 - 4.1, z * 0.036 + 2.7) * 0.055;
           const core = 1 - M.smoothstep(0.75, 1.15, edgeNorm);
-          h += ((whoops + ruts) * core + berm * 0.36) * trailReliefFade;
+          h += ((whoops + ruts) * core + berm * 0.34) * trailReliefFade;
         } else if (road.kind === 'main') {
-          // Subtle packed-gravel road crown + fine surface ripple + outer dirt berm
+          // Smooth flowing forest road surface + outer dirt berm
           const core = 1 - M.smoothstep(0.72, 1.10, edgeNorm);
-          const chatter = M.simplex2D(x * 0.075 + 9.1, z * 0.075 - 3.3) * 0.07;
-          h += (chatter * core + berm * 0.28) * trailReliefFade;
+          const chatter = M.simplex2D(x * 0.032 + 9.1, z * 0.032 - 3.3) * 0.03;
+          h += (chatter * core + berm * 0.26) * trailReliefFade;
         }
       }
 

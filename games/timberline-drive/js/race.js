@@ -395,16 +395,17 @@ window.Timberline = window.Timberline || {};
       const ny = surfInfo.height;
       ai.surface = surfInfo.surface;
 
-      // Velocity & smooth heading yaw
+      // Velocity & smooth vertical/heading tracking
       const vx = (nx - ai.pos[0]) / Math.max(1e-4, dt);
       const vz = (nz - ai.pos[2]) / Math.max(1e-4, dt);
-      ai.vel[0] = vx; ai.vel[1] = (ny - ai.pos[1]) / Math.max(1e-4, dt); ai.vel[2] = vz;
-      ai.pos[0] = nx; ai.pos[1] = ny; ai.pos[2] = nz;
+      const smoothY = Math.abs(ny - ai.pos[1]) < 1.2 ? M.damp(ai.pos[1], ny, 16, dt) : ny;
+      ai.vel[0] = vx; ai.vel[1] = (smoothY - ai.pos[1]) / Math.max(1e-4, dt); ai.vel[2] = vz;
+      ai.pos[0] = nx; ai.pos[1] = smoothY; ai.pos[2] = nz;
 
       const desiredYaw = Math.atan2(ahead.x + ahead.dirZ * ai.targetLateral - nx, ahead.z - ahead.dirX * ai.targetLateral - nz);
       const yawDiff = M.angleWrap(desiredYaw - ai.yaw);
-      ai.yaw = M.angleWrap(ai.yaw + yawDiff * Math.min(1, dt * 8.5));
-      ai.steerAngle = M.damp(ai.steerAngle, M.clamp(yawDiff * 1.4, -0.45, 0.45), 10, dt);
+      ai.yaw = M.angleWrap(ai.yaw + yawDiff * (1 - Math.exp(-7.5 * dt)));
+      ai.steerAngle = M.damp(ai.steerAngle, M.clamp(yawDiff * 1.4, -0.45, 0.45), 9, dt);
 
       // Terrain pitch & roll alignment from front/rear + lateral footprint (safe non-zero half-width for 2-wheel bike!)
       const hFwd = [Math.sin(ai.yaw), 0, Math.cos(ai.yaw)];

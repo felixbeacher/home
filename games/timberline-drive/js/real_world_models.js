@@ -308,7 +308,7 @@ export class RealWorldModels {
       if (cliffSrc && cliffList.length > 0) {
         const mat = enhanceRockMaterial(cliffSrc.material.clone());
         const inst = new THREE.InstancedMesh(cliffSrc.geometry, mat, cliffList.length);
-        inst.castShadow = true;
+        inst.castShadow = false;
         inst.receiveShadow = true;
         inst.frustumCulled = false;
         for (let i = 0; i < cliffList.length; i++) {
@@ -325,7 +325,7 @@ export class RealWorldModels {
       if (mossySrc && mossyList.length > 0) {
         const mat = enhanceRockMaterial(mossySrc.material.clone());
         const inst = new THREE.InstancedMesh(mossySrc.geometry, mat, mossyList.length);
-        inst.castShadow = true;
+        inst.castShadow = false;
         inst.receiveShadow = true;
         inst.frustumCulled = false;
         for (let i = 0; i < mossyList.length; i++) {
@@ -359,7 +359,7 @@ export class RealWorldModels {
       }
       if (spots.length > 0) {
         const inst = new THREE.InstancedMesh(stumpSrc.geometry, stumpSrc.material, spots.length);
-        inst.castShadow = true;
+        inst.castShadow = false;
         inst.receiveShadow = true;
         inst.frustumCulled = false;
         for (let i = 0; i < spots.length; i++) {
@@ -404,7 +404,7 @@ export class RealWorldModels {
       }
       const fMat = enhanceFlagMaterial(flagSrc.material.clone(), this.windUniforms);
       const inst = new THREE.InstancedMesh(flagSrc.geometry, fMat, flagSpots.length);
-      inst.castShadow = true;
+      inst.castShadow = false;
       inst.frustumCulled = false;
       for (let i = 0; i < flagSpots.length; i++) {
         const f = flagSpots[i];
@@ -457,7 +457,7 @@ export class RealWorldModels {
 
       if (baleSpots.length > 0) {
         const inst = new THREE.InstancedMesh(baleSrc.geometry, baleSrc.material, baleSpots.length);
-        inst.castShadow = true;
+        inst.castShadow = false;
         inst.receiveShadow = true;
         inst.frustumCulled = false;
         for (let i = 0; i < baleSpots.length; i++) {
@@ -483,7 +483,7 @@ export class RealWorldModels {
         }
       }
       const inst = new THREE.InstancedMesh(coneSrc.geometry, coneSrc.material, coneSpots.length);
-      inst.castShadow = true;
+      inst.castShadow = false;
       inst.frustumCulled = false;
       for (let i = 0; i < coneSpots.length; i++) {
         const c = coneSpots[i];
@@ -519,8 +519,8 @@ export class RealWorldModels {
     }
     if (Object.keys(speciesReady).length === 0) return false;
 
-    // Partition all ~2,200 forest trees into an 8x8 spatial tile grid (~160m cells) for ultra-fast frustum & fog culling!
-    const gridN = 8;
+    // Partition all ~2,200 forest trees into a 10x10 spatial tile grid (~128m cells) for ultra-fast frustum & shadow culling!
+    const gridN = 10;
     const span = (T.WORLD_HALF + 30) * 2;
     const minCoord = -(T.WORLD_HALF + 30);
     const cellSize = span / gridN;
@@ -592,15 +592,16 @@ export class RealWorldModels {
     this.biomeUniforms.uNightMix.value = biome.nightMix || 0.0;
   }
 
-  // Per-frame fast distance + shadow-ring culling for 60 FPS across 2,200 real 3D trees!
+  // Per-frame fast distance + focused shadow-ring culling for silky 60 FPS across 2,200 real 3D trees!
   updateVisibility(camPos) {
     const cx = camPos[0], cz = camPos[2];
     for (let i = 0; i < this.treeTiles.length; i++) {
       const tile = this.treeTiles[i];
       const dist = Math.hypot(tile.cx - cx, tile.cz - cz) - tile.rad;
-      const vis = dist < 395;
+      const vis = dist < 255;
       tile.mesh.visible = vis;
-      tile.mesh.castShadow = vis && dist < 130;
+      // Only cast shadows for tiles overlapping the 36m directional shadow frustum around the bike!
+      tile.mesh.castShadow = vis && dist < 52;
     }
   }
 }

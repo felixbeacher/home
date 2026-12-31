@@ -47,7 +47,7 @@ function mergeGeometries(geos) {
 // 1. HIGH-RES PROCEDURAL NOISE SPLAT PBR TERRAIN + RIDGED ALPINE MOUNTAIN RING
 // =========================================================================
 export function buildTerrainMesh(world, tex) {
-  const segs = 320;
+  const segs = 256;
   const extent = T.WORLD_HALF + 45;
   const step = (extent * 2) / segs;
   const side = segs + 1;
@@ -161,7 +161,7 @@ export function buildTerrainMesh(world, tex) {
     roughness: 0.92,
     metalness: 0.02
   });
-  mat.customProgramCacheKey = () => 'timberline-splat-terrain-v2';
+  mat.customProgramCacheKey = () => 'timberline-splat-terrain-v3';
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, terrainUniforms);
 
@@ -192,56 +192,43 @@ export function buildTerrainMesh(world, tex) {
         uniform float uWaterY;
         uniform float uAutumnMix;
 
-        // GPU 2D Simplex Gradient Noise + Octave-Rotated FBM (zero tiling artifacts!)
-        vec3 tMod289(vec3 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-        vec2 tMod289_2(vec2 x) { return x - floor(x * (1.0 / 289.0)) * 289.0; }
-        vec3 tPermute(vec3 x) { return tMod289(((x * 34.0) + 1.0) * x); }
-
-        float tSnoise(vec2 v) {
-          const vec4 C = vec4(0.211324865405187, 0.366025403784439, -0.577350269189626, 0.024390243902439);
-          vec2 i = floor(v + dot(v, C.yy));
-          vec2 x0 = v - i + dot(i, C.xx);
-          vec2 i1 = (x0.x > x0.y) ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-          vec4 x12 = x0.xyxy + C.xxzz;
-          x12.xy -= i1;
-          i = tMod289_2(i);
-          vec3 p = tPermute(tPermute(i.y + vec3(0.0, i1.y, 1.0)) + i.x + vec3(0.0, i1.x, 1.0));
-          vec3 m = max(0.5 - vec3(dot(x0, x0), dot(x12.xy, x12.xy), dot(x12.zw, x12.zw)), 0.0);
-          m = m * m;
-          m = m * m;
-          vec3 x = 2.0 * fract(p * C.www) - 1.0;
-          vec3 h = abs(x) - 0.5;
-          vec3 ox = floor(x + 0.5);
-          vec3 a0 = x - ox;
-          m *= 1.79284291400159 - 0.85373472095314 * (a0 * a0 + h * h);
-          vec3 g;
-          g.x = a0.x * x0.x + h.x * x0.y;
-          g.yz = a0.yz * x12.xz + h.yz * x12.yw;
-          return 130.0 * dot(m, g);
+        // Ultra-fast GPU Quintic Procedural Noise + Rotated FBM (4x lighter per pixel, zero tiling!)
+        float tHash(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
         }
 
-        float tFbm3(vec2 p) {
-          float v = 0.0;
-          float a = 0.5;
+        float tNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+          float a = tHash(i);
+          float b = tHash(i + vec2(1.0, 0.0));
+          float c = tHash(i + vec2(0.0, 1.0));
+          float d = tHash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+        }
+
+        float tFbm2(vec2 p) {
           mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
-          v += a * (tSnoise(p) * 0.5 + 0.5); p = rot * p * 2.04 + vec2(13.1, -7.4); a *= 0.5;
-          v += a * (tSnoise(p) * 0.5 + 0.5); p = rot * p * 2.04 + vec2(-9.7, 11.3); a *= 0.5;
-          v += a * (tSnoise(p) * 0.5 + 0.5);
-          return v / 0.875;
+          float v = 0.66 * tNoise(p);
+          v += 0.34 * tNoise(rot * p * 2.06 + vec2(13.1, -7.4));
+          return v;
         }
       `)
       .replace('#include <map_fragment>', `
         #include <map_fragment>
         vec2 wp = vWorldPos.xz;
-        // Domain-warped procedural Simplex FBM across macro, medium & fine scales!
-        vec2 warpVec = vec2(tSnoise(wp * 0.014 + vec2(3.1, 7.4)), tSnoise(wp * 0.014 + vec2(-6.2, 2.9)));
-        float macro = tFbm3(wp * 0.016 + warpVec * 0.65);
-        float medN  = tFbm3(wp * 0.068 - warpVec * 0.35);
-        float fineN = tSnoise(wp * 0.32) * 0.5 + tSnoise(wp * 0.78 + vec2(4.2, -3.1)) * 0.28;
+        // Domain-warped procedural FBM across macro, medium & fine scales (computed ONCE per pixel!)
+        vec2 warpVec = vec2(tNoise(wp * 0.018 + vec2(3.1, 7.4)), tNoise(wp * 0.018 + vec2(-6.2, 2.9))) - 0.5;
+        float tMacroVal = tFbm2(wp * 0.022 + warpVec * 1.15);
+        float medN  = tFbm2(wp * 0.085 - warpVec * 0.55);
+        float fineN = (tNoise(wp * 0.38) - 0.5) * 1.4;
 
         // Multi-scale anti-tiling UVs perturbed subtly by low-frequency domain warp
-        vec2 uvClose = wp * 0.14 + warpVec * 0.08;
-        vec2 uvMacro = wp * 0.024 - warpVec * 0.04;
+        vec2 uvClose = wp * 0.14 + warpVec * 0.12;
+        vec2 uvMacro = wp * 0.024 - warpVec * 0.06;
 
         vec3 floorCol = mix(
           texture2D(map, uvClose).rgb,
@@ -251,31 +238,31 @@ export function buildTerrainMesh(world, tex) {
         // Domain-warped organic emerald moss beds, warm pine-needle humus & sunlit meadow glades!
         vec3 deepMoss = floorCol * vec3(0.76, 1.06, 0.74);
         vec3 warmHumus = floorCol * vec3(1.16, 0.94, 0.74);
-        floorCol = mix(deepMoss, warmHumus, smoothstep(0.32, 0.72, macro));
-        floorCol *= (0.88 + 0.24 * medN + 0.07 * fineN);
+        floorCol = mix(deepMoss, warmHumus, smoothstep(0.28, 0.72, tMacroVal));
+        floorCol *= (0.88 + 0.24 * medN + 0.06 * fineN);
 
         // Fallen autumn maple leaf drifts in Autumn biome!
         if (uAutumnMix > 0.01) {
-          float leafPatch = smoothstep(0.34, 0.74, macro * 0.65 + medN * 0.35 + fineN * 0.12);
+          float leafPatch = smoothstep(0.34, 0.74, tMacroVal * 0.65 + medN * 0.35 + fineN * 0.10);
           vec3 autLeaves = mix(vec3(0.34, 0.07, 0.015), vec3(0.54, 0.22, 0.024), medN);
           floorCol = mix(floorCol, autLeaves, leafPatch * uAutumnMix * 0.74);
         }
 
-        // Packed forest road & dirt rally trail with true procedural noise border erosion & tire ruts!
+        // Packed forest road & dirt rally trail with organic noise border erosion & tire ruts!
         vec3 roadTex = mix(
           texture2D(uRoadMap, uvClose * 1.15).rgb,
           texture2D(uRoadMap, uvMacro * 1.45).rgb,
           0.30
-        ) * (0.90 + 0.20 * medN + 0.06 * fineN);
+        ) * (0.90 + 0.20 * medN + 0.05 * fineN);
 
-        float edgeNoise = (medN - 0.5) * 0.42 + fineN * 0.11;
+        float edgeNoise = (medN - 0.5) * 0.42 + fineN * 0.10;
         float mainMask = smoothstep(0.16, 0.74, vSplat.x + edgeNoise);
         float dirtMask = smoothstep(0.16, 0.74, vSplat.y + edgeNoise * 1.15);
 
         // Natural motocross single-track & twin-track dark wear + damp mud patches in dirt hollows!
         float rutMain = exp(-pow((vSplat.w - 0.34 + (medN - 0.5) * 0.12) * 6.0, 2.0));
         float rutDirt = exp(-pow((vSplat.w - 0.16 + (medN - 0.5) * 0.16) * 5.2, 2.0));
-        float dampPatch = smoothstep(0.60, 0.82, macro * 0.55 + medN * 0.45) * dirtMask;
+        float dampPatch = smoothstep(0.60, 0.82, tMacroVal * 0.55 + medN * 0.45) * dirtMask;
 
         vec3 mainRoadCol = roadTex * vec3(0.72, 0.69, 0.65) * (1.0 - rutMain * 0.28);
         vec3 dirtRoadCol = roadTex * vec3(0.95, 0.68, 0.42) * (1.0 - rutDirt * 0.24);
@@ -284,24 +271,23 @@ export function buildTerrainMesh(world, tex) {
         vec3 col = mix(floorCol, dirtRoadCol, dirtMask);
         col = mix(col, mainRoadCol, mainMask);
 
-        // Steep cliff slopes & high alpine ridges -> stratified ridged-noise fractured granite rock!
+        // Steep cliff slopes & high alpine ridges -> stratified fractured granite rock!
         float slope = 1.0 - clamp(vWorldNormal.y, 0.0, 1.0);
-        float rockNoise = (medN - 0.5) * 0.12 + fineN * 0.04;
+        float rockNoise = (medN - 0.5) * 0.12 + fineN * 0.03;
         float rockMask = clamp(
           smoothstep(0.17, 0.40, slope + rockNoise) +
-          smoothstep(18.5, 33.0, vWorldPos.y + (macro - 0.5) * 6.0) * 0.84,
+          smoothstep(18.5, 33.0, vWorldPos.y + (tMacroVal - 0.5) * 6.0) * 0.84,
           0.0, 1.0
         ) * (1.0 - mainMask * 0.85);
         vec3 rockCol = mix(texture2D(uRockMap, uvClose * 0.85).rgb, texture2D(uRockMap, uvMacro * 0.9).rgb, 0.38);
-        // Geological rock strata bands warped by Simplex noise
-        float strata = 0.84 + 0.30 * abs(tSnoise(vec2(vWorldPos.y * 0.42 + macro * 2.8, (wp.x + wp.y) * 0.04)));
+        float strata = 0.85 + 0.28 * abs(tNoise(vec2(vWorldPos.y * 0.42 + tMacroVal * 2.6, (wp.x + wp.y) * 0.04)) * 2.0 - 1.0);
         rockCol *= strata;
         col = mix(col, rockCol, rockMask);
 
         // Riverbank rounded stones & dark wet shoreline near water!
         float rivMask = clamp(vSplat.z + (medN - 0.5) * 0.18 * step(0.05, vSplat.z), 0.0, 1.0);
         vec3 pebCol = texture2D(uPebbleMap, uvClose * 1.35).rgb * (0.88 + 0.24 * medN);
-        float wet = 1.0 - smoothstep(uWaterY - 0.1, uWaterY + 0.72, vWorldPos.y + fineN * 0.12);
+        float wet = 1.0 - smoothstep(uWaterY - 0.1, uWaterY + 0.72, vWorldPos.y + fineN * 0.10);
         pebCol *= mix(1.0, 0.52, wet);
         col = mix(col, pebCol, rivMask);
 
@@ -309,9 +295,8 @@ export function buildTerrainMesh(world, tex) {
       `)
       .replace('#include <roughnessmap_fragment>', `
         #include <roughnessmap_fragment>
-        float rMacro = tFbm3(vWorldPos.xz * 0.022 + vec2(5.4, -2.1));
         float wetShore = (1.0 - smoothstep(uWaterY - 0.1, uWaterY + 0.62, vWorldPos.y)) * clamp(vSplat.z, 0.0, 1.0);
-        float dampTrail = smoothstep(0.62, 0.84, rMacro) * clamp(vSplat.y, 0.0, 1.0);
+        float dampTrail = smoothstep(0.62, 0.84, tMacroVal) * clamp(vSplat.y, 0.0, 1.0);
         roughnessFactor = mix(roughnessFactor, 0.20, clamp(wetShore + dampTrail * 0.72, 0.0, 1.0));
       `);
   };
@@ -1136,7 +1121,7 @@ export function buildWorldStructures(world, tex) {
   reflInst.instanceMatrix.needsUpdate = true;
   postInst.frustumCulled = false;
   reflInst.frustumCulled = false;
-  postInst.castShadow = true;
+  postInst.castShadow = false;
   group.add(postInst);
   group.add(reflInst);
 

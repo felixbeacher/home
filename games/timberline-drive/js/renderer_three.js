@@ -54,7 +54,7 @@ const SKY_FS = `
     );
   }
 
-  // 5-Octave Octave-Rotated FBM for volumetric billowing clouds & cirrus wisps!
+  // Fast 4-Octave Octave-Rotated FBM for silky 60 FPS volumetric clouds & cirrus wisps!
   float cloudFbm(vec2 p) {
     float v = 0.0;
     float a = 0.50;
@@ -62,9 +62,8 @@ const SKY_FS = `
     v += a * vnoise(p); p = rot * p * 2.04 + vec2(17.3, -11.7); a *= 0.50;
     v += a * vnoise(p); p = rot * p * 2.06 + vec2(-9.1, 21.4);  a *= 0.50;
     v += a * vnoise(p); p = rot * p * 2.03 + vec2(13.7, 7.9);   a *= 0.50;
-    v += a * vnoise(p); p = rot * p * 2.05 + vec2(-15.2, -8.3); a *= 0.50;
     v += a * vnoise(p);
-    return v / 0.96875;
+    return v / 0.9375;
   }
 
   void main() {
@@ -259,7 +258,7 @@ class ThreeRenderer {
       antialias: true,
       powerPreference: 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -301,10 +300,10 @@ class ThreeRenderer {
 
     this.sunLight = new THREE.DirectionalLight(0xfff1d6, 2.35);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(1024, 1024);
     this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 165;
-    const sc = 46;
+    this.sunLight.shadow.camera.far = 140;
+    const sc = 36;
     this.sunLight.shadow.camera.left = -sc;
     this.sunLight.shadow.camera.right = sc;
     this.sunLight.shadow.camera.top = sc;

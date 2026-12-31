@@ -94,7 +94,7 @@ function createTileWorley(period, seed) {
 // 1. SEAMLESS TERRAIN PBR TEXTURES (Forest Moss/Needles, Gravel Road, Granite, Pebbles)
 // =========================================================================
 function createForestFloorTextures() {
-  const sz = 512;
+  const sz = 384;
   const colC = makeCanvas(sz, sz), bmpC = makeCanvas(sz, sz);
   const ctx = colC.getContext('2d'), bctx = bmpC.getContext('2d');
   const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
@@ -160,7 +160,7 @@ function createForestFloorTextures() {
 }
 
 function createGravelRoadTextures() {
-  const sz = 512;
+  const sz = 384;
   const colC = makeCanvas(sz, sz), bmpC = makeCanvas(sz, sz);
   const ctx = colC.getContext('2d'), bctx = bmpC.getContext('2d');
   const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);
@@ -212,7 +212,7 @@ function createGravelRoadTextures() {
 }
 
 function createGraniteRockTextures() {
-  const sz = 512;
+  const sz = 384;
   const colC = makeCanvas(sz, sz), bmpC = makeCanvas(sz, sz);
   const ctx = colC.getContext('2d'), bctx = bmpC.getContext('2d');
   const img = ctx.createImageData(sz, sz), bimg = bctx.createImageData(sz, sz);

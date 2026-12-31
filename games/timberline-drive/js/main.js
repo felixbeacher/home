@@ -46,7 +46,9 @@ window.Timberline = window.Timberline || {};
       // Camera state (framed snugly for dirt bike & rider in showroom!)
       this.camPos = [4.0, 2.2, 3.2];
       this.camTarget = [0, 1.15, -4];
+      this.camFollowDir = [0, 0, 1];
       this.camFov = 50;
+      this.physAccum = 0;
       this.orbitYaw = 0.78;
       this.orbitPitch = 0.22;
       this.orbitDist = 4.6;
@@ -249,8 +251,10 @@ window.Timberline = window.Timberline || {};
       // Always launch directly into a full 6-bike forest dirt bike race!
       this.race.startRace(this.selectedTrackId, this.physics, this.cfg, this.stats);
       const s = this.physics.state;
-      this.camPos = [s.pos[0], s.pos[1] + 2.8, s.pos[2] - 6.2];
-      this.camTarget = [s.pos[0], s.pos[1] + 1.4, s.pos[2] + 11.0];
+      this.physAccum = 0;
+      this.camFollowDir = M.v3Norm([s.forward[0], 0, s.forward[2]]);
+      this.camPos = [s.pos[0] - this.camFollowDir[0] * 6.2, s.pos[1] + 2.8, s.pos[2] - this.camFollowDir[2] * 6.2];
+      this.camTarget = [s.pos[0] + this.camFollowDir[0] * 11.0, s.pos[1] + 1.4, s.pos[2] + this.camFollowDir[2] * 11.0];
       this.ui.showStuntToast(this.race.track.name.toUpperCase() + ' · 6 BIKES!', 0, '#34d399');
 
       this.ui.setMode(false);
@@ -307,6 +311,9 @@ window.Timberline = window.Timberline || {};
 
     resetCar() {
       this.physics.resetToNearestRoad(this.race.active ? this.race.track : null);
+      const s = this.physics.state;
+      this.physAccum = 0;
+      this.camFollowDir = M.v3Norm([s.forward[0], 0, s.forward[2]]);
       this.ui.showStuntToast('RESET TO TRACK', 0, '#cbd5e1');
     }
 
@@ -443,52 +450,65 @@ window.Timberline = window.Timberline || {};
 
       // DRIVING CAMERAS
       const mode = this.camModeIdx;
-      const shakeAmt = s.cameraShake * 0.32;
-      const shake = shakeAmt > 0.005 ? [
-        (Math.random() - 0.5) * shakeAmt,
-        (Math.random() - 0.5) * shakeAmt,
-        (Math.random() - 0.5) * shakeAmt
+      const shakeAmt = s.cameraShake * 0.22;
+      // Smooth damped harmonic camera shake (zero per-frame random flicker!)
+      const shake = shakeAmt > 0.004 ? [
+        Math.sin(this.time * 34.0) * shakeAmt * 0.7,
+        Math.cos(this.time * 41.0) * shakeAmt,
+        Math.sin(this.time * 27.0 + 1.1) * shakeAmt * 0.5
       ] : [0, 0, 0];
 
       if (mode === 0 || mode === 1) {
-        // Dynamic Dirt Bike Chase / Far Chase cameras!
-        const backDist = (mode === 0 ? 5.2 : 7.8) + (s.boosting ? 0.9 : 0);
+        // Silky Critically-Damped Dirt Bike Chase / Far Chase Cameras!
+        const backDist = (mode === 0 ? 5.2 : 7.8) + (s.boosting ? 0.85 : 0);
         const camH = (mode === 0 ? 2.45 : 3.55);
 
-        // Follow velocity blended with heading so berm slides & corner leans look ultra-dynamic!
+        // Smoothly damp camera follow heading so sweeping drifts & leans glide cinematically!
         const speedHoriz = Math.hypot(s.vel[0], s.vel[2]);
-        let followDir = [s.forward[0], 0, s.forward[2]];
+        let targetDir = [s.forward[0], 0, s.forward[2]];
         if (speedHoriz > 5.0 && (s.vel[0] * s.forward[0] + s.vel[2] * s.forward[2]) > 0) {
           const vDir = [s.vel[0] / speedHoriz, 0, s.vel[2] / speedHoriz];
-          followDir = M.v3Norm([
-            M.lerp(followDir[0], vDir[0], 0.36),
+          targetDir = M.v3Norm([
+            M.lerp(targetDir[0], vDir[0], 0.34),
             0,
-            M.lerp(followDir[2], vDir[2], 0.36)
+            M.lerp(targetDir[2], vDir[2], 0.34)
           ]);
+        } else {
+          targetDir = M.v3Norm(targetDir);
         }
+        this.camFollowDir = M.v3Norm([
+          M.damp(this.camFollowDir[0], targetDir[0], 6.5, dt),
+          0,
+          M.damp(this.camFollowDir[2], targetDir[2], 6.5, dt)
+        ]);
 
-        const desiredX = s.pos[0] - followDir[0] * backDist;
-        const desiredZ = s.pos[2] - followDir[2] * backDist;
-        const terrainAtCam = this.world.getGroundHeight(desiredX, desiredZ);
+        const desiredX = s.pos[0] - this.camFollowDir[0] * backDist;
+        const desiredZ = s.pos[2] - this.camFollowDir[2] * backDist;
+        // 3-point averaged ground clearance avoids sudden camera vertical bump jolts!
+        const terrainAtCam = (
+          this.world.getGroundHeight(desiredX, desiredZ) +
+          this.world.getGroundHeight(desiredX + 1.8, desiredZ) +
+          this.world.getGroundHeight(desiredX - 1.8, desiredZ)
+        ) / 3.0;
         const desiredY = Math.max(s.pos[1] + camH, terrainAtCam + 1.25);
 
         this.camPos = [
-          M.damp(this.camPos[0], desiredX, 8.2, dt) + shake[0],
-          M.damp(this.camPos[1], desiredY, 7.0, dt) + shake[1],
-          M.damp(this.camPos[2], desiredZ, 8.2, dt) + shake[2]
+          M.damp(this.camPos[0], desiredX, 11.5, dt) + shake[0],
+          M.damp(this.camPos[1], desiredY, 7.5, dt) + shake[1],
+          M.damp(this.camPos[2], desiredZ, 11.5, dt) + shake[2]
         ];
         const tTarget = [
-          s.pos[0] + s.forward[0] * 4.5,
+          s.pos[0] + this.camFollowDir[0] * 4.5,
           s.pos[1] + 1.35,
-          s.pos[2] + s.forward[2] * 4.5
+          s.pos[2] + this.camFollowDir[2] * 4.5
         ];
         this.camTarget = [
-          M.damp(this.camTarget[0], tTarget[0], 14, dt),
-          M.damp(this.camTarget[1], tTarget[1], 12, dt),
-          M.damp(this.camTarget[2], tTarget[2], 14, dt)
+          M.damp(this.camTarget[0], tTarget[0], 16, dt),
+          M.damp(this.camTarget[1], tTarget[1], 11, dt),
+          M.damp(this.camTarget[2], tTarget[2], 16, dt)
         ];
-        const targetFov = (mode === 0 ? 60 : 64) + M.clamp(s.speed / 55, 0, 1) * 11 + (s.boosting ? 7 : 0);
-        this.camFov = M.damp(this.camFov, targetFov, 6, dt);
+        const targetFov = (mode === 0 ? 60 : 64) + M.clamp(s.speed / 55, 0, 1) * 10 + (s.boosting ? 6 : 0);
+        this.camFov = M.damp(this.camFov, targetFov, 5.5, dt);
 
       } else if (mode === 2) {
         // First-Person Motocross Helmet Cam looking right over the handlebars & front fender!
@@ -534,15 +554,25 @@ window.Timberline = window.Timberline || {};
       };
 
       if (!this.inGarage) {
-        const launchHold = this.race.isLaunchLocked();
-        this.physics.step(dt, mergedInput, this.stats, this.cfg, this.time, launchHold);
+        // Fixed 120 Hz sub-stepped physics accumulator for glass-smooth suspension & frame-rate-independent handling!
+        const FIXED_DT = 1 / 120;
+        this.physAccum = Math.min(this.physAccum + dt, FIXED_DT * 4);
+        let simT = this.time - this.physAccum;
+        while (this.physAccum >= FIXED_DT) {
+          simT += FIXED_DT;
+          const launchHold = this.race.isLaunchLocked();
+          this.physics.step(FIXED_DT, mergedInput, this.stats, this.cfg, simT, launchHold);
+          this.race.step(FIXED_DT, this.physics, this.stats, this.cfg, simT);
+          this.physAccum -= FIXED_DT;
+        }
         const events = this.physics.consumeEvents();
         for (const ev of events) {
           this.score += ev.points || 0;
           this.ui.showStuntToast(ev.label, ev.points, ev.color);
         }
-        this.race.step(dt, this.physics, this.stats, this.cfg, this.time);
         this.ui.updateHUD(this.physics.state, this.stats, this.cfg, this);
+      } else {
+        this.physAccum = 0;
       }
 
       const s = this.physics.state;

@@ -109,7 +109,12 @@ window.Timberline = window.Timberline || {};
       dt = Math.min(dt, 0.045);
 
       const throttle = (input.up ? 1 : 0) - (input.down ? 1 : 0);
-      const steerInput = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      const rawSteer = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+      // Progressive analog-feel steering smoothing (eliminates jerky keyboard snap!)
+      if (s.steerSmooth === undefined) s.steerSmooth = 0;
+      const steerLambda = rawSteer !== 0 ? 11.5 : 14.5;
+      s.steerSmooth = M.damp(s.steerSmooth, rawSteer, steerLambda, dt);
+      const steerInput = s.steerSmooth;
 
       // Starting-grid launch control during 3-2-1 countdown: let engine rev & squat without rolling early!
       if (launchHold) {
@@ -286,11 +291,11 @@ window.Timberline = window.Timberline || {};
           s.vel[1] = expectedVertVel;
         }
 
-        // Smoothly align car up-vector to terrain normal
+        // Smoothly align bike up-vector to terrain normal (plush motocross fork/shock damping!)
         s.up = M.v3Norm([
-          M.damp(s.up[0], terrainUp[0], 11, dt),
-          M.damp(s.up[1], terrainUp[1], 11, dt),
-          M.damp(s.up[2], terrainUp[2], 11, dt)
+          M.damp(s.up[0], terrainUp[0], 8.2, dt),
+          M.damp(s.up[1], terrainUp[1], 8.2, dt),
+          M.damp(s.up[2], terrainUp[2], 8.2, dt)
         ]);
 
         // Drift detection & live scoring!
@@ -312,8 +317,8 @@ window.Timberline = window.Timberline || {};
         const wheelieBoost = (throttle > 0 && s.boosting && speedAbs > 6) ? -0.18 : (throttle > 0 && speedAbs < 32 ? -0.075 : 0);
         const brakeDive = throttle < 0 && vFwd > 2 ? 0.085 : 0;
         const targetPitch = M.clamp(wheelieBoost + brakeDive, -0.22, 0.12);
-        s.bodyRoll = M.damp(s.bodyRoll, targetLean, 9.5, dt);
-        s.bodyPitch = M.damp(s.bodyPitch, targetPitch, 8.5, dt);
+        s.bodyRoll = M.damp(s.bodyRoll, targetLean, 7.8, dt);
+        s.bodyPitch = M.damp(s.bodyPitch, targetPitch, 7.2, dt);
 
       } else {
         // AIRBORNE 3D PARABOLIC FLIGHT!
@@ -364,7 +369,12 @@ window.Timberline = window.Timberline || {};
             );
           }
         }
-        s.pos[1] = newGroundY;
+        // Smooth vertical ground tracking avoids micro-snap jitter on slopes & rolling dirt swells!
+        if (wasGrounded && Math.abs(s.pos[1] - newGroundY) < 0.36) {
+          s.pos[1] = M.damp(s.pos[1], newGroundY, 26, dt);
+        } else {
+          s.pos[1] = newGroundY;
+        }
         if (s.vel[1] < 0) s.vel[1] = 0;
         s.grounded = true;
         s.airTime = 0;
